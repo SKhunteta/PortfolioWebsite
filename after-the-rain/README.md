@@ -84,7 +84,18 @@ Choose **Metro → Draw bus routes** for the selected district, or **Pip → Dra
 
 ## Alderton Sound and West Fork
 
-- In Alderton, open **Pip → Orca watch** for a water-level view looking back at your skyline, or **Ride the harbor ferry** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
+- In Alderton, open **Pip → Orca watch** for a water-level view looking back at your skyline, or **Scenic harbor circuit** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
 - Look for walkers and station passengers with wheeled and flying companions. Pip also travels on trains. Pip uses captions and synthesized chirps. The existing platform announcement is separate.
 - Commission a multistory city building to watch the floors rise. In Stillwater, choose **Town → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
 - Fund Stillwater rail in Metro, then choose **Town → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
+
+## Inside Passage
+
+Open **Metro → Inside Passage · Ferries**. Select a departure port and destination on the chart or in the menus. A dashed line previews the route. Set the departure interval and fund the service. Each route runs in both directions. You can change service or suspend a line from anywhere.
+
+- Start at Alderton Quay and open the Bellhaven line for $155k. Alternatively, travel overland to Port Ellis for the existing Bellhaven ferry or a floatplane to either island. There is no road or rail access to the islands.
+- Choose **Board** at your current port. Wait for the scheduled sailing or use **Depart now**. Drag to look around, switch between the deck and follow cameras, or tap the scene for a clean view. Each crossing uses two compressed approaches with a district load at mid-channel. **Arrive now** advances the sailing clock and lands you directly on the other pier.
+- Open **Town** for local walks, development sites and departures. **Floatplane to Port Ellis** stays available even when all ferries are suspended. Bellhaven has a cannery waterfront and a fishing pier. Spruce Narrows has a forest walk, bookshop and light station.
+- Use **Design terminal** at a landing or in the chart for your current port. Change the canopy, finish, number of bays, waiting area and lights. Orbit the live preview before committing funds. Closing the panel discards the preview.
+- Service frequency, local projects, rail connections, pier capacity and amenities affect estimated boardings and net income per municipal budget cycle. The passengers you see are representative. The game does not track individual fares. Timetables run on travel time independently of the city speed control.
+- Run `node after-the-rain/check-passage.mjs` to check schedules, access, costs, island boundaries and save migration. [passage.js](../public/after-the-rain/passage.js) contains the routes and schedule model. [islands.js](../public/after-the-rain/islands.js) builds the village, terminal and channel scenery.

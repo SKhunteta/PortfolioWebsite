@@ -5,7 +5,7 @@ import {foxglove} from './foxglove.js'
 import {stillwater} from './stillwater.js'
 import {portellis} from './portellis.js'
 export const routes=['','','Orchard Road','Upper Valley','Mill River','Coast Road']
-export const dayTrips=['','','Alder Flats','Foxglove','Stillwater','Port Ellis']
+export const dayTrips=['','','Alder Flats','Foxglove','Stillwater','Port Ellis','Bellhaven','Spruce Narrows']
 export function valley(a){
  const {rail,stage,project,estates,id,age,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark}=a
  const {sin,cos,PI}=Math,cedar=0xb57847,green=0x264e48,grey=0x797975
