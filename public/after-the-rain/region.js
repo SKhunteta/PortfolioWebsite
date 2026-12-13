@@ -1,3 +1,4 @@
+import {ports,match,chartPanel,seaChart,restorePassage} from './passage.js'
 import {coverage,restored} from './bus.js'
 import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
@@ -8,28 +9,29 @@ export const towns=[
  ['Alder Flats',621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2.'],
  ['Foxglove',863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass.'],
  ['Stillwater',815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
- ['Port Ellis',514,673,7450,84,390,'A floatplane airport and ferry wharf serve the grain port, glasshouses and market gardens.']
+ ['Port Ellis',514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens.']
 ]
-export const newRegion=()=>({serviceTime:0,lines:[],plots:Array.from({length:6},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:6},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:[0,0,0,0,0,0],demand:0,past:[]})
+export const newRegion=()=>({sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
- for(let i=2;i<6;i++){
+ for(let i=2;i<8;i++){
  a.plots[i]=restore(r.plots?.[i])
- a.rail[i]=r.rail?.[i]===true
+ if(i<6)a.rail[i]=r.rail?.[i]===true
  if(a.rail[i]&&Number.isFinite(r.age?.[i]))a.age[i]=Math.min(1e8,Math.max(0,r.age[i]))
- if([1,2,3].includes(r.works?.[i]))a.works[i]=r.works[i]
+ if(i<6&&[1,2,3].includes(r.works?.[i]))a.works[i]=r.works[i]
  for(let [key,val] of Object.entries(r.life?.[i]||{})){
  if(!/^[A-Za-z][A-Za-z0-9]*$/.test(key))continue
  if(typeof val==='boolean'||Number.isFinite(val))a.life[i][key]=val
  if(key==='memories'&&Array.isArray(val))a.life[i].memories=val.filter(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&typeof p?.name==='string').slice(-15)
  }
- let n=r.estates?.[i];if(Number.isInteger(n)&&n>=0&&n<=3)a.estates[i]=n
+ let n=r.estates?.[i];if(i<6&&Number.isInteger(n)&&n>=0&&n<=3)a.estates[i]=n
  }
  if(Number.isFinite(r.demand))a.demand=Math.min(420,Math.max(r.demand,0))
  if(Array.isArray(r.past))a.past=r.past.filter(x=>Number.isFinite(x)&&x>0).slice(-20)
  a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
  a.lines=restored(r.lines)
+ a.sea=restorePassage(r.sea)
  s.region=a
 }
 // Road number for a car trip between two stops, as marked on the regional map.
@@ -47,7 +49,7 @@ export function carShare(s,n,width,list){
 }
 export function market(r,homes,beauty,n){
  // Local supply shifts rents more than homes a long commute away.
- const local=r.age.reduce((v,_,i)=>v+settlement(r,i).units+settlement(r,i).extra,0)
+ const local=r.plots.reduce((v,_,i)=>v+settlement(r,i).units+settlement(r,i).extra,0)
  const excess=575-local*.4+r.demand-homes-r.estates.reduce((a,x,i)=>a+x*(r.rail[i]?18:8),0)
  const lease=Math.round(Math.max(825,2070+2.5*(beauty-62)+1.78*excess))
  const value=Math.round((lease*273+38000)/100)*100
@@ -140,9 +142,21 @@ function baseMap(){
 }
 export function createMap(root,access,commit,leave){
  const q=s=>root.querySelector(s)
+ const chartTowns=[...towns,...[6,7].map(i=>[ports[i].name,...ports[i].at])]
+ let marine=false,from=0,to=6,frequency=1,source=null
+ function pair(a,b){
+  from=a;to=a===b?(a>=6?5:6):b
+  frequency=access().region.sea.levels[match(from,to)]||1
+ }
+ function seaView(on,dest){
+  marine=on;zoom=1;dx=dy=0;source=null
+  const id=ports[access().current]?access().current:0
+  pair(id,dest??(id>=6?5:6))
+  info();q('aside').scrollTop=0
+ }
  let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],base
- root.innerHTML='<div class="mapStage"><canvas id="cartography" aria-label="Regional map"></canvas><div class="mapHeading"><small>Regional planning &nbsp; / &nbsp; <span id="mapYear"></span></small><h2>Alderton Sound</h2></div><div class="scaleBar">5 km</div><div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit region">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div><aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button><small>Map layers</small><div class="layers">'+['Highways','Sprawl','Rail'].map((l,i)=>'<button aria-pressed="true" data-map="layer'+i+'">'+l+'</button>').join('')+'</div><button class="action" data-map="buses">Draw bus routes</button><div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>'
- let c=q('canvas'),g=c.getContext('2d'),points=[],w,h,s,ox,oy
+ root.innerHTML='<div class="mapStage"><canvas id="cartography" aria-label="Regional map"></canvas><div class="mapHeading"><small>Regional planning &nbsp; / &nbsp; <span id="mapYear"></span></small><h2>Alderton Sound</h2></div><div class="scaleBar">5 km</div><div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit region">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div><aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button><small>Map layers</small><div class="layers">'+['Highways','Sprawl','Rail'].map((l,i)=>'<button aria-pressed="true" data-map="layer'+i+'">'+l+'</button>').join('')+'</div><button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="buses">Draw bus routes</button><div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>'
+ let c=q('canvas'),g=c.getContext('2d'),points=[],labels=[],w,h,s,ox,oy
  const scaled=(x,y)=>[ox+x*s,oy+y*s]
  const line=(path,color,width,dash=[])=>{g.setLineDash(dash);g.lineWidth=width;g.strokeStyle=color;g.stroke(new Path2D(path));g.setLineDash([])}
  function draw(){
@@ -153,10 +167,10 @@ export function createMap(root,access,commit,leave){
  if(!w||!h)return
  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
  g.setTransform(dpr,0,0,dpr,0,0)
- s=Math.min(w/1030,h/795)*zoom
+ s=Math.min(w/(marine?490:1030),h/(marine?565:795))*zoom
  let limit=(v,a)=>Math.max(-a,Math.min(a,v))
  dx=limit(dx,480*s);dy=limit(dy,320*s)
- ox=w/2-562*s+dx;oy=h/2-403*s+dy
+ ox=w/2-(marine?327:562)*s+dx;oy=h/2-(marine?483:403)*s+dy
  g.fillStyle='#152a32';g.fillRect(0,0,w,h)
  g.save();g.translate(ox,oy);g.scale(s,s)
  if(!base)base=baseMap()
@@ -168,7 +182,7 @@ export function createMap(root,access,commit,leave){
  g.drawImage(base,0,0,1200,840)
  g.lineCap='round';g.lineJoin='round'
  g.save();g.clip(new Path2D("M0 0H1200V840H0Z "+water),"evenodd")
- if(layers[1])towns.forEach(([,x,y],i)=>{
+ if(!marine&&layers[1])towns.forEach(([,x,y],i)=>{
  let size=i<2?84+(r.roads-1)*13:37+r.estates[i]*13
  g.save();g.translate(x,y);g.rotate(i===2?.27:i==3?-.28:i===5?-.31:.12)
  let rand=seeded(501+i)
@@ -181,27 +195,30 @@ export function createMap(root,access,commit,leave){
  g.restore()
  })
  g.restore()
- if(layers[0])for(let path of highways){line(path,'#1c2929',7/s);line(path,'#eaba74',3.6/s);line(path,'#835d34',.68/s)}
- if(layers[0]&&s>.55){
+ if(!marine&&layers[0])for(let path of highways){line(path,'#1c2929',7/s);line(path,'#eaba74',3.6/s);line(path,'#835d34',.68/s)}
+ if(!marine&&layers[0]&&s>.55){
  g.textAlign='center';g.font='bold '+(10/s)+'px Arial'
  for(let [n,x,y] of [[1,464,199],[1,460,542],[2,729,197],[9,818,459],[9,640,632],[3,638,483]]){
  g.fillStyle='#152229';g.strokeStyle='#eaba74';g.lineWidth=1/s
  g.beginPath();g.arc(x,y,9/s,0,7);g.fill();g.stroke();g.fillStyle='#fce4c0';g.fillText(String(n),x,y+3.6/s)
  }
  }
- if(layers[2])rails.forEach((p,i)=>{
+ if(!marine&&layers[2])rails.forEach((p,i)=>{
  if(!p)return
  let built=i==0||r.rail[i]
  if(built){line(p,'#142629',7/s);line(p,'#89e8d2',3.6/s)}
  else line(p,i===chosen?'#f5fff6':'#badbd0bc',(i===chosen?2.8:1.5)/s,[5/s,5/s])
  })
- if(layers[2]&&Number.isFinite(r.life[4].viaduct))line('M815 583 Q683 626 514 673','#89e8d2',3/s,access().seconds-r.life[4].viaduct>=36?[]:[4/s,4/s])
+ if(!marine&&layers[2]&&Number.isFinite(r.life[4].viaduct))line('M815 583 Q683 626 514 673','#89e8d2',3/s,access().seconds-r.life[4].viaduct>=36?[]:[4/s,4/s])
+ if(!access().tutorial)seaChart(g,s,r,marine?match(from,to):-1)
  g.restore()
  g.textAlign='center';g.font='italic '+Math.max(14,Math.min(24,24*s))+'px Georgia'
- g.fillStyle='#a5c9d0b0';g.fillText('Alderton Sound',...scaled(w<540?183:220,422))
- points=towns.map(([,x,y])=>scaled(x,y))
+ g.fillStyle='#a5c9d0b0';if(!marine)g.fillText('Alderton Sound',...scaled(w<540?183:220,422))
+ points=(access().tutorial?towns:chartTowns).map(([,x,y],i)=>marine&&!ports[i]?[-1e4,-1e4]:scaled(...(marine?ports[i].at:[x,y])))
+ labels=[]
  points.forEach(([x,y],i)=>{
- const active=chosen===i
+ if(marine&&!ports[i])return
+ const active=marine?i===from||i===to:chosen===i
  if(active){g.fillStyle='#ffe7b434';g.beginPath();g.arc(x,y,18,0,7);g.fill()}
  g.fillStyle=active?'#ffdf9d':r.rail[i]?'#a9f4e6':'#f4f0db';g.strokeStyle='#0f2024';g.lineWidth=2.5
  g.beginPath();g.arc(x,y,active?7:5,0,7);g.fill();g.stroke()
@@ -213,15 +230,24 @@ export function createMap(root,access,commit,leave){
  }
  let small=w<540
  g.font=(active?'bold ':'')+(small?'12':'15')+'px Arial'
- let length=g.measureText(towns[i][0]).width
+ let length=g.measureText(chartTowns[i][0]).width
  let lx=Math.min(w-length/2-7,Math.max(x,length/2+7)),ly=y+(i===0||i===4||i===5?25:-15)
+ if(i===7&&s<1.05){lx=Math.max(length/2+8,x-length*.39);ly=y+24}
+ if(i===0&&s<1.05)lx=Math.min(w-length/2-7,x+length*.31)
  if(x<0||x>w)return
+ labels[i]=[lx,ly-5,length/2+7]
  g.fillStyle='#0e1b20df';g.fillRect(lx-length/2-5,ly-15,length+10,21)
- g.fillStyle=active?'#ffde9c':'#f6efe4';g.fillText(towns[i][0],lx,ly)
+ g.fillStyle=active?'#ffde9c':'#f6efe4';g.fillText(chartTowns[i][0],lx,ly)
  })
  q('.scaleBar').style.width=80*s+'px'
  }
  function info(){
+ root.classList.toggle('maritime',marine)
+ q('.mapHeading h2').textContent=marine?(source===null?'Inside Passage':'Choose destination'):'Alderton Sound'
+ q('[data-map=passage]').textContent=marine?'Return to regional map':'Inside Passage · Ferries'
+ q('[data-map=passage]').style.display=access().tutorial?'none':''
+ for(const sel of ['[data-map=buses]','.layers','#regionInfo > small','#policies'])q(sel).style.display=marine?'none':''
+ if(marine){q('#placeInfo').innerHTML=chartPanel(access(),from,to,frequency);draw();return}
  const {region:r,cash,metrics:m}=access(),[name,x,y,pop,share,cost,desc]=towns[chosen],i=chosen
  const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
  let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
@@ -231,11 +257,13 @@ export function createMap(root,access,commit,leave){
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  html+=row('Rail',!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
  html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
+ if(i===5&&!access().tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
  if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=36?'Open':'Under construction')
  if(rural&&!r.rail[i])html+='<button class="primary" data-map="rail">Extend rail · $'+cost+'k</button>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
- if(rural)html+='<button class="primary" data-map="visit">'+(access().current===i?'Explore town':'Travel to '+name)+'</button>'
- if(!rural)html+='<button class="primary" data-map="visit">Walk at this station</button>'
+ if(access().current>=6)html+='<button class="primary" data-map="passage">Plan a return by sea or air</button>'
+ else if(rural)html+='<button class="primary" data-map="visit">'+(access().current===i?'Explore town':'Travel to '+name)+'</button>'
+ else html+='<button class="primary" data-map="visit">Walk at this station</button>'
  q('#placeInfo').innerHTML=html+'<div role="status" id="mapStatus"></div>'
  q('#policies').innerHTML='<hr><small>Regional transport</small><label>Land use<select aria-label="Land use" id="roads">'+['Transit first','Mixed access','Car dependent'].map((l,k)=>'<option '+(r.roads===k?'selected':'')+' value="'+k+'">'+l+'</option>').join('')+'</select></label><label>Autonomous cars<select id="auto" aria-label="Autonomous cars">'+[0,25,50,75,100].map((l,k)=>'<option value="'+k+'" '+(k===r.auto?'selected':'')+'>'+l+'%</option>').join('')+'</select></label>'+row('Human drivers',(100-r.auto*25)+'%')+row('District car trips',Math.round(m.driving)+'%')+row('District rent',dollars(m.housing.lease)+'/mo')+'<p>Policy changes apply immediately. Roof sensors mark autonomous cars. Solid rail lines are open. Dotted lines are proposals. Select a town to fund a connection or build homes.</p>'
  draw()
@@ -246,6 +274,13 @@ export function createMap(root,access,commit,leave){
  }
  root.onchange=e=>{
  let id=e.target.id,v=+e.target.value
+ if(marine){
+  source=null
+  if(id==='origin')pair(v,v===to?from:to)
+  if(id==='port')pair(from,v)
+  if(id==='frequency')frequency=v
+  info();return
+ }
  if(id==='town'){chosen=v;dx=dy=0;zoom=1;info()}
  else if(['roads','auto'].includes(id))change(id,v)
  }
@@ -253,6 +288,16 @@ export function createMap(root,access,commit,leave){
  root.onclick=e=>{
  let b=e.target.closest('[data-map]');if(!b)return
  let id=b.dataset.map
+ if(id==='passage')return seaView(!marine)
+ if(id==='homePort')return seaView(true)
+ if(id==='service'||id==='retire'){
+  change('marine',{from,to,level:id==='retire'?0:frequency})
+  q('aside').scrollTop=0;return
+ }
+ if(['sail','air','airHome','wharf','pier'].includes(id)){
+  root.close();leave(-3,{op:id,from,to:id==='airHome'?5:to});return
+ }
+ if(id==='airport'){root.close();leave(-4);return}
  if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
  if(id==='exit'||id==='visit'){root.close();leave(id==='visit'?chosen:-1);return}
  if(id.startsWith('layer')){let l=+id.slice(-1);b.setAttribute('aria-pressed',layers[l]=!layers[l]);draw()}
@@ -273,12 +318,20 @@ export function createMap(root,access,commit,leave){
  let v=pan.get(e.pointerId);pan.delete(e.pointerId)
  if(v&&v.travel<9){
  let box=c.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top
- let i=points.findIndex(([a,b],j)=>Math.hypot(a-x,b-y)<15||Math.abs(a-x)<51&&Math.abs(b+(j===0||j===4||j===5?20:-20)-y)<13)
- if(i>=0){chosen=i;info();q('aside').scrollTop=0}
+ let i=points.findIndex(([a,b])=>Math.hypot(a-x,b-y)<15)
+ if(i<0)i=labels.findIndex(label=>label&&Math.abs(label[0]-x)<label[2]&&Math.abs(label[1]-y)<13)
+ if(i>=0){
+  if(marine){
+   if(source===null){source=i;pair(i,i===to?from:to)}
+   else{pair(source,i);source=null}
+  }else if(i>=6)return seaView(true,i)
+  else chosen=i
+  info();q('aside').scrollTop=0
+ }
  }
  }
  c.onlostpointercapture=c.onpointercancel=e=>pan.delete(e.pointerId)
  root.oncancel=e=>{e.preventDefault();root.close();leave(-1)}
  new ResizeObserver(draw).observe(c)
- return i=>{chosen=i;zoom=1;dx=dy=0;root.showModal();info();q('aside').scrollTop=0}
+ return (i,sea=false)=>{chosen=i>=6?0:i;root.showModal();seaView(sea)}
 }

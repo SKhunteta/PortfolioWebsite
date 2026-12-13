@@ -185,3 +185,7 @@ html::selection,body::selection{background:transparent}
  #dispatch h2{font-size:22px;margin-bottom:3px}
  #dispatch aside{padding:12px 17px 35px}
 }
+#region.maritime [data-map=passage]{width:calc(100% - 31px);margin:0 0 20px;background:#25373e;color:#f8d499;border:var(--line)}
+#region.maritime #placeInfo > small{display:block;padding-bottom:3px}
+#region.maritime #placeInfo select{max-width:76%}
+#region.maritime #placeInfo button+hr{margin-top:22px}

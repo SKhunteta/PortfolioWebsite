@@ -40,9 +40,7 @@ const boothX=[-22,-27,-32,-37]
 const openNow=a=>a.rail&&a.day%7===1&&a.minute>=960&&a.minute<1320
 const setup=a=>a.rail&&a.day%7===1&&a.minute>=930&&a.minute<1350
 const count=a=>openNow(a)?min(4,max(1,floor(+a.life.market||0))):0
-const sailing=a=>a.id===5&&a.minute>=1020&&a.minute<1380
 const clamp=x=>max(0,min(x,1))
-const smooth=x=>x*x*(3-2*x)
 
 // Accumulate time spent at the stalls rather than elapsed calendar time.
 // Outside market hours the growers retain their pitches until next Friday.
@@ -126,18 +124,14 @@ function itinerary(short){
  return {legs,length}
 }
 const main=itinerary(false),north=itinerary(true)
-const depart=62,liftSeconds=1.16,runSpeed=4.36
-const startTime=i=>31.74+i*.38
+const liftSeconds=1.16,runSpeed=4.36
+const startTime=i=>.74+i*.38
 function transfer(a){
- const phase=a.t%52,short=!!a.life.entry,path=short?north:main
- // Draw in from the north, dwell at the berth, then round the breakwater.
- const offset=phase<31?-smooth(1-phase/31):smooth(clamp((phase-43)/9))
- a.ferry(-125.4-190*Math.abs(offset),-21+offset*345,0)
  if(!a.rail)return
- // The previous arrival may still be waiting when the next ferry berths.
- for(let batch=0;batch<3;batch++){
- const clock=phase+52*batch
- if(clock<31||clock>111)continue
+ const short=!!a.life.entry,path=short?north:main
+ for(const clock of a.arrivals){
+  const trainPhase=((a.t-clock)%52+52)%52
+  const depart=trainPhase<10?10-trainPhase:62-trainPhase
  for(let i=0;i<4;i++){
   const elapsed=clock-startTime(i),distance=elapsed*runSpeed
   if(elapsed<0)continue
@@ -160,7 +154,7 @@ function transfer(a){
    // Missed it. Walk down the platform and wait for the following run.
    const waitZ=12+i*2.1
    const dz=min(waitZ-z,platformTime*1.58)
-   const boarding=max(0,clock-105.4-i*.41)
+   const boarding=max(0,clock-depart-43.4-i*.41)
    if(boarding<1.25)a.walk(8+i,-15.09+boarding*1.83,z+dz,dz===waitZ-z?PI/2:0,dz<waitZ-z||boarding>0,1,7.81)
   }
  }
@@ -168,7 +162,7 @@ function transfer(a){
 }
 
 export function marketActors(a){
- if(sailing(a))transfer(a)
+ if(a.id===5&&a.arrivals)transfer(a)
  const n=count(a)
  if(!n)return
  const phase=a.t%52
@@ -200,11 +194,10 @@ export function marketInfo(a){
  let text=market
  if(a.rail&&n&&n<4)text+=a.life.tables?' Shoppers are staying for supper.':' Tables encourage longer visits.'
  if(a.id===5){
-  text+=' Island ferry · 17:00–23:00.'
+  text+=' See Inside Passage for ferry departures.'
   if(a.rail){
    const duration=(a.life.entry?north:main).length/runSpeed+liftSeconds+1
-   const available=depart-startTime(0)
-   text+=' '+Math.round(duration)+' s via '+(a.life.entry?'pier':'main')+' lift, '+Math.round(available)+' s to board.'
+   text+=' '+Math.round(duration)+' s to reach the train via the '+(a.life.entry?'pier':'main')+' lift.'
   }
  }
  return text

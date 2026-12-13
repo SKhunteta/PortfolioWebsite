@@ -5,7 +5,7 @@ import {foxglove} from './foxglove.js'
 import {stillwater} from './stillwater.js'
 import {portellis} from './portellis.js'
 export const routes=['','','Orchard Road','Upper Valley','Mill River','Coast Road']
-export const dayTrips=['','','Alder Flats','Foxglove','Stillwater','Port Ellis']
+export const dayTrips=['','','Alder Flats','Foxglove','Stillwater','Port Ellis','Bellhaven','Spruce Narrows']
 export function valley(a){
  const {rail,stage,project,estates,id,age,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark}=a
  const {sin,cos,PI}=Math,cedar=0xb57847,green=0x264e48,grey=0x797975
@@ -91,7 +91,7 @@ export function valley(a){
  if(id!==4||k>0&&Math.abs(z-57)>7&&Math.abs(z+21)>7)tree(k*x,z,height,0)
  }
  const north=-124-rand()*29,h=10+rand()*20,xNorth=-124+j*40+i*3.4
- if(id!==4||Math.abs(xNorth)>9)tree(xNorth,north,h,0)
+ if(id!==5&&(id!==4||Math.abs(xNorth)>9))tree(xNorth,north,h,0)
  }
  end()
  }

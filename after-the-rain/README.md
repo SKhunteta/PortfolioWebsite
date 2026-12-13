@@ -84,7 +84,28 @@ Choose **Metro → Draw bus routes** for the selected district, or **Pip → Dra
 
 ## Alderton Sound and West Fork
 
-- In Alderton, open **Pip → Orca watch** for a water-level view looking back at your skyline, or **Ride the harbor ferry** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
+- In Alderton, open **Pip → Orca watch** for a water-level view looking back at your skyline, or **Scenic harbor circuit** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
 - Look for walkers and station passengers with wheeled and flying companions. Pip also travels on trains. Pip uses captions and synthesized chirps. The existing platform announcement is separate.
 - Commission a multistory city building to watch the floors rise. In Stillwater, choose **Town → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
 - Fund Stillwater rail in Metro, then choose **Town → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
+
+## Inside Passage
+
+Open **Metro → Inside Passage · Ferries**. Select a departure port and destination on the chart or in the menus. A dashed line previews the route. Set the departure interval and fund the service. Each route runs in both directions. You can change service or suspend a line from anywhere.
+
+- Start at Alderton Quay and open the Bellhaven line for $155k. Alternatively, travel overland to Port Ellis for the existing Bellhaven ferry or a floatplane to either island. There is no road or rail access to the islands.
+- Choose **Board** at your current port. Wait for the scheduled sailing or use **Depart now**. Drag to look around, switch between the deck and follow cameras, or tap the scene for a clean view. Each crossing uses two compressed approaches with a district load at mid-channel. **Arrive now** advances the sailing clock and lands you directly on the other pier.
+- Open **Town** for local walks, development sites and departures. **Floatplane to Port Ellis** stays available even when all ferries are suspended. Bellhaven has a cannery waterfront and a fishing pier. Spruce Narrows has a forest walk, bookshop and light station.
+- Use **Design terminal** at a landing or in the chart for your current port. Change the canopy, finish, number of bays, waiting area and lights. Orbit the live preview before committing funds. Closing the panel discards the preview.
+- Service frequency, local projects, rail connections, pier capacity and amenities affect estimated boardings and net income per municipal budget cycle. The passengers you see are representative. The game does not track individual fares. Timetables run on travel time independently of the city speed control.
+- Run `node after-the-rain/check-passage.mjs` to check schedules, access, costs, island boundaries and save migration. [passage.js](../public/after-the-rain/passage.js) contains the routes and schedule model. [islands.js](../public/after-the-rain/islands.js) builds the village, terminal and channel scenery.
+
+## Port Ellis Regional Airport
+
+Open **Pip → Port Ellis Airport** or choose **Metro → Port Ellis → Port Ellis Airport**. From the mainland, call an airport car or take the train when both towns have rail. From either island, fly in. Airport transfers finish at the curb after a short position change from the local stop. If you are already in Port Ellis, walk north along the west station sidewalk and turn left at the airport signs, or select **Town → Explore Port Ellis Airport**.
+
+- Walk into the departures hall. The flight board offers boarding and shortcuts to public areas. Baggage circulates at arrivals. Check-in, baggage and passengers are scenery.
+- **Gate 1** leads to the covered west walk and Float A. Board on-demand flights to Bellhaven and Spruce Narrows from the flight board.
+- **Gate 2** opens onto the marked apron. EA 21 is a sightseeing loop over Port Ellis and the Sound. Boarding advances to the next departure. Switch between follow and window views, drag to look around, use 4× speed or return directly to the gate. Tap the scene or press P to hide the interface. The flight also runs while you are on the ground.
+- Take the east lift to the roof terrace for runway views. Near the west café, choose **Coffee with Pip** for a seat by the window. The runway, control tower and hangars are outside the walkable area.
+- Saving on foot at the airport resumes at the terminal entrance. A flight in progress is not saved. Run `node after-the-rain/check-airport.mjs` for public paths, terminal geometry, baggage motion and flight continuity.
