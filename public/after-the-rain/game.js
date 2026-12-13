@@ -287,7 +287,16 @@ const defaults=[
 const coords=defaults.map(([x,z],i)=>({x,z,angle:x==19||x==-46?-PI/2:PI/2,id:i,name:names[i]}))
 const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:1860,trust:71,fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
 let tutorial=null,atlas=null;let state=init(),saveKey='atr.meridian.1',resumed=false
-try{let s=JSON.parse(localStorage.getItem(saveKey));if(s){state=s;resumed=true}}catch{}
+// Shared by startup and file import. A save that fails these checks is never loaded.
+function validCity(s){
+ const valid=p=>p&&[['style',0,7],['mat',0,3],['shop',0,5],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
+ return !!s&&typeof s=='object'&&!/[<>]/.test(JSON.stringify(s))&&Array.isArray(s.lots)&&s.lots.length==24&&s.lots.every(valid)&&Array.isArray(s.gifts)&&s.gifts.every(g=>g&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))&&[s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)&&[0,1,5,60].includes(s.speed)&&[0,1,2,3,4].includes(s.weather)&&[4,5,6].includes(s.street)&&!!s.taste&&typeof s.taste=='object'&&Array.isArray(s.taste.built)&&s.taste.built.every(valid)&&!!s.taste.kept&&!!s.taste.visits&&!!s.taste.photos&&Array.isArray(s.awards)&&Array.isArray(s.log)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&Number.isInteger(j.i)&&s.lots[j.i]&&valid(j.p))&&(!s.previous||valid(s.previous.p))
+}
+let unreadableSave=false
+try{let raw=localStorage.getItem(saveKey);if(raw!==null){let s=null;try{s=JSON.parse(raw)}catch{}
+ if(validCity(s)){state=s;resumed=true}
+ // Keep the unreadable save for recovery instead of failing to load on every visit.
+ else{unreadableSave=true;try{localStorage.setItem(saveKey+'.unreadable',raw);localStorage.removeItem(saveKey)}catch{}}}}catch{}
 normalizeRegion(state)
 function save(){if(tutorial)return true;try{localStorage.setItem(saveKey,JSON.stringify(state));return true}catch{return false}}
 let selected=2,draft=null,preferred='Self',credit=0,cityBase,streetWidth=state.street
@@ -1929,7 +1938,7 @@ document.addEventListener('input',e=>{
  if(a.type=='range')a.nextElementSibling.textContent=n
  if(id=='destination'){travelTo=n;show();return}
  if(id=='parcel')return editor(n)
- if(id=='quality'){quality=[0,410000,710000,1010000,1750000][n];localStorage.setItem('rain.graphics',quality);resize();return}
+ if(id=='quality'){quality=[0,410000,710000,1010000,1750000][n];try{localStorage.setItem('rain.graphics',quality)}catch{}resize();return}
  if(id=='designer'){preferred=['Self','Studio','Artist','Pip','Robotics'][n];credit=0;show();return}
  if(id=='credit'){credit=n;show();return}
  if(id=='weather'){state.weather=n;save();return}
@@ -1953,11 +1962,9 @@ document.addEventListener('change',async e=>{
  if(e.target.id!='file'||!e.target.files[0])return
  try{
  let f=e.target.files[0];if(f.size>4000000)throw 0
- let s=JSON.parse(await f.text()),raw=JSON.stringify(s)
- if(/[<>]/.test(raw)||s.lots.length!=24||!s.lots.every(p=>p.w>=11&&p.w<=18&&p.h>=1&&p.h<=24&&p.d>=10&&p.d<=17&&p.trees<=6&&p.bays<=9)||!s.gifts.every(g=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))||!s.taste||!s.log||!s.jobs)throw 0
- const valid=p=>[['style',0,7],['mat',0,3],['shop',0,5],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
- if(!s.lots.every(valid)||![s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)||![0,1,5,60].includes(s.speed)||![0,1,2,3,4].includes(s.weather)||![4,5,6].includes(s.street)||!Array.isArray(s.taste.built)||!s.taste.built.every(valid)||!s.taste.kept||!s.taste.visits||!s.taste.photos||!Array.isArray(s.awards)||!Array.isArray(s.log)||!s.jobs.every(j=>Number.isInteger(j.i)&&s.lots[j.i]&&valid(j.p))||s.previous&&!valid(s.previous.p))throw 0
- normalizeRegion(s);if(tutorial)return;localStorage.setItem(saveKey,JSON.stringify(s));state=s;tour.stop();following=false;town=[2,3,4,5].includes(s.location)?s.location:0;focusIndex=0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087);note('Saved city loaded')
+ let s=JSON.parse(await f.text())
+ if(!validCity(s))throw 0
+ normalizeRegion(s);if(tutorial){note('Leave practice before loading a city file.');return}localStorage.setItem(saveKey,JSON.stringify(s));state=s;tour.stop();following=false;town=[2,3,4,5].includes(s.location)?s.location:0;focusIndex=0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087);note('Saved city loaded')
  }catch{note('This city file could not be read.')}
 })
 
@@ -2056,5 +2063,6 @@ function loop(now){
 }
 if(town){pos.set(6.56,1.67,20);turnGoal=yaw=.67;pitch=lookGoal=.058}
 if(resumed)dismiss()
+if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio?.suspend()}else if(!muted)audio?.resume()})
 resize();updateNav();requestAnimationFrame(loop)

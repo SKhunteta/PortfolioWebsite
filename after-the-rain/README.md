@@ -4,7 +4,7 @@ A browser-based vertical slice set in the fictional city of Meridian, on 13 Nove
 
 ## Running the game
 
-From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the game](http://127.0.0.1:8080/after-the-rain/). The portfolio's regular `npm run dev` command also serves this route.
+From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the game](http://127.0.0.1:8080/after-the-rain/). With the portfolio's regular `npm run dev` server, open `/after-the-rain/index.html`: the dev server answers `/after-the-rain/` with the React site. The production build serves both paths.
 
 [Game source and playable assets](../public/after-the-rain/) live together. Vite copies the directory unchanged into the Pages build. The [Playground card](../src/pages/PlaygroundPage.jsx) uses a normal link so no 3D code or assets load on the portfolio homepage.
 

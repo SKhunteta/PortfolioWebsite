@@ -17,7 +17,7 @@ header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display
 #balance span{display:inline-flex;gap:8px;align-items:center;margin-left:14px}
 #letter{position:absolute;top:calc(var(--pad) + 78px);left:var(--pad);width:min(336px,86vw);padding:21px 26px;border-left:2px solid #d3b37d;background:#151e23db;transition:opacity .65s,transform .65s}
 #letter.hide{opacity:0;transform:translateY(-12px);pointer-events:none;visibility:hidden}#letter p{margin:14px 0 8px;font:18px/1.48 Georgia}i{font:italic 18px Georgia;color:var(--gold)}
-.dismiss{position:absolute;right:9px;top:9px;width:30px;height:30px;font:22px Arial;color:#ccc}
+.dismiss{position:absolute;right:2px;top:2px;width:44px;height:44px;font:22px Arial;color:#ccc}
 nav{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:0 5px}
 nav button{flex-direction:column;gap:5px;min-width:70px;padding:12px 9px 10px;position:relative;font-size:12px;color:#dee2e3}
 nav button.on{color:var(--gold);background:#fee5bb0e}nav button.on:before{content:"";position:absolute;top:0;left:14px;right:14px;height:2px;background:var(--gold)}
