@@ -1,3 +1,4 @@
+import {trim} from './plots.js'
 import {ice} from './ice.js'
 import {alder} from './alder.js'
 import {foxglove} from './foxglove.js'
@@ -13,13 +14,11 @@ export function valley(a){
  flat(x,-.026,z,w,d,0x846344,0,concrete,w*.3,d*.3)
  for(let j=-w/2+.5;j<w/2;j+=1.28){
  let y=.25+rand()*.38,c=color+Math.floor(rand()*12)*0x010100
- if(a.snow){
- y*=.67
- const tint=0xc1cbd2+Math.floor(y*43)*0x010101
- for(let k of [-1,1])quad([x+j-.51*k,0,z-d*.5],[x+j-.51*k,0,z+d*.5],[x+j,y,z+d*.5],[x+j,y,z-d*.5],tint,0,concrete,d*.33,1,k<0?.85:1)
- continue
+ const cuts=a.cleared.filter(([u,,w])=>Math.abs(u-x-j)<w+.53).map(([,v,,h])=>[v-h,v+h])
+ if(a.snow){y*=.67;c=0xc1cbd2+Math.floor(y*43)*0x010101}
+ for(const [lo,hi] of trim(z-d/2,z+d/2,cuts)){
+ for(let k of [-1,1])quad([x+j-.51*k,0,lo],[x+j-.51*k,0,hi],[x+j,y,hi],[x+j,y,lo],c,0,concrete,(hi-lo)*(a.snow?.33:.7),1,k<0?.81:1)
  }
- for(let k of [-1,1])quad([x+j-.51*k,0,z-d*.5],[x+j-.51*k,0,z+d*.5],[x+j,y,z+d*.5],[x+j,y,z-d*.5],c,0,concrete,d*.7,1,k<0?.81:1)
  }
  end()
  }

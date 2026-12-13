@@ -95,7 +95,7 @@ export function alder(a){
  for(let i=0;i<5;i++)house(-28,-39-i*14,pi/2,i%3,1)
  for(let x of [18,48,78,108]){
  field(x+3,-71,25,76,x==18?0x747e44:0x854f38)
- for(let i=0;i<12;i++){box(x-10,1,-34-i*6,.12,2,.12,0xad835f);box(x+15,1,-34-i*6,.12,2,.12,0xad835f)}
+ for(let i=0;i<12;i++){if(!a.clears(x-10,-34-i*6))box(x-10,1,-34-i*6,.12,2,.12,0xad835f);if(!a.clears(x+15,-34-i*6))box(x+15,1,-34-i*6,.12,2,.12,0xad835f)}
  end()
  }
  for(let z of [-60,12,88])field(-89,z,52,55,0x858648)

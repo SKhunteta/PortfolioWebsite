@@ -196,7 +196,7 @@ export function gpuRenderer(mem,textures,shadow){
  return {fb,color,z}
  }
  let main,mirror,check=true
- function upload(world,actors){
+ function upload(world,actors,refreshShadow=true){
  bind(0,atlas)
  let changed=loaded!=textures.length
  for(;loaded<textures.length;loaded++){
@@ -205,7 +205,7 @@ export function gpuRenderer(mem,textures,shadow){
  g.texSubImage2D(TT,0,x,y,w,h,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(mem,p,w*h*4))
  }
  if(changed)g.generateMipmap(TT)
- bind(1,sun);g.texSubImage2D(TT,0,0,0,1536,1536,g.RED_INTEGER,g.UNSIGNED_INT,new Uint32Array(mem,shadow,1536*1536))
+ if(refreshShadow){bind(1,sun);g.texSubImage2D(TT,0,0,0,1536,1536,g.RED_INTEGER,g.UNSIGNED_INT,new Uint32Array(mem,shadow,1536*1536))}
  const live=new Set([...world,...actors])
  for(let o of world)if(o.lod)live.add(o.lod)
  for(let [o,a] of entries)if(!live.has(o)){g.deleteBuffer(a.vbo);g.deleteVertexArray(a.vao);entries.delete(o)}

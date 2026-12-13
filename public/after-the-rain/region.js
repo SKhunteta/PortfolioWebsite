@@ -1,3 +1,4 @@
+import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
 // Meridian regional planning model. Money in this module is in nominal game dollars.
 export const towns=[
@@ -8,11 +9,12 @@ export const towns=[
  ['Stillwater',815,583,3810,94,520,'The glacier above Red Bridge feeds a narrow channel between the old mill and spruce groves.'],
  ['Port Ellis',514,673,7450,84,390,'A floatplane airport and ferry wharf serve the grain port, glasshouses and market gardens.']
 ]
-export const newRegion=()=>({age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:6},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:[0,0,0,0,0,0],demand:0,past:[]})
+export const newRegion=()=>({plots:Array.from({length:6},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:6},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:[0,0,0,0,0,0],demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
  for(let i=2;i<6;i++){
+ a.plots[i]=restore(r.plots?.[i])
  a.rail[i]=r.rail?.[i]===true
  if(a.rail[i]&&Number.isFinite(r.age?.[i]))a.age[i]=Math.min(1e8,Math.max(0,r.age[i]))
  if([1,2,3].includes(r.works?.[i]))a.works[i]=r.works[i]
@@ -212,7 +214,8 @@ export function createMap(root,access,commit,leave){
  let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
  let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+towns.map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+desc+'</p>'
  html+=row(rural?'Town population':'District population',(rural?pop+settlement(r,i).people:m.population).toLocaleString())+row('Trips by car',car+'%')
- if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42).toLocaleString())+row('Farmland converted',n*7+' ha')
+ if(rural&&r.plots[i].length)html+=row('Local projects',r.plots[i].length)+row('Homes added locally',townStats(r.plots[i]).homes)
+ if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  html+=row('Rail',!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
  if(rural&&!r.rail[i])html+='<button class="primary" data-map="rail">Extend rail · $'+cost+'k</button>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'

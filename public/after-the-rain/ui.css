@@ -135,3 +135,29 @@ html::selection,body::selection{background:transparent}
  #hud:not(.riding) #near{left:132px;right:var(--pad);width:auto;transform:none;text-align:right}
  #hud:not(.riding) #near button{padding:11px 12px;max-width:100%}
 }
+#landTool{position:absolute;right:var(--pad);top:calc(var(--pad) + 62px);padding:11px 17px;color:var(--gold);font-weight:500;letter-spacing:.035em;min-height:44px}
+#landTool[hidden],.placing #stick,.placing #hint{display:none}
+.placing #panel{padding:18px 19px;overscroll-behavior:contain}
+.placing #panel label select{max-width:76%;font-size:15px;min-height:40px}
+.placing #panel label{min-height:33px}
+.placing #panel .buttons button{min-height:40px;padding:8px 9px}
+.placing #panel .primary{min-height:44px;margin-top:6px}
+.placing #panel .primary:disabled{opacity:.5}
+.placing #panel .directions{font-size:13px;line-height:1.4;margin-top:9px}
+#siteReadout{font-size:13px;color:#e8dbbf;text-align:center}
+#siteReadout.blocked{color:#ffb19c}
+#near:has([data-act=moreLots]){display:flex;gap:6px;white-space:nowrap;width:auto;right:auto;left:50%;transform:translateX(-50%)}
+@media(max-width:680px) and (orientation:portrait){
+ .placing #panel{padding:13px 15px;max-height:42dvh;bottom:12px}
+ .placing nav,#hud.placing #design[data-area]{display:none}
+ .placing #panel label{margin:7px 0}
+ .placing #panel .buttons{gap:5px}
+ .placing #panel .buttons button{padding:8px 5px;font-size:13px}
+ #hud:not(.riding) #near:has([data-act=moreLots]){left:50%;right:auto;transform:translateX(-50%);width:max-content}
+ #near:has([data-act=moreLots]) button{padding:10px 9px;font-size:13px}
+ #hud:has([data-act=moreLots]) #stick{display:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .placing #panel{top:8px;bottom:8px;max-height:none;width:min(350px,47vw)}
+ .placing #status,.placing #design,.placing nav{visibility:hidden!important}
+}

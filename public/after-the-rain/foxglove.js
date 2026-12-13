@@ -36,9 +36,9 @@ export function foxglove(api) {
    for(let k=0;k<m;k++){
     let v=z+k*5
     tree(u+rnd()*.6-.3,v+rnd()*.6,4.2+rnd()*1.5,(k+3*i)%5===0?1:2)
-    if(k%3===0)box(u-1,.93,v,.089,1.86,.09,0x937455)
+    if(k%3===0&&!api.clears(u-1,v))box(u-1,.93,v,.089,1.86,.09,0x937455)
    }
-   for(let y of [.84,1.62])box(u-1,y,z+(m-1)*2.5,.023,.023,m*5,0x52463c)
+   if(!api.cleared.some(([X,Z,W,D])=>Math.abs(u-1-X)<W&&Math.abs(z+(m-1)*2.5-Z)<m*2.5+D))for(let y of [.84,1.62])box(u-1,y,z+(m-1)*2.5,.023,.023,m*5,0x52463c)
    end()
   }
  }
@@ -217,7 +217,7 @@ export function foxglove(api) {
  fence(51,22,14);fence(51,46,14)
  for(let i=0;i<10;i++){
   let x=56+i*5.8
-  pole(x,.845,27+rnd()*12,1.68,1.66,0xb28e47,0,PI/2)
+  let z=27+rnd()*12;if(!api.clears(x,z,1))pole(x,.845,z,1.68,1.66,0xb28e47,0,PI/2)
  }
  end()
  for(let i=0;i<6;i++){

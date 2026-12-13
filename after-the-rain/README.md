@@ -43,9 +43,19 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 - Choose Pip → Book a car or train, or select a destination in Metro. A car can reach any town. Wait at the curb and choose Get in. Fund both endpoints of a rail journey in Metro to take the train. Drag to look out, speed up the trip or choose Arrive now. Routes use two short animated sections and a covered scene change. The distances are compressed.
 - Town → Explore lists landmarks and field trips. Use Walk to descend from an inspection. Try moose watching at Alder Flats, the glacier at Stillwater or Foxglove, or the walkable floatplane airport and follow camera at Port Ellis. The flight is a scenic circuit. Use the clock to try Snow. Only the active district is rendered. The simulation keeps running in other towns.
 - Town → Build changes the green, shelter, bike parking, school crossing and Willow Lane. A shortcut appears where people walk. Divert them to let grass reclaim it. A filtered street makes room for evening hockey.
-- Town → Daily life sets the time for local routines. Early commuters attract a baker. Lunch crowds follow sunlight. Shared tables bring more Friday growers. A second station entrance shortens the transfer from the Port Ellis ferry. These are scripted routines with local demand models. Towns have a selection of projects and walkable interiors. Detailed parcel editing remains in the city.
+- Town → Daily life sets the time for local routines. Early commuters attract a baker. Lunch crowds follow sunlight. Shared tables bring more Friday growers. A second station entrance shortens the transfer from the Port Ellis ferry. These are scripted routines with local demand models. Towns have a selection of projects and walkable interiors.
 - Station upgrades arrive at 44, 110 and 198 simulated seconds. Take street-level photographs, then start a walk with Pip to revisit places. The autosave includes local changes and the last town reached. Reloading starts at the town center. Metro pauses the simulation.
 
+
+## Building in rural towns
+
+In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **＋ Build** or press **B**. The same tool is under **Town → Build anywhere**. Each town supports all 15 designs, from footpaths and street furniture to shops, housing and towers.
+
+- Tap to move a preview or drag inside its outline. Drag outside to pan, pinch or scroll to zoom. Use Rotate 90° or R to turn the frontage, marked with a thick line. Scroll down for dimensions, materials, storefronts, landscaping and camera angles.
+- Gold indicates a clear footprint. Red explains what overlaps. Use **Find space** to search nearby. Projects snap to half metres. They can replace crops and trees. Town edges, existing structures, reserved civic sites, transport corridors and water constrain placement. A per-town geometry limit protects rendering performance.
+- Press **Build** to pay the displayed price. Closing a preview discards the proposed change. **Build another** reuses the design. **Visit site** returns to street level. **Undo** reverses the last change and its cost until you leave the town, reload or approve a subdivision there.
+- Tap a completed project or use **Town → My projects** to edit, move, copy or remove it. Housing affects town population and regional housing costs. Rural projects are instant and do not use the city studio queue. The original scenery and scheduled routines are still authored separately. Adding a footpath does not reroute pedestrians.
+- [plots.js](../public/after-the-rain/plots.js) defines presets, prices, footprints, reserved land, saves and town contributions. Project arrays live in `region.plots` by stop ID. Older saves start with empty arrays.
 
 ## Working on the game
 

@@ -94,3 +94,45 @@ for(const id of [2,3,4,5]){
  assert.equal(draws,id===5?0:12)
 }
 console.log('Growth, paths, bikes, school, filtering, market, transfers, bakery, walk memories, flight, ice and moose passed')
+
+import {designs,preset,footprint,conflict,findSpace,protectedLand,trim,costOf,restore,units,townStats} from '../public/after-the-rain/plots.js'
+const oldCity={region:{rail:[true,true,true,true,true,true]}}
+normalizeRegion(oldCity)
+assert.ok(oldCity.region.plots.every(items=>items.length===0))
+for(const id of [2,3,4,5]){
+ const land=protectedLand(id,[[80,43,3,3]],2)
+ const testAt=(x,z)=>conflict({...preset(11),x,z},land,[])
+ assert.equal(testAt(0,40),'Main street')
+ assert.equal(testAt(-11,28),'Rail corridor')
+ assert.equal(testAt(26,80),'Willow Lane')
+ assert.equal(testAt(62,80),'Willow Lane')
+ assert.equal(testAt(80,43),'Existing structure')
+ assert.equal(testAt(120,40),'Town boundary')
+ if(id===4)assert.equal(testAt(41,0),'River and bridges')
+ if(id===5)assert.equal(testAt(-90,11),'Harbor')
+ const projects=oldCity.region.plots[id]
+ for(let style=0;style<designs.length;style++){
+  const draft={...preset(style),r:style%4}
+  const found=findSpace(draft,land,projects)
+  assert.ok(found,designs[style])
+  assert.equal(conflict(found,land,projects),'')
+  assert.ok(costOf(found)>0)
+  projects.push(found)
+  assert.equal(conflict(found,land,projects),'Another project')
+  assert.equal(conflict(found,land,projects,projects.length-1),'')
+ }
+ assert.deepEqual(restore(projects),projects)
+ assert.ok(townStats(projects).income>0)
+}
+const ruralSave=JSON.parse(JSON.stringify(oldCity))
+normalizeRegion(ruralSave)
+assert.deepEqual(ruralSave,oldCity)
+const home={...preset(7),x:45,z:80}
+assert.deepEqual(footprint({...home,r:1}),[45,80,6.5,5.5])
+assert.deepEqual(restore([null,home,{...home,w:99},{...home,x:999},home]),[home])
+assert.deepEqual(trim(0,20,[[2,7],[4,9],[14,18]]),[[0,2],[9,14],[18,20]])
+const before=price(),people=settlement(r,2).people,apartments={...preset(1),x:65,z:42}
+r.plots[2].push(apartments)
+assert.equal(settlement(r,2).people,people+Math.round(units(apartments)*2.3))
+assert.ok(price()<before)
+console.log('Rural placement, rotation, conflicts, crops, housing effects and save round trips passed')

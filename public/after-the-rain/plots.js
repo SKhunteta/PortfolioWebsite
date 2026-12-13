@@ -1,0 +1,106 @@
+// Distances in metres. Rotation counts clockwise quarter turns on the ground.
+export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Evergreen','Street lamp','Bench','Sculpture','Fountain']
+const dimensions=[
+ [16,16,4],[15,15,3],[17,17,5],[18,18,10],[16,16],[14,14],[16,15],[11,13],[11,10],[3,15],[2,2],[1,1],[3,1],[3,3],[5,5]
+]
+const {abs,round,min,max}=Math
+export function preset(style=7){
+ const [w,d,h=0]=dimensions[style]
+ return {style,w,d,h,x:0,z:0,r:0,mat:style<4?style:1,shop:0,trees:style===4?5:style===5?2:0,roof:false,cover:false,light:style<=5||style===8,art:false,fountain:false}
+}
+export function limits(s){
+ return s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7||s===8?[7,20,8,22]:[5,32,5,32]
+}
+export function footprint(p,pad=0){
+ return [p.x,p.z,(p.r%2?p.d:p.w)*.5+pad,(p.r%2?p.w:p.d)*.5+pad]
+}
+export const overlap=([x,z,w,d],[a,b,u,v])=>abs(x-a)<w+u-.001&&abs(z-b)<d+v-.001
+export const contains=(rect,x,z)=>overlap(rect,[x,z,.01,.01])
+export function units(p){
+ return p.style===7?1:p.style<4?max(1,round(p.w*p.d*p.h/93)):0
+}
+export function townStats(list=[]){
+ let homes=0,houses=0,income=0,travel=0
+ for(const p of list){
+  homes+=units(p)
+  if(p.style===7)houses++
+  if(p.style<=3||p.style===8)income+=1.5
+  if(p.style===4||p.style===5)income+=.4
+  if(p.style===6)travel--
+  if([4,5,9].includes(p.style))travel+=.5
+ }
+ return {homes,houses,income:round(income+homes*.044),travel:round(min(8,max(-8,travel)))}
+}
+export function priceOf(p){
+ const s=p.style
+ const base=s<4?57+p.w*p.d*(1+p.h)*.082:s<9?[.18,.23,.12,.47,.52][s-4]*p.w*p.d:s===9?1+p.w*p.d*.09:[2,4,2,18,24][s-10]
+ return round(base+3*p.trees+6*p.light+11*p.cover+14*p.roof+18*p.art+19*p.fountain)
+}
+export const costOf=(p,old)=>!old?priceOf(p):max(1,round(.1*priceOf(old))+priceOf(p)-priceOf(old))
+// A geometry allowance leaves room for a full station, the market and a preview on mobile.
+export const detailLimit=440
+export const weight=p=>p.style<4?5+p.h*(p.style===3?.4:1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
+export function restore(list){
+ const out=[]
+ if(!Array.isArray(list))return out
+ let used=0
+ for(const p of list){
+  if(!p||!Number.isInteger(p.style)||!dimensions[p.style])continue
+  const q=preset(p.style)
+  if(!['x','z','w','d','r','h','shop','mat','trees'].every(k=>Number.isFinite(p[k])))continue
+  if(!['w','d','r','h','shop','mat','trees'].every(k=>Number.isInteger(p[k])&&p[k]>=0))continue
+  if((p.style>=4&&p.h!==0)||p.r>3||p.mat>3||p.shop>5||p.trees>6||p.h>24||(p.style<4&&!p.h))continue
+  const b=limits(p.style)
+  if(b?p.w<b[0]||p.w>b[1]||p.d<b[2]||p.d>b[3]:p.w!==q.w||p.d!==q.d)continue
+  for(const k in q)q[k]=typeof q[k]==='boolean'?p[k]===true:p[k]
+  const rect=footprint(q)
+  if(abs(q.x)+rect[2]>120||abs(q.z)+rect[3]>112||out.some(o=>overlap(rect,footprint(o))))continue
+  if(used+weight(q)>detailLimit)continue
+  used+=weight(q);out.push(q)
+ }
+ return out
+}
+// Reserve corridors that become occupied when services or the station green change.
+export function protectedLand(id,blocks,estates=0){
+ const base=[
+  [0,0,7.75,112,'Main street'],[0,-21,120,5,'Cross street'],[0,57,120,5,'Cross street'],
+  [-11,55,2.35,66,'Rail corridor'],[-15,12,2.8,19,'Station platform'],
+  [-26,11,15,7.6,'Market walk'],[-34,45,5,4,'Bakery'],[-26,44,5,5,'Lunch steps'],
+  [-14,84,3,22,'School street'],[-20,82,3.8,17,'School walk'],[-10,36,4.9,4.5,'Cycle rail'],
+  [-30,-5,11,7,'Station green'],[-28,28,10,9.8,'Station footpaths']
+ ]
+ base.push([16.8,106.48,12.275,3.09,'Willow Lane'])
+ for(let k=0;k<max(1,estates);k++)base.push([26+36*k,84.6,3.075,23.9,'Willow Lane'])
+ if(id===2)base.push([19,9,7,8,'Farm shop'],[87,-30,19,2.1,'Berry trellis'])
+ if(id===3)base.push([22,9,7.5,8,'Creamery'],[12,34,2.2,12,'Farm market'],[-72,0,2,110,'Milk Road'],[59,-55,3,29,'Apple Lane'])
+ if(id===4)base.push([40.5,-24.5,8.6,87.5,'River and bridges'],[60,-1,8,11,'Mill'],[-75,7,2.7,45,'Spruce Court'],[-75,81,2.7,25,'Spruce Court'],[96,8,2.4,24,'Mill road'],[86,-29,32.5,1.6,'Mill road'],[20,-1,11,10,'Exchange Arcade'])
+ if(id===5)base.push([-96,0,24.4,112,'Harbor'],[26,14,10,14,'Salt Gardens Market'],[64,14,11,15,'Glasshouse'],[42,-52,34,3,'Port road'],[42,-89,34,3,'Port road'])
+ return [...base,...blocks.map(b=>[...b,'Existing structure'])]
+}
+export function conflict(p,areas,list,index=-1){
+ const b=footprint(p)
+ if(abs(p.x)+b[2]>120||abs(p.z)+b[3]>112)return 'Town boundary'
+ for(const a of areas)if(overlap(b,a))return a[4]
+ if(list.some((q,i)=>i!==index&&overlap(b,footprint(q))))return 'Another project'
+ return ''
+}
+export function findSpace(p,areas,list,index=-1){
+ // Search outwards from the tap. Never alter the position of an occupied project.
+ let x=max(-119,min(119,p.x)),z=max(-111,min(111,p.z))
+ for(let d=0;d<340;d+=d<24?1:3){
+  const steps=max(1,Math.ceil(d*4))
+  for(let i=0;i<steps;i++){
+   const a=i*2*Math.PI/steps
+   const q={...p,x:round((x+d*Math.cos(a))*2)/2,z:round((z+d*Math.sin(a))*2)/2}
+   if(!conflict(q,areas,list,index))return q
+  }
+ }
+ return null
+}
+export function trim(start,end,cuts){
+ let parts=[[start,end]]
+ for(const [lo,hi] of cuts){
+  parts=parts.flatMap(([a,b])=>hi<=a||lo>=b?[[a,b]]:[[a,lo],[hi,b]].filter(([v,w])=>w>v+.02))
+ }
+ return parts
+}
