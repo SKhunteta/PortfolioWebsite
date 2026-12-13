@@ -63,7 +63,7 @@ export function housingRows(m,r){
  let plot=series.map((v,i)=>(i*300/(series.length-1||1))+','+(40*(hi-v)/(hi-lo)+2)).join(' ')
  let spark=r.past.length?'<svg class="trend" viewBox="0 0 300 44" aria-label="Rent over the last '+r.past.length+' budget periods"><polyline points="'+plot+'"/></svg>':''
  let row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
- return '<hr><small>Housing · Alderton Quay</small>'+row('Homes on editable sites',m.homes)+row('Monthly rent',dollars(a.lease)+(Number.isFinite(x)?'  '+(x>0?'+':x<0?'−':'±')+dollars(Math.abs(x)):''))+spark+row('Typical sale',dollars(a.value))+row('Mortgage per month',dollars(a.mortgage))+'<p>Simulated prices. Rent changes each budget period as households arrive and homes open. The loan assumes 20% down, 5% fixed for 30 years, before tax and insurance.</p>'
+ return '<hr><small>Housing · Alderton Quay</small>'+row('Homes on editable sites',m.homes)+row('Market rent estimate',dollars(a.lease)+(Number.isFinite(x)?'  '+(x>0?'+':x<0?'−':'±')+dollars(Math.abs(x)):''))+spark+row('Typical sale',dollars(a.value))+row('Mortgage per month',dollars(a.mortgage))+'<p>Simulated prices. Rent changes each budget period as households arrive and homes open. The loan assumes 20% down, 5% fixed for 30 years, before tax and insurance.</p>'
 }
 // Coordinates in a 1200 × 840 regional survey.
 const highways=[
@@ -252,7 +252,7 @@ export function createMap(root,access,commit,leave){
  const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
  let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
  let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+towns.map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+desc+'</p>'
- html+=row(rural?'Town population':'District population',(rural?pop+settlement(r,i).people:m.population).toLocaleString())+row('Trips by car',car+'%')
+ html+=row(rural?'Town population':'District population',(rural?pop+settlement(r,i).people-Math.round((m.vacancies?.[i]||0)*2.3):m.population).toLocaleString())+row('Trips by car',car+'%')
  if(rural&&r.plots[i].length)html+=row('Local projects',r.plots[i].length)+row('Homes added locally',townStats(r.plots[i]).homes)
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  html+=row('Rail',!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')

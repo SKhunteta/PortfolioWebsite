@@ -1,5 +1,5 @@
 import {roadsFor,sketch,locate,closest,lengthOf,inks,routeName,valid,cost,busAt,stopsOf,looped} from './bus.js'
-export function dispatch({state,id,name,here,pos,blocks,commit,board,leave}){
+export function dispatch({state,id,petition,name,here,pos,blocks,commit,board,leave}){
  const root=document.createElement('dialog')
  root.id='dispatch'
  root.setAttribute('aria-label','Bus route studio')
@@ -79,6 +79,10 @@ export function dispatch({state,id,name,here,pos,blocks,commit,board,leave}){
   if(id===4&&Number.isFinite(state.region.life[4].viaduct)){
    line([[-212,46],[-107,46]],'#99cccc',2)
    for(let x of [-202,-126]){dot([x,46],7,'#8fd7ce');label([x,46],'R','#fff',9)}
+  }
+  if(petition){
+   const p=[petition.x,petition.z]
+   dot(p,32*k,"#ffd48026","#ffd480");dot(p,4,"#ffd480");label([p[0],p[1]-6],"Tenants · 32 m","#ffe5a8")
   }
   if(here)dot(pos,6,'#89c9ff','#e4f3ff')
   const show=(l,active)=>{

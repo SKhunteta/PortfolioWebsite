@@ -6,7 +6,7 @@ const dimensions=[
 const {abs,round,min,max}=Math
 export function preset(style=7){
  const [w,d,h=0]=dimensions[style]
- return {style,w,d,h,x:0,z:0,r:0,mat:style<4?style:1,shop:0,trees:style===4?5:style===5?2:0,roof:false,cover:false,light:style<=5||style===8,art:false,fountain:false}
+ return {style,w,d,h,reserve:0,x:0,z:0,r:0,mat:style<4?style:1,shop:0,trees:style===4?5:style===5?2:0,roof:false,cover:false,light:style<=5||style===8,art:false,fountain:false}
 }
 export function limits(s){
  return s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7||s===8?[7,20,8,22]:[5,32,5,32]
@@ -53,6 +53,7 @@ export function restore(list){
   const b=limits(p.style)
   if(b?p.w<b[0]||p.w>b[1]||p.d<b[2]||p.d>b[3]:p.w!==q.w||p.d!==q.d)continue
   for(const k in q)q[k]=typeof q[k]==='boolean'?p[k]===true:p[k]
+  if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
   const rect=footprint(q)
   if(abs(q.x)+rect[2]>120||abs(q.z)+rect[3]>112||out.some(o=>overlap(rect,footprint(o))))continue
   if(used+weight(q)>detailLimit)continue

@@ -109,3 +109,16 @@ Open **Pip → Port Ellis Airport** or choose **Metro → Port Ellis → Port El
 - **Gate 2** opens onto the marked apron. EA 21 is a sightseeing loop over Port Ellis and the Sound. Boarding advances to the next departure. Switch between follow and window views, drag to look around, use 4× speed or return directly to the gate. Tap the scene or press P to hide the interface. The flight also runs while you are on the ground.
 - Take the east lift to the roof terrace for runway views. Near the west café, choose **Coffee with Pip** for a seat by the window. The runway, control tower and hangars are outside the walkable area.
 - Saving on foot at the airport resumes at the terminal entrance. A flight in progress is not saved. Run `node after-the-rain/check-airport.mjs` for public paths, terminal geometry, baggage motion and flight continuity.
+
+## Housing and residents
+
+Select the treasury, then **Housing & residents**. Market shows signed rents, vacancies, a twelve-period occupancy history, displacement, rehousing and departures. The regional price model still estimates the cost of a new lease. Existing contracts adjust more slowly. In **Tenants**, select an address to edit it or the lease line underneath to inspect every household. Clock speed applies to the 22-second budget periods.
+
+- Pick an apartment design and choose **Walk through apartment**. Walk with the stick or WASD, drag to look, select a floor and direction, or jump to the window. Photo saves the view. Back to design or Escape restores the proposal. The furnished corner unit is a representative layout placed within the project's envelope. The streets, buildings and scenery outside are the current game world.
+- An **Affordable share** applies to that project. Round up to whole homes at $6k per additional reserved home. Households earning up to $4,800 a month qualify. Rent is the lowest of asking rent, $1,200 and 30% of income. Existing tenants keep their leases while new reservations phase in through vacancies. The figures are fictional tuning values.
+- A reduction in capacity displaces households at handover. Three consecutive renewals above 39% of income also force a move. Displaced households have priority locally for eight periods before leaving the district. Occupancy affects population and revenue. Housing stress and unmet transit needs affect satisfaction.
+- Residents can challenge losses of homes, cuts to affordable supply and large market-rate projects. A hearing pauses the clock. Revise the draft, accept an affordability request or override it at a trust cost.
+- At underserved mainland addresses, residents gather signatures for better transit. Open **Campaigns** or approach a sidewalk gathering during the day. Sketch a line with a stop inside the highlighted circle or improve rail service. Tenants check the route at the next renewal.
+- The ledger covers the 24 central sites and player-built parcels in the towns and islands. Background housing and regional subdivisions still use aggregate estimates. Existing cities receive an initial lease book when first opened. Renewals, tenancies, active campaigns and the local histories are saved with the city.
+
+Run `node after-the-rain/check-housing.mjs` from the repository root to verify the lease cycle, affordability, displacement, service coverage, save migration and walkthrough bounds.

@@ -189,3 +189,16 @@ html::selection,body::selection{background:transparent}
 #region.maritime #placeInfo > small{display:block;padding-bottom:3px}
 #region.maritime #placeInfo select{max-width:76%}
 #region.maritime #placeInfo button+hr{margin-top:22px}
+
+/* Apartment walkthrough and tenant ledger */
+#flat:empty,.viewing>:not(#flat,#stick){display:none!important}
+#flat{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);padding:12px 16px;text-align:center;max-width:95vw;width:max-content}
+#flat>div{display:flex;gap:6px;margin:6px 0;align-items:center;justify-content:center;flex-wrap:wrap}
+#flat button{margin:0;padding:8px 12px;width:auto;border:var(--line);border-radius:3px}
+#flat span{font-size:12px;color:#c9d1d0}
+#panel .petition{border-left:2px solid var(--gold);padding-left:10px;color:#f4deba}
+.occupancy{display:flex;align-items:flex-end;gap:3px;height:52px;margin-top:10px}
+.occupancy i{background:#82b9aa;flex:1}
+.occupancy i:last-child{background:var(--gold)}
+@media(pointer:coarse),(max-width:900px){.viewing #stick{display:grid;bottom:30px}#flat span{display:none}#flat button,#flat select{font-size:13px;padding:6px}}
+.leaseList{width:100%;color:var(--gold);font-size:13px;justify-content:flex-start;padding:7px 0}.leaseList:after{content:"›";margin-left:auto;font-size:17px}
