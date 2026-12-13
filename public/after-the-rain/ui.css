@@ -200,5 +200,5 @@ html::selection,body::selection{background:transparent}
 .occupancy{display:flex;align-items:flex-end;gap:3px;height:52px;margin-top:10px}
 .occupancy i{background:#82b9aa;flex:1}
 .occupancy i:last-child{background:var(--gold)}
-@media(pointer:coarse),(max-width:900px){.viewing #stick{display:grid;bottom:30px}#flat span{display:none}#flat button,#flat select{font-size:13px;padding:6px}}
+@media(pointer:coarse),(max-width:900px){.viewing #stick{display:grid!important;bottom:30px}#flat span{display:none}#flat button,#flat select{font-size:13px;padding:6px}}
 .leaseList{width:100%;color:var(--gold);font-size:13px;justify-content:flex-start;padding:7px 0}.leaseList:after{content:"›";margin-left:auto;font-size:17px}
