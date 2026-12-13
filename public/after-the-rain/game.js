@@ -1065,11 +1065,22 @@ function townActors(push){
  wildlifeActors({...a,push,wildlife:actors.wildlife,pos})
  if(town===5)airActors({t:airClock(),push:(o,x,y,z,b)=>push(o,x,y+.67,z,b),plane:actors.plane})
  trainTime=t;trainZ=12;trainStop=false
- function car(i,x,z,angle){
+ function car(i,x,z,angle,y=.035){
  if(hypot(pos.x-x,pos.z-z)>105)return
  let k=Math.abs(i)%11
- push(actors.cars[k],x,.035,z,angle)
- if(k%4<state.region.auto)push(actors.pods[k],x,.035,z,angle)
+ push(actors.cars[k],x,y,z,angle)
+ if(k%4<state.region.auto)push(actors.pods[k],x,y,z,angle)
+ }
+ // Route 9. Leave the booked car's lane clear during arrivals and departures.
+ if(town===4){
+ const pairs=3+state.region.roads
+ for(const dir of [-1,1]){
+ if(roadTrip?.west&&dir===-roadTrip.dir)continue
+ for(let i=0;i<pairs;i++){
+ const x=cycle(10.6*t*dir+632*i/pairs+(dir>0?170:232),632)-348
+ car(2*i+(dir>0?1:0),x,57+2.5*dir,dir*PI/2,.078)
+ }
+ }
  }
  if(!roadTrip){
  let count=4+state.region.roads*2+(a.rail?0:4)
@@ -1570,6 +1581,7 @@ function status(){
  if(state.jobs.length&&!panel)near+=btn('economy','Building · '+Math.ceil(state.jobs[0].left)+' s')
  if(town&&!panel&&!mode){
  near=platform?btn('ride','Board Sound Line')+btn('down','Lift to street'):hypot(pos.x+11,pos.z-12)<13?btn('ride',state.region.rail[town]?'Sound Line · Travel':'Ask Pip for a car'):''
+ if(town===4&&pos.x< -188&&abs(pos.z-57)<10)near=btn('westRoute','Route 9 · Travel to Port Ellis')
  if(town===5&&state.region.life[5].entry&&hypot(pos.x+17.35,pos.z+4.3)<5)near=btn('pierlift','Pier lift · Platform')
  }
  if(following&&!panel)near=btn('backPier','Back to terminal')
@@ -1678,14 +1690,14 @@ function forecast(next){return row('Homes on site · net change',(next.homes>met
 let platform=0,landing=null;let aim=new V(),radius=38,azimuth=0,tilt=.43,keys={},joy={x:0,y:0},bob=0,transition=0,leaving=false
 let velocity=new V(),pointers=new Map(),pinch=0,cinemaTime=0,turnGoal=yaw,lookGoal=pitch
 function blocked(x,z){
- return (town?(x< -120||x>120||z< -112||z>112):(x< -64.9||x>57||z< -102||z>52))||walls.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
+ return (town?(x<(town===4?-224:-120)||x>120||z< -112||z>112):(x< -64.9||x>57||z< -102||z>52))||walls.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
 }
 function walkAt(x,z,dir=yaw,slope=.04){
  let descent=mode>0?pos.clone():null
  closePanel();mode=0;ride=false;platform=0;landing=null;leaving=false;updateNav()
  pos.set(6.54,1.67,14)
  for(let i=0;i<160;i++){
- let xx=clamp(x+cos(i*2.4)*i*.11,town?-119:-64,town?119:56),zz=clamp(z+sin(i*2.4)*i*.11,town?-111:-101,town?111:51)
+ let xx=clamp(x+cos(i*2.4)*i*.11,town===4?-223:town?-119:-64,town?119:56),zz=clamp(z+sin(i*2.4)*i*.11,town?-111:-101,town?111:51)
  if(!blocked(xx,zz)){pos.set(xx,1.67,zz);break}
  }
  if(descent){
@@ -1756,7 +1768,7 @@ function camera(dt){
  }else{
  if(mode==3){cinemaTime+=dt;let e=cinemaTime*.069;aim.set(town?22*sin(e):-8+10*sin(e),7+4*cos(e),town?14+34*cos(e):-15+27*cos(e));radius=74+27*sin(e*.7);tilt=.48+.25*cos(e*.9);azimuth=e+.57}
  else{
- aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town?-120:-73,town?120:57);aim.z=clamp(aim.z,-112,town?112:58)
+ aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town===4?-224:town?-120:-73,town?120:57);aim.z=clamp(aim.z,-112,town?112:58)
  aim.y=clamp(aim.y+k*dt*15,0,94)
  }
  let desired=aim.clone().add(new V(-sin(azimuth)*radius*cos(tilt),radius*sin(tilt),cos(azimuth)*radius*cos(tilt)))
@@ -1915,7 +1927,8 @@ function boardRegion(train){
  let j=roadTrip={train,from:town,to:travelTo,leg:0,hub,elapsed:0,boarding:!train,stop,direction,fast:1}
  if(!train){
  let side=-direction
- walkAt(6.28*side,stop+2.75,-side*.77,-.235)
+ if(town===4&&travelTo===5)walkAt(-110.75,52.17,2.06,-.235)
+ else walkAt(6.28*side,stop+2.75,-side*.77,-.235)
  note('Pip booked a driverless car to '+stopName(travelTo)+'.')
  }else{
  yaw=turnGoal=1.48;pitch=lookGoal=-.038
@@ -1929,8 +1942,11 @@ function startLeg(){
  j.origin=j.leg?(town?534:j.dir>0?-111:62):j.stop
  j.dest=j.leg?(town?12:j.to===1?-65:12):town?534:j.dir>0?62:-111
  j.duration=town?(j.train?20:26):Math.max(4.3,abs(j.dest-j.origin)/12)
+ // The Stillwater end of the Port Ellis road follows the east–west bridge.
+ j.west=town===4&&!j.train&&(j.from===5||j.to===5)
+ if(j.west){j.origin=j.leg?-236:-108;j.dest=j.leg?-108:-236;j.duration=11}
  j.elapsed=0
- if(!j.train&&!j.boarding){yaw=turnGoal=j.dir<0?0:PI;pitch=lookGoal=-.055}
+ if(!j.train&&!j.boarding){yaw=turnGoal=j.west?-j.dir*PI/2:j.dir<0?0:PI;pitch=lookGoal=-.055}
 }
 async function crossing(){
  const j=roadTrip
@@ -1945,7 +1961,7 @@ async function crossing(){
  town=j.to>=2?j.to:0;focusIndex=0;build()
  j.leg=1;startLeg();if(j.skip)j.elapsed=1e4
  if(j.train)yaw=turnGoal=town?1.49:-1.49
- loadText(stopName(j.to),j.train?'Sound Line  /  On board':'Route 2  /  On board',100)
+ loadText(stopName(j.to),j.train?'Sound Line  /  On board':(j.from===4&&j.to===5||j.from===5&&j.to===4)?'Route 9  /  On board':'Route 2  /  On board',100)
  await painted()
  }catch(err){
  console.error(err);town=0;state.location=0;roadTrip=null;build();walkAt(-6.38,10.4,.506,.087);note('Trip interrupted. Returned to Alderton Quay.')
@@ -1953,9 +1969,10 @@ async function crossing(){
  last=performance.now();changing=false
 }
 function arrive(){
- const j=roadTrip;roadTrip=null;arrivalTime=t;arrivalRail=j.train;state.location=town
+ const j=roadTrip;roadTrip=null;arrivalTime=j.west?-200:t;arrivalRail=j.train;state.location=town
  if(town){
- walkAt(6.56,20,.67,.06)
+ if(j.west)walkAt(-108,61.9,-1.19,.02)
+ else walkAt(6.56,20,.67,.06)
  state.region.life[town].visits=(state.region.life[town].visits||0)+1
  }else{
  let z=j.to===1?-65:12
@@ -1974,21 +1991,25 @@ function journeyStep(dt){
  let v=j.leg?1-(1-u)**1.5:u**1.5
  let z=j.origin+(j.dest-j.origin)*v
  j.z=z
- const forward=j.dir===1?PI:0
+ const forward=j.west?-j.dir*PI/2:j.dir===1?PI:0
  if(!j.train)turnGoal=forward+clamp(angleDelta(turnGoal,forward),-1.76,1.76)
  yaw+=angleDelta(turnGoal,yaw)*(1-Math.exp(-dt*19));pitch=clamp(pitch+(lookGoal-pitch)*(1-Math.exp(-dt*19)),-.49,.44)
- pos.set(j.train?-11:-2.65*j.dir,j.train?9.34:1.256,z)
+ if(j.west)pos.set(z,1.321,57-2.75*j.dir)
+ else pos.set(j.train?-11:-2.65*j.dir,j.train?9.34:1.256,z)
  if(u===1){if(j.leg)arrive();else crossing()}
 }
 function journeyActors(push){
  let j=roadTrip
  if(!j)return
- if(j.boarding){
+ if(j.boarding&&j.west){
+ const x=-108+22*(1-clamp(j.elapsed/2.45))**2
+ for(const mesh of [actors.cars[0],actors.pods[0]])push(mesh,x,.088,54.25,-PI/2)
+ }else if(j.boarding){
  const v=clamp(j.elapsed/2.45),z=j.stop-j.direction*22*(1-v)**2,x=-3.6*j.direction
  push(actors.cars[0],x,.023,z,j.direction>0?0:PI);push(actors.pods[0],x,.023,z,j.direction>0?0:PI)
  }else if(j.train){
  trainStop=false;trainZ=pos.z;push(actors.cabin,-11,0,pos.z+1.03)
- }else push(actors.taxi,pos.x,0,pos.z,j.dir>0?0:PI)
+ }else push(actors.taxi,pos.x,j.west?.065:0,pos.z,j.west?-j.dir*PI/2:j.dir>0?0:PI)
 }
 function tripProgress(j){
  const u=clamp((j.elapsed-(j.train?1:.55))/j.duration)
@@ -2029,7 +2050,7 @@ function villagePanel(){
  (a.rail?'<p>'+events[s.stage]+'. '+(s.stage<3?'Next · '+events[s.stage+1]+' in '+Math.ceil(milestones[s.stage+1]-a.age)+' simulation seconds.':'The station neighborhood has matured.')+'</p>':'<p>Connecting the town to rail will bring commuters, shops and housing.</p>')+
  btn('scenic','Take the long way with Pip','primary')+btn('ride','Travel to another town','action')+'<hr><small>Field trips</small>'+
  (town===5?btn('pierWalk','Walk the floatplane pier','action')+btn('flight','Follow a flight over the Sound','action'):btn('watchMoose','Moose watching · valley verge','action'))+
- ([3,4].includes(town)?btn('glacier','Glacier overlook','action'):'')+'<hr><small>Places to explore</small><p>Inspect a landmark from above, then choose Walk to land nearby.</p>'
+ (town===4?btn('westWalk','Walk the West Fork Bridge','action'):'')+([3,4].includes(town)?btn('glacier','Glacier overlook','action'):'')+'<hr><small>Places to explore</small><p>Inspect a landmark from above, then choose Walk to land nearby.</p>'
  marks.forEach(({name,x,z},i)=>h+=btn('mark'+i,name+' · '+round(hypot(pos.x-x,pos.z-z))+' m','action'))
  }else if(tabTown===1){
  h+='<small>Station green</small><p>Choose a local project for the green. A new project replaces the previous one.</p>'
@@ -2181,6 +2202,8 @@ function action(id){
  if(id==='regionalRail'||id==='orderCar')return boardRegion(id==='regionalRail')
  if(id==='town'||id==='design'&&town){tabTown=0;return openPanel('village')}
  if(town){
+ if(id==='westWalk'&&town===4){tour.stop();return walkAt(-119,52.18,-PI/2,.062)}
+ if(id==='westRoute'&&town===4){travelTo=5;return openPanel('ride')}
  if(id==='moreLots')return startLot()
  if(id==='walkLot'&&undoLot)return visitLot(undoLot.at)
  if(id==='undoLots'&&undoLot){let {items,cost}=undoLot;undoLot=null;reviseLots(items,-cost,'Reversed last local project');return note('Last change undone.')}

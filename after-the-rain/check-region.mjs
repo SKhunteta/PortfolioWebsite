@@ -160,3 +160,20 @@ for(const id of [0,2,3,4,5]){
 assert.ok(poles>0)
 assert.deepEqual([0,329,330,1139,1140,1439].map(nightAt),[true,true,false,false,true,true])
 console.log('Family walks, dogs, night wildlife, crow perches, wiring and animated poses passed')
+
+import {stillwater} from '../public/after-the-rain/stillwater.js'
+{
+ const walls=[],marks={},noop=()=>{}
+ stillwater({
+  box:noop,flat:noop,wall:noop,quad:noop,tri:noop,pole:noop,facade:(x,z,a,draw)=>draw(),sign:noop,tree:noop,lamp:noop,
+  bench:noop,table:noop,win:[0,0],end:noop,rand:()=>.5,pick:list=>list[0],house:noop,field:noop,stage:3,
+  block:(...p)=>walls.push(p),landmark:(name,x,z)=>{marks[name]=[x,z]}
+ })
+ const blocked=(x,z)=>walls.some(([u,v,w,d])=>Math.abs(x-u)<w+.24&&Math.abs(z-v)<d+.24)
+ for(let x=-207;x<=-108;x++)for(const z of [57,52.18,61.82,-21,-25.82,-16.18])assert.ok(!blocked(x,z),'Bridge blocked at '+[x,z])
+ for(let z=-21;z<=57;z++)assert.ok(!blocked(-192,z))
+ assert.ok(blocked(-153,24))
+ assert.ok(!blocked(...marks['West Fork Bridge']))
+ assert.ok(!blocked(40.5,-23))
+ console.log('Stillwater bridge decks, sidewalks, west trail, water boundary and glacier overlook passed')
+}

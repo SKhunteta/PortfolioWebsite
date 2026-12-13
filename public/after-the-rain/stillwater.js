@@ -301,4 +301,93 @@ export function stillwater(api){
   }
  }
  end()
+ const greenSteel=0x457475
+ // Route 9 and the mill road cross a tributary. Only the original town
+ // limits are editable, but both decks and the west bank are walkable.
+ landmark('West Fork Bridge',-154,52.2)
+ landmark('Westbank trail',-192,16)
+ flat(-154,-3,0,52,1040,0x334e53,7)
+ for(const k of [-1,1]){
+  const x=-154+26*k
+  box(x,-1.56,0,.4,2.94,420,0x7d8379,0,concrete)
+  for(let j=-35;j<=35;j++){
+   const z=j*4
+   if(Math.abs(z-57)<7||Math.abs(z+21)<7)continue
+   box(x-k*(1+.4*sin(j)),-2.89,z,2.6,1.35+.9*cos(j*4),3.9,0x505950,0,concrete)
+  }
+  for(const [a,b] of [[-112,-26.4],[-15.6,51.6],[62.4,112]]){
+   const mid=(a+b)/2,len=b-a
+   flat(x+k*1.68,.028,mid,3.31,len,cream,5,wood,1,len*.4)
+   for(const y of [.54,1.05])box(x+k*.28,y,mid,.08,.076,len,iron)
+   for(let z=a;z<b;z+=3)box(x+k*.28,.53,z,.075,1.07,.075,iron)
+   for(let z=a+6;z<b;z+=20)lamp(x+k*2.96,z,4.2)
+  }
+ }
+ // Water is solid to walkers except where the decks span it.
+ for(const [a,b] of [[-113,-26.4],[-15.6,51.6],[62.4,113]])block(-154,(a+b)/2,26,(b-a)/2)
+ end()
+ for(const z of [-21,57]){
+  box(-154,-.379,z,53,.84,10.72,slate)
+  for(const k of [-1,1]){
+   const edge=z+k*5.27
+   box(-154,-.3,edge,53,.68,.24,iron)
+   for(const y of [.48,1.08])box(-154,y,edge,52,.07,.087,iron)
+   for(let j=0;j<=26;j++){
+    const x=-180+j*2
+    box(x,.584,edge,.09,1.07,.11,iron)
+    if(j%6===1)lamp(x,edge,4.3)
+    if(z===57){
+     const y=1+9.6*sin(j*PI/26)
+     if(j<26)beam(x,y,edge,x+2,1+9.6*sin((j+1)*PI/26),edge,.47,.38,greenSteel)
+     if(j%2===0)box(x,y/2,edge,.104,y,.098,iron)
+     if(j%4===1&&y>6)box(x,y-.18,z,.28,.284,10.6,greenSteel)
+    }
+   }
+   box(-154,.288,edge,52,.053,.12,light,1)
+  }
+  end()
+ }
+ // A local trail joins both crossings and a small riverside hamlet.
+ for(let i=0;i<3;i++){
+  const z=-6+22*i
+  flat(-192,.036,z,19,1.51,cream,5,paving,6,1)
+  house(-205,z,PI/2,i,.91)
+  facade(-185,z,PI/2,()=>bench(0,0))
+  tree(-189,z+4,10+i,0)
+ }
+ flat(-192,.034,18,2.7,68,0xaea18d,5,paving,1,22)
+ for(const x of [-215,-121]){
+  facade(x,49.35,PI/2,()=>{
+   for(const s of [-1,1])pole(s*2.25,1.62,0,.095,3.24,iron)
+   sign(0,2.64,.06,5.35,.95,'9   /   PORT ELLIS    ↑','#25453f')
+  })
+ }
+ facade(-188,64.5,-PI/2,()=>{
+  for(const s of [-1,1])pole(s*2,1.5,0,.088,3,iron)
+  sign(0,2.55,.07,5.14,.96,'S T I L L W A T E R','#25453f')
+ })
+ end()
+ // Layered forest ridges frame the road as it winds out of the playable
+ // landscape. Leave the glacier's northern sightline open.
+ for(const side of [-1,1]){
+  for(let layer=0;layer<3;layer++){
+   const x=side*(side<0?242:170)+side*layer*69
+   let previous
+   for(let i=-32;i<=71;i++){
+    const z=i*9,height=(15+16*layer+7*sin(i*.31+side)+6*cos(i*.52)+3*sin(i*2.17))
+    const p=[x+side*56,height,z],foot=[x,-.15,z]
+    if(previous)quad(previous.foot,previous.p,p,foot,layer===0?0x3e5948:0x344841,0,concrete,2,1,.86+.12*cos(i*.92))
+    previous={p,foot}
+    if(layer===0&&i%2===0)tree(x+10*side,z,13+6*sin(i*6.89),0,height*.13)
+   }
+   end()
+  }
+  for(let i=0;i<60;i++){
+   const z=-139+i*5
+   if(Math.abs(z-57)<8||Math.abs(z+21)<8)continue
+   tree((side<0?-221:150)+side*(6+6*cos(i)),z,11+6*cos(5*i),0)
+   if(i%3===0)tree(side<0?-200:166,z+1,9+4*sin(i),0)
+  }
+  end()
+ }
 }

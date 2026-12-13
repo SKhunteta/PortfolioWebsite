@@ -6,7 +6,7 @@ export const towns=[
  ['North Basin',417,343,0,0,0,'The northern transfer point for proposed valley trains.'],
  ['Alder Flats',621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2.'],
  ['Foxglove',863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass.'],
- ['Stillwater',815,583,3810,94,520,'The glacier above Red Bridge feeds a narrow channel between the old mill and spruce groves.'],
+ ['Stillwater',815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
  ['Port Ellis',514,673,7450,84,390,'A floatplane airport and ferry wharf serve the grain port, glasshouses and market gardens.']
 ]
 export const newRegion=()=>({plots:Array.from({length:6},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:6},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:[0,0,0,0,0,0],demand:0,past:[]})
@@ -119,6 +119,8 @@ function baseMap(){
  }
  paint(water,'#112836');line(water,'#83a5aa',1)
  for(let p of islands){paint(p,'#2f4843');line(p,'#638583',1)}
+ const westFork='M789 489 Q773 520 792 548 Q799 566 786 591 T789 643'
+ line(westFork,'#627e85',5);line(westFork,'#112836',3)
  line(river,'#627e85',9);line(river,'#112836',7)
  for(let i=0;i<63000;i++){
  let x=random()*1200,y=random()*840
