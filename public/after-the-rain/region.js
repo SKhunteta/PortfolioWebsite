@@ -1,8 +1,8 @@
 import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
-// Meridian regional planning model. Money in this module is in nominal game dollars.
+// Alderton regional planning model. Money in this module is in nominal game dollars.
 export const towns=[
- ['Meridian Quay',408,457,0,0,0,'The waterfront district and the southern terminus of the Sound Line.'],
+ ['Alderton Quay',408,457,0,0,0,'The waterfront district and the southern terminus of the Sound Line.'],
  ['North Basin',417,343,0,0,0,'The northern transfer point for proposed valley trains.'],
  ['Alder Flats',621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2.'],
  ['Foxglove',863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass.'],
@@ -52,7 +52,7 @@ export function housingRows(m,r){
  let plot=series.map((v,i)=>(i*300/(series.length-1||1))+','+(40*(hi-v)/(hi-lo)+2)).join(' ')
  let spark=r.past.length?'<svg class="trend" viewBox="0 0 300 44" aria-label="Rent over the last '+r.past.length+' budget periods"><polyline points="'+plot+'"/></svg>':''
  let row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
- return '<hr><small>Housing · Meridian Quay</small>'+row('Homes on editable sites',m.homes)+row('Monthly rent',dollars(a.lease)+(Number.isFinite(x)?'  '+(x>0?'+':x<0?'−':'±')+dollars(Math.abs(x)):''))+spark+row('Typical sale',dollars(a.value))+row('Mortgage per month',dollars(a.mortgage))+'<p>Simulated prices. Rent changes each budget period as households arrive and homes open. The loan assumes 20% down, 5% fixed for 30 years, before tax and insurance.</p>'
+ return '<hr><small>Housing · Alderton Quay</small>'+row('Homes on editable sites',m.homes)+row('Monthly rent',dollars(a.lease)+(Number.isFinite(x)?'  '+(x>0?'+':x<0?'−':'±')+dollars(Math.abs(x)):''))+spark+row('Typical sale',dollars(a.value))+row('Mortgage per month',dollars(a.mortgage))+'<p>Simulated prices. Rent changes each budget period as households arrive and homes open. The loan assumes 20% down, 5% fixed for 30 years, before tax and insurance.</p>'
 }
 // Coordinates in a 1200 × 840 regional survey.
 const highways=[
@@ -130,7 +130,7 @@ function baseMap(){
 export function createMap(root,access,commit,leave){
  const q=s=>root.querySelector(s)
  let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],base
- root.innerHTML='<div class="mapStage"><canvas id="cartography" aria-label="Regional map"></canvas><div class="mapHeading"><small>Regional planning &nbsp; / &nbsp; 2042</small><h2>Meridian Sound</h2></div><div class="scaleBar">5 km</div><div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit region">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div><aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button><small>Map layers</small><div class="layers">'+['Highways','Sprawl','Rail'].map((l,i)=>'<button aria-pressed="true" data-map="layer'+i+'">'+l+'</button>').join('')+'</div><div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>'
+ root.innerHTML='<div class="mapStage"><canvas id="cartography" aria-label="Regional map"></canvas><div class="mapHeading"><small>Regional planning &nbsp; / &nbsp; 2042</small><h2>Alderton Sound</h2></div><div class="scaleBar">5 km</div><div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit region">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div><aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button><small>Map layers</small><div class="layers">'+['Highways','Sprawl','Rail'].map((l,i)=>'<button aria-pressed="true" data-map="layer'+i+'">'+l+'</button>').join('')+'</div><div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>'
  let c=q('canvas'),g=c.getContext('2d'),points=[],w,h,s,ox,oy
  const scaled=(x,y)=>[ox+x*s,oy+y*s]
  const line=(path,color,width,dash=[])=>{g.setLineDash(dash);g.lineWidth=width;g.strokeStyle=color;g.stroke(new Path2D(path));g.setLineDash([])}
@@ -185,7 +185,7 @@ export function createMap(root,access,commit,leave){
  })
  g.restore()
  g.textAlign='center';g.font='italic '+Math.max(14,Math.min(24,24*s))+'px Georgia'
- g.fillStyle='#a5c9d0b0';g.fillText('Meridian Sound',...scaled(w<540?183:220,422))
+ g.fillStyle='#a5c9d0b0';g.fillText('Alderton Sound',...scaled(w<540?183:220,422))
  points=towns.map(([,x,y])=>scaled(x,y))
  points.forEach(([x,y],i)=>{
  const active=chosen===i

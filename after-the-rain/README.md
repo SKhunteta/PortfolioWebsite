@@ -1,6 +1,6 @@
 # After the Rain
 
-A browser-based vertical slice set in the fictional city of Meridian, on 13 November 2042. The central district covers 24 parcels between the North Basin and Meridian Quay stops. The towers beyond the district are scenery.
+A browser-based vertical slice set in the fictional city of Alderton, on 13 November 2042. The central district covers 24 parcels between the North Basin and Alderton Quay stops. The towers beyond the district are scenery.
 
 ## Running the game
 
@@ -59,8 +59,8 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **ï¼
 
 ## Working on the game
 
-- Start in [game.js](../public/after-the-rain/game.js) for the main loop, camera, editor, travel, Pip and save handling. The browser keeps saves per origin under `atr.meridian.1`. To move a city between hosts, export it on the original host and import it on the new one.
+- Start in [game.js](../public/after-the-rain/game.js) for the main loop, camera, editor, travel, Pip and save handling. The browser keeps saves per origin under `atr.alderton.1`. To move a city between hosts, export it on the original host and import it on the new one.
 - [region.js](../public/after-the-rain/region.js) owns regional planning and migration. [growth.js](../public/after-the-rain/growth.js) tracks station upgrades. Keep stop IDs stable across updates. IDs 0 and 1 share a city. IDs 2 through 5 select towns in [valley.js](../public/after-the-rain/valley.js).
 - Local routines are split across paths, school, quiet, market and bakery. The scenic module handles walks. The wildlife, ice and portellis modules contain the moose, glacier and aircraft respectively.
-- For a smoke test, start in Meridian, take a car to Alder Flats, fund its rail, build a covered walk, return by train and reload. Check portrait touch controls and desktop mouse controls, plus a save from before the change.
+- For a smoke test, start in Alderton, take a car to Alder Flats, fund its rail, build a covered walk, return by train and reload. Check portrait touch controls and desktop mouse controls, plus a save from before the change.
 - The private hosted build has a separate deployment. Changes here go to the portfolio through its GitHub Pages workflow.

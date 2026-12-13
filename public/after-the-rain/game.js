@@ -287,8 +287,17 @@ const defaults=[
  [37,-15,2,8],[37,-35,0,4],[37,15,1,7],[37,35,0,4],[-46,-35,2,5],[-46,35,1,4],[-26,-65,3,14],[-26,-85,6,0],[-46,-65,1,5],[-46,-85,4,0],[37,-65,3,23],[37,-85,0,6]]
 const coords=defaults.map(([x,z],i)=>({x,z,angle:x==19||x==-46?-PI/2:PI/2,id:i,name:names[i]}))
 const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:1860,trust:71,fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
-let tutorial=null,atlas=null;let state=init(),saveKey='atr.meridian.1',resumed=false
-try{let s=JSON.parse(localStorage.getItem(saveKey));if(s){state=s;resumed=true}}catch{}
+// Restore previous cities and imported journals without touching embedded photographs.
+const saveKey='atr.alderton.1',legacyCity='Meridian',legacyKey='atr.'+legacyCity.toLowerCase()+'.1'
+function parseCity(raw){
+ return JSON.parse(raw,(key,value)=>typeof value==='string'&&key!=='img'?value.replaceAll(legacyCity,'Alderton'):value)
+}
+let tutorial=null,atlas=null;let state=init(),resumed=false
+try{
+ const current=localStorage.getItem(saveKey)
+ const s=parseCity(current??localStorage.getItem(legacyKey))
+ if(s){state=s;resumed=true;if(current===null)save()}
+}catch{}
 normalizeRegion(state)
 function save(){if(tutorial)return true;try{localStorage.setItem(saveKey,JSON.stringify(state));return true}catch{return false}}
 let selected=2,draft=null,preferred='Self',credit=0,cityBase,streetWidth=state.street
@@ -589,7 +598,7 @@ function station(){
  box(-17.26,8.31,z+j,.065,1.07,5.87,0x637782,4)
  box(-17.26,8.91,z+j,.09,.085,5.97,steel)
  if(j==-9||j==9)facade(-16.53,z+j,PI/2,()=>{
- bench(0,.08);sign(0,10.02,.14,5.6,.78,z>0?'01    MERIDIAN QUAY':'02    NORTH BASIN')
+ bench(0,.08);sign(0,10.02,.14,5.6,.78,z>0?'01    ALDERTON QUAY':'02    NORTH BASIN')
  })
  }
  for(let j=-13;j<16;j+=6){
@@ -609,11 +618,11 @@ function station(){
  })
  }
  box(-8.6,3.41,1.2,5.32,.78,.24,black)
- sign(-8.6,3.41,1.33,5.25,.75,'M    Meridian Quay     01','#142629','#ffedcb')
+ sign(-8.6,3.41,1.33,5.25,.75,'M    Alderton Quay     01','#142629','#ffedcb')
  for(let x of [-10.83,-6.37])pole(x,3.91,1.2,.039,.62,steel)
  for(let z of [12,-65]){
  for(let u of [-7,7]){
- box(-14.72,10.86,z+u,2.41,.55,.138,black);sign(-14.72,10.86,z+u+.084,2.34,.46,z>0?'01    NORTH BASIN':'01    MERIDIAN','#181c1d','#ffbf67')
+ box(-14.72,10.86,z+u,2.41,.55,.138,black);sign(-14.72,10.86,z+u+.084,2.34,.46,z>0?'01    NORTH BASIN':'01    ALDERTON','#181c1d','#ffbf67')
  }
  for(let k=-16;k<=16;k+=.47)flat(-13.33,7.789,z+k,.24,.04,steel)
  }
@@ -1362,9 +1371,9 @@ function render(){
  if(drawing&&!photo)surveyOutline()
 }
 let quality=0,photo=false
-loadText(town?dayTrips[town]:'Meridian Quay','Lighting streets',84);await painted()
+loadText(town?dayTrips[town]:'Alderton Quay','Lighting streets',84);await painted()
 build()
-loadText(town?dayTrips[town]:'Meridian Quay','Opening the district',100);await painted()
+loadText(town?dayTrips[town]:'Alderton Quay','Opening the district',100);await painted()
 
 // Civic ledger and design history
 const money=n=>n>=1000?'$'+(n/1000).toFixed(2)+'M':'$'+round(n)+'k'
@@ -1403,7 +1412,7 @@ const note=(s)=>{message.textContent=s;noticeUntil=t+5}
 const history=(s)=>{state.log.unshift({s,when:dateStr()});state.log.length=min(state.log.length,65)}
 const dateStr=()=>new Date(Date.UTC(2042,10,13+state.day)).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
 const briefs=[
- ['Meridian Quay','Welcome, Chief Architect. I took the train home last night. No one lingered outside Meridian Quay. Give them a reason to stay.','Improve a site near the station with a public space, trees, art, water or shelter.',280,()=>[0,1,2,3,6,7,8,9,10].some(i=>{let p=state.lots[i];return p.newWork&&p.style!=6&&(p.art||p.fountain||p.cover||p.trees>=3||p.style===4||p.style===5)})],
+ ['Alderton Quay','Welcome, Chief Architect. I took the train home last night. No one lingered outside Alderton Quay. Give them a reason to stay.','Improve a site near the station with a public space, trees, art, water or shelter.',280,()=>[0,1,2,3,6,7,8,9,10].some(i=>{let p=state.lots[i];return p.newWork&&p.style!=6&&(p.art||p.fountain||p.cover||p.trees>=3||p.style===4||p.style===5)})],
  ['A long way home','The harbor is fifty steps from the tracks. How is it that the rain always finds my collar on the way?','Add two covered frontages west of the tracks, or narrow the roadway and increase rail service.',410,()=>sum(state.lots,(p,i)=>coords[i].x<0&&p.cover&&p.style<4)>=2||streetWidth<5&&state.transit>0],
  ['An old address','My first flat was above a grocer. The shop has moved three times. I still give directions by it.','Protect two buildings and reach 50 neighborhood character.',470,()=>sum(state.lots,p=>p.protected)>=2&&metrics.charm>=50],
  ['Room for Sunday','Find me somewhere I can hear water and a quartet at the same time.','Create a park or plaza with a fountain, art and at least three trees.',560,()=>state.lots.some(p=>[4,5].includes(p.style)&&p.art&&p.trees>=3&&p.fountain)],
@@ -1453,7 +1462,7 @@ function submit(){
  if(['w','h','d','bays','style','mat','shop','set','roof','cover','trees','light','art','fountain'].every(k=>p[k]===o[k]))return note('Change the proposal before commissioning work.')
  if(proposed)state.taste[JSON.stringify(p)==proposed?'accepted':'edited']++
  state.taste.built.push({...p});state.taste.built=state.taste.built.slice(-20)
- let j={i:selected,left:seconds,bot,cost,p:{...p,author:bot?['Autonomous works','Joint studio','Unsigned','Vale Studio','Atelier of the Sound'][credit]:({Self:'Chief Architect',Studio:'Eider Architects',Artist:'Meridian Arts Trust'})[preferred],original:preferred,risk:bot?credit:0,age:0,newWork:true,value:bot?[1,4,2,8,12][credit]:5}}
+ let j={i:selected,left:seconds,bot,cost,p:{...p,author:bot?['Autonomous works','Joint studio','Unsigned','Vale Studio','Atelier of the Sound'][credit]:({Self:'Chief Architect',Studio:'Eider Architects',Artist:'Alderton Arts Trust'})[preferred],original:preferred,risk:bot?credit:0,age:0,newWork:true,value:bot?[1,4,2,8,12][credit]:5}}
  state.cash-=cost;state.jobs.push(j);history(coords[selected].name+' · Work commissioned for '+money(cost))
  if(tutorial)lesson(4)
  closePanel(true);note('Construction started · '+seconds+' s');save()
@@ -1507,7 +1516,7 @@ function simulate(dt){
  metrics=survey();award();save();if(['economy','pip','mail'].includes(panel))show()
  }
 }
-function locationName(){if(roadTrip)return roadTrip.train?'Sound Line':'On the road';if(town)return localName();return platform?(platform<0?"North Basin · Platform":"Meridian · Platform"):ride?'Sound Line':pos.x<-54?'West Promenade':pos.z<-48?'North Basin':pos.x>25?'Foundry Lane':pos.x<-17?'Salt Market':'Meridian Quay'}
+function locationName(){if(roadTrip)return roadTrip.train?'Sound Line':'On the road';if(town)return localName();return platform?(platform<0?"North Basin · Platform":"Alderton · Platform"):ride?'Sound Line':pos.x<-54?'West Promenade':pos.z<-48?'North Basin':pos.x>25?'Foundry Lane':pos.x<-17?'Salt Market':'Alderton Quay'}
 
 const icons={
  walk:'M14 5a2 2 0 1 1 0-4 2 2 0 1 1 0 4M6 13l2-4 4-2 4 5 4 1M12 7l-2 8 6 3 1 4M10 15l-3 6',
@@ -1547,14 +1556,14 @@ function status(){
  }
  let txt=money(state.cash),b=(town?towns[town][3]+settlement(state.region,town).people:metrics.population).toLocaleString()
  if($('#design').dataset.area!==String(town)){
- canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Meridian Quay'));$('#design').dataset.area=town;$('#design').innerHTML=icon('design')+(town?'Town':'Design')
+ canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Alderton Quay'));$('#design').dataset.area=town;$('#design').innerHTML=icon('design')+(town?'Town':'Design')
  }
  if(moneyLabel!=txt+b){$('#balance').innerHTML=icon('treasury')+txt+'<span>'+icon('people')+b+'</span>';moneyLabel=txt+b}
  let hour=floor(state.minute/60),clock=String(hour).padStart(2,'0')+':'+String(floor(state.minute%60)).padStart(2,'0')
  if(timeLabel!=clock+state.weather+state.speed){$('#clock').innerHTML=icon(state.weather===4?'snow':wet>.18?'rain':'sun')+clock+(state.speed==1?'':state.speed?' ×'+state.speed:' Ⅱ');timeLabel=clock+state.weather+state.speed}
  if(lastSound!==muted){$('#sound').innerHTML=icon(muted?'silent':'sound');$('#sound').title=muted?'Enable sound':'Mute';lastSound=muted}
  let m=locationName();if($('#place').textContent!=m)$('#place').textContent=m
- let near=mode||panel?'':ride?btn('exit',trainStop?'Exit at '+(trainDir>0?'North Basin':'Meridian Quay'):'Leave at next stop'+(leaving?' · Requested':'')):hypot(pos.x+9,pos.z-11)<12||hypot(pos.x+10,pos.z+65)<10?btn('ride','M  &nbsp; '+(trainStop&&abs(pos.z-trainZ)<19?'Board Sound Line':'Sound Line · Timetable')):''
+ let near=mode||panel?'':ride?btn('exit',trainStop?'Exit at '+(trainDir>0?'North Basin':'Alderton Quay'):'Leave at next stop'+(leaving?' · Requested':'')):hypot(pos.x+9,pos.z-11)<12||hypot(pos.x+10,pos.z+65)<10?btn('ride','M  &nbsp; '+(trainStop&&abs(pos.z-trainZ)<19?'Board Sound Line':'Sound Line · Timetable')):''
  if(platform&&!panel&&!mode)near=btn('ride','Sound Line · Board')+btn('down','Lift to street')
  if(state.jobs.length&&!panel)near+=btn('economy','Building · '+Math.ceil(state.jobs[0].left)+' s')
  if(town&&!panel&&!mode){
@@ -1628,7 +1637,7 @@ function show(){
  html+='<hr><div id="forecast">'+forecast(next)+'</div><div class="buttons">'+btn('suggest','Ask Pip')+btn('resetDraft','Revert preview')+'</div>'+btn('submit','Commission · '+money(cost)+' / '+seconds+' s','primary')
  }
  }else if(panel=='economy'){
- html+=head('Municipal ledger','Meridian district')+row('Treasury',money(state.cash))+row('Revenue per 22 seconds','+'+money(metrics.income))+row('Residents',metrics.population.toLocaleString())+'<hr>'
+ html+=head('Municipal ledger','Alderton district')+row('Treasury',money(state.cash))+row('Revenue per 22 seconds','+'+money(metrics.income))+row('Residents',metrics.population.toLocaleString())+'<hr>'
  html+=housingRows(metrics,state.region)+row('Trips by car',round(metrics.driving)+'%')+btn('metro','Regional map & transport','action')+'<hr>'
  for(let [key,name] of Object.entries({joy:'Satisfaction',beauty:'Architectural beauty',charm:'Neighborhood character',walk:'Walkability',transit:'Transit access',culture:'Cultural significance',rent:'Rent pressure',trust:'Public trust'}))html+=row(name,(metrics[key]??state[key])+' / 100')
  html+='<hr>'+row('Available crews',available()+' / '+state.fleet)+row('Robotics level',state.tier)
@@ -1636,7 +1645,7 @@ function show(){
  html+=btn('fleet','Add a robotics crew · $210k','action')+(state.tier<3?btn('tier','Upgrade robotics · $350k','action'):btn('delegate','Delegate three sites · $490k','action'))+(state.transit<2?btn('transit','Increase Sound Line service · $240k','action'):'')
  }else if(panel=='mail'){
  let a=briefs[state.awards.length]
- html+=head('Office of the First Minister',a?a[0]:'Open commission')+(a?'<p class="quote">'+a[1]+'</p><i>E. Vale</i><hr><p>'+a[2]+'</p>'+row('Municipal grant',money(a[3])):'<p>All five briefs are complete. You retain full authority over Meridian Quay.</p>')+'<hr><small>District record</small>'+state.log.map(l=>'<p>'+l.s+'<br><small>'+l.when+'</small></p>').join('')+(state.log.length?'':'<p>Your appointment began on 13 November 2042.</p>')
+ html+=head('Office of the First Minister',a?a[0]:'Open commission')+(a?'<p class="quote">'+a[1]+'</p><i>E. Vale</i><hr><p>'+a[2]+'</p>'+row('Municipal grant',money(a[3])):'<p>All five briefs are complete. You retain full authority over Alderton Quay.</p>')+'<hr><small>District record</small>'+state.log.map(l=>'<p>'+l.s+'<br><small>'+l.when+'</small></p>').join('')+(state.log.length?'':'<p>Your appointment began on 13 November 2042.</p>')
  }else if(panel==='pip'&&town){
  html+=head('Field journal','Pip')+'<p class="quote">“I saved a few places we could walk to. We can finish at the station.”</p>'+btn('scenic','Take the long way','primary')+btn('ride','Book a car or train','action')+btn('town','Local projects','action')+row('Visits',state.region.life[town].visits||1)+row('Saved viewpoints',state.region.life[town].memories?.length||0)
  }else if(panel=='pip'){
@@ -1651,12 +1660,12 @@ function show(){
  }else if(panel=='weather'){
  html+=head('City clock',dateStr())+field('Weather',choose('weather',['November rain','Low cloud','Clear','Heavy rain','Snow'],state.weather))+field('Simulation',choose('speed',['Paused','Normal','Fast ×5','Time lapse ×60'],[0,1,5,60].indexOf(state.speed)))+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
- html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 24 sites by tapping a building or opening Design.</p><p>1 Walk · 2 Inspect · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable.</p><hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Meridian Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p>Autosaves in this browser. Export a copy to carry your city to another device.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
+ html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 24 sites by tapping a building or opening Design.</p><p>1 Walk · 2 Inspect · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable.</p><hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p>Autosaves in this browser. Export a copy to carry your city to another device.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
  }
  el.innerHTML=html;el.scrollTop=scroll;updateNav();if(drawing)plotStatus()
  if(town&&panel==='office'){
  for(let k of ['water','lesson'])el.querySelector('[data-act="'+k+'"]')?.remove()
- el.querySelector('[data-act="station"]').textContent='Travel to Meridian'
+ el.querySelector('[data-act="station"]').textContent='Travel to Alderton'
  el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Town opens local projects and landmarks. Pip can arrange the ride home.'
  }
  if(town&&panel==='economy')el.querySelector('[data-act="delegate"]')?.remove()
@@ -1802,7 +1811,7 @@ function inspect(x,y){
  if(hit>=0)editor(hit)
  else if(panel)closePanel()
  else if(mode==0&&abs(pos.x+10)<9)openPanel('ride')
- else note('Select a frontage in Meridian Quay, or open Design.')
+ else note('Select a frontage in Alderton Quay, or open Design.')
 }
 for(const surface of [canvas,$('#stick')]){
  for(const type of ['contextmenu','selectstart','dragstart','dblclick','gesturestart'])
@@ -1864,7 +1873,7 @@ function togglePhoto(){
  state.taste.photos[seen]=(state.taste.photos[seen]||0)+1;save()}
 }
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
-function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Meridian-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
+function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
  if(regionWindow.open)return
  if(roadTrip){if(e.code==='Escape')action(roadTrip.boarding?'cancelCar':'skip');return}
@@ -1937,7 +1946,7 @@ async function crossing(){
  loadText(stopName(j.to),j.train?'Sound Line  /  On board':'Route 2  /  On board',100)
  await painted()
  }catch(err){
- console.error(err);town=0;state.location=0;roadTrip=null;build();walkAt(-6.38,10.4,.506,.087);note('Trip interrupted. Returned to Meridian Quay.')
+ console.error(err);town=0;state.location=0;roadTrip=null;build();walkAt(-6.38,10.4,.506,.087);note('Trip interrupted. Returned to Alderton Quay.')
  }
  last=performance.now();changing=false
 }
@@ -1994,11 +2003,11 @@ function timetable(){
  const choices=town?[town<4?1:0,town<4?0:1,2,3,4,5].filter(x=>x!==town):[2,3,4,5]
  if(!choices.includes(travelTo))travelTo=choices[0]
  let rail=[town,travelTo].every(i=>i<2||state.region.rail[i])
- return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Meridian')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
+ return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Alderton')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
  (rail?btn('regionalRail','Board train to '+stopName(travelTo),'primary'):btn('fund','Open Metro to extend rail','action'))+
  btn('orderCar','Ask Pip for an autonomous car',rail?'action':'primary')+
  '<p>Drag to look around on board. Pip can arrange a car even without rail service.</p>'+
- (town?(state.region.rail[town]?btn(platform?'down':'townlift',platform?'Lift to street':'Explore the platform','action'):''):'<hr><small>Sound Line  /  Local</small><p>North Basin &nbsp; — &nbsp; Meridian Quay · Every '+[52,38,32][state.transit]+' s</p>'+btn('board','Ride to the next stop','action')+btn(platform?'down':'lift',platform?'Lift to street':'Explore the platform','action'))
+ (town?(state.region.rail[town]?btn(platform?'down':'townlift',platform?'Lift to street':'Explore the platform','action'):''):'<hr><small>Sound Line  /  Local</small><p>North Basin &nbsp; — &nbsp; Alderton Quay · Every '+[52,38,32][state.transit]+' s</p>'+btn('board','Ride to the next stop','action')+btn(platform?'down':'lift',platform?'Lift to street':'Explore the platform','action'))
 }
 const localActions={
  dry:['Cover the market walk',115],direct:['Divert foot traffic',0],early:['Move first train to 04:45',0],sunseat:['Add benches in sunlight',16],
@@ -2073,7 +2082,7 @@ function townAction(id){
  refreshTown()
 }
 
-function exitTrain(){react('curious',2);let z=trainZ<-26?-65:12;walkAt(-8.32,z+2,.92,.03);note(z<0?'North Basin':'Meridian Quay')}
+function exitTrain(){react('curious',2);let z=trainZ<-26?-65:12;walkAt(-8.32,z+2,.92,.03);note(z<0?'North Basin':'Alderton Quay')}
 function spend(cost){if(cost>state.cash){note('Insufficient municipal funds');return false}state.cash-=cost;return true}
 // Regional decisions share the live ledger. Freeze time while surveying the map.
 function regionChange(id,v){
@@ -2140,7 +2149,7 @@ function endLesson(){
  const copy=tutorial
  closePanel();state=copy.real;selected=copy.site;previous=state.previous||null
  streetWidth=state.street;metrics=survey();tutorial=null;$('#guide').hidden=true
- build();mode=0;walkAt(copy.where.x,copy.where.z,copy.yaw,copy.pitch);note('Back in Meridian Quay · Original city restored')
+ build();mode=0;walkAt(copy.where.x,copy.where.z,copy.yaw,copy.pitch);note('Back in Alderton Quay · Original city restored')
 }
 function guideAction(id){
  if(id=='guideend'||id=='endlesson')return endLesson()
@@ -2196,7 +2205,7 @@ function action(id){
  if(id=='camera'){note('');togglePhoto();return}
  if(id=='sound'){react('open',.6);soundToggle();return}
  if(id=='save')return note(save()?'City saved on this device':'Storage unavailable. Export a city file instead.')
- if(id=='export')return download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(state)),'Meridian-City.json')
+ if(id=='export')return download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(state)),'Alderton-City.json')
  if(id=='import')return $('#file').click()
  if(id=='water')return walkAt(-60,12,-1.09,.08)
  if(id=='station')return walkAt(-6.38,10.4,.506,.087)
@@ -2275,7 +2284,7 @@ document.addEventListener('change',async e=>{
  if(e.target.id!='file'||!e.target.files[0])return
  try{
  let f=e.target.files[0];if(f.size>4000000)throw 0
- let s=JSON.parse(await f.text()),raw=JSON.stringify(s)
+ let s=parseCity(await f.text()),raw=JSON.stringify(s)
  if(/[<>]/.test(raw)||s.lots.length!=24||!s.lots.every(p=>p.w>=11&&p.w<=18&&p.h>=1&&p.h<=24&&p.d>=10&&p.d<=17&&p.trees<=6&&p.bays<=9)||!s.gifts.every(g=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))||!s.taste||!s.log||!s.jobs)throw 0
  const valid=p=>[['style',0,7],['mat',0,3],['shop',0,5],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
  if(!s.lots.every(valid)||![s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)||![0,1,5,60].includes(s.speed)||![0,1,2,3,4].includes(s.weather)||![4,5,6].includes(s.street)||!Array.isArray(s.taste.built)||!s.taste.built.every(valid)||!s.taste.kept||!s.taste.visits||!s.taste.photos||!Array.isArray(s.awards)||!Array.isArray(s.log)||!s.jobs.every(j=>Number.isInteger(j.i)&&s.lots[j.i]&&valid(j.p))||s.previous&&!valid(s.previous.p))throw 0
@@ -2322,7 +2331,7 @@ function soundscape(){
  rail.setTargetAtTime((trainStop?.12:.74)/(1+hypot(trainZ-pos.z,pos.x+11)/12),a,.18);railPan.setTargetAtTime(pan,a,.1)
  if(!roadTrip&&trainStop&&t>lastAnnounce+13&&hypot(trainZ-pos.z,pos.x+11)<20){
  lastAnnounce=t;tone(660,.08,1.1);tone(494,.06,1.35,.33)
- if(ride&&'speechSynthesis'in window){let s=new SpeechSynthesisUtterance('Sound Line. Next stop, '+(trainDir>0?'Meridian Quay':'North Basin'));s.volume=.32;s.rate=.91;s.lang='en-US';speechSynthesis.speak(s)}
+ if(ride&&'speechSynthesis'in window){let s=new SpeechSynthesisUtterance('Sound Line. Next stop, '+(trainDir>0?'Alderton Quay':'North Basin'));s.volume=.32;s.rate=.91;s.lang='en-US';speechSynthesis.speak(s)}
  }
  if((!town||town===5)&&t>hornAt){hornAt=t+44;tone(86,.081,5,0,-.72);tone(129,.035,4.5,0,-.72)}
  if(t>musicAt){
