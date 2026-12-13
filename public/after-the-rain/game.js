@@ -1,4 +1,4 @@
-import {residents,overhead,streetLife,childAt} from './streetlife.js'
+import {residents,overhead,streetLife,childAt,rainwear,usesUmbrella,cupMesh,dressWalker,walkCycle,walkLegs} from './streetlife.js'
 import {designs,preset,limits,footprint,units,conflict,findSpace,protectedLand,costOf,weight,detailLimit,overlap,townStats} from './plots.js'
 import {planeKit,airActors,airPose} from './portellis.js'
 import {wildlifeKit,wildlifeActors} from './wildlife.js'
@@ -720,14 +720,19 @@ function buildActors(){
  box(0,.735,2.212,.82,.026,.04,0x93dce5,1)
  pods.push(end(0,0,0,0,false))
  }
+ const gait=walkCycle({tri,end}),cup=cupMesh({tri,end}),shells=[0xc88124,0x215653,0x962f20,0x31536a,0x64704c,0xa23b28,0x294946]
  let people=[],distantHead=new T.SphereGeometry(.5,7,5)
  for(let j=0;j<33;j++){
  let coat=pick([0x4f4134,0x74492f,0x202934,0x40332c,0xb08861,0x911f1b,0x153330,0x2c3940]),skin=pick([0xd2a683,0x956145,0xf5bb93]),height=rand()*.2
+ const hood=!usesUmbrella(j)
+ if(hood&&j%2===0)coat=shells[(j/2)%shells.length]
  stampMesh('walker',{coat,skin},1,1,1+height*.59)
  if(j%2)ball(0,1.19+height*.7,-.185,.355,.49,.231,0x26323a)
- if(j%3==1)ball(0,1.65+height,.01,.229,.137,.271,j%2?0x79432a:0x252b33)
+ ball(.211,1.144*(1+height*.59),.229,.079,.065,.084,skin)
+ if(hood)rainwear(j,height,coat,{tri,box})
+ else if(j%3==1)ball(0,1.65+height,.01,.229,.137,.271,j%2?0x79432a:0x252b33)
  let body=end(0,0,0,0,false)
- pole(.18,1.53+height,.18,.021,.96,steel)
+ pole(.186,1.53+height,.19,.021,.96,steel)
  shape(cap,.18,1.876+height,.18,1.263,.619,1.263,pick([0x232f3c,0xa33828,0x171a20,0xd48c26,0x49645f,0x29373b]))
  pole(.18,2.2+height,.18,.036,.088,black)
  let umbrella=end(0,0,0,0,false)
@@ -736,10 +741,10 @@ function buildActors(){
  // Omit facial details once the head is only a few pixels wide.
  pole(0,1.055+height,0,.5,.83,coat)
  shape(distantHead,0,1.586+height,0,.24,.32,.25,skin)
- shape(distantHead,0,1.664+height,-.025,.26,.22,.26,0x322921)
+ shape(distantHead,0,1.614+height,-.033,hood?.33:.26,hood?.38:.22,hood?.35:.26,hood?coat:0x322921)
  let farBody=end(0,0,0,0,false)
  box(0,.45,0,.16,.84+height,.18,0x282831)
- people.push({body,umbrella,leg,farBody,farLeg:end(0,0,0,0,false)})
+ people.push({gait,body,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
  }
  // Ceramic shell, recessed glass, iris strips, gimbal and thrusters
  shape(orb,0,0,0,.478,.403,.414,0xfffbec,9)
@@ -1107,9 +1112,8 @@ function townActors(push){
  let far=d>19
  if(seated){push(actors.seated,x,y,z,angle);return}
  if(i>=33)return childAt(actors.residents,push,i,x,y,z,angle,u,walking?cos(t*5.1*speed+i):0)
- push(far?p.farBody:p.body,x,y+.028*abs(u),z,angle)
- if(wet>.31&&!(a.life.dry&&sheltered(x,z)))push(p.umbrella,x,y,z,angle)
- for(let k of [-1,1])push(far?p.farLeg:p.leg,x+k*(.1*cos(angle)+u*.177*sin(angle)),y,z+k*(u*.177*cos(angle)-.1*sin(angle)),angle)
+ dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(a.life.dry&&sheltered(x,z)),!far,push,x,y+.028*abs(u),z,angle)
+ walkLegs(p,!far,push,x,y,z,angle,t*5.1*speed+i,walking)
  }
  if(pos.z<185){
  for(let j=0;j<(a.rail?9:5);j++){
@@ -1270,11 +1274,11 @@ function moveActors(dt){
  push(cars[i%cars.length],x,.025,z,a)
  if(self)push(actors.pods[i%cars.length],x,.025,z,a)
  }
- people.forEach(({body,leg,umbrella,farBody,farLeg},i)=>{
+ people.forEach((p,i)=>{
  if(light<.25&&i>10)return
  let k=i%2?1:-1,x=(i%3?1:-1)*(streetWidth+1.7+randStable(i)*1.57),z=cycle(t*k*1.19+i*13,134)-89,a=k<0?PI:0,walk=1
  if(i<4){x=i<2?7.05:-8.12;z=(i%2?6.8:-7.9);a=i<2?-PI/2:PI/2;walk=0}
- if(i>=4&&i<=6){let way=floor(t/17)%2?1:-1;x=way*(clamp((signal-.22*(i-4))/5.7)*14-7);z=-6.8+(i-5)*.64;a=way*PI/2;walk=signal<6?1:0}
+ if(i>=4&&i<=6){let way=floor(t/17)%2?1:-1;x=way*(clamp((signal-.22*(i-4))/5.7)*14-7);z=-6.8+(i-5)*.64;a=way*PI/2;walk=signal>.22*(i-4)&&signal<5.7+.22*(i-4)?1:0}
  if(i>=26){x=-61+randStable(i)*3}
  if(i>=23&&i<26){x=-15;z=i*2-38;walk=0}
  let distance=hypot(pos.x-x,pos.z-z)
@@ -1283,10 +1287,10 @@ function moveActors(dt){
  let away=clamp((1.7-distance)/.96)
  x+=away*(x>=pos.x?1:-1)*.8
  }
- if(hypot(distance,pos.y-1)>max(17,f*.048)){body=farBody;leg=farLeg}
+ const close=hypot(distance,pos.y-1)<=max(17,f*.048)
  let y=i>=23&&i<26?7.78:.04
- push(body,x,y+abs(sin(t*5+i))*.037*walk,z,a);if(wet>.32&&y<1)push(umbrella,x,y,z,a)
- for(let j of [-1,1]){let q=j*.223*sin(t*5+i)*walk;push(leg,x+j*.112*cos(a)+q*sin(a),y+max(0,.076*cos(t*5+i)*j)*walk,z+q*cos(a)-j*.112*sin(a),a)}
+ dressWalker(p,i,state.minute,wet>.32&&y<1,close,push,x,y+abs(sin(t*5+i))*.037*walk,z,a)
+ walkLegs(p,close,push,x,y,z,a,t*5.9+i,walk)
  })
  }
  if(!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})

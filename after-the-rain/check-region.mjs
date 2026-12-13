@@ -177,3 +177,31 @@ import {stillwater} from '../public/after-the-rain/stillwater.js'
  assert.ok(!blocked(40.5,-23))
  console.log('Stillwater bridge decks, sidewalks, west trail, water boundary and glacier overlook passed')
 }
+
+import {rainwear,walkCycle,walkLegs,usesUmbrella,carriesCoffee,cupMesh,dressWalker} from '../public/after-the-rain/streetlife.js'
+{
+ const ids=Array.from({length:33},(_,i)=>i)
+ const gait=walkCycle({tri,end}),cup=cupMesh({tri,end})
+ assert.equal(ids.filter(usesUmbrella).length,6)
+ const drinkers=minute=>ids.filter(i=>carriesCoffee(i,minute)&&!usesUmbrella(i)).length
+ assert.ok(drinkers(450)>=10&&drinkers(450)>drinkers(780))
+ assert.equal(drinkers(1150),0)
+ const p={body:1,farBody:2,leg:3,farLeg:4,umbrella:5,cup,grip:1.17,gait}
+ for(const i of ids){
+  if(!usesUmbrella(i))rainwear(i,.12,0x556677,{tri,box:finite})
+  for(const minute of [0,380,450,605,810,1200])for(const rain of [true,false])for(const close of [true,false]){
+   const seen=new Map(),draw=(mesh,...v)=>{assert.ok(mesh);finite(...v);seen.set(mesh,v)}
+   dressWalker(p,i,minute,rain,close,draw,5,1.2,8,i)
+   const umbrella=rain&&usesUmbrella(i)
+   assert.equal(seen.has(p.umbrella),umbrella)
+   assert.equal(seen.has(cup),close&&!umbrella&&carriesCoffee(i,minute))
+   if(seen.has(cup)){
+    const [x,y,z]=seen.get(cup)
+    assert.ok(Math.abs(y-1.2-p.grip)<1e-6)
+    assert.ok(Math.abs(Math.hypot(x-5,z-8)-Math.hypot(.186,.245))<1e-6)
+   }
+   walkLegs(p,close,draw,5,.07,8,i,minute*.35)
+  }
+ }
+ console.log('Rain shells, hoodies, umbrella mix, walk cycle and time-dependent coffee grips passed')
+}

@@ -3,6 +3,124 @@
 const {PI,sin,cos,abs,min,max,hypot,atan2,floor}=Math
 const tau=2*PI,mod=(x,n)=>(x%n+n)%n,clamp=x=>min(1,max(0,x))
 const ink=0x171922,cream=0xeee2cb,slate=0x273240
+// The walker kit's right hand is bent at (0.186, 1.153, 0.19).
+// Size clothing once per walker. Keep out of the shared world random stream.
+export function rainwear(id,height,coat,{tri,box}){
+ const shell=id%2===0, scale=1+height*.59
+ const accent=shell?0xc9d2bd:0xd6c7ad
+ function join(a,b,col,v){
+  for(let i=1;i<a.length;i++){
+   const k=v*(.91+.12*cos(i*.48))
+   tri(a[i-1],a[i],b[i],col,0,0,k)
+   tri(b[i],b[i-1],a[i-1],col,0,0,k)
+  }
+ }
+ // Hood panels curve forward from the nape and leave the face open.
+ let prev
+ for(const [z,y,w,h,b] of [
+  [-.208,1.49,0,0,.69],[-.207,1.49,.059,.089,.69],[-.17,1.528,.141,.192,.78],
+  [-.086,1.548,.167,.204,.9],[.014,1.559,.158,.188,1],
+  [.106,1.565,.134,.155,1.03],[.137,1.563,.111,.135,.86],[.104,1.558,.105,.134,.39]
+ ]){
+  const ring=[]
+  for(let j=0;j<=16;j++){
+   const a=tau*j/16
+   ring.push([cos(a)*w,(y+h*sin(a))*scale,z+(shell&&z>.07?.048:0)*max(0,sin(a))**3])
+  }
+  if(prev)join(prev,ring,coat,b)
+  prev=ring
+ }
+ // Storm flap with zip or hoodie drawcords.
+ const seam=(x1,y1,z1,x2,y2,z2,w,color)=>{
+  const a=[x1-w,y1*scale,z1],b=[x1+w,y1*scale,z1],c=[x2+w,y2*scale,z2],d=[x2-w,y2*scale,z2]
+  tri(a,b,c,color);tri(c,d,a,color)
+ }
+ if(shell){
+  const levels=[[.705,.14],[.96,.154],[1.10,.133],[1.27,.165],[1.445,.132]]
+  for(let j=1;j<levels.length;j++)seam(0,...levels[j-1],0,...levels[j],.009,ink)
+  box(.017,1.317*scale,.17,.017,.068,.011,accent)
+  for(const side of [-1,1])seam(side*.14,1,.116,side*.092,.856,.146,.009,ink)
+  box(-.108,1.267*scale,.148,.064,.014,.012,accent)
+ }else{
+  for(const side of [-1,1]){
+   seam(side*.065,1.411,.147,side*.082,1.215,.174,.005,accent)
+   box(side*.082,1.207*scale,.173,.014,.034,.012,ink)
+  }
+  seam(0,.819,.149,0,.996,.155,.122,coat)
+ }
+}
+export function cupMesh({tri,end}){
+ let prev
+ // Tapered paper cup, kraft sleeve, rolled rim and snap-on lid.
+ for(const [y,r,col] of [[-.067,0,cream],[-.067,.037,cream],[-.032,.041,cream],
+  [-.031,.043,0xb57740],[.019,.048,0xb57740],[.02,.046,cream],[.068,.051,cream],
+  [.069,.054,ink],[.078,.054,ink],[.088,.047,slate],[.089,0,slate]]){
+  const ring=[]
+  for(let j=0;j<=14;j++)ring.push([r*cos(tau*j/14),y,r*sin(tau*j/14)])
+  if(prev)for(let j=1;j<=14;j++){
+   const v=.91+.22*cos(tau*j/14)
+   tri(prev[j-1],prev[j],ring[j],col,0,0,v)
+   tri(ring[j],ring[j-1],prev[j-1],col,0,0,v)
+  }
+  prev=ring
+ }
+ return end(0,0,0,0,false)
+}
+export const usesUmbrella=id=>id%5===3
+export function carriesCoffee(id,minute){
+ // Stagger the coffee run and cup drop-off instead of toggling everyone at once.
+ const slot=(id*10+7)%33
+ if(slot<14)return minute>=302+slot*5&&minute<600+slot*6
+ return slot<18&&minute>=680+(slot-14)*29&&minute<815+(slot-14)*36
+}
+export function dressWalker(person,id,minute,rain,close,push,x,y,z,angle){
+ push(close?person.body:person.farBody,x,y,z,angle)
+ if(rain&&usesUmbrella(id))push(person.umbrella,x,y,z,angle)
+ else if(close&&person.cup&&carriesCoffee(id,minute)){
+  const c=cos(angle),s=sin(angle)
+  push(person.cup,x+.186*c+.245*s,y+person.grip,z+.245*c-.186*s,angle)
+ }
+}
+
+// Shared walk cycle. Plant the boot during the support phase and keep
+// the hip inside the hem of the jacket throughout the swing.
+export function walkCycle({tri,end}){
+ return Array.from({length:40},(_,i)=>{
+  const step=i/40,travel=clamp((step-.55)/.45),swing=sin(PI*travel)
+  const ankle=.348*(1-2*min(1,step/.55)+2*travel*travel*(3-2*travel))
+  const lift=.091*swing
+  let prev
+  for(let [y,z,w,d,col] of [[0,ankle+.048,.083,.155,ink],[.046,ankle+.05,.091,.168,ink],
+    [.112,ankle+.036,.089,.146,0x393531],[.13,ankle,.077,.084,ink],[.164,ankle,.081,.084,0x292934],
+    [.392,.51*ankle+.106*swing,.079,.088,0x292934],[.592,.23*ankle+.043*swing,.091,.092,0x252532],
+    [.802,0,.089,.086,0x252532]]){
+   const ring=[]
+   for(let j=0;j<=10;j++){
+    const a=j*tau/10
+    ring.push([w*cos(a),y+lift*clamp((.79-y)*1.62),z+d*sin(a)])
+    if(prev&&j>0){
+     const k=.86+.15*cos(a)
+     tri(prev[j-1],prev[j],ring[j],col,0,0,k)
+     tri(ring[j],ring[j-1],prev[j-1],col,0,0,k)
+    }
+   }
+   prev=ring
+  }
+  return end(0,0,0,0,false)
+ })
+}
+export function walkLegs(p,close,push,x,y,z,a,phase,walking=true){
+ const c=cos(a),s=sin(a)
+ for(const dir of [-1,1]){
+  let mesh=close?p.leg:p.farLeg,q=0
+  if(walking){
+   if(close&&p.gait)mesh=p.gait[floor(mod(phase/tau+(dir>0?.5:0),1)*p.gait.length)]
+   else q=dir*.17*sin(phase)
+  }
+  push(mesh,x+dir*.102*c+q*s,y,z-dir*.102*s+q*c,a)
+ }
+}
+
 export function residents({tri,box,stampMesh,end}){
  const part=()=>end(0,0,0,0,false)
  // Rings of varying radius give tapered muzzles, shoulders, haunches and tails.
@@ -194,9 +312,8 @@ export function streetLife({id,width,t,minute,pos,wet,kit,people,push}){
   const y=id?.066:.077
   if(!near(bx,y,z,47)||nightAt(minute)&&j!==0)continue
   const p=people[8+j],close=near(bx,y,z,17),phase=tm*5.6
-  push(close?p.body:p.farBody,bx,y+.021*abs(sin(phase)),z,a)
-  if(wet>.3)push(p.umbrella,bx,y,z,a)
-  for(let s of [-1,1])push(close?p.leg:p.farLeg,bx+.111*s,y+max(0,s*cos(phase))*.062,z+.202*s*sin(phase),a)
+  dressWalker(p,8+j,minute,wet>.3,close,push,bx,y+.021*abs(sin(phase)),z,a)
+  walkLegs(p,close,push,bx,y,z,a,phase)
   if(minute>=400&&minute<1200){
    const u=tm*7.14
    childAt(kit,push,j,bx+(id?.74:1.01)*dir,y,z+.29*sin(tm*1.3),a,sin(u),cos(u))

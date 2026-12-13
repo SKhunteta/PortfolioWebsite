@@ -68,6 +68,7 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **ï¼
 
 ## Street life
 
+- Most adults wear hoodies or rain shells, with occasional umbrellas in wet weather. Look for takeaway coffee on morning walks, especially around 07:30. A smaller group gets coffee at lunch.
 - Walk the West Promenade or the main sidewalks for family groups and dogs. The rural school run and Willow Lane hockey share the new raincoats, backpacks and boots. Families are out from 06:40 until 20:00, with fewer groups after 19:00.
 - Look along the waterfront railings, station approaches and overhead wires for crows. Approach birds near the ground to see them lift away. Raccoons forage by the promenade and on town sidewalks from 19:00 until 05:30. The clock menu lets you visit at a specific hour.
 - [streetlife.js](../public/after-the-rain/streetlife.js) builds reusable meshes and short scripted routes. Power lines are scenery. They do not affect utility supply or the cost of local projects. The regional map's year follows the saved date.
