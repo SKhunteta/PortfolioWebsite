@@ -48,6 +48,13 @@ describe("PlaygroundPage", () => {
     expect(links.length).toBeGreaterThan(0);
   });
 
+  it("launches After the Rain as a standalone game", () => {
+    renderPage();
+    expect(
+      screen.getByRole("link", { name: "Play After the Rain" })
+    ).toHaveAttribute("href", "/after-the-rain/");
+  });
+
   it("renders the Ketu-9 static experiment card in the standalone section", () => {
     renderPage();
     // The title also appears as a footer link, so use the *AllBy* variant.

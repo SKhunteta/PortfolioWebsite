@@ -101,6 +101,25 @@ const DemoCard = ({ demo }) => {
 // Pages workflow. Its theme mirrors the game's Dark palette.
 const STATIC_STANDALONE = [
   {
+    id: "after-the-rain",
+    title: "After the Rain",
+    kindLabel: "City sim",
+    tagline: "It's 5:47 p.m. in Meridian. The rain is just getting started.",
+    description:
+      "Redesign the block outside a railway station, then walk it with Pip. Extend the line into the valley and ride out to see which paths people wear into the grass.",
+    tags: ["3D", "urban design", "transit"],
+    cta: "Play After the Rain",
+    href: "/after-the-rain/",
+    urlLabel: "builtbyshrey.com/after-the-rain",
+    theme: {
+      bg: "#14242D",
+      text: "#F4F2EA",
+      muted: "#B6C9D0",
+      accent: "#E7D3A3",
+      ctaText: "#10222B",
+    },
+  },
+  {
     id: "ketu-9",
     title: "Ketu-9 — The Long Cold",
     kindLabel: "WebGL world",
@@ -254,11 +273,11 @@ const StaticArtifactCard = ({ artifact }) => {
             </span>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Static in-world artifact (not a React route) — full page load. */}
           <a
             href={artifact.href}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-opacity hover:opacity-85"
+            className="inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-opacity hover:opacity-85"
             style={{
               fontFamily: SANS,
               backgroundColor: theme.accent,

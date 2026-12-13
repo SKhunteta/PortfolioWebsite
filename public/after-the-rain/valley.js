@@ -1,0 +1,179 @@
+import {ice} from './ice.js'
+import {alder} from './alder.js'
+import {foxglove} from './foxglove.js'
+import {stillwater} from './stillwater.js'
+import {portellis} from './portellis.js'
+export const routes=['','','Orchard Road','Upper Valley','Mill River','Coast Road']
+export const dayTrips=['','','Alder Flats','Foxglove','Stillwater','Port Ellis']
+export function valley(a){
+ const {rail,stage,project,estates,id,age,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark}=a
+ const {sin,cos,PI}=Math,cedar=0xb57847,green=0x264e48,grey=0x797975
+ const name=dayTrips[id],left=id===5?-72:-165
+ function field(x,z,w,d,color=0x70854a){
+ flat(x,-.026,z,w,d,0x846344,0,concrete,w*.3,d*.3)
+ for(let j=-w/2+.5;j<w/2;j+=1.28){
+ let y=.25+rand()*.38,c=color+Math.floor(rand()*12)*0x010100
+ if(a.snow){
+ y*=.67
+ const tint=0xc1cbd2+Math.floor(y*43)*0x010101
+ for(let k of [-1,1])quad([x+j-.51*k,0,z-d*.5],[x+j-.51*k,0,z+d*.5],[x+j,y,z+d*.5],[x+j,y,z-d*.5],tint,0,concrete,d*.33,1,k<0?.85:1)
+ continue
+ }
+ for(let k of [-1,1])quad([x+j-.51*k,0,z-d*.5],[x+j-.51*k,0,z+d*.5],[x+j,y,z+d*.5],[x+j,y,z-d*.5],c,0,concrete,d*.7,1,k<0?.81:1)
+ }
+ end()
+ }
+ function house(x,z,angle=0,mat=1,scale=1){
+ facade(x,z,angle,()=>{
+ stampMesh('house',{siding:[0xd9cfbc,0xe9d2ab,0xc4d1be,0x525d66][mat],mat},scale,scale,scale)
+ flat(0,.021,6.68*scale,1.55,5.3*scale,0xb3a99e,5,paving,1,3)
+ box(4.6*scale,.56,6.45*scale,.11,1.1,.11,steel);box(4.6*scale,1.16,6.45*scale,.36,.29,.51,green)
+ tree(-5.28*scale,4.9*scale,5+rand()*3,mat%3)
+ })
+ block(x,z,scale*4.53,scale*4.53);end()
+ }
+ function viaduct(z){
+ box(-11,6.87,z,4.12,.72,24.03,0x918f88,0,concrete)
+ for(let k of [-1,1]){
+ box(-11+k*.84,7.34,z,.14,.16,24,steel)
+ box(-11+1.99*k,7.43,z,.14,.51,24,0x637577)
+ }
+ box(-11,3.29,z,1.18,6.58,1.16,0xb1aaa0,0,concrete)
+ box(-11,6,z,3.23,1.12,1.16,0xb1aaa0,0,concrete)
+ if(z<120)block(-11,z,.61,.61)
+ }
+ function road(z){
+ flat(0,.005,z,10,24.01,white,6,asphalt,2,4.8)
+ for(let i=-10;i<12;i+=4)flat(0,.019,z+i,.122,2.35,0xf3c976)
+ for(let k of [-1,1])flat(4.41*k,.019,z,.12,24,white)
+ if(rail&&z>=0)viaduct(z)
+ }
+ function terrain(x0,x1,z0,z1){
+ flat((x0+x1)/2,-.078,(z0+z1)/2,x1-x0,z1-z0,0x73834e,0,concrete,(x1-x0)*.16,(z1-z0)*.16)
+ }
+ if(id===5)flat(-1372,-.33,0,2600,3600,0x304956,7)
+ if(id===4){
+ terrain(left,32,-112,63);terrain(49,185,-112,63);terrain(left,185,-305,-112);terrain(left,185,63,660)
+ }else terrain(left,199,-310,665)
+ end().base=true
+ for(let z=-144;z<128;z+=24){
+ road(z)
+ for(let k of [-1,1]){
+ flat(k*6.5,.052,z,3,24,white,5,paving,1,5)
+ if(z!==-24&&z!==48){
+ lamp(k*5.39,z,4.3)
+ box(k*5,.038,z,.12,.15,15.2,grey)
+ }
+ if(z!==-24&&z!==48&&z!==0)tree(k*7.58,z+3.71,6+rand()*2,(z/24+9)%3)
+ }
+ end()
+ }
+ for(let z of [-21,57]){
+ let midpoint=(left+142)/2,w=142-left
+ flat(midpoint,.065,z,w,9,white,6,asphalt,w/5,2)
+ for(let k of [-1,1]){
+ flat(midpoint,.071,z+4.85*k,w,1,white,5,paving,w/4,1)
+ for(let j=-4;j<=4;j++)flat(j,.081,z+3.47*k,.55,1.52,0xfff2d7)
+ }
+ for(let i=left+2;i<142;i+=5)if(Math.abs(i)>7)flat(i,.075,z,2.5,.11,0xe6bd65)
+ }
+ for(let i=-4;i<=4;i++)flat(i,.085,13,.49,2.35,white)
+ end()
+ // Fir breaks separate the agricultural valley from the sound.
+ for(let k of [-1,1]){
+ for(let j=0;j<7;j++){
+ for(let i=0;i<12;i++){
+ let x=127+rand()*18,z=-133+j*39+i*3.3
+ if(k===1||id!==5)tree(k*x,z,10+rand()*22,0)
+ tree(-124+j*40+i*3.4,-124-rand()*29,10+rand()*20,0)
+ }
+ end()
+ }
+ }
+ ;[alder,foxglove,stillwater,portellis][id-2]({...a,house,field})
+ ice(a)
+ a.quietScene({...a,house,field})
+ // Council green, street market and the rail stop
+ landmark(rail?name+' station':'Coach stop',-6.7,12)
+ landmark('Station green',-31,30)
+ flat(-25,-.012,15,33,62,0x90a15a,0,concrete,8,17)
+ flat(-16,.039,12,17,8.7,white,5,paving,4,2)
+ for(let j=0;j<5;j++)tree(-40,-7+j*13,8+rand()*6,j%3)
+ for(let z of [-6,27,44])lamp(-19.5,z,4)
+ if(rail){
+ box(-15.05,7.4,12,4.45,.75,37,0xa09c93)
+ flat(-13.36,7.79,12,.43,36.8,gold)
+ box(-15.5,11.41,12,6.46,.24,26,green)
+ for(let i=-12;i<=12;i+=4){
+ box(-16.95,5.66,12+i,.3,11.3,.32,cedar)
+ box(-15.45,11.12,12+i,6,.32,.24,cedar)
+ box(-15.45,10.89,12+i,3,.09,.14,warm,1)
+ box(-17.22,8.72,12+i,.11,.12,4.1,steel)
+ }
+ for(let z of [4,20])facade(-16.66,z,PI/2,()=>sign(0,9.76,0,5.58,.84,name.toUpperCase(),'#193b37'))
+ box(-15.62,3.5,8,2.48,7,2.65,steel)
+ block(-15.62,8,1.24,1.33)
+ facade(-14.34,8,PI/2,()=>{wall(0,1.34,0,1.86,2.68,0x8a9997);sign(0,2.96,.03,2.51,.45,'L I F T   /   0 1')})
+ for(let k of [-1,1])box(-11+1.08*k,7.87,-10,.24,1.5,.44,0xb04532)
+ }else{
+ box(-9.44,2.98,11,3.5,.16,9.2,green)
+ for(let k of [-1,1])box(-10.5,1.49,11+k*4,.18,3,.18,cedar)
+ facade(-10.35,11,PI/2,()=>{bench(0,.22);sign(0,2.2,0,5,.7,name.toUpperCase(),'#193b37')})
+ }
+ facade(-8,21,PI/2,()=>{
+ for(let x of [-2.2,2.2])box(x,1.49,0,.15,3,.15,cedar)
+ sign(0,2.39,.1,5.75,1.03,name.toUpperCase(),'#244942','#fbe2b1',true)
+ sign(0,1.56,.1,4.5,.51,rail?'S O U N D   L I N E':'R O U T E    /    0 2')
+ })
+ end()
+ a.paths(a)
+ if(project===1){
+ for(let i=0;i<8;i++)tree(-23-i%4*4.5,-7+Math.floor(i/4)*5,6.4,i%3)
+ bench(-28,3)
+ }else if(project===3){house(-26,-5,0,1,.87);house(-36,-5,0,2,.84)}
+ a.marketScene(a);a.schoolScene(a);a.bakeryScene(a)
+ // A forested channel lies between the mainland and the outer islands.
+ if(id===5){
+ for(let [cx,cz,rx,rz,h] of [[-268,144,48,68,24],[-423,-138,76,72,39],[-635,-84,51,145,53],[-798,288,178,60,79],[-1097,-182,95,390,151],[-544,-572,329,109,165],[-254,-420,56,78,32],[-196,364,82,67,31]]){
+ let last=[]
+ for(let ring=0;ring<=6;ring++){
+ let row=[]
+ for(let i=0;i<=38;i++){
+ const angle=(i%38)*PI/19,v=ring/6,u=v*(1+.068*sin(5*angle)+.053*sin(11*angle+cx))
+ const x=cx+rx*u*cos(angle),z=cz+rz*u*sin(angle),y=-3+h*(1-v**1.56)*(1+.17*v*sin(angle*4)+.15*v*cos(angle*11+cz))
+ const point=[x,y,z];row.push(point)
+ if(i&&ring){
+ const rock=ring===6?0x565652:0x254036
+ quad(last[i-1],last[i],row[i],row[i-1],rock,0,concrete,4,3,.91+.18*sin(angle*3))
+ if(ring<6&&y>0&&i%2===0)tree(x,y*.018+z,9+rand()*14,0,y-1)
+ }
+ }
+ last=row
+ }
+ end()
+ }
+ }
+ // The route corridor is spatially batched and culled outside the journey.
+ for(let z=144;z<=552;z+=24){
+ road(z)
+ for(let k of [-1,1]){
+ let x=k>0?6:-16
+ if(z%48===0){
+ pole(x,4,z,.169,8,0x604436)
+ box(x,7.42,z,3,.13,.17,cedar)
+ for(let i of [-1,1])box(x+i,7.57,z+24,.028,.024,48,black)
+ }
+ for(let i=0;i<3;i++)tree(x+k*(2+rand()*9),z+i*7-6,6+rand()*12,0)
+ if(k<0&&id===5)continue
+ if(z%72===0){
+ for(let j=0;j<9;j++)tree(k*(42+rand()*41),z+rand()*15,13+rand()*16,0)
+ }else if(z%72===24&&k===1){
+ box(38,4,z,18,8,13,id===2?0xa74832:0x885f39,0,wood)
+ box(38,8.1,z,19,.33,14,steel)
+ pole(52,7,z,7,14,0xa6a9a1)
+ ball(52,14,z,7,3,7,steel)
+ }else flat(k*53,0,z,56,23,0x94a35c,0,concrete,15,6)
+ }
+ end()
+ }
+}
