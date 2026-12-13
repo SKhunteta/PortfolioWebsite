@@ -136,3 +136,27 @@ r.plots[2].push(apartments)
 assert.equal(settlement(r,2).people,people+Math.round(units(apartments)*2.3))
 assert.ok(price()<before)
 console.log('Rural placement, rotation, conflicts, crops, housing effects and save round trips passed')
+
+import {residents,streetLife,nightAt,overhead} from '../public/after-the-rain/streetlife.js'
+let part=0,poles=0
+const finite=(...args)=>assert.ok(args.every(Number.isFinite))
+const neighbors=residents({tri,box:finite,stampMesh:()=>{},end:()=>++part})
+const groups=Array.from({length:12},(_,i)=>({body:++part,leg:++part,farBody:++part,farLeg:++part,umbrella:++part}))
+for(const id of [0,2,3,4,5]){
+ overhead(id,5,{quad:(...p)=>p.slice(0,4).forEach(v=>finite(...v)),box:finite,pole:(...args)=>{poles++;finite(...args)},end})
+ function sample(minute,x,z,t=0){
+  const seen=new Set()
+  streetLife({id,width:5,t,minute,pos:{x,y:1.7,z},wet:.7,kit:neighbors,people:groups,push:(o,...v)=>{assert.ok(o);finite(...v);seen.add(o)}})
+  return seen
+ }
+ const day=sample(720,id?6:-60,-12)
+ assert.ok(day.has(neighbors.kids[0].body)&&day.has(neighbors.dogs[0].body))
+ assert.ok(!day.has(neighbors.raccoon.body))
+ const night=sample(1300,id?6:-60,id?10:-12)
+ assert.ok(night.has(neighbors.raccoon.tail)&&!night.has(neighbors.kids[0].body))
+ assert.ok(sample(720,5,2).has(neighbors.crow))
+ for(let n=0;n<450;n++)sample(n%1440,5,5,n*.17)
+}
+assert.ok(poles>0)
+assert.deepEqual([0,329,330,1139,1140,1439].map(nightAt),[true,true,false,false,true,true])
+console.log('Family walks, dogs, night wildlife, crow perches, wiring and animated poses passed')

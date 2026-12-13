@@ -1,3 +1,4 @@
+import {residents,overhead,streetLife,childAt} from './streetlife.js'
 import {designs,preset,limits,footprint,units,conflict,findSpace,protectedLand,costOf,weight,detailLimit,overlap,townStats} from './plots.js'
 import {planeKit,airActors,airPose} from './portellis.js'
 import {wildlifeKit,wildlifeActors} from './wildlife.js'
@@ -520,6 +521,7 @@ function environment(){
  end()
 }
 function roads(){
+ overhead(0,streetWidth,{pole,box,quad,end})
  let b=streetWidth
  for(let x of [0,51]){
  for(let z of [-75,-25,25]){
@@ -1017,6 +1019,7 @@ function buildVillage(){
  lamp:(x,z,...rest)=>{if(keep(x,z,.23))lamp(x,z,...rest)},
  bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark,quietScene,schoolScene,marketScene,bakeryScene,paths})
  if(data.length)end()
+ overhead(town,streetWidth,{pole,box,quad,end})
  land=protectedLand(town,walls,state.region.estates[town])
  for(let i=0;i<parcels.length;i++){
  const p=parcels[i]
@@ -1090,11 +1093,12 @@ function townActors(push){
  let d=hypot(pos.x-x,pos.y-y-1,pos.z-z)
  if(d>69||d<.68)return
  let p=actors.people[Math.abs(i)%33],u=sin(t*5.1*speed+i)*(walking?1:0)
- let kid=i>=33,far=d>19||kid
+ let far=d>19
  if(seated){push(actors.seated,x,y,z,angle);return}
- push(kid?actors.child:far?p.farBody:p.body,x,y+.028*abs(u),z,angle)
- if(!kid&&wet>.31&&!(a.life.dry&&sheltered(x,z)))push(p.umbrella,x,y,z,angle)
- for(let k of [-1,1])push(kid?actors.shortLeg:far?p.farLeg:p.leg,x+k*(.1*cos(angle)+u*.177*sin(angle)),y,z+k*(u*.177*cos(angle)-.1*sin(angle)),angle)
+ if(i>=33)return childAt(actors.residents,push,i,x,y,z,angle,u,walking?cos(t*5.1*speed+i):0)
+ push(far?p.farBody:p.body,x,y+.028*abs(u),z,angle)
+ if(wet>.31&&!(a.life.dry&&sheltered(x,z)))push(p.umbrella,x,y,z,angle)
+ for(let k of [-1,1])push(far?p.farLeg:p.leg,x+k*(.1*cos(angle)+u*.177*sin(angle)),y,z+k*(u*.177*cos(angle)-.1*sin(angle)),angle)
  }
  if(pos.z<185){
  for(let j=0;j<(a.rail?9:5);j++){
@@ -1142,10 +1146,6 @@ function makePassengerModels(){
  box(0,.963,.906,.62,.012,.006,0x89ebca,1)
  for(let i=-2;i<=2;i++)box(i*.123,.818,.907,.082,.014,.006,0x8cc5c6,9)
  actors.taxi=end(0,0,0,0,false)
- stampMesh('walker',{coat:0x927146,skin:0xd7ab8b},.76,.72,.754)
- actors.child=end(0,0,0,0,false)
- box(0,.291,0,.123,.57,.13,black)
- actors.shortLeg=end(0,0,0,0,false)
  pole(0,.353,0,.46,.62,0x834627);ball(0,.823,0,.224,.297,.226,0xc1916d);ball(0,.889,-.04,.233,.23,.21,0x443427)
  for(let k of [-1,1]){box(k*.113,.07,.23,.16,.17,.48,steel);box(k*.113,-.18,.432,.16,.51,.16,steel)}
  actors.seated=end(0,0,0,0,false)
@@ -1153,6 +1153,7 @@ function makePassengerModels(){
 
 
 fixedStart=texId;signMem=allocate(30*1024*1024);let actors=buildActors()
+actors.residents=residents({tri,box,stampMesh,end})
 actors.wildlife=wildlifeKit({tri,end})
 actors.plane=planeKit({box,quad,tri,end})
 actors.hockey=quietKit({box,pole,quad,end})
@@ -1277,6 +1278,7 @@ function moveActors(dt){
  for(let j of [-1,1]){let q=j*.223*sin(t*5+i)*walk;push(leg,x+j*.112*cos(a)+q*sin(a),y+max(0,.076*cos(t*5+i)*j)*walk,z+q*cos(a)-j*.112*sin(a),a)}
  })
  }
+ if(!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
  journeyActors(push)
  let journal=panel=='pip',mood=expression()
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
@@ -2110,7 +2112,7 @@ function regionChange(id,v){
 const regionWindow=$('#region')
 function openMetro(target){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
- if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,metrics,current:town}),regionChange,i=>{
+ if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town}),regionChange,i=>{
  last=performance.now()
  if(i>=0&&!tutorial){
  if(town===i&&town)action('town')
