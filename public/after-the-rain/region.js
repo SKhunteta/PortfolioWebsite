@@ -1,3 +1,4 @@
+import {coverage,restored} from './bus.js'
 import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
 // Alderton regional planning model. Money in this module is in nominal game dollars.
@@ -9,7 +10,7 @@ export const towns=[
  ['Stillwater',815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
  ['Port Ellis',514,673,7450,84,390,'A floatplane airport and ferry wharf serve the grain port, glasshouses and market gardens.']
 ]
-export const newRegion=()=>({plots:Array.from({length:6},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:6},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:[0,0,0,0,0,0],demand:0,past:[]})
+export const newRegion=()=>({serviceTime:0,lines:[],plots:Array.from({length:6},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:6},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:[0,0,0,0,0,0],demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
@@ -27,6 +28,8 @@ export function normalizeRegion(s){
  }
  if(Number.isFinite(r.demand))a.demand=Math.min(420,Math.max(r.demand,0))
  if(Array.isArray(r.past))a.past=r.past.filter(x=>Number.isFinite(x)&&x>0).slice(-20)
+ a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
+ a.lines=restored(r.lines)
  s.region=a
 }
 export function network(r){
@@ -34,7 +37,7 @@ export function network(r){
 }
 export function carShare(s,n,width,list){
  const detached=list.filter(p=>p.style===7).length
- return Math.min(97,Math.max(9,49+(s.region.roads-1)*25+2*s.region.auto+(width-5)*7-s.transit*7+detached*1.2+n.projects*2-n.links*3))
+ return Math.min(97,Math.max(9,49+(s.region.roads-1)*25+2*s.region.auto+(width-5)*7-s.transit*7+detached*1.2+n.projects*2-n.links*3-coverage(s.region.lines,0)))
 }
 export function market(r,homes,beauty,n){
  // Local supply shifts rents more than homes a long commute away.
@@ -132,7 +135,7 @@ function baseMap(){
 export function createMap(root,access,commit,leave){
  const q=s=>root.querySelector(s)
  let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],base
- root.innerHTML='<div class="mapStage"><canvas id="cartography" aria-label="Regional map"></canvas><div class="mapHeading"><small>Regional planning &nbsp; / &nbsp; <span id="mapYear"></span></small><h2>Alderton Sound</h2></div><div class="scaleBar">5 km</div><div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit region">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div><aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button><small>Map layers</small><div class="layers">'+['Highways','Sprawl','Rail'].map((l,i)=>'<button aria-pressed="true" data-map="layer'+i+'">'+l+'</button>').join('')+'</div><div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>'
+ root.innerHTML='<div class="mapStage"><canvas id="cartography" aria-label="Regional map"></canvas><div class="mapHeading"><small>Regional planning &nbsp; / &nbsp; <span id="mapYear"></span></small><h2>Alderton Sound</h2></div><div class="scaleBar">5 km</div><div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit region">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div><aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button><small>Map layers</small><div class="layers">'+['Highways','Sprawl','Rail'].map((l,i)=>'<button aria-pressed="true" data-map="layer'+i+'">'+l+'</button>').join('')+'</div><button class="action" data-map="buses">Draw bus routes</button><div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>'
  let c=q('canvas'),g=c.getContext('2d'),points=[],w,h,s,ox,oy
  const scaled=(x,y)=>[ox+x*s,oy+y*s]
  const line=(path,color,width,dash=[])=>{g.setLineDash(dash);g.lineWidth=width;g.strokeStyle=color;g.stroke(new Path2D(path));g.setLineDash([])}
@@ -186,6 +189,7 @@ export function createMap(root,access,commit,leave){
  if(built){line(p,'#142629',7/s);line(p,'#89e8d2',3.6/s)}
  else line(p,i===chosen?'#f5fff6':'#badbd0bc',(i===chosen?2.8:1.5)/s,[5/s,5/s])
  })
+ if(layers[2]&&Number.isFinite(r.life[4].viaduct))line('M815 583 Q683 626 514 673','#89e8d2',3/s,access().seconds-r.life[4].viaduct>=36?[]:[4/s,4/s])
  g.restore()
  g.textAlign='center';g.font='italic '+Math.max(14,Math.min(24,24*s))+'px Georgia'
  g.fillStyle='#a5c9d0b0';g.fillText('Alderton Sound',...scaled(w<540?183:220,422))
@@ -214,12 +218,14 @@ export function createMap(root,access,commit,leave){
  function info(){
  const {region:r,cash,metrics:m}=access(),[name,x,y,pop,share,cost,desc]=towns[chosen],i=chosen
  const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
- let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
+ let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
  let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+towns.map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+desc+'</p>'
  html+=row(rural?'Town population':'District population',(rural?pop+settlement(r,i).people:m.population).toLocaleString())+row('Trips by car',car+'%')
  if(rural&&r.plots[i].length)html+=row('Local projects',r.plots[i].length)+row('Homes added locally',townStats(r.plots[i]).homes)
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  html+=row('Rail',!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
+ html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
+ if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=36?'Open':'Under construction')
  if(rural&&!r.rail[i])html+='<button class="primary" data-map="rail">Extend rail · $'+cost+'k</button>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
  if(rural)html+='<button class="primary" data-map="visit">'+(access().current===i?'Explore town':'Travel to '+name)+'</button>'
@@ -241,6 +247,7 @@ export function createMap(root,access,commit,leave){
  root.onclick=e=>{
  let b=e.target.closest('[data-map]');if(!b)return
  let id=b.dataset.map
+ if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
  if(id==='exit'||id==='visit'){root.close();leave(id==='visit'?chosen:-1);return}
  if(id.startsWith('layer')){let l=+id.slice(-1);b.setAttribute('aria-pressed',layers[l]=!layers[l]);draw()}
  if(id==='fit'){zoom=1;dx=dy=0;draw()}

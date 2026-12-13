@@ -55,7 +55,7 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **�
 - Tap to move a preview or drag inside its outline. Drag outside to pan, pinch or scroll to zoom. Use Rotate 90° or R to turn the frontage, marked with a thick line. Scroll down for dimensions, materials, storefronts, landscaping and camera angles.
 - Gold indicates a clear footprint. Red explains what overlaps. Use **Find space** to search nearby. Projects snap to half metres. They can replace crops and trees. Town edges, existing structures, reserved civic sites, transport corridors and water constrain placement. A per-town geometry limit protects rendering performance.
 - Press **Build** to pay the displayed price. Closing a preview discards the proposed change. **Build another** reuses the design. **Visit site** returns to street level. **Undo** reverses the last change and its cost until you leave the town, reload or approve a subdivision there.
-- Tap a completed project or use **Town → My projects** to edit, move, copy or remove it. Housing affects town population and regional housing costs. Rural projects are instant and do not use the city studio queue. The original scenery and scheduled routines are still authored separately. Adding a footpath does not reroute pedestrians.
+- Tap a completed project or use **Town → My projects** to edit, move, copy or remove it. Housing affects town population and regional housing costs. Rural projects are credited immediately. The most recent apartment or tower project shows a 16-second construction sequence independent of the city studio queue. The original scenery and scheduled routines are still authored separately. Adding a footpath does not reroute pedestrians.
 - [plots.js](../public/after-the-rain/plots.js) defines presets, prices, footprints, reserved land, saves and town contributions. Project arrays live in `region.plots` by stop ID. Older saves start with empty arrays.
 
 ## Working on the game
@@ -72,3 +72,19 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **�
 - Walk the West Promenade or the main sidewalks for family groups and dogs. The rural school run and Willow Lane hockey share the new raincoats, backpacks and boots. Families are out from 06:40 until 20:00, with fewer groups after 19:00.
 - Look along the waterfront railings, station approaches and overhead wires for crows. Approach birds near the ground to see them lift away. Raccoons forage by the promenade and on town sidewalks from 19:00 until 05:30. The clock menu lets you visit at a specific hour.
 - [streetlife.js](../public/after-the-rain/streetlife.js) builds reusable meshes and short scripted routes. Power lines are scenery. They do not affect utility supply or the cost of local projects. The regional map's year follows the saved date.
+
+## Bus routes
+
+Choose **Metro → Draw bus routes** for the selected district, or **Pip → Draw bus routes** for the current one. Trace one continuous stroke along the highlighted roads. The editor snaps onto street centrelines and follows turns at intersections. End near the starting point for a loop. Other routes run in both directions. Alderton Quay and North Basin share one map.
+
+- Tap the line to add a stop, tap a nonterminal stop again to remove it, or drag along the line to paint stops. Stops need 10 m of separation. Use Undo to restore the previous stroke. Select **Start service** to pay and dispatch the bus. Select an existing line to change its path or stops, ride it or retire it.
+- Each district supports six local lines with one vehicle each. Routes are 20–1,200 m with up to 24 stop positions. The price reflects distance and stop count. Each active line costs $2k per budget period. Stops in distinct catchment areas increase access and reduce the share of car trips.
+- Ride from a curb marker or the route editor. Boarding puts you on the active bus wherever it is. Drag to look around. Request the next stop, or return immediately to the last one. Vehicles use a separate real-time clock. The map pauses movement. Trips, coverage and traffic are simplified, without individual passenger routing or transfers between districts.
+- Run `node after-the-rain/check-buses.mjs` alongside the regional checks. [bus.js](../public/after-the-rain/bus.js) contains the street network, geometry, scheduling and save validation. [dispatch.js](../public/after-the-rain/dispatch.js) handles drawing and [fleet.js](../public/after-the-rain/fleet.js) builds the vehicles, signposts and companion models.
+
+## Alderton Sound and West Fork
+
+- In Alderton, open **Pip → Orca watch** for a water-level view looking back at your skyline, or **Ride the harbor ferry** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
+- Look for walkers and station passengers with wheeled and flying companions. Pip also travels on trains. Pip uses captions and synthesized chirps. The existing platform announcement is separate.
+- Commission a multistory city building to watch the floors rise. In Stillwater, choose **Town → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
+- Fund Stillwater rail in Metro, then choose **Town → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.

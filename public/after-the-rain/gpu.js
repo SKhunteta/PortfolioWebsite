@@ -177,7 +177,7 @@ export function gpuRenderer(mem,textures,shadow){
  entries.set(o,{vao,vbo})
  }
  function send(o){
- g.bindVertexArray(entries.get(o).vao);g.drawArrays(g.TRIANGLES,0,o.n*3)
+ g.bindVertexArray(entries.get(o).vao);g.drawArrays(g.TRIANGLES,0,(o.count??o.n)*3)
  }
  const TT=g.TEXTURE_2D,FB=g.FRAMEBUFFER
  function bind(i,t){g.activeTexture(g.TEXTURE0+i);g.bindTexture(TT,t)}
