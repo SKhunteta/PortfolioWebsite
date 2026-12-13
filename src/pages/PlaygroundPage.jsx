@@ -104,7 +104,7 @@ const STATIC_STANDALONE = [
     id: "after-the-rain",
     title: "After the Rain",
     kindLabel: "City sim",
-    tagline: "It's 5:47 p.m. in Meridian. The rain is just getting started.",
+    tagline: "It's 5:47 p.m. in Alderton. The rain is just getting started.",
     description:
       "Redesign the block outside a railway station, then walk it with Pip. Extend the line into the valley and ride out to see which paths people wear into the grass.",
     tags: ["3D", "urban design", "transit"],

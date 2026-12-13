@@ -1,3 +1,4 @@
+import {trim} from './plots.js'
 import {ice} from './ice.js'
 import {alder} from './alder.js'
 import {foxglove} from './foxglove.js'
@@ -8,18 +9,16 @@ export const dayTrips=['','','Alder Flats','Foxglove','Stillwater','Port Ellis']
 export function valley(a){
  const {rail,stage,project,estates,id,age,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark}=a
  const {sin,cos,PI}=Math,cedar=0xb57847,green=0x264e48,grey=0x797975
- const name=dayTrips[id],left=id===5?-72:-165
+ const name=dayTrips[id],left=id===5?-72:id===4?-128:-165
  function field(x,z,w,d,color=0x70854a){
  flat(x,-.026,z,w,d,0x846344,0,concrete,w*.3,d*.3)
  for(let j=-w/2+.5;j<w/2;j+=1.28){
  let y=.25+rand()*.38,c=color+Math.floor(rand()*12)*0x010100
- if(a.snow){
- y*=.67
- const tint=0xc1cbd2+Math.floor(y*43)*0x010101
- for(let k of [-1,1])quad([x+j-.51*k,0,z-d*.5],[x+j-.51*k,0,z+d*.5],[x+j,y,z+d*.5],[x+j,y,z-d*.5],tint,0,concrete,d*.33,1,k<0?.85:1)
- continue
+ const cuts=a.cleared.filter(([u,,w])=>Math.abs(u-x-j)<w+.53).map(([,v,,h])=>[v-h,v+h])
+ if(a.snow){y*=.67;c=0xc1cbd2+Math.floor(y*43)*0x010101}
+ for(const [lo,hi] of trim(z-d/2,z+d/2,cuts)){
+ for(let k of [-1,1])quad([x+j-.51*k,0,lo],[x+j-.51*k,0,hi],[x+j,y,hi],[x+j,y,lo],c,0,concrete,(hi-lo)*(a.snow?.33:.7),1,k<0?.81:1)
  }
- for(let k of [-1,1])quad([x+j-.51*k,0,z-d*.5],[x+j-.51*k,0,z+d*.5],[x+j,y,z+d*.5],[x+j,y,z-d*.5],c,0,concrete,d*.7,1,k<0?.81:1)
  }
  end()
  }
@@ -53,7 +52,9 @@ export function valley(a){
  }
  if(id===5)flat(-1372,-.33,0,2600,3600,0x304956,7)
  if(id===4){
- terrain(left,32,-112,63);terrain(49,185,-112,63);terrain(left,185,-305,-112);terrain(left,185,63,660)
+ terrain(left,32,-112,63);terrain(49,900,-112,63);terrain(left,900,-900,-112);terrain(left,900,63,1100)
+ terrain(-940,-180,-900,1100)
+ terrain(-180,left,-900,-520);terrain(-180,left,520,1100)
  }else terrain(left,199,-310,665)
  end().base=true
  for(let z=-144;z<128;z+=24){
@@ -69,13 +70,14 @@ export function valley(a){
  end()
  }
  for(let z of [-21,57]){
- let midpoint=(left+142)/2,w=142-left
+ const start=id===4?-355:left,finish=id===4?290:142
+ let midpoint=(start+finish)/2,w=finish-start
  flat(midpoint,.065,z,w,9,white,6,asphalt,w/5,2)
  for(let k of [-1,1]){
  flat(midpoint,.071,z+4.85*k,w,1,white,5,paving,w/4,1)
  for(let j=-4;j<=4;j++)flat(j,.081,z+3.47*k,.55,1.52,0xfff2d7)
  }
- for(let i=left+2;i<142;i+=5)if(Math.abs(i)>7)flat(i,.075,z,2.5,.11,0xe6bd65)
+ for(let i=start+2;i<finish;i+=5)if(Math.abs(i)>7)flat(i,.075,z,2.5,.11,0xe6bd65)
  }
  for(let i=-4;i<=4;i++)flat(i,.085,13,.49,2.35,white)
  end()
@@ -84,8 +86,12 @@ export function valley(a){
  for(let j=0;j<7;j++){
  for(let i=0;i<12;i++){
  let x=127+rand()*18,z=-133+j*39+i*3.3
- if(k===1||id!==5)tree(k*x,z,10+rand()*22,0)
- tree(-124+j*40+i*3.4,-124-rand()*29,10+rand()*20,0)
+ if(k===1||id!==5){
+ const height=10+rand()*22
+ if(id!==4||k>0&&Math.abs(z-57)>7&&Math.abs(z+21)>7)tree(k*x,z,height,0)
+ }
+ const north=-124-rand()*29,h=10+rand()*20,xNorth=-124+j*40+i*3.4
+ if(id!==4||Math.abs(xNorth)>9)tree(xNorth,north,h,0)
  }
  end()
  }

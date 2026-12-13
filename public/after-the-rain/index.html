@@ -1,28 +1,28 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#111a1e">
-<title>After the Rain · Meridian Quay</title><link rel="stylesheet" href="ui.css">
+<title>After the Rain · Alderton Quay</title><link rel="stylesheet" href="ui.css">
 </head><body>
-<canvas id="game" aria-label="Three-dimensional view of Meridian Quay"></canvas>
+<canvas id="game" aria-label="Three-dimensional view of Alderton Quay"></canvas>
 <div id="hud">
-<header><button id="brand" data-act="office" title="Office and controls"><svg viewBox="0 0 40 42"><path d="M3 35V22a17 17 0 0 1 34 0v13M9 35V22a11 11 0 0 1 22 0v13M15 35V22a5 5 0 0 1 10 0v13M0 35h40M3 40h34"/></svg><span>AFTER THE RAIN<small id="place">MERIDIAN QUAY</small></span></button>
+<header><button id="brand" data-act="office" title="Office and controls"><svg viewBox="0 0 40 42"><path d="M3 35V22a17 17 0 0 1 34 0v13M9 35V22a11 11 0 0 1 22 0v13M15 35V22a5 5 0 0 1 10 0v13M0 35h40M3 40h34"/></svg><span>AFTER THE RAIN<small id="place">ALDERTON QUAY</small></span></button>
 <div id="status" class="glass"><button data-act="economy" id="balance"></button><button data-act="weather" id="clock"></button><button data-act="sound" id="sound" title="Sound"></button><button data-act="office" title="Controls and saves" aria-label="Controls and saves" id="settings"></button></div></header>
-<div class="glass" id="letter"><button class="dismiss" data-act="dismiss" aria-label="Dismiss letter">×</button><small>OFFICE OF THE FIRST MINISTER</small><p>Welcome, Chief Architect. I took the train home last night. No one lingered outside Meridian Quay. Give them a reason to stay.</p><i>E. Vale</i><button class="action" data-act="lesson">Take a practice walk with Pip</button></div>
+<div class="glass" id="letter"><button class="dismiss" data-act="dismiss" aria-label="Dismiss letter">×</button><small>OFFICE OF THE FIRST MINISTER</small><p>Welcome, Chief Architect. I took the train home last night. No one lingered outside Alderton Quay. Give them a reason to stay.</p><i>E. Vale</i><button class="action" data-act="lesson">Take a practice walk with Pip</button></div>
 <div id="message" role="status"></div>
 <div id="hint">WASD &nbsp; Walk &nbsp; / &nbsp; Drag &nbsp; Look<br>Click a building to inspect</div>
 <div id="stick"><div></div></div>
 <div id="near"></div>
-<nav class="glass"></nav><button id="design" data-act="design"></button>
+<button id="landTool" class="glass" hidden data-act="newLot">＋ Build</button><nav class="glass"></nav><button id="design" data-act="design"></button>
 <section class="glass" id="guide" hidden></section><aside id="panel" class="glass"></aside>
 </div>
-<dialog id="region" aria-label="Meridian regional plan"></dialog><div id="loading" role="status"><div class="loadframe"><small>After the Rain &nbsp; / &nbsp; Meridian Sound</small>
+<dialog id="region" aria-label="Alderton regional plan"></dialog><div id="loading" role="status"><div class="loadframe"><small>After the Rain &nbsp; / &nbsp; Alderton Sound</small>
 <svg class="loadArt" viewBox="0 0 480 106" aria-hidden="true">
 <path fill="#688184" opacity=".5" d="M0 64L53 44 82 55 165 17 188 27 211 23 233 37 310 14 358 45 415 34 480 54V88H0Z"/>
 <path fill="#425e64" d="M0 56L100 77 152 55 212 69 270 37 325 61 380 55 439 72 480 53V92H0Z"/>
 <path fill="#243e43" d="M0 75L142 86 218 71 283 85 364 64 402 78 480 63V95H0Z"/>
 <g fill="#10252b"><path d="M0 91h480v15H0zM29 91V57h13v34h6V42h10v49h4V65h19v26h7V51h8v40h10V76h28v15M389 93V72l12-9 12 9v19h11V78l10-7 10 7v15"/></g>
 <path d="M0 92H480" stroke="#ddca9c"/><g class="express"><path d="M0 90v-6h45l7 6" fill="#f4dfb9"/><path stroke="#1b3038" stroke-dasharray="4 2" stroke-width="3" d="M2 87h44"/></g></svg>
-<div id="loadTitle">After the Rain</div><div id="loadDesc">Preparing Meridian Quay</div><div id="loadTrack"></div></div></div>
+<div id="loadTitle">After the Rain</div><div id="loadDesc">Preparing Alderton Quay</div><div id="loadTrack"></div></div></div>
 <script>function showFailure(){let e=document.getElementById('loading'); if(e&&!e.classList.contains('gone')){document.getElementById('loadDesc').textContent='Unable to load. Refresh to try again.'}}
 window.addEventListener('error',showFailure);window.addEventListener('unhandledrejection',showFailure)</script>
 <script type="module" src="game.js"></script>
