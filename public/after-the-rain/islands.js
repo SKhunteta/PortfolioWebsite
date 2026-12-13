@@ -213,7 +213,7 @@ export function skerries({box,pole,tree,tri,end,concrete},id){
  let seed=13291+id*397
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  for(let j=0;j<8;j++){
-  const side=j%2?1:-1,X=-210-j*42,Z=z+side*((id===5?235:88)+rng()*51)
+  const side=j%2?1:-1,X=-210-j*42,Z=z+side*((id===5?(side<0?388:235):88)+rng()*51)
   const radius=25+rng()*34,h=9+rng()*37
   const at=(r,a)=>[X+radius*r*cos(a),water+h*(1-r*r),Z+radius*r*sin(a)*.75]
   let last

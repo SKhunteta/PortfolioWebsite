@@ -9,7 +9,7 @@ export const towns=[
  ['Alder Flats',621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2.'],
  ['Foxglove',863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass.'],
  ['Stillwater',815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
- ['Port Ellis',514,673,7450,84,390,'A floatplane airport and ferry wharf serve the grain port, glasshouses and market gardens.']
+ ['Port Ellis',514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens.']
 ]
 export const newRegion=()=>({sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
@@ -251,6 +251,7 @@ export function createMap(root,access,commit,leave){
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  html+=row('Rail',!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
  html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
+ if(i===5&&!access().tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
  if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=36?'Open':'Under construction')
  if(rural&&!r.rail[i])html+='<button class="primary" data-map="rail">Extend rail · $'+cost+'k</button>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
@@ -290,6 +291,7 @@ export function createMap(root,access,commit,leave){
  if(['sail','air','airHome','wharf','pier'].includes(id)){
   root.close();leave(-3,{op:id,from,to:id==='airHome'?5:to});return
  }
+ if(id==='airport'){root.close();leave(-4);return}
  if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
  if(id==='exit'||id==='visit'){root.close();leave(id==='visit'?chosen:-1);return}
  if(id.startsWith('layer')){let l=+id.slice(-1);b.setAttribute('aria-pressed',layers[l]=!layers[l]);draw()}

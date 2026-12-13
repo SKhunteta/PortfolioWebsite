@@ -91,7 +91,7 @@ export function valley(a){
  if(id!==4||k>0&&Math.abs(z-57)>7&&Math.abs(z+21)>7)tree(k*x,z,height,0)
  }
  const north=-124-rand()*29,h=10+rand()*20,xNorth=-124+j*40+i*3.4
- if(id!==4||Math.abs(xNorth)>9)tree(xNorth,north,h,0)
+ if(id!==5&&(id!==4||Math.abs(xNorth)>9))tree(xNorth,north,h,0)
  }
  end()
  }

@@ -99,3 +99,13 @@ Open **Metro → Inside Passage · Ferries**. Select a departure port and destin
 - Use **Design terminal** at a landing or in the chart for your current port. Change the canopy, finish, number of bays, waiting area and lights. Orbit the live preview before committing funds. Closing the panel discards the preview.
 - Service frequency, local projects, rail connections, pier capacity and amenities affect estimated boardings and net income per municipal budget cycle. The passengers you see are representative. The game does not track individual fares. Timetables run on travel time independently of the city speed control.
 - Run `node after-the-rain/check-passage.mjs` to check schedules, access, costs, island boundaries and save migration. [passage.js](../public/after-the-rain/passage.js) contains the routes and schedule model. [islands.js](../public/after-the-rain/islands.js) builds the village, terminal and channel scenery.
+
+## Port Ellis Regional Airport
+
+Open **Pip → Port Ellis Airport** or choose **Metro → Port Ellis → Port Ellis Airport**. From the mainland, call an airport car or take the train when both towns have rail. From either island, fly in. Airport transfers finish at the curb after a short position change from the local stop. If you are already in Port Ellis, walk north along the west station sidewalk and turn left at the airport signs, or select **Town → Explore Port Ellis Airport**.
+
+- Walk into the departures hall. The flight board offers boarding and shortcuts to public areas. Baggage circulates at arrivals. Check-in, baggage and passengers are scenery.
+- **Gate 1** leads to the covered west walk and Float A. Board on-demand flights to Bellhaven and Spruce Narrows from the flight board.
+- **Gate 2** opens onto the marked apron. EA 21 is a sightseeing loop over Port Ellis and the Sound. Boarding advances to the next departure. Switch between follow and window views, drag to look around, use 4× speed or return directly to the gate. Tap the scene or press P to hide the interface. The flight also runs while you are on the ground.
+- Take the east lift to the roof terrace for runway views. Near the west café, choose **Coffee with Pip** for a seat by the window. The runway, control tower and hangars are outside the walkable area.
+- Saving on foot at the airport resumes at the terminal entrance. A flight in progress is not saved. Run `node after-the-rain/check-airport.mjs` for public paths, terminal geometry, baggage motion and flight continuity.
