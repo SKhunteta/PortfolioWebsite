@@ -82,6 +82,66 @@ export function dressWalker(person,id,minute,rain,close,push,x,y,z,angle){
  }
 }
 
+// Props share a local origin at the bent hand, just like the takeaway cup.
+export function errands({box,ball,pole,end}){
+ const finish=()=>end(0,0,0,0,false)
+ box(0,.052,0,.094,.176,.021,ink)
+ box(0,.053,-.012,.083,.152,.004,0x99dded,1)
+ box(.026,.115,.012,.024,.024,.005,slate)
+ const phone=finish()
+ for(const k of [-1,1])box(k*.072,-.085,0,.015,.17,.015,0x733c22)
+ box(0,0,0,.16,.014,.015,0x733c22)
+ box(.052,-.35,.044,.37,.39,.24,0xb66938)
+ box(.052,-.21,.044,.376,.053,.246,0xffda86)
+ ball(.124,-.143,.04,.15,.15,.16,0xb82c25)
+ for(let i=0;i<3;i++)ball(-.08,-.14,.09-i*.06,.092,.23,.08,i%2?0x497850:0x83ab44)
+ const bag=finish()
+ pole(0,.026,0,.049,.3,0x48643e)
+ pole(0,.05,0,.066,.052,0xd1a478)
+ for(let i=0;i<7;i++){
+  const x=.095*cos(i*2.4),z=.095*sin(i*2.4),h=.22+i*.015
+  ball(x*.57,.158,z*.57,.11,.15,.11,0x467340)
+  ball(x,h,z,.12,.113,.12,[0xffc034,0xd74366,cream][i%3])
+  ball(x,h+.046,z,.06,.04,.06,0xee8321)
+ }
+ return {phone,bag,flowers:finish()}
+}
+
+// Only free-roaming pedestrians pause. Keep their distance clock continuous
+// across each stop so neither the position nor the gait jumps on resuming.
+const outings=[null,'look','book','bag','chat','flowers','phone',null]
+export function sidewalkBeat(id,t){
+ const task=outings[id%outings.length]
+ const hold=task==='chat'?6:task==='book'?5:task==='phone'||task==='look'?3:0
+ const period=17+id%7+hold,offset=id*7.31%period,local=mod(t+offset,period)
+ const elapsed=local-period+hold,walking=elapsed<0||!hold
+ const u=walking?0:clamp(min(elapsed,hold-elapsed)/.55)
+ return {task,walking,turn:u*u*(3-2*u),clock:t-floor((t+offset)/period)*hold-max(0,elapsed)}
+}
+
+export function sidewalkWalker(actors,push,id,beat,minute,rain,close,x,y,z,heading,phase){
+ const {task,walking,turn}=beat,p=actors.people[id]
+ const side=x<0?-1:1,face=side*PI/2
+ const angle=heading+turn*atan2(sin(face-heading),cos(face-heading))
+ const lift=walking?.03*abs(sin(phase)):0
+ if(task==='chat'){
+  const friendId=(id+13)%actors.people.length,friend=actors.people[friendId],a=2*heading-angle
+  dressWalker(friend,friendId,minute,rain,close,push,x+side*1.05,y+lift,z,a)
+  walkLegs(friend,close,push,x+side*1.05,y,z,a,phase+.67,walking)
+ }
+ if(!task||task==='chat'||task==='look'||rain&&usesUmbrella(id)){
+  dressWalker(p,id,minute,rain,close,push,x,y+lift,z,angle)
+ }else{
+  push(close?p.body:p.farBody,x,y+lift,z,angle)
+  if(close){
+   const c=cos(angle),s=sin(angle),u=task==='book'?.13:.205
+   const v=.25+(task==='bag'?.055*sin(phase):0)
+   push(actors[task],x+u*c+v*s,y+p.grip+lift+.045*turn,z+v*c-u*s,angle)
+  }
+ }
+ walkLegs(p,close,push,x,y,z,angle,phase,walking)
+}
+
 // Shared walk cycle. Plant the boot during the support phase and keep
 // the hip inside the hem of the jacket throughout the swing.
 export function walkCycle({tri,end}){
