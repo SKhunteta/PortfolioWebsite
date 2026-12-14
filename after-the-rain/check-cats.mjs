@@ -35,7 +35,7 @@ for(let floor=1;floor<=16;floor++){
  assert.ok(homes.length<=2)
  homes.forEach(c=>coats.add(c.coat))
 }
-assert.equal(coats.size,4)
+assert.equal(coats.size,6)
 
 // Sample a round trip in each orientation. The clear lane runs between
 // the coffee table and work table, ending before the window and entry.
@@ -59,3 +59,23 @@ for(let side=0;side<4;side++){
  assert.ok((pos.x-small.x)*Math.sin(small.a)+(pos.z-small.z)*Math.cos(small.a)>small.Z-.5)
 }
 console.log('Apartment cats, coat assignments, window seats and roaming routes passed')
+
+// Window animation stays on the sill and is only drawn on the near, visible face.
+const {windowActors,windowPose}=await import('../public/after-the-rain/windowCats.js')
+const seat={x:3,y:5,z:2,a:Math.PI/2,phase:0,coat:0,width:2.14}
+const frames=new Set(),directions=new Set()
+let jumped=false
+for(let i=0;i<600;i++){
+ const pose=windowPose(seat,i/20)
+ frames.add(pose.frame);directions.add(pose.dir)
+ assert.ok(Math.abs(pose.offset)+.48<seat.width/2)
+ assert.ok(pose.lift>=0&&pose.lift<=.48)
+ if(pose.lift>0)jumped=true
+}
+assert.equal(frames.size,20)
+assert.ok(jumped&&directions.size===2)
+const poses=[Array.from({length:20},()=>({}))],shown=[]
+for(const x of [-4,78,7])windowActors([seat],poses,1,{x,y:5,z:2},(...args)=>shown.push(args))
+assert.equal(shown.length,1)
+assert.equal(shown[0][1],3)
+console.log('Window animation, travel bounds and culling passed')

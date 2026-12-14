@@ -1,26 +1,19 @@
+import {envelope} from './apartmentEntry.js'
 import {catAt} from './cats.js'
 import {corner} from './architecture.js'
-// Place a furnished corner unit inside the proposed envelope, in site-local metres.
-// No panorama or substitute skyline. Both windows open onto the live scene.
-const {min,max,sin,cos,PI}=Math
-export function apartment(p,site,floor,side,town=0){
- let {w,d}=p,a=site?site.angle:p.r*PI/2,x=site?site.x-sin(a)*p.set:p.x,z=site?site.z:p.z
- if(!site){
-  const width=max(11,min(20,w-2)),depth=max(10,min(18,d-5)),extra=p.cover?4:2.3
-  const scale=d/(depth+extra+1.4),offset=(extra/2-.55)*scale
-  x-=sin(a)*offset;z-=cos(a)*offset
-  w=width*w/max(18,width+3.2);d=depth*scale
- }
- a+=side*PI/2
- if(side%2)[w,d]=[d,w]
+// Position the furnished room at the selected frontage in site-local metres.
+// Design previews default to the corner. Windows look onto the live scene.
+const {min,max,sin,cos}=Math
+export function apartment(p,site,floor,side,town=0,unit=null){
+ let {w,d,a,x,z}=envelope(p,site,side)
  const X=min(4,w/2),Z=min(4.3,d/2),c=cos(a),s=sin(a)
  const [right,front]=p.plan?corner(p.plan,floor,side):[1,1]
- const u=w*(right-.5)-X,v=d*(front-.5)-Z
+ const u=unit?unit.u*(1-2*X/w):w*(right-.5)-X,v=unit?unit.v-Z:d*(front-.5)-Z
  x+=c*u+s*v;z+=c*v-s*u
  const y=4.2+(site?0:.074)+3.18*(floor-1)
  const blocks=[]
  const sill=p.style===3?.12:.46
- const cat=catAt(site||p,floor,side,town)
+ const cat=(!unit||unit.cat)&&catAt(site||p,floor,side,town)
  if(cat){
   // Smaller flats lack a clear lane between the furniture. Give those
   // cats the window seat too, clear of the curtain and the Window shortcut.
@@ -38,7 +31,17 @@ export function apartment(p,site,floor,side,town=0){
   ;[pos.x,pos.z]=world(u,v)
  }
  const bays=max(2,Math.round(2*X*(p.bays||6)/w))
- const windowU=X/(2*bays)
+ // Stand in front of clear glass, avoiding the planter, curtains and perch.
+ let windowU=X/(2*bays)
+ if(unit){
+  let best=Infinity
+  for(let i=0;i<2*bays;i++){
+   const target=X*((i+.5)/bays-1),gap=Math.abs(target-(unit.u-u))
+   if(target<-X+.94||target>X-1.16||cat?.perched&&Math.abs(target-cat.u)<.7)continue
+   if(gap<best){windowU=target;best=gap}
+  }
+ }
+ const scheme=unit?(floor+side+Math.round(unit.u*10)+1000)%4:0
  function draw({facade,box,pole,ball,flat,end,wood,concrete}){
   const oak=0xe9d8be,slate=0x222b2c,cream=0xe9dfcb,brown=0x6c4029,brass=0xcc9353
   const B=(i,h,j,w,H,d,k,t=0,m=9)=>box(i,h+y,j,w,H,d,k,m,t,2.55)
@@ -59,7 +62,8 @@ export function apartment(p,site,floor,side,town=0){
     B(u,sill+.033,v,.94,.066,.68,oak,wood)
     B(u,sill+.098,v,.88,.064,.63,0xc67a51)
    }
-   for(const axis of [0,1]){
+   if(unit&&!unit.corner)B(X,1.5,0,.14,3,2*Z,0xe5d9c3,concrete)
+   for(const axis of unit&&!unit.corner?[0]:[0,1]){
     const r=axis?Z:X,f=axis?X:Z
     const frame=(u,h,v,w,H,d,k,t=0)=>axis?B(v,h,u,d,H,w,k,t):B(u,h,v,w,H,d,k,t)
     frame(0,sill/2,f,2*r,sill,.22,0xad9681)
@@ -91,7 +95,7 @@ export function apartment(p,site,floor,side,town=0){
    for(let j=0;j<3;j++)O(-X+1.53+j*.24,1.06,-Z+.4,.168,.22,[brown,cream,slate][j])
    const lounge=Z*.32
    // Wool rug, low-profile sofa and its shadow.
-   B(-X+1.86,.013,lounge,3.29,.02,2.69,0x924e3c)
+   B(-X+1.86,.013,lounge,3.29,.02,2.69,[0x924e3c,0x435870,0x4d6b5f,0x95622f][scheme])
    for(let j of [-1,1])for(let k=0;k<4;k++)B(-X+1.86,.027,lounge+j*(1.11+.058*k),3.29,.004,.023,k===1?0xcba375:0x6b3930)
    const sx=-X+.73
    solid(sx,lounge,1.02,2.26)
@@ -99,7 +103,7 @@ export function apartment(p,site,floor,side,town=0){
    B(sx,.23,lounge,1,.23,2.25,0x2e4947)
    B(sx-.39,.64,lounge,.26,.69,2.25,0x44615c)
    for(const j of [-1,1]){
-    B(sx+.09,.425,lounge+j*.5,.77,.165,.974,0x597772)
+    B(sx+.09,.425,lounge+j*.5,.77,.165,.974,[0x597772,0x9d674d,0x656981,0x53647c][scheme])
     B(sx,.49,lounge+j*1.06,1.01,.4,.142,0x425d58)
     L(sx-.113,.71,lounge+j*.7,.27,.49,.54,j<0?0xd29456:cream,.36)
    }
