@@ -30,10 +30,25 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Pip considers active play time, previous actions, current location, transit petitions and discoveries. Select **Maybe later** to defer a prompt for five minutes or dismiss that suggestion for this city. All systems remain available. Some outings stay hidden until encountered.
 - Choose **Manage → The Alderton Journal** for local coverage and links to the relevant decisions. **Hear from neighbors** links notes to the resident journal when a lease exists. Cottage notes use representative households.
 - Choose **Build → Eastbank** for new land in Alderton. Old 24-site saves keep their addresses. Towns extend east to 196 m and include an East Road or Cedar Walk shortcut. Building restrictions still protect transport, existing landmarks and shoreline.
-- **Manage → Invite businesses** compares grants, nearby occupied homes, jobs and net taxes. Invite a tenant into a mixed-use building or a town street shop. Changing the use ends the lease. Nearby branches of the same firm share demand. Jobs are aggregate estimates and do not assign individual workers.
+- **Manage → Local economy** opens the town's business register. The original six grants are under **Opportunities → Quick invitations**.
 - In the bus planner, **Suggest route** compares connected street routes by estimated access, petitions, destinations, cost and cycle time. **Compare widest reach** previews the candidate covering the most households. **Fit stops** keeps your sketch. Undo or adjust either proposal before starting service. Counts use straight-line distances within 32 m of a bus stop, including occupied homes and mapped cottages. They exclude transfers and passenger-level routing.
 
 Run `node after-the-rain/check-discovery.mjs` alongside the other checks.
+
+## Local economy
+
+Each of the seven editable districts has its own commercial market. Your treasury, electricity and supply chains are regional. Open **Manage → Local economy** in the town you want to develop.
+
+- **Overview** shows available premises, employment, housing pressure, net revenue, a suggested business, recent events and trade flows. A budget period is 22 simulation seconds. Pause with the clock to compare sites.
+- **Opportunities** includes resident proposals and recruitment for 24 sectors. Try funding Anika Patel’s bakery in a new city. A founder can take a $24k loan with twelve $2k payments, receive twelve periods of rent relief for $36k, or start a worker cooperative for $12k. The cooperative gets extra local demand. Follow a founder from the business register to see the workplace in their routine.
+- **Recruitment** ranks actual vacancies across eligible towns. A bid must reach 48 points and match the strongest competing address. Check the terms before signing. A losing offer can send the firm to the competing town without spending your grant. Larger employers can raise asking rents and draw objections. Housing support, workforce terms, efficient machinery, smaller projects and tax relief have different costs and effects.
+- **Businesses → Build commercial space** starts a mixed-use design in Alderton or a street shop in a town. The same options are in the building editor. Split a ground floor, choose equipment or add up to two office floors. Housing capacity and public review account for the conversion. Markets, incubators and food halls pay rent to the town and cost $2k per period. Changing the ground-floor use ends leases. Groceries retain their separate placement and walkable interiors.
+- **Policies** sets local priorities. Automatic applications are on by default. Every fourth budget a town can accept a suitable tenant or a second branch. Turn this off to reserve units for your own offers. Public broadband, training, freight, rent relief and local shopping programs cost money each budget.
+- **Businesses** shows openings, hires, last-period accounts and forecasts. Watch for six losing periods, after which an operator can relocate or close. Relief resets the loss counter. Eight strong periods can fund a neighborhood market and twelve can trigger expansion. Hotels and outfitters face a low season during the last twelve periods of each 48-period cycle.
+
+Regional supply is modeled in aggregate units per period. Food stores, shipyards and businesses generate orders. Connections and local production affect input costs. Companies add electrical load and unconnected islands use diesel. Household customers choose the nearest business in each sector. Staffing draws from eligible local residents, with remaining jobs represented by the wider region. Three residents with special ferry schedules retain those stories. Employment changes routines and market demand. Household income remains a separate housing simulation. Most businesses are visited from the street. Alderton bakeries in the primary ground-floor unit also have a walkable interior.
+
+Run `node after-the-rain/check-economy.mjs` to exercise migration, competition, founder routines, leases, budgets, commercial fit-outs, regional supply, power, recovery and closure.
 
 ## Custom architecture
 
@@ -92,7 +107,7 @@ Check the map or travel menu for progress through surveying and permits, foundat
 **During construction.** From 15% to 90%, the crew occupies the shoulder of Main Street for 48 m beside the station. Cars slow down and buses need one extra second for every six metres of the work zone on their route. Check the map for delays by line, or compare alternate routes in the bus planner. Fast travel stays available.
 
 - Drivers cut through Willow Lane. Each town in heavy construction costs four satisfaction points. In **Build → Town projects**, filter the street to block through traffic and halve that penalty. Your street policy stays in place after opening.
-- Invited businesses within 45 m of the station lose 40% of their sales receipts. A bus stop within 32 m of the shop reduces the loss to 15%. Leases and staffing stay intact. The ledger shows the resulting loss of municipal tax income.
+- Invited businesses within 45 m of the station lose 40% of their sales receipts. A bus stop within 32 m of the shop reduces the loss to 15%. Repeated operating losses can eventually force a move or closure. The ledger shows the resulting loss of municipal tax income.
 - Restrictions end when testing begins. Through traffic settles back down and normal bus schedules resume. Trains open to passengers after testing.
 
 Run `node after-the-rain/check-rail.mjs` to check project costs, construction stages, service eligibility, bus delays, local trade, recovery and save compatibility.

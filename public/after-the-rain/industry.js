@@ -1,3 +1,4 @@
+import {powerFor} from './premises.js'
 // Municipal accounts use thousands of game dollars. Each settlement samples
 // one representative hour for load, inflow and stored energy.
 export const contracts=[
@@ -58,7 +59,10 @@ export function powerReport(state){
  const homes=state.housing.areas.reduce((n,d)=>n+d.sites.reduce((a,b)=>a+b.leases.length,0),0)
  const grid=6+Math.ceil(homes/240)+r.rail.filter(Boolean).length-2+r.estates.reduce((a,b)=>a+b,0)
  const yard=s.yard?2+(s.job?contracts[s.job.type].load:0):0
- const load=grid+(s.cable?yard:0)
+ const commercial=(list=[])=>list.reduce((n,p)=>n+(p.tenants||[]).reduce((v,b)=>v+powerFor(b),0),0)
+ const mainland=commercial(state.lots)+r.plots.slice(2,6).reduce((n,a)=>n+commercial(a),0)
+ const island=commercial(r.plots[6]),remote=commercial(r.plots[7])
+ const load=grid+mainland+(s.cable?yard+island:0)
  const flow=[13,7,4,21,5][state.weather]
  const capacity=s.plant?(s.second?20:11):0
  const generated=Math.min(capacity,flow)
@@ -66,13 +70,13 @@ export function powerReport(state){
  const discharge=Math.min(load-direct,s.charge)
  const charge=s.storage?Math.min(18-s.charge,generated-direct):0
  const supplied=direct+discharge
- const imports=grid+yard-supplied
+ const imports=grid+mainland+yard+island+remote-supplied
  // The existing budget includes mainland power purchases. Local generation
  // offsets these purchases. Unconnected island loads run on local diesel.
  const savings=2*(grid-imports)
  const upkeep=(s.plant?4:0)+(s.second?2:0)+(s.storage?1:0)+(s.cable?1:0)
  const maintenance=s.yard?routes*2+5:0
- return {flow,capacity,generated,grid,yard,imports,supplied,charge,discharge,
+ return {flow,capacity,generated,grid:grid+mainland+remote,yard:yard+island,imports,supplied,charge,discharge,
   next:s.charge+charge-discharge,maintenance,upkeep,savings,net:maintenance+savings-upkeep}
 }
 export function yardPhase(j){

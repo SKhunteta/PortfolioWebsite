@@ -1,0 +1,101 @@
+// Indices are persistent save IDs. Layout zero also accepts the original grants.
+export const layouts=['Flexible shop','Two retail units','Commercial kitchen','Public market · 4 stalls','Offices','Business incubator · 3 desks','Medical suite','Workshop','Warehouse','Hotel','Manufacturing','Food hall · 3 kitchens']
+export const fitting=[0,24,32,95,38,78,56,48,42,90,112,86]
+export const publiclyRun=[3,5,11]
+export const frontage=(p,d)=>!!p&&(p.style<4||d>0&&p.style===8)
+export const layoutOf=p=>Number.isInteger(p.layout)&&layouts[p.layout]?p.layout:0
+export const upper=p=>p.style<4?[0,1,2].includes(p.offices)?Math.min(p.offices,Math.max(0,p.h-1)):0:0
+export const groundCount=p=>({1:2,3:4,5:3,11:3})[layoutOf(p)]||1
+export const spaces=p=>Array.from({length:groundCount(p)+upper(p)},(_,j)=>{
+ const ground=j<groundCount(p),level=j-groundCount(p)+1
+ const fraction=ground?1/groundCount(p):p.plan?p.plan.cells.filter(([h,,,b])=>h>=level&&b<level).length/36:1
+ return {j,layout:ground?layoutOf(p):4,area:Math.round(p.w*p.d*fraction),label:ground?'Street '+(j+1):'Office floor '+level}
+}).filter(u=>u.area)
+export const fitCost=p=>fitting[layoutOf(p)]+upper(p)*35
+export const officeArea=p=>upper(p)?spaces(p).filter(u=>u.j>=groundCount(p)).reduce((n,u)=>n+u.area,0):0
+export const firms=[
+ {name:'Spruce Coffee',shop:0,grant:42,jobs:6,radius:46},
+ {name:'Tidepool Books',shop:1,grant:55,jobs:8,radius:72},
+ {name:'Juniper Kitchen',shop:2,grant:86,jobs:16,radius:56},
+ {name:'Northlight Arts',shop:3,grant:72,jobs:10,radius:84},
+ {name:'Moss & Stem',shop:4,grant:34,jobs:4,radius:42},
+ {name:'Foghorn Brewing',shop:6,grant:95,jobs:18,radius:65}
+]
+// Brand, sector, strengths, eligible layouts, m², payroll headcount, annual pay ($k),
+// preferred trades, input, output, electricity (MW), fallback facade.
+const retail=[0,1,3],food=[0,2,3,11],office=[4,5],plant=[7,8,10]
+export const sectors=[
+ ['', 'Café',[0,3,5],food,16,6,39,'Cook Baker','provisions'],
+ ['', 'Books',[0,7],retail,20,8,45,'Bookseller Bookbinder Librarian','timber'],
+ ['', 'Restaurant',[0,3,5],food,32,16,48,'Cook','catch'],
+ ['', 'Gallery',[3,7],retail,20,10,52,'Illustrator Designer Photographer'],
+ ['', 'Florist',[2,3],retail,15,4,41,'Florist','produce'],
+ ['', 'Brewery',[0,5], [0,2,7,10],78,18,55,'Bar manager Cook','produce','provisions',1],
+ ['Daybreak Bread','Bakery',[0,2,3],food,18,7,46,'Baker','produce','provisions',0,0],
+ ['Cascadia Systems','Software',[0,5],office,35,42,114,'Designer Accountant Planner','data','software',1,3],
+ ['Vale & Alder','Architecture',[0,7],office,22,14,85,'Planner Designer Illustrator','software','plans',0,3],
+ ['West Fork Lodge','Hotel',[3,4,5,7],[9],105,26,53,'Cook Accountant Translator','provisions','beds',1,2],
+ ['Moraine Supply','Outfitter',[3,4,7],retail,22,8,48,'Photographer Courier','timber',null,0,5],
+ ['Sound Packing','Seafood processing',[5,6],plant,84,28,62,'Mechanic Cook','catch','provisions',2,5],
+ ['Red Cedar Works','Timber mill',[2,4,7],plant,116,32,66,'Carpenter Mechanic','logs','timber',2,5],
+ ['Northstar Marine','Marine engineering',[5,6],[7,10],100,84,78,'Marine engineer Electrician Mechanic','timber','parts',3,5],
+ ['Rainshadow Pictures','Film studio',[0,3,4],[4,7,8],60,23,82,'Sound technician Photographer Illustrator','beds',null,1,3],
+ ['Glacial Compute','Data center',[4,5],[8,10],125,20,105,'Electrician Mechanic','parts','data',5,3],
+ ['Harbor Health','Clinic',[0,2,5],[6],62,17,88,'Nurse Accountant',null,null,0,4],
+ ['Valley Growers','Farm cooperative',[2,3],[3,7,8],25,12,48,'Florist Courier',null,'produce',0,5],
+ ['West Passage','Fishing fleet',[5,6,7],[7,8],66,19,64,'Mechanic Electrician','parts','catch',1,5],
+ ['Sound Freight','Logistics',[2,5,6],[8,10],96,35,68,'Courier Mechanic','software','freight',2,5],
+ ['Cedar Press','Publishing',[0,7],office,20,11,59,'Bookseller Bookbinder Archivist','timber',null,0,1],
+ ['Icefield Research','Research lab',[4,7],[4,6],64,22,94,'Planner Teacher Nurse','data',null,2,3],
+ ['Orchard Kitchen','Food processing',[2,3],[2,7,10],72,20,51,'Baker Cook','produce','provisions',1,2],
+ ['Rainier Woodlands','Forestry',[2,4,7],[7,8],70,16,59,'Carpenter Mechanic',null,'logs',0,5]
+].map(([name,type,towns,uses,min,jobs,pay,skills,input,output,mw=0,shop],k)=>({k,name:name||firms[k].name,type,towns,uses,min,jobs,pay,skills,input,output,mw,shop:shop??firms[k].shop,radius:firms[k]?.radius||66}))
+const bounded=(n,limit=1e9)=>Number.isSafeInteger(n)&&n>=0&&n<=limit?n:0
+export function readSpace(p,q,d){
+ if(!frontage(q,d))return
+ if(layoutOf(p))q.layout=p.layout
+ if(upper(p))q.offices=upper(p)
+ for(const {j,layout,area} of spaces(q)){
+  const b=p.tenants?.[j],f=Number.isInteger(b?.k)&&sectors[b.k]
+  if(!f||area<f.min||!f.uses.includes(layout)||!bounded(b.uid)||typeof b.name!=='string'||!b.name.trim()||/[<>]/.test(b.name))continue
+  const v={k:b.k,uid:b.uid,name:b.name.slice(0,72)}
+  for(const key of ['owner','age','bad','good','opening','relief','loan','holiday','jobs','tax','rent','customers','revenue','cost','loss','lost','sponsor'])v[key]=bounded(b[key])
+  for(const key of ['local','green','homes','coop','small','branch'])v[key]=b[key]===true
+  v.jobs=Math.min(v.jobs,f.jobs)
+  v.staff=Array.isArray(b.staff)?b.staff.filter(n=>bounded(n)).slice(0,v.jobs):[]
+  ;(q.tenants??=[])[j]=v
+ }
+ if(bounded(p.vacancy,12))q.vacancy=p.vacancy
+}
+// A copied blueprint must never copy an occupant or revive a closed business.
+export function reconcile(p,old,d){
+ delete p.tenants
+ delete p.vacancy
+ if(!frontage(p,d)){
+  delete p.layout;delete p.offices;delete p.business
+  return
+ }
+ if(!old||!frontage(old,d)||layoutOf(p)!==layoutOf(old)||p.shop!==old.shop){
+  delete p.business
+  p.vacancy=1
+  return
+ }
+ if(old.vacancy)p.vacancy=old.vacancy
+ if(old.business)p.business=old.business
+ else delete p.business
+ for(const {j,layout,area} of spaces(p)){
+  const b=old.tenants?.[j]
+  if(b&&sectors[b.k].uses.includes(layout)&&area>=sectors[b.k].min)(p.tenants??=[])[j]=b
+ }
+}
+export const active=b=>b&&!b.opening
+export const tenantList=p=>(p?.tenants||[]).filter(Boolean)
+export function signs(p){
+ const count=groundCount(p)
+ if(!p.tenants&&!p.layout&&!p.vacancy&&(!p.newWork||p.business))return []
+ return spaces(p).filter(u=>u.j<count).map(({j})=>{
+  const b=p.tenants?.[j]
+  return !b?p.vacancy>1?'CLOSED · TO LET':'TO LET':b.opening?'SOON · '+b.name:b.bad>=4?'FINAL DAYS · '+b.name:b.name
+ })
+}
+export const powerFor=b=>active(b)?Math.ceil(sectors[b.k].mw*(b.green?.5:1)*(b.small?.5:1)):0

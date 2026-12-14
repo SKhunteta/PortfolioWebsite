@@ -2,28 +2,24 @@ import {streetWorks,railPhase} from './rail.js'
 import {stopsOf,locate} from './bus.js'
 import {valleyStop} from './valley.js'
 // Frontage concessions stay with the premises. Editing the use ends the lease.
-export const firms=[
- {name:'Spruce Coffee',shop:0,grant:42,jobs:6,radius:46},
- {name:'Tidepool Books',shop:1,grant:55,jobs:8,radius:72},
- {name:'Juniper Kitchen',shop:2,grant:86,jobs:16,radius:56},
- {name:'Northlight Arts',shop:3,grant:72,jobs:10,radius:84},
- {name:'Moss & Stem',shop:4,grant:34,jobs:4,radius:42},
- {name:'Foghorn Brewing',shop:6,grant:95,jobs:18,radius:65}
-]
-export const frontage=(p,id)=>!!p&&(p.style<4||id>0&&p.style===8)
+import {firms,frontage,sectors,tenantList,active} from './premises.js'
+export {firms,frontage}
 export function tenantFirm(p,id){
+ const b=tenantList(p)[0]
+ if(b&&frontage(p,id))return {...sectors[b.k],name:b.name}
  const f=Number.isInteger(p?.business)&&firms[p.business-1]
  return f&&frontage(p,id)&&f.shop===p.shop?f:null
 }
 export function eligible(s,id,i){
  const p=(id?s.region.plots[id]:s.lots)[i]
- return frontage(p,id)&&!tenantFirm(p,id)&&!p.protected&&(id||!s.jobs.some(j=>j.i===i))
+ return frontage(p,id)&&!p.layout&&!tenantFirm(p,id)&&!p.protected&&(id||!s.jobs.some(j=>j.i===i))
 }
 // Allocate each household to the nearest branch of each business. A second
 // cafe across the street splits local trade instead of duplicating it.
 export function trade(stock,coords,id,points,region){
  const branches=[]
  stock.forEach((p,i)=>{
+  if(tenantList(p).length)return
   const f=tenantFirm(p,id)
   if(f)branches.push({i,f,at:id?p:coords[i],customers:0})
  })
@@ -48,12 +44,22 @@ export function trade(stock,coords,id,points,region){
   normal+=b.jobs*.42
   income+=b.jobs*.42*(1-b.loss/100)
  }
+ stock.forEach((p,i)=>{
+  for(const b of tenantList(p).filter(active)){
+   const f={...sectors[b.k],name:b.name}
+   branches.push({i,f,at:id?p:coords[i],customers:b.customers,jobs:b.jobs,loss:b.loss})
+   jobs+=b.jobs
+   income+=b.tax
+   normal+=b.tax+b.lost
+  }
+ })
  return {jobs,income:Math.floor(income),lostTax:Math.floor(normal)-Math.floor(income),branches}
 }
 export function invite(s,id,i,k){
  const f=firms[k]
  if(!f||!eligible(s,id,i)||s.cash<f.grant)return false
  Object.assign((id?s.region.plots[id]:s.lots)[i],{business:k+1,shop:f.shop})
+ delete (id?s.region.plots[id]:s.lots)[i].vacancy
  s.cash-=f.grant
  return true
 }
@@ -65,7 +71,7 @@ export function commercePanel(s,id,coords,points,choice,{row,btn,money,address})
  if(streetWorks(railPhase(s.region,id)))h+='<p>Rail works reduce receipts within 45 m of the station by 40%. A bus stop within 32 m of a shop limits its loss to 15%.</p>'+btn('buses','Plan bus access','action')
  const f=firms[choice]
  if(f){
-  h+=btn('commerce','‹ All businesses','action')+'<h3>'+f.name+'</h3><p>Replace the shop at street level for a one-time grant of '+money(f.grant)+'. Homes above stay occupied. A change of storefront ends the lease.</p>'
+  h+=btn('commerce','‹ All businesses','action')+'<h3>'+f.name+'</h3><p>Sign a flexible storefront for a one-time grant of '+money(f.grant)+'. Homes above stay occupied. The opening forecast uses nearby homes. Operating results begin next budget.</p>'
   const offers=[]
   stock.forEach((p,i)=>{
    if(!eligible(s,id,i))return
@@ -83,7 +89,7 @@ export function commercePanel(s,id,coords,points,choice,{row,btn,money,address})
   }
   return h
  }
- h+='<p>Invite a tenant to an existing storefront. Jobs and taxes depend on occupied homes nearby. Branches of the same firm share customers.</p>'
+ h+='<p>These six grants open a flexible storefront immediately. The business joins the full economy at the next budget.</p>'
  for(const [k,f] of firms.entries())h+=btn('offer-'+k,f.name+' · '+money(f.grant)+' · up to '+f.jobs+' jobs','action')
  if(current.branches.length)h+='<hr><small>Open for business</small>'
  for(const {i,f,jobs,customers,loss} of current.branches)h+='<div class="report"><b>'+f.name+'</b><p>'+address(id,i)+' · '+jobs+' jobs · '+customers+' homes'+(loss?' · Receipts down '+loss+'%':'')+'</p>'+btn('shopVisit-'+i,'Visit storefront','action')+'</div>'

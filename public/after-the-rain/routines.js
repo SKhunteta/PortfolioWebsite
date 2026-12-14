@@ -101,11 +101,15 @@ function plan(s,p,c){
  const options=d?s.region.plots[d]:s.lots
  const sites=options.flatMap((q,i)=>q.style<4&&i!==p.i?[i]:[])
  const index=sites[p.id%sites.length]
- const work=retired?local:index===undefined?(d?local:corner):door(s,c,d,index,options[index].customName||(d?placeName(d)+' · '+(index+1):c[index].name))
+ const workplace=options.findIndex(q=>q.tenants?.some(b=>b?.staff.includes(p.id)))
+ const employer=options[workplace]?.tenants.find(b=>b?.staff.includes(p.id))
+ const work=employer?door(s,c,d,workplace,employer.name):retired?local:index===undefined?(d?local:corner):door(s,c,d,index,options[index].customName||(d?placeName(d)+' · '+(index+1):c[index].name))
  const start=night?940:retired?560+u:role===3?332:429+u*5
- walk(start,start+14,work,night?'Opening the bar':retired?'Morning walk':p.age<18?'School day':'At work')
+ walk(start,start+14,work,night?'Opening the bar':retired?'Morning walk':employer?(employer.owner===p.id?'Opening ':'Working at ')+employer.name:p.age<18?'School day':'At work')
  if(!night){
-  walk(702+u,716+u,local,'Lunch outdoors')
+  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6].includes(b.k)&&b!==employer?[door(s,c,d,i,b.name)]:[]))
+  const lunch=cafes[p.id%cafes.length]
+  walk(702+u,716+u,lunch||local,lunch?'Lunch at '+lunch.label:'Lunch outdoors')
   walk(769+u,783+u,work,retired?'Afternoon stroll':'Back for the afternoon')
  }
  const finish=night?1390:975+u*6
@@ -116,7 +120,7 @@ function plan(s,p,c){
 const cache=new WeakMap()
 export function itinerary(s,p,coords){
  if(!p)return []
- const k=[s.day,s.weather,s.people.service,s.people.hold,s.region.sea.levels[0],s.region.sea.levels[1],s.region.industry.yard].join('/')
+ const k=[s.economy?.revision,s.day,s.weather,s.people.service,s.people.hold,s.region.sea.levels[0],s.region.sea.levels[1],s.region.industry.yard].join('/')
  const last=cache.get(p)
  if(last?.k===k)return last.steps
  const steps=plan(s,p,coords).filter((a,i,day)=>day[i+1]?.t!==a.t)
