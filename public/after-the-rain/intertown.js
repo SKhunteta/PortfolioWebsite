@@ -1,3 +1,4 @@
+import {roster} from './people.js'
 import {capacity,protectedCount,qualifies,limitedRent,rentBudget} from './housing.js'
 import {attachment} from './attachment.js'
 
@@ -34,6 +35,8 @@ export function relocate(s,profiles=[]){
  if(!homes.length)return moves
  function move(h,from,displaced){
   let best
+  const child=roster(s)?.get(h.id*4+2)
+  const school=d=>child?.age<18?(profiles[d]?.factors?.Education??0)*5:0
   for(const site of homes){
    const {r,n,to,reserved}=site
    if(to===from||!site.limit||r.leases.length>=n)continue
@@ -42,7 +45,7 @@ export function relocate(s,profiles=[]){
    const rent=limited?limitedRent(h,r.ask):r.ask
    const rail=!!(s.region.rail[from]&&s.region.rail[to])
    const travel=rail?65:from>=6||to>=6?335:215
-   const gain=h.rent-rent-travel+benefit(profiles[to])-benefit(profiles[from])
+   const gain=h.rent-rent-travel+school(to)-school(from)+benefit(profiles[to])-benefit(profiles[from])
    if(!best||gain>best.gain)best={site,limited,rent,rail,gain}
   }
   if(!best)return false

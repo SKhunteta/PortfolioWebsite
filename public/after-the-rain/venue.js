@@ -79,7 +79,7 @@ export function pair(actors,push,pos,t,seed,seat,bar=false,seated=true,inside=tr
  }
 }
 
-export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed){
+export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed,live=false){
  const busy=venueHours(bar,minute)
  if(!busy||hypot(pos.x-r.x,pos.z-r.z,pos.y-1)>32)return
  const {angle,w,d,sx,sz,y}=r,front=d/2,seed=id*17+day%13+1
@@ -87,7 +87,7 @@ export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed
  const table=(k)=>side=>seat(k*tableX(w)+side*.75/sx,tableZ(d),-side*PI/2)
  pair(actors,push,pos,t,seed,table(-1),bar)
  if(busy===2||bar)pair(actors,push,pos,t,seed+2,table(1),bar)
- if(bar&&busy===2&&w*sx>8){
+ if(!live&&bar&&busy===2&&w*sx>8){
   pair(actors,push,pos,t,seed+4,side=>seat(-w*.17+side*.66/sx,.27/sz,-side*1.93),true,false)
  }
  if(!bar&&busy===1){
@@ -106,6 +106,7 @@ export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed
   const smoke=bar&&(t+seed*5)%53<8
   pair(actors,push,pos,t,seed+6,side=>seat(w*.27+side*.65/sx,front+.67/sz,-side*1.48,y-.02),bar,false,false,smoke)
  }
+ if(live)return
  // One visitor crosses the threshold, waits their turn and steps back out.
  const route=[[0,front+1.61/sz,PI,1],[0,1.5/sz,PI,1],[w*.16,.29/sz,PI,bar?8:5],[0,1.5/sz,0,1]]
  const q=browse(route,t+seed,.93,sx,sz),at=seat(q.x,q.z,q.heading)
