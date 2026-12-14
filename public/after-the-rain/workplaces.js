@@ -73,7 +73,7 @@ export function station(p,i,c,b,id){
  }
 }
 export function counterSeat(r=spruce,n=0){
- return {...point(r,n?1.42:-.78,-2.13),a:r.angle,y:r.y??.065,walk:0,counter:true}
+ return {...point(r,n?1.42:-.78,-2.13),room:r,a:r.angle,y:r.y??.065,walk:0,counter:true}
 }
 
 // Skills describe a resident's background. The work in view follows the

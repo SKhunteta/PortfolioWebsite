@@ -312,10 +312,22 @@ nav button{min-width:78px}
 #panel .ritem.current{color:var(--gold)}
 #residentNote,#residentSearch{width:100%;padding:11px;border:var(--line);border-radius:5px;cursor:text;user-select:text;font-size:16px;background:#ffffff0c}
 #residentNote::placeholder,#residentSearch::placeholder{color:#b4c4ca}
-#near .watching{min-width:min(374px,93vw);max-width:95vw;padding:11px 12px}
+#hud.riding #near:has(.watching){width:min(374px,93vw);max-width:none}
+#near .watching{min-width:0;width:100%;padding:11px 12px}
 #near .watching button{padding:10px 7px;font-size:13px;margin:7px 3px 0 0}
 #near .watching button:last-child{margin-top:7px}
+#near .watchAngle{float:right;display:grid;gap:3px;margin-left:8px;text-align:center;color:var(--gold);font-size:12px}
+#near .watchAngle button:last-child{float:none;min-width:94px;margin:0}
 @media(max-width:430px){#near .watching button{padding:9px 5px;font-size:12px}#panel:has(.neighbor,.profile,#residentSearch){max-height:64dvh}}
+@media(max-height:460px) and (min-width:540px){
+ #hud.riding #near:has(.watching){width:min(660px,96vw);bottom:8px}
+ #near .watching{display:flex;align-items:center;gap:4px;padding:8px;font-size:12px}
+ #near .watchInfo{order:-1;flex:1}
+ #near .watchInfo small{font-size:10px;letter-spacing:.08em}
+ #near .watchInfo span{font-size:18px;margin:0}
+ #near .watchAngle{margin:0 4px 0 0}
+ #near .watching button,#near .watching button:last-child{margin:0;font-size:12px;padding:10px 6px}
+}
 #panel button.ritem{width:100%;justify-content:start;text-align:left;min-height:42px}
 #panel:has(.neighbor,.profile,#residentSearch){background:#111c22f5}
 

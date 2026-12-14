@@ -12,6 +12,10 @@ const g=await loadGame(`
   state.minute=minute
   escort={id,snap:true}
   residentCamera(.016)
+  const auto=pos.clone()
+  journalAction('angle')
+  residentCamera(.016)
+  if(escort.current.seat&&pos.distanceTo(auto)>1e-6)throw Error('Lock changed the view at '+escort.current.label)
   moveActors(0)
   escort=null
   return {visible:neighbors.filter(q=>q.id===id).length,clear:!blocked(pos.x,pos.z),

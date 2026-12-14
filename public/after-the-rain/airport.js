@@ -48,7 +48,7 @@ export function terminalScene(a){
    quad(pt(0,1,s),pt(1,1,s),pt(1,-1,s),pt(0,-1,s),c,m,tex,l/4,.4,s===1?1:.85)
   }
  }
- const solid=(x,z,w,d)=>block(x,z,w/2,d/2)
+ const solid=(x,z,w,d,...top)=>block(x,z,w/2,d/2,...top)
  const plaque=(x,y,z,w,h,text,dir=0,bg='#102938',fg='#fff1ca')=>facade(x,z,dir,()=>{
   box(0,y,-.056,w+.046,h+.044,.08,ink)
   sign(0,y,0,w,h,text,bg,fg)
@@ -177,7 +177,7 @@ export function terminalScene(a){
   box(x+.86,1.55,-144,.75,.45,.1,ink)
   box(x+.86,1.32,-144,.083,.32,.12,aluminum)
   box(x-.77,1.34,-144,.56,.14,.42,shade)
-  solid(x,-144,5,1.32)
+  solid(x,-144,5,1.32,1.26)
  }
  for(let x of [-51,-46,-41])for(let j=0;j<3;j++){
   pole(x,.58,-142.7+j*1.83,.076,.97,aluminum);pole(x,.14,-142.7+j*1.83,.41,.079,ink)
@@ -205,7 +205,7 @@ export function terminalScene(a){
  box(-55.6,2.21,-155,11.4,4.33,.26,ink);solid(-55.6,-155,11.4,.27)
  plaque(-55.6,3.57,-155.16,10.91,1.25,'T I D E P O O L    /    COFFEE',PI,'#472919')
  plaque(-55.6,3.2,-154.84,8.57,1.04,'←   1    /    ISLAND AIR',0,'#114642')
- box(-55.6,.61,-157.4,10.23,1.07,1.15,0xa36b42,9,wood);solid(-55.6,-157.4,10.23,1.2)
+ box(-55.6,.61,-157.4,10.23,1.07,1.15,0xa36b42,9,wood);solid(-55.6,-157.4,10.23,1.2,1.26)
  box(-55.6,1.19,-157.4,10.38,.14,1.23,ivory)
  for(let x of [-59,-57,-55,-53]){
   box(x,2.13,-155.3,1.69,1.17,.11,0x604129)

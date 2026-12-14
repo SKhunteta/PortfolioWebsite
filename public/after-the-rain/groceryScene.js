@@ -23,10 +23,10 @@ export function groceryScene(p,id,api,citySite,preview=false){
  const brand=warehouse?0x16457b:large?0x214c65:0x1b604d,accent=warehouse?0xd42334:large?0xf1ab40:0xedc694
  const color=warehouse?'#16457b':large?'#163f58':'#184b3f'
  const depth=F-B,mid=(F+B)/2,height=warehouse?7.1:large?5.15:4.12
- const barrier=(x,z,w,d)=>{if(!preview)block(...frame.block(x,z,w/2,d/2))}
+ const barrier=(x,z,w,d,...top)=>{if(!preview)block(...frame.block(x,z,w/2,d/2),...top)}
  function fixture(x,z,w,d,h,c,t=0){
   box(x,.105+h/2,z,w,h,d,c,0,t)
-  barrier(x,z,w,d)
+  barrier(x,z,w,d,.105+h)
  }
  // Timber or steel fascia, transom, clerestory and striped canvas shade.
  flat(0,.075,0,p.w,p.d,0xc2b7a0,5,concrete,4,4)
