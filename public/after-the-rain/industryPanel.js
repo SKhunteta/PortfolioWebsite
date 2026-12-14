@@ -33,6 +33,7 @@ export function industryPanel(state,town,tab,{row,btn,money}){
   h+=row('Available flow',p.flow+' MW')+row('Generation',p.generated+' / '+p.capacity+' MW')+
    row('Regional demand',p.grid+p.yard+' MW')+meter(p.supplied,p.grid+p.yard)+row('Hydro + stored power',p.supplied+' MW')+
    row('Imports + diesel',p.imports+' MW')
+  if(p.shore)h+=row('Included · liner at '+(state.minute<720?'the Quay':'Port Ellis'),p.shore+' MW')
   if(s.storage)h+=row('Battery',s.charge+' / 18 MWh')+meter(s.charge,18)+row('Next settlement',p.next+' MWh')
   if(s.plant&&!s.second)h+=buy('second')+'<p>Raise capacity to 20 MW during wet weather.</p>'
   if(s.plant&&!s.storage)h+=buy('storage')+'<p>Store up to 18 MWh of surplus for low flow.</p>'

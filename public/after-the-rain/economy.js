@@ -1,3 +1,4 @@
+import {callAt} from './seasons.js'
 import {powerFor,sectors,firms,spaces,readSpace,frontage,publiclyRun,active,tenantList} from './premises.js'
 import {foodReport} from './groceries.js'
 import {totals} from './housing.js'
@@ -103,7 +104,7 @@ export function markets(s,c){
   const stops=r.lines.filter(l=>l.id===d).flatMap(l=>stopsOf(l).map(v=>locate(l.path,v)))
   const ferry=sum(edges(d),i=>r.sea.levels[i])
   const connected=d<6||edges(d).some(i=>r.sea.levels[i]&&other(i,d)<6)
-  const visitors=([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
+  const visitors=Math.min(15,Math.floor((callAt(s,d)?.visitors||0)/120))+([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
   const pool=people.filter(p=>p.d===d)
   const m=towns[d]={d,policy,food,housing,stops,ferry,connected,visitors,pool,units:[],counts:sectors.map(()=>0),
    output:{},needs:{},power,rail:!!r.rail[d],hydro:r.industry.plant&&(d<6||d===6&&r.industry.cable),

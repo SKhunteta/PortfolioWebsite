@@ -1,3 +1,4 @@
+import {restoreSeason,firstDry,season,seasons,callAt} from './seasons.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
 import {gardenSites,gardenAt,gardenConflict,gardenSpace} from './gardenSites.js'
 import {plantMesh} from './nurseryScene.js'
@@ -364,6 +365,7 @@ try{
 }catch{}
 function restoreCity(s){
  if(s.lots.length===24)s.lots.push(...init().lots.slice(24))
+ restoreSeason(s)
  s.cityName='Alderton'
  normalizeRegion(s)
  const sites=gardenSites(s,coords)
@@ -2507,6 +2509,7 @@ function simulate(dt){
  state.seconds+=a;state.minute+=a*.39
  residentMilestones(state,coords,priorMinute)
  if(state.minute>=1440){state.minute-=1440;state.day++;syncPeople(state,coords);if(!state.lockWeather)state.weather=state.day%7===3?4:(state.day*7)%4}
+ if(state.sound&&state.weather===2&&state.sound.dry!==state.day)firstDry(state)
  if(floor(state.seconds/cycleSeconds)>floor((state.seconds-a)/cycleSeconds)){
   const changed=growGardens(state)
   const old=parcels[drawing?.index]
@@ -3213,7 +3216,9 @@ function show(){
  }else if(panel=='ride'){
  html+=timetable()
  }else if(panel=='weather'){
- html+=head('City clock',dateStr())+field('Weather',choose('weather',skies,state.weather))+field('Simulation',choose('speed',['Paused','Normal','Fast ×5','Time lapse ×60'],[0,1,5,60].indexOf(state.speed)))+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
+ html+=head('City clock',dateStr())+field('Weather',choose('weather',skies,state.weather))+field('Season',choose('soundSeason',seasons,state.sound?.view||0))+
+ '<p>'+season(state).name+' · Sample a season without skipping civic days. Follow calendar restores the current date’s events.</p>'+
+ btn('nextSeason','Next season','action')+field('Simulation',choose('speed',['Paused','Normal','Fast ×5','Time lapse ×60'],[0,1,5,60].indexOf(state.speed)))+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 Inspect · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p>Autosaves in this browser. Export a copy to carry your city to another device.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
  }
@@ -4141,6 +4146,15 @@ function guideAction(id){
  }
 }
 
+function setSeason(view){
+ if(!state.sound)restoreSeason(state)
+ state.sound.view=view
+ if(view===1)state.weather=2
+ if(view===6)state.weather=4
+ if(view!==6&&state.weather===4)state.weather=0
+ metrics=survey()
+ build();save();show()
+}
 function action(id){
  if(viewing){
   if(id==='flatPhoto')capture()
@@ -4373,6 +4387,7 @@ function action(id){
  yaw=turnGoal=-PI/2;pitch=lookGoal=-.04;updateNav();note('Sound Line · Alighting at the next stop');return
  }
  if(id=='exit'){if(trainStop)exitTrain();else leaving=true;return}
+ if(id==='nextSeason')return setSeason((state.sound?.view||0)%6+1)
  if(id=='dusk'){state.minute=1067;state.weather=0;metrics=survey();show();return}
  if(id.startsWith('pipsite'))return editor(+id.slice(7),true)
  if(id=='previous'&&tutorial)return note('Exit practice to see your city history.')
@@ -4446,8 +4461,9 @@ document.addEventListener('input',e=>{
  if(id=='quality'){quality=[0,410000,710000,1010000,1750000][n];try{localStorage.setItem('rain.graphics',quality)}catch{}resize();return}
  if(id=='designer'){preferred=['Self','Studio','Artist','Pip','Robotics'][n];credit=0;show();return}
  if(id=='credit'){credit=n;show();return}
+ if(id==='soundSeason')return setSeason(n)
  if(id=='weather'){state.weather=n;metrics=survey();save();return}
- if(id=='hour'){state.minute=n*60;return}
+ if(id=='hour'){state.minute=n*60;metrics=survey();return}
  if(id=='speed'){state.speed=[0,1,5,60][n];save();return}
  if(id=='file')return
  if(!draft)return
