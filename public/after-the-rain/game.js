@@ -1,4 +1,5 @@
 import {servicePost} from './serviceShifts.js'
+import {circuits,walkingLoop,reel,frameShot} from './sightseeing.js'
 import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
 import {seedOffices,office,officeWalls,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
 import {officeRoom} from './officeScene.js'
@@ -3233,6 +3234,10 @@ if(!resumed){
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
 const paceButton=$('#walkSpeed')
 function status(){
+ if(sightseeing){
+  if(sightseeing.path&&$('#watchPace').textContent!==walkPace())$('#watchPace').textContent=walkPace()
+  return
+ }
  const hidePace=!viewing&&!!(mode||panel||ride||roadTrip||excursion||escort||following||landing||drawing||cycling&&!onRoof&&!platform)
  if(paceButton.hidden!==hidePace)paceButton.hidden=hidePace
  if(!paceButton.hidden&&paceButton.textContent!==walkPace())paceButton.textContent=walkPace()
@@ -3707,7 +3712,7 @@ function shopAction(id){
  $('#panel').scrollTop=0
 }
 let fieldKey=''
-const hubs=['field','explore','buildMenu','manage','views','journal','neighbors','timeline']
+const hubs=['field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
 let neighborIndex=-1
 function hubPanel(){
  const place=dayTrips[town]||'Alderton'
@@ -3721,8 +3726,13 @@ function hubPanel(){
  if(panel==='field')return fieldBook(state,town,fieldKey,btn)
  if(panel==='timeline')return timelinePanel(state,btn,row)
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
- if(panel==='views')return head('Camera')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ const automatic=watchAvailable()?'<div class="buttons">'+btn('walkLoops',icon('walk')+'Auto-walk')+btn('screensaver',icon('film')+'Screensaver')+'</div>':''
+ if(panel==='walkLoops')return head('Auto-walk')+
+  '<p>Start at the first stop and follow a loop through '+place+'. Drag to look around. Move or press Stop to take over.</p>'+
+  circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
+ if(panel==='views')return head('Camera')+automatic+
+  (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
+ if(panel==='explore')return head('Explore')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
@@ -4028,7 +4038,111 @@ function walkingSteps(distance,dt){
  bob+=min(distance,dt*3.2)*3.8
  if(distance>.002&&floor(bob/PI)!==floor(previous/PI))footstep()
 }
+let sightseeing=null
+const watchBar=$('#watchBar'),watchLabel=$('#watchLabel'),watchFade=$('#watchFade')
+function watchAvailable(){
+ return !(tutorial||ride||cycling||following||escort||viewing||roadTrip||excursion||photo||landing||platform||onRoof)
+}
+function nextView(){
+ const sites=[]
+ if(!town)for(const c of coords){
+  const p=cityProject(c.id)
+  if(p.style===6)continue
+  sites.push({x:c.x-sin(c.angle)*p.set,z:c.z,yaw:-c.angle,height:p.style<4?p.h*3.18+4:5,
+   name:cityName(c.id),built:p.newWork,halfX:p.d/2,halfZ:p.w/2})
+ }
+ for(const p of parcels)if(!plant(p)&&p.style!==6){
+  const [x,z,halfX,halfZ]=footprint(p)
+  sites.push({x,z,halfX,halfZ,yaw:-p.r*PI/2,height:p.style<4?p.h*3.18+4:5,
+   name:p.customName||designName(p,true),built:true})
+ }
+ const streets=[...localWalks[town],...marks.filter(m=>m.z>=-112&&m.name!=='East road')]
+ const s=sightseeing
+ s.shot=s.next(streets,sites)
+ s.elapsed=0
+ watchLabel.textContent=nameText(s.shot.spot.name)
+}
+function startSightseeing(index){
+ if(!watchAvailable()||sightseeing)return
+ let path
+ if(index!=null){
+  const route=circuits[town][index]
+  if(!route)return
+  path=walkingLoop(route[1],blocked,state.region.grid[town],walls)
+  if(!path)return note('This loop is blocked. Try the other walk.')
+ }
+ tour.stop();hideTip();dismiss();closePanel();note('')
+ keys={};pointers.clear();stick.onpointercancel();velocity.set(0,0,0)
+ if(path){
+  const {x,z}=path.at(0)
+  mode=0
+  walkAt(x,z,path.heading(0))
+  sightseeing={path,metres:0,lookUntil:0}
+  watchLabel.textContent=circuits[town][index][0]
+ }else{
+  sightseeing={back:{mode,pos:pos.clone(),yaw,pitch},next:reel()}
+  mode=3
+  nextView()
+ }
+ $('#hud').classList.add('watchingTown')
+ watchBar.hidden=false
+ $('#watchNext').hidden=!!path
+ $('#watchPace').hidden=!path
+ $('#watchKind').textContent=path?'Auto-walk · Drag to look':'Screensaver · Tap to exit'
+ revealControls()
+}
+function revealControls(){
+ sightseeing.hideAt=t+4
+ watchBar.classList.remove('quiet')
+}
+function stopSightseeing(){
+ const back=sightseeing.back
+ sightseeing=null
+ if(back){
+  mode=back.mode;pos.copy(back.pos);yaw=turnGoal=back.yaw;pitch=lookGoal=back.pitch
+  if(!mode&&blocked(pos.x,pos.z))walkAt(pos.x,pos.z,yaw,pitch)
+ }
+ $('#hud').classList.remove('watchingTown')
+ watchFade.style.opacity=0
+ watchBar.hidden=true
+ keys={};pointers.clear()
+}
+function watchCamera(dt){
+ const s=sightseeing
+ if(!s.path){
+  s.elapsed+=dt
+  const duration=18
+  if(s.elapsed>=duration)nextView()
+  const view=frameShot(s.shot,s.elapsed/duration,clamp(f/W,1,1.65),blocked)
+  pos.set(view.x,view.y,view.z);yaw=turnGoal=view.yaw;pitch=lookGoal=view.pitch
+  watchFade.style.opacity=clamp(1-min(s.elapsed,duration-s.elapsed)/.85)
+  watchBar.classList.toggle('quiet',t>s.hideAt)
+  return
+ }
+ const step=dt*walkSpeed(keys)
+ // Recheck the live district. A build or rail work can finish mid-lap.
+ const parts=Math.ceil(step/.22)||1
+ for(let i=0;i<parts;i++){
+  s.metres=(s.metres+step/parts)%s.path.length
+  const p=s.path.at(s.metres)
+  if(blocked(p.x,p.z)||hypot(p.x-pos.x,p.z-pos.z)>.3){
+   stopSightseeing()
+   if(blocked(pos.x,pos.z))walkAt(pos.x,pos.z,yaw,pitch)
+   return note('The street changed. Choose a walk again to reroute.')
+  }
+  pos.x=p.x;pos.z=p.z
+ }
+ if(!pointers.size&&t>=s.lookUntil){
+  turnGoal=s.path.heading(s.metres)
+  lookGoal=.035
+ }
+ const ease=1-Math.exp(-dt*(pointers.size?21:4))
+ yaw+=angleDelta(turnGoal,yaw)*ease;pitch+=(lookGoal-pitch)*ease
+ walkingSteps(step,dt)
+ pos.y=1.67+.012*sin(bob*2)
+}
 function camera(dt){
+ if(sightseeing)return watchCamera(dt)
  if(following){
  if(!town||town!==5||mode!==3){following=false;return}
  const phase=airClock()%120
@@ -4185,6 +4299,7 @@ for(const surface of [canvas,$('#stick')]){
 }
 canvas.onpointerdown=e=>{
  e.preventDefault();if(e.button!==0)return
+ if(sightseeing?.back)return stopSightseeing()
  if(window.getSelection()?.rangeCount)window.getSelection().removeAllRanges()
  dismiss()
  canvas.setPointerCapture(e.pointerId)
@@ -4196,10 +4311,12 @@ canvas.onpointerdown=e=>{
  pointers.set(e.pointerId,pointer);pinch=0
 }
 canvas.onpointermove=e=>{
+ if(sightseeing?.back)return revealControls()
  let p=pointers.get(e.pointerId);if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.d+=abs(dx)+abs(dy)
  if(pointers.size==2){let [a,b]=[...pointers.values()],d=hypot(a.x-b.x,a.y-b.y);if(pinch&&mode)radius=clamp(radius*pinch/max(1,d),8,220);pinch=d;a.d=b.d=10;a.grab=b.grab=null;return}
  if(p.d<3)return
+ if(sightseeing?.path)sightseeing.lookUntil=t+2.5
  if(roadTrip?.scenery)roadTrip.manual=true
  if(tutorial?.step===0&&p.d>22)lesson(1)
  if(drawing&&!review&&!viewing&&!e.shiftKey){
@@ -4217,7 +4334,14 @@ canvas.onpointermove=e=>{
  if(mode===0){turnGoal+=dx*.0042;lookGoal=clamp(lookGoal-dy*.0042,-1.45,1.44)}
  else if(mode!==3){azimuth+=dx*.005;tilt=clamp(tilt+dy*.004,drawing?.41:.035,1.535)}
 }
-canvas.onpointerup=e=>{let p=pointers.get(e.pointerId);if(p&&p.d<7){if(photo&&performance.now()-p.start>540)capture();else inspect(e.clientX,e.clientY,e.pointerType==='touch')}pointers.delete(e.pointerId)}
+canvas.onpointerup=e=>{
+ const p=pointers.get(e.pointerId)
+ pointers.delete(e.pointerId)
+ if(!p||p.d>=7)return
+ if(sightseeing)return stopSightseeing()
+ if(photo&&performance.now()-p.start>540)capture()
+ else inspect(e.clientX,e.clientY,e.pointerType==='touch')
+}
 canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
 canvas.onwheel=e=>{if(mode&&mode!=3)radius=clamp(radius*Math.exp(e.deltaY*.0013),7,205)}
 let stick=$('#stick')
@@ -4242,6 +4366,16 @@ function download(href,name){let a=document.createElement('a');a.href=href;a.dow
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
  if(calendarDialog.open)return
+ if(sightseeing){
+  if(e.code==='KeyF')return capture()
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight'){keys[e.code]=true;return}
+  if(e.code==='Tab'){revealControls();return}
+  if(e.target.matches('button')&&['Enter','Space'].includes(e.code))return
+  if(e.code==='Escape'||/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)){
+   stopSightseeing()
+   if(e.code==='Escape')return
+  }else return
+ }
  if(escort){
   if(e.code==='Escape')endEscort(false)
   if(e.code==='KeyF')journalAction('snap')
@@ -4883,6 +5017,11 @@ function setSeason(view){
 }
 function action(id){
  if(id==='walkPace')return cycleWalkPace()
+ if(sightseeing){
+  if(id==='watchStop')stopSightseeing()
+  else if(id==='watchNext'&&sightseeing.back){nextView();revealControls()}
+  return
+ }
  if(viewing){
   if(id==='flatPhoto')capture()
   else if(id==='flatBack')leaveFlat()
@@ -4975,6 +5114,8 @@ function action(id){
   }
   return
  }
+ if(id==='screensaver')return startSightseeing()
+ if(id.startsWith('loop-'))return startSightseeing(Number(id.slice(5)))
  if(!tutorial&&id!=='design')record(state,id)
  if(id==='cruiseDay'&&!tutorial){
   if(!season(state).call)setSeason(4)
@@ -5435,7 +5576,7 @@ function loop(now){
  }
  if(!trainStop)departed=true
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
- render();status();soundscape();if(!escort)postcardTick()
+ render();status();soundscape();if(!escort&&!sightseeing)postcardTick()
  if(!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
  if(first||!landingCard.classList.contains('gone')){landingCard.classList.add('gone');first=false}
  requestAnimationFrame(loop)

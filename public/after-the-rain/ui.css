@@ -471,3 +471,18 @@ body:has(#architect[open]) #hud{visibility:hidden}
  #walkSpeed{left:22px;bottom:167px}
  .viewing #walkSpeed{bottom:112px}
 }
+
+/* Leave the live scene unobstructed between screensaver cuts. */
+#hud.watchingTown{background:none}
+#hud.watchingTown>:not(#watchBar,#watchFade),#watchBar[hidden],#watchBar button[hidden]{display:none!important}
+#watchFade{position:absolute;inset:0;pointer-events:none;background:#10191f;opacity:0}
+#watchBar{position:absolute;left:50%;transform:translateX(-50%);bottom:max(var(--pad),env(safe-area-inset-bottom));display:flex;align-items:center;width:max-content;max-width:calc(100% - 2 * var(--pad));padding-left:14px;transition:opacity .45s}
+#watchBar.quiet:not(:focus-visible):not(:has(:focus-visible)){opacity:0;pointer-events:none}
+#watchBar.quiet:not(:has(:focus-visible)) button{pointer-events:none}
+#watchBar div{min-width:0;padding:9px 14px 9px 0}
+#watchBar small{font-size:10px;letter-spacing:.09em}
+#watchBar span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#watchBar button{min-height:48px;padding:0 14px;white-space:nowrap;border-left:var(--line)}
+#watchBar button:last-child{color:var(--gold);font-weight:600}
+#panel [data-act^="loop-"]{white-space:normal;text-align:left;justify-content:flex-start}
+@media(max-width:420px){#watchBar button{padding:0 10px}#watchBar small{font-size:9px;letter-spacing:.03em}}
