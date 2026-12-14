@@ -202,3 +202,30 @@ html::selection,body::selection{background:transparent}
 .occupancy i:last-child{background:var(--gold)}
 @media(pointer:coarse),(max-width:900px){.viewing #stick{display:grid!important;bottom:30px}#flat span{display:none}#flat button,#flat select{font-size:13px;padding:6px}}
 .leaseList{width:100%;color:var(--gold);font-size:13px;justify-content:flex-start;padding:7px 0}.leaseList:after{content:"›";margin-left:auto;font-size:17px}
+
+/* Postcards: Pip's hint card and the checklist panel */
+#tip{position:absolute;top:calc(var(--pad) + 68px);left:var(--pad);width:min(320px,43vw);padding:15px 18px;border-left:2px solid var(--gold);animation:enter .3s ease-out}
+#tip[hidden]{display:none}
+#tip small{display:flex;gap:9px;align-items:center;padding-right:34px}
+#tip p{font:16px/1.4 Georgia;margin:9px 0 10px;color:#f9f1e3}
+#tip .buttons{display:flex;flex-wrap:wrap;gap:8px}
+#tip .buttons button{min-height:44px;flex:1 1 auto;padding:0 14px}
+#tip .dismiss{min-width:44px;min-height:44px}
+#hud:has(#tip:not([hidden])) #hint{display:none}
+.postbar{height:6px;border-radius:3px;background:#ffffff1c;margin:12px 0 4px;overflow:hidden}
+.postbar i{display:block;height:100%;background:var(--gold);transition:width .4s}
+.postcard{padding:11px 0 13px;border-bottom:1px solid #e8ebee1a}
+.postcard:last-child{border-bottom:0}
+.postcard b{display:block;color:#fff4df;font-weight:600}
+.postcard small{display:block;margin-top:2px}
+.postcard p{margin:6px 0 9px}
+.postcard .action{min-height:44px}
+#panel ul.found{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:#c2ccd0}
+#panel ul.found li{padding:5px 0}
+#panel ul.found li:before{content:'✓ ';color:var(--gold)}
+#panel ul.found small{display:inline;margin-left:4px}
+@media(max-width:735px) and (orientation:portrait){
+ #tip{top:65px;width:calc(100% - 2 * var(--pad));max-height:34dvh;overflow:auto;touch-action:pan-y}
+ #tip p{font-size:14px;margin:6px 0 8px}
+}
+@media(max-height:540px){#tip{max-height:60dvh;overflow:auto;touch-action:pan-y;width:36vw}#tip p{font-size:14px}}
