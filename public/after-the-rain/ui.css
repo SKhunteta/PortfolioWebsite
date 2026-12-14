@@ -229,6 +229,32 @@ html::selection,body::selection{background:transparent}
  #tip p{font-size:14px;margin:6px 0 8px}
 }
 @media(max-height:540px){#tip{max-height:60dvh;overflow:auto;touch-action:pan-y;width:36vw}#tip p{font-size:14px}}
+#dispatch .buttons button{min-height:40px;flex:1}
+#dispatch #services{margin-bottom:10px}
+#impact{padding:12px 0;color:#cededc;line-height:1.6}
+#impact strong{color:#a2e2cb}
+#dispatch summary,#panel summary{cursor:pointer;color:var(--gold);padding:7px 0}
+nav button[data-act=buildMenu]{color:var(--gold)}
+#design{background:#10191fe8;color:#eee6d5;border:var(--line)}
+#design:hover{background:#23363b}
+nav button{min-width:78px}
+#letter{max-height:calc(100dvh - 192px);overflow:auto;touch-action:pan-y}
+#letter .action{margin-top:7px}
+#letter .primary{margin-top:15px}
+.mast{border-bottom:3px double #a7b5ae;padding-bottom:10px}
+.mast h2{font:27px Georgia;margin:8px 0 0}
+.report{border-bottom:var(--line);padding:16px 0}
+.report h3,#panel h3{font:21px/1.18 Georgia;margin:7px 0}
+.report p{margin:6px 0}
+.storyLink{color:var(--gold);min-height:36px;text-align:left}
+#panel .primary{white-space:normal}
+#panel details{margin-top:12px}
+@media(max-width:900px){nav button{min-width:58px}}
+@media(max-width:780px){
+ nav button{min-width:0;font-size:11px;min-height:57px}
+ nav button:nth-child(5){margin-left:0}
+ nav button:nth-child(5):after{display:none}
+ #design[data-area]{font-size:11px;display:flex;flex-direction:column;gap:5px}
 #hud.hiking #stick{visibility:visible;bottom:var(--pad);left:var(--pad)}
 #near .river{min-width:min(370px,88vw)}
 #near .river button{padding:9px 10px;font-size:13px}

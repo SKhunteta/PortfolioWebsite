@@ -1,7 +1,7 @@
 // A one-metre walk grid, built lazily from the same collision test as the player.
 // Cache by physical endpoints, not by lease or resident. Invalidate at rebuild.
 const {round,hypot,atan2,max,cos,sin}=Math
-const N=384,offset=144*N+240
+const N=464,offset=144*N+240
 const index=(x,z)=>offset+round(z)*N+round(x)
 const point=k=>({x:k%N-240,z:Math.floor(k/N)-144})
 export function walkGrid(blocked){

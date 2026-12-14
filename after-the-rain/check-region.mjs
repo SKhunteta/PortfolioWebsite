@@ -107,7 +107,9 @@ for(const id of [2,3,4,5]){
  assert.equal(testAt(26,80),'Willow Lane')
  assert.equal(testAt(62,80),'Willow Lane')
  assert.equal(testAt(80,43),'Existing structure')
- assert.equal(testAt(120,40),'Town boundary')
+ assert.equal(testAt(120,40),'')
+ assert.equal(testAt(156,40),'East road')
+ assert.equal(testAt(196,40),'Town boundary')
  if(id===4)assert.equal(testAt(41,0),'River and bridges')
  if(id===5)assert.equal(testAt(-90,11),'Harbor')
  const projects=oldCity.region.plots[id]
