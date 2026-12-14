@@ -6,8 +6,9 @@ import {glacierGround} from './glacierLife.js'
 import {servicePost} from './serviceShifts.js'
 import {circuits,walkingLoop,reel,frameShot} from './sightseeing.js'
 import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
-import {seedOffices,office,officeWalls,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
+import {seedOffices,office,officeWalls,venueType,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
 import {officeRoom} from './officeScene.js'
+import {drinks,tableX,tableZ,venueActors,venueMusic,conversation,patron,pair} from './venue.js'
 import {workerKit,working} from './workerScene.js'
 import {streetPlanner} from './streetPlanner.js'
 import {streetScene,corridors} from './streetGrid.js'
@@ -72,7 +73,7 @@ import {bikePlanner} from './bikePlanner.js'
 import {bikeKit,paintSegments,dockPose,riderAt,riderCount,docked,bikeAccess,upkeep as bikeUpkeep,network as bikeNetwork} from './bikes.js'
 import {coverage,routeName,busAt,curb,stopsOf,cost as busCost} from './bus.js'
 import {restore as restorePlots,designs,preset,limits,lotFrame,footprint,units,conflict,findSpace,protectedLand,costOf,detailUsage,detailLimit,overlap,townStats} from './plots.js'
-import {residents,overhead,streetLife,childAt,rainwear,usesUmbrella,cupMesh,dressWalker,errands,sidewalkBeat,sidewalkWalker,walkCycle,walkLegs} from './streetlife.js'
+import {residents,overhead,streetLife,childAt,hoodie,walkBody,usesUmbrella,cupMesh,dressWalker,errands,sidewalkBeat,sidewalkWalker,walkCycle,walkLegs} from './streetlife.js'
 import {planeKit,airActors,airPose} from './portellis.js'
 import {wildlifeKit,wildlifeActors} from './wildlife.js'
 import {routes,dayTrips} from './valley.js'
@@ -399,7 +400,7 @@ function bench(x,z){
  for(let i of [-.8,.8])box(x+i,.21,z+.21,.08,.42,.48,steel)
  for(let j=0;j<3;j++)box(x,.65+j*.122,z,2,.1,.06,0xa66439)
 }
-let bookRooms=[],shoreWalks=null,coachOffset=0
+let venueRooms=[],bookRooms=[],shoreWalks=null,coachOffset=0
 const walkInSites=shopDoors
 const siteNames=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
 const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
@@ -525,15 +526,18 @@ function save(){
 }
 let viewing=null,selected=2,draft=null,preferred='Self',credit=0,cityBase,streetWidth=state.street
 const facade=(x,z,angle,fn)=>{ox=x;oz=z;rot=angle;fn();ox=oz=rot=0}
-function table(x,z){
+function table(x,z,sx=1,venue=false){
  pole(x,.75,z,1,.07,0xd89758);pole(x,.375,z,.09,.75,black);pole(x,.035,z,.55,.065,steel)
  for(let a of [-1,1]){
- box(x+a*.75,.47,z,.42,.08,.46,0xad6234)
- box(x+a*.93,.75,z,.06,.52,.46,0x94562e)
- for(let v of [-.17,.17])box(x+a*.76,.23,z+v,.07,.46,.05,black)}
- pole(x+.22,.86,z,.105,.16,white)
+ box(x+a*.75/sx,.47,z,.42,.08,.46,0xad6234)
+ box(x+a*.93/sx,.75,z,.06,.52,.46,0x94562e)
+ for(let v of [-.17,.17])box(x+a*.76/sx,.23,z+v,.07,.46,.05,black)}
+ if(venue){
+  pole(x,.84,z,.115,.11,0x92572a,9)
+  pole(x,.915,z,.067,.062,0xffdb91,1)
+ }else pole(x+.22,.86,z,.105,.16,white)
 }
-function interior(w,d,shop,brand,bakery=false){
+function interior(w,d,shop,brand,bakery=false,venue=false,sx=1){
  flat(0,.062,0,w,d,0xb88962,9,wood,3,3)
  for(let j of [-1,1]){
  for(let k=-2;k<=2;k++){
@@ -541,6 +545,22 @@ function interior(w,d,shop,brand,bakery=false){
  let xx=j*(w*.5-.33),zz=k*d*.175
  box(xx,2.06,zz,.075,2.73,1.87,black)
  box(xx-j*.05,2.06,zz,.04,2.54,1.68,shop==1?0xf0dac1:shop==6?0x5a3a26:0xc07843,9)
+ if(venue){
+  // Framed prints of the Sound, with a different ridgeline in each bay.
+  const panel=(u,y,layer)=>[xx-j*(.078+layer*.004),y,zz+u]
+  const peak=(u,y,b,l,col)=>tri(panel(u-b,1.19,l),panel(u,y,l),panel(u+b,1.19,l),col,9)
+  const dusk=(k+j+4)%2
+  box(xx-j*.074,2.06,zz,.006,2.32,1.47,dusk?0xdd8a59:0x87aaaa,9)
+  for(let n=0;n<16;n++){
+   const sun=a=>panel(.29*j+.21*cos(a),2.73+.21*sin(a),1)
+   tri(panel(.29*j,2.73,1),sun(n*PI/8),sun((n+1)*PI/8),0xffdfa8,9)
+  }
+  peak(-.18,2.3+.14*k,.55,2,dusk?0x80546a:0x486875)
+  peak(.31,2.09-.18*k,.42,3,0x28444a)
+  box(xx-j*.098,1.18,zz,.006,.54,1.47,0x27565e,9)
+  for(let n=0;n<4;n++)box(xx-j*.104,1.36-n*.11,zz+j*.29,.005,.022,.32-.05*n,0xffca83,9)
+  continue
+ }
  if(shop==6)continue
  box(xx-j*.08,2.42,zz,.04,.73,1.38,shop==1?0x694934:0x56392c,9)
  for(let n=0;n<5;n++)box(xx-j*.08,1.74-.14*n,zz,.047,.038,1.15-.1*(n%3),0x553821,9)
@@ -555,7 +575,14 @@ function interior(w,d,shop,brand,bakery=false){
  for(let i=0;i<7;i++){
  let x=(i-3)*w/8
  pole(x,3.56,d/2-1.4,.022,1,steel);shape(cap,x,3.05,d/2-1.4,.53,.46,.53,0x8f5933);pole(x,3.065,d/2-1.4,.45,.052,warm,1)
- if(shop!==1&&i%2===0)table(x,d/2-2.4)
+ if(!venue&&shop!==1&&i%2===0)table(x,d/2-2.4)
+ }
+ if(venue)for(const k of [-1,1]){
+  const x=k*tableX(w),z=tableZ(d)
+  flat(x,.067,z,2.48/sx,1.9,0xe6ba7f,9)
+  flat(x,.07,z,2.39/sx,1.81,shop===6?0x813f35:0x376459,9)
+  for(const edge of [-1,1])flat(x,.073,z+.78*edge,2.37/sx,.045,0xd99155,9)
+  table(x,z,sx,true)
  }
  for(let j=0;j<6;j++){let x=(j-2.5)*w/6.4
  box(x,1.5,-d/2+.6,2.21,3,.43,shop==6?0x22191a:0x733c20,9)
@@ -591,7 +618,7 @@ function interior(w,d,shop,brand,bakery=false){
  box(xx,1.44,-1,.82,.5,.57,0x3c4144,9);box(xx,1.44,-.7,.66,.33,.04,0xffddad,9)
  for(let k=-1;k<=1;k++){pole(xx+.19*k,1.76,-1,.132,.16,0xefe2d1,9);pole(xx+.19*k,1.84,-1,.108,.012,black)}
  }
- for(let i=-2;i<=2;i++){pole(i*1.5,.68,.39,.53,.13,0xdf9550,9);pole(i*1.5,.32,.39,.09,.64,black)}
+ if(!venue)for(let i=-2;i<=2;i++){pole(i*1.5,.68,.39,.53,.13,0xdf9550,9);pole(i*1.5,.32,.39,.09,.64,black)}
  }
  sign(0,2.67,-d/2+1.4,w*.55,.72,brand||shops[shop],'#432712','#ffe0a9',true)
 }
@@ -601,7 +628,7 @@ function groceryGeometry(p,id,coord,preview=false){
   groceryScene(p,id,{box,wall,sign,flat,concrete,wood,warehousePanel,block:(...b)=>walls.push(b)},coord,preview)
  })
 }
-function site(i,p,local=false,seats=[]){
+function site(i,p,local=false,seats=[],sx=1){
  if(!local&&foodType(p,0)){
   groceryGeometry(p,0,coords[i])
   const mesh=end();mesh.site=i;lots.push(mesh)
@@ -610,7 +637,9 @@ function site(i,p,local=false,seats=[]){
  let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=walkInSites.includes(i)||!local&&p.tenants?.[0]?.k===6
  const labels=shopSigns(p),seller=bookseller(p,local?town:0),operator=p.tenants?.[0]
  const desk=!local&&office(p),floors=!local&&!p.plan?upper(p):0
+ const venue=venueType(p,local?town:0)
  if(desk)enter=true
+ else if(venue){enter=true;shop=venue==='bar'?6:0}
  else if(seller){shop=1;enter=true}
  else{
   if(operator)shop=sectors[operator.k].shop
@@ -669,7 +698,7 @@ function site(i,p,local=false,seats=[]){
  }
  for(let level=1;level<=floors;level++)officeRoom(w,d,{box,flat,wood},level)
  if(desk)officeRoom(w,d,{box,flat,wood})
- else if(enter)interior(w,d,shop,seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6)
+ else if(enter)interior(w,d,shop,seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6,venue,sx)
  else box(0,1.95,0,w-.2,4,d-.2,0xb08a62,9,wood)
  for(let k=0;k<4;k++){
  rot=a+k*PI/2
@@ -733,7 +762,7 @@ function site(i,p,local=false,seats=[]){
  for(let j=-4;j<=4;j++){
  let u=j*W/9
  // Three open bays give even the smallest scaled shop a usable doorway.
- if((seller||desk)&&abs(j)<=1)continue
+ if((seller||desk||venue)&&abs(j)<=1)continue
  for(let l of [-1,1])box(u+l*W/18,1.64,F+.07,.085,3.28,.17,black)
  box(u,2.72,F+.09,W/9,.088,.18,black)
  if(j||!enter){
@@ -747,7 +776,8 @@ function site(i,p,local=false,seats=[]){
  for(let j=-1;j<=1;j++)pole(j*(w*.47),1.6,F+3.42,.12,3.2,steel)
  for(let j=0;j<18;j++)box((j-8.5)*w/18,3.1,F+1.8,.05,.14,3.6,black)
  }
- if(enter&&!desk&&(seller||!labels.length||operator&&!operator.opening)){table(-w*.3,F+1.47);table(w*.31,F+1.47)
+ if(enter&&!desk&&(seller||!labels.length||operator&&!operator.opening)){
+ if(!venue){table(-w*.3,F+1.47);table(w*.31,F+1.47)}
  box(-2,.6,F+1.22,.86,1.2,.11,0x775338)
  sign(-2,.82,F+1.29,.8,.225,!seller&&operator?.k===6?'FRESH BREAD':shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N')
  sign(-2,.51,F+1.29,.8,.15,!seller&&operator?.k===6?'06   –   16':shop==6?'16   –   01':'08   –   22')
@@ -774,7 +804,7 @@ function site(i,p,local=false,seats=[]){
  if(i===2&&style===5&&p.cover)walls.push([cx+3,z,.5,2.5])
  if(style==7)walls.push([cx,z,4.25*d/16,4.64*w/16])
  if(desk)walls.push(...officeWalls(bookRoom(p,coords[i])))
- else if(high&&!seller){
+ else if(high&&!seller&&!venue){
  let edge=cx+side*front
  if(enter){
  walls.push([cx-side*front,z,.4,w/2],[cx,z-w/2,front,.38],[cx,z+w/2,front,.38])
@@ -911,9 +941,8 @@ function buildActors(){
  stampMesh('walker',{coat,skin},1,1,1+height*.59)
  if(j%2)ball(0,1.19+height*.7,-.185,.355,.49,.231,0x26323a)
  ball(.211,1.144*(1+height*.59),.229,.079,.065,.084,skin)
- if(hood)rainwear(j,height,coat,{tri,box})
- else if(j%3==1)ball(0,1.65+height,.01,.229,.137,.271,j%2?0x79432a:0x252b33)
- let body=end(0,0,0,0,false)
+ if(!hood&&j%3==1)ball(0,1.65+height,.01,.229,.137,.271,j%2?0x79432a:0x252b33)
+ let jacket=hood?hoodie(i,j,height,coat,{tri,box,ball,end}):{body:end(0,0,0,0,false)}
  pole(.186,1.53+height,.19,.021,.96,steel)
  shape(cap,.18,1.876+height,.18,1.263,.619,1.263,pick([0x232f3c,0xa33828,0x171a20,0xd48c26,0x49645f,0x29373b]))
  pole(.18,2.2+height,.18,.036,.088,black)
@@ -925,8 +954,14 @@ function buildActors(){
  shape(distantHead,0,1.586+height,0,.24,.32,.25,skin)
  shape(distantHead,0,1.614+height,-.033,hood?.33:.26,hood?.38:.22,hood?.35:.26,hood?coat:0x322921)
  let farBody=end(0,0,0,0,false)
+ if(hood&&!jacket.keep){
+  pole(0,1.055+height,0,.5,.83,coat)
+  shape(distantHead,0,1.586+height,0,.24,.32,.25,skin)
+  shape(distantHead,0,1.614+height,-.033,.26,.22,.26,0x322921)
+  jacket.farInside=end(0,0,0,0,false)
+ }
  box(0,.45,0,.16,.84+height,.18,0x282831)
- people.push({coat,skin,gait,body,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
+ people.push({coat,skin,gait,...jacket,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
  }
  seed=crowdSeed
  const regulars=people.splice(33)
@@ -985,14 +1020,14 @@ function lotGeometry(p,preview=false,seats=[]){
  if(s<=8){
  const frame=lotFrame(p),{high,width,depth}=frame
  scaleX=frame.scaleX;scaleZ=frame.scaleZ;center=frame.center
- site(19,{...p,style:s===8?1:s,set:0,w:width,d:depth,bays:clamp(round(width/3),3,7)},true,seats)
+ site(19,{...p,style:s===8?1:s,set:0,w:width,d:depth,bays:clamp(round(width/3),3,7)},true,seats,scaleX)
  for(const seat of seats){
   const [sx,sz]=local(seat.x*scaleX,(seat.z-center)*scaleZ)
   seat.width*=abs(cos(seat.a))>.5?scaleX:scaleZ
   seat.x=sx;seat.z=sz;seat.a+=a;seat.y+=.074
  }
  if(s===7)solid=bounds(0,0,4.64*scaleX,3.84*scaleZ)
- if(high&&!bookseller(p,town))solid=bounds(0,-center*scaleZ,width*.5*scaleX,depth*.5*scaleZ)
+ if(high&&!bookseller(p,town)&&!venueType(p,town))solid=bounds(0,-center*scaleZ,width*.5*scaleX,depth*.5*scaleZ)
  }else if(s===9){
  flat(0,.103,0,p.w,p.d,0xbeb7ab,5,paving,p.w*.45,p.d*.55)
  for(const k of [-1,1])box(k*(p.w*.5-.055),.084,0,.11,.06,p.d,0xaca497)
@@ -1383,7 +1418,16 @@ function furnishStreet(){
  streetSeason=streetKey()
  streetObjects(state,town,{facade,box,quad,sign,pole,wood,end})
 }
-function addBookshop(p,id,coord,opensAt=0){
+function addPublicRoom(p,id,coord,opensAt=0){
+ const venue=venueType(p,town)
+ if(venue){
+  const room=bookRoom(p,coord),{w,d,sx}=room
+  const fixtures=[[0,-1,w*.3,.62],[0,.6-d/2,w/2,.55]]
+  for(const k of [-1,1])fixtures.push([k*tableX(w),tableZ(d),.75/sx+.21,.5])
+  walls.push(...bookWalls(room,fixtures))
+  venueRooms.push({room,id,bar:venue==='bar'})
+  return
+ }
  if(!bookseller(p,town))return
  const room=bookRoom(p,coord)
  walls.push(...bookWalls(room))
@@ -1424,7 +1468,7 @@ function buildVillage(){
  const mesh=end(),life=state.region.life[town]
  mesh.seats=seats;mesh.plot=i
  const opensAt=life.worksX===p.x&&life.worksZ===p.z&&life.worksStart!=null?life.worksStart+16:0
- addBookshop(p,i,undefined,opensAt)
+ addPublicRoom(p,i,undefined,opensAt)
  if(state.seconds<opensAt){
   const [x,z,w,d]=footprint(p)
   stage(mesh,mem,x,z,w*2,d*2)
@@ -1479,11 +1523,17 @@ function townLife(dt){
  content.querySelectorAll('p').forEach((node,i)=>{if(labels[i]&&labels[i].textContent!==node.textContent)labels[i].textContent=node.textContent})
  }
 }
-// Regulars gather outside bars from 16:00 until close, most of all after the evening trains.
-const barCrowd=m=>m>=960||m<60?(m>=1050&&m<1380?4:2):0
-// [metres along the frontage, metres out from the facade, turn from facing the street]
-// Pairs stand in the gaps between the street tree planters (u = ±1.82, ±4.5, ±7.18) and clear of the door sign.
-const barSpots=[[-.42,1.15,PI/2],[.42,1.15,-PI/2],[-3.5,1.15,PI/2],[-2.88,1.15,-PI/2]]
+function indoorsAt(x,z,y){
+ if(y>=4)return false
+ if(town===2&&x>10&&x<25&&abs(z-9)<7.5||town===3&&x>15&&x<29&&abs(z-9)<7.5)return true
+ if(town===5&&covered({x,y,z})||town===4&&x>52&&x<68&&z> -11&&z<10||
+    town>=2&&town<=5&&x> -39&&x< -31&&z>42&&z<49)return true
+ const p={x,z}
+ if(town===7&&inBookRoom(spruce,p)||town===5&&inBookRoom(ellisOffice,p))return true
+ if(venueRooms.some(({room})=>inBookRoom(room,p))||bookRooms.some(({room})=>inBookRoom(room,p)))return true
+ if(!town&&state.lots.some((q,i)=>(office(q)||walkInSites.includes(i)&&q.style<4||q.tenants?.[0]?.k===6)&&inBookRoom(bookRoom(q,coords[i]),p)))return true
+ return false
+}
 function townActors(push){
  const a=context(),time=t-arrivalTime
  wildlifeActors({...a,push,wildlife:actors.wildlife,pos})
@@ -1535,20 +1585,11 @@ function townActors(push){
  let far=d>19
  if(seated){push(actors.seated,x,y,z,angle);return}
  if(i>=33)return childAt(actors.residents,push,i,x,y,z,angle,u,walking?cos(t*5.1*speed+i):0)
- dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(town===5&&covered({x,y,z}))&&!(a.life.dry&&sheltered(x,z)),!far,push,x,y+.028*abs(u),z,angle)
+ dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(a.life.dry&&sheltered(x,z)),!far,push,x,y+.028*abs(u),z,angle,indoorsAt(x,z,y))
  if(i%3===0&&d<44&&walking)companion(actors.fleet,push,Math.floor(i/3),x,y,z,angle,t)
  walkLegs(p,!far,push,x,y,z,angle,t*5.1*speed+i,walking)
  }
  if(town===5)airportTraffic(push,person)
- const crowd=barCrowd(state.minute)
- if(crowd)state.region.plots[town].forEach((p,n)=>{
-  if(!(p.style<4||p.style===8)||p.shop!==6||p.tenants&&!p.tenants.some(b=>b&&sectors[b.k].shop===6&&!b.opening))return
-  const r=p.r*PI/2,c=cos(r),b=sin(r)
-  for(let k=0;k<crowd;k++){
-   const [u,v,h]=barSpots[k],du=u*p.w/18,dv=p.d/2-(p.cover?2.6:1.1)+v-1.15
-   person((5+n*7+k*3)%33,p.x+du*c+dv*b,p.z+dv*c-du*b,r+h,false)
-  }
- })
  if(pos.z<185){
  for(let j=0;j<(a.rail?9:5);j++){
  const id=2+j,k=j%2?1:-1,beat=sidewalkBeat(id,t),x=j%3?6.43:-6.58,z=cycle(beat.clock*1.23*k+j*23,141)-73
@@ -1638,6 +1679,7 @@ actors.plane=planeKit({box,quad,tri,end})
 actors.hockey=quietKit({box,pole,quad,end})
 actors.ellis=airportModels({box,quad,tri,pole,ball,end})
 actors.book=openBook({quad,end})
+actors.drinks=drinks({quad,end})
 actors.work=workerKit(actors,{walker:kit.walker,box,quad,tri,wall,end})
 Object.assign(actors,errands({box,ball,pole,end}))
 actors.industry=movingKit({box,pole,end})
@@ -1744,7 +1786,7 @@ function drawStreets(){
  streetScene(town,state.region.grid[town],{flat,box,end,white,asphalt,paving,wood},streetWidth)
 }
 function assembleDistrict(){
- bookRooms=[]
+ bookRooms=[];venueRooms=[]
  footways=null;neighbors=[];shoreWalks=null
  if(snowCover!==(state.weather===4)){chunks.clear();snowCover=state.weather===4}
  cacheKey=''
@@ -1756,7 +1798,7 @@ function assembleDistrict(){
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
  let hash=[!!job,p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
- addBookshop(p,i,coords[i])
+ addPublicRoom(p,i,coords[i])
  rebuildChunk(i,hash,()=>{
   site(i,p)
   if(job)stage(world.at(-1),mem,coords[i].x-sin(coords[i].angle)*p.set,coords[i].z,p.d,p.w)
@@ -2066,7 +2108,7 @@ function harborActors(push){
 function islandActors(push){
  if(town===6&&state.region.industry.job){
   const worker=actors.people[22],x=-59.1,z=36.2
-  push(worker.body,x,.06,z,PI/2)
+  walkBody(worker,true,push,x,.06,z,PI/2)
   walkLegs(worker,true,push,x,.06,z,PI/2,0,false)
  }
  const s=state.region.sea,count=5+edges(town).reduce((v,i)=>v+s.levels[i],0)
@@ -2238,7 +2280,7 @@ function cruiseActors(push){
  const elapsed=town?(town===5?airClock():t)%52:trainPhase%(state.transit===2?16:state.transit?19:26)
  const train=(!town||state.region.rail[town])&&!ride&&town<6?
   {stopped:trainStop&&elapsed<9,z:trainZ,elapsed}:null
- shoreScene(shoreWalks,call,state.minute,t+coachOffset,pos,actors,push,train,clearTraffic)
+ shoreScene(shoreWalks,call,state.minute,t+coachOffset,pos,actors,push,train,clearTraffic,indoorsAt)
 }
 function routeActors(push){
  stopLine=null
@@ -2536,7 +2578,7 @@ function workplaceGlass(push){
  state.lots.forEach((p,i)=>{
   if(p.style>=4||closedForWork(i))return
   const r=bookRoom(p,coords[i])
-  if(office(p)||bookseller(p,0))panes(r,'wide')
+  if(office(p)||bookseller(p,0)||venueType(p,0))panes(r,'wide')
   else if(openShop(p,i))panes(r,'shop')
   if(!p.plan)for(let level=1;level<=upper(p);level++)panes(r,'floor',level)
  })
@@ -2600,14 +2642,14 @@ function peopleActors(push){
     (dist<1.36||abs((x-pos.x)*cos(yaw)+(z-pos.z)*sin(yaw))<.52))continue
   const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
   neighbors.push({id,x,z,dist,y:q.y||0,desk:q.desk,room:q.room,counter:q.counter&&p.post})
+  const inside=!!a.seat||indoorsAt(x,z,q.y??.075)||p.post&&parcels.some(q=>q.costco&&storeFrame(q).inside(x,z))
   if(a.task&&p.age>=18&&(close||a.seat)){
-   working(actors,m,p,q,a.task,t,push)
+   working(actors,m,p,q,a.task,t,push,inside)
    continue
   }
   if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
   else{
-   const shelteredWalk=town===5&&covered({x,y:.1,z})||p.post&&parcels.some(q=>q.costco&&storeFrame(q).inside(x,z))
-   dressWalker(m,j,state.minute,wet>.32&&!shelteredWalk,close,push,x,.075,z,angle)
+   dressWalker(m,j,state.minute,wet>.32,close,push,x,.075,z,angle,inside)
    walkLegs(m,close,push,x,.075,z,angle,(q.along||0)*4,q.walk)
   }
   if(p.role===0&&a.label==='Sketching the harbor')push(actors.sketch,x,.075,z,angle)
@@ -2680,7 +2722,7 @@ function storefrontActors(push){
    const maker=roster(state).get(open[0].owner)
    if(!maker){
     const model=actors.people[8]
-    put(model.body,0,.09,-2.2)
+    walkBody(model,true,push,q.x-2.2*sin(a),.09,q.z-2.2*cos(a),a,true)
     walkLegs(model,true,push,q.x-2.2*sin(a),.09,q.z-2.2*cos(a),a,0,false)
    }
   }
@@ -2688,6 +2730,30 @@ function storefrontActors(push){
    for(const k of [-1,1])put(actors.seated,k*1.38,.53,front+1.12,-k*PI/2)
   }
  })
+}
+function socialScenes(push){
+ if(roadTrip||drawing||!viewing&&pos.y>12)return
+ if(viewing){
+  const r=viewing.room,p=viewing.resident
+  if(!p)return
+  const [x,z]=r.world(-r.X+1.25,-r.Z+1.26)
+  if(hypot(x-pos.x,z-pos.z)>.75)patron(actors,push,actors.regulars[p.role]||actors.people[p.model],
+   {x,y:r.y,z,a:r.a+PI-.32},conversation(t,p.id%41,1,false,true),false,false)
+  return
+ }
+ for(const v of venueRooms){
+  if(closedForWork(v.id))continue
+  const staffed=neighbors.some(q=>q.room&&q.room.x===v.room.x&&q.room.z===v.room.z&&!q.desk)
+  venueActors(v,state.minute,state.day,t,pos,actors,push,staffed)
+ }
+ // These two cafés are permanent parts of the station and mill scenes.
+ const airport=town===5&&state.minute>=350&&hypot(pos.x+56,pos.z+162)<26
+ const mill=town===4&&state.minute>=480&&stageAt(state.region.age[4])>=2&&hypot(pos.x-60,pos.z-4)<26
+ if(state.minute<1080&&(airport||mill)){
+  for(const x of town===5?[-58,-54]:[54.76,65.24]){
+   pair(actors,push,pos,t,round(abs(x)),side=>({x:x+side*.75,y:town===5?.11:.035,z:town===5?-162.5:3.68,a:-side*PI/2}))
+  }
+ }
 }
 function bookstoreCrowds(push){
  if(viewing||roadTrip||drawing)return
@@ -2710,7 +2776,7 @@ function groceryActors(push){
   const person=(index,u,v,angle,walking)=>{
    const [x,z]=point(u,v),model=actors.people[(index+i)%33]
    if(hypot(x-pos.x,z-pos.z)<.7)return
-   push(model.body,x,.11,z,a+angle)
+   walkBody(model,true,push,x,.11,z,a+angle,true)
    walkLegs(model,true,push,x,.11,z,a+angle,t*5+i,walking)
   }
   if(!p.costco)person(3,side*.56,front-2.11,0,false)
@@ -2780,21 +2846,8 @@ function moveActors(dt){
  if(distance<52&&[0,1,3,8,11,17,21,23,25,27,30].includes(i))companion(actors.fleet,push,({23:3,25:2,27:0,30:1})[i]??i,x,y,z,a,t)
  })
  }
- const crowd=barCrowd(state.minute)
- if(!town&&crowd)state.lots.forEach((p,n)=>{
-  if(p.style>=4||p.shop!==6||state.jobs.some(j=>j.i===n))return
-  const c=coords[n],a=c.angle,cx=c.x-sin(a)*p.set
-  for(let k=0;k<crowd;k++){
-   const [u,v,h]=barSpots[k],du=u,dv=p.d/2+v,x=cx+du*cos(a)+dv*sin(a),z=c.z+dv*cos(a)-du*sin(a)
-   const id=(9+n*5+k*4)%people.length,distance=hypot(pos.x-x,pos.z-z)
-   if(distance>70)continue
-   const close=hypot(distance,pos.y-1)<=max(17,f*.048)
-   dressWalker(people[id],id,state.minute,wet>.32&&!p.cover,close,push,x,.04,z,a+h)
-   walkLegs(people[id],close,push,x,.04,z,a+h,0,0)
-  }
- })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
- peopleActors(push);routeActors(push);cruiseActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push);bookstoreCrowds(push)
+ peopleActors(push);routeActors(push);cruiseActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push);bookstoreCrowds(push);socialScenes(push)
  journeyActors(push)
  if(!viewing&&!roadTrip&&!drawing)nature.draw(natureModels,{s:state,d:town,pos,t,push,actors,mode,neighbors,excursion,people,crouched,jayCall})
  let journal=panel=='pip'||panel==='people'||panel==='naturalist'
@@ -2870,10 +2923,8 @@ function render(){
  g.addColorStop(0,'#ffbd6c80');g.addColorStop(.18,'#ff964527');g.addColorStop(1,'#ffab5d00')
  fill(ctx,g,x-radius,y-radius,radius*2,radius*2)
  }
- let indoors=roadTrip&&!roadTrip.boarding||town?(roadTrip&&!roadTrip.boarding||state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18||pos.y<4&&((town===2&&pos.x>10&&pos.x<25&&abs(pos.z-9)<7.5)||(town===3&&pos.x>15&&pos.x<29&&abs(pos.z-9)<7.5)||(town===4&&pos.x>52&&pos.x<68&&pos.z>-11&&pos.z<10)||(pos.x>-39&&pos.x<-31&&pos.z>42&&pos.z<49))):state.lots.some((p,i)=>walkInSites.includes(i)&&p.style<4&&abs(pos.x-siteX(coords[i],p))<p.d/2&&abs(pos.z-coords[i].z)<p.w/2&&pos.y<4)
- if(escort?.current?.seat||pos.y<4&&(town===5&&inBookRoom(ellisOffice,pos)||!town&&state.lots.some((p,i)=>office(p)&&inBookRoom(bookRoom(p,coords[i]),pos))))indoors=true
- if(pos.y<4&&bookRooms.some(({room})=>inBookRoom(room,pos)))indoors=true
- if(town===7&&abs(pos.x-spruce.x)<spruce.d/2&&abs(pos.z-spruce.z)<spruce.w/2&&pos.y<3.12)indoors=true
+ let indoors=roadTrip&&!roadTrip.boarding||escort?.current?.seat||indoorsAt(pos.x,pos.z,pos.y)||
+  town&&state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18
  if(viewing||insideStore()||town===5&&(covered(pos)||excursion?.kind==='airliner'&&excursion.seat))indoors=true
  if(roadTrip?.walk)indoors=false
  if(state.weather===4&&!ride&&!indoors&&!excursion?.line&&excursion?.kind!=='shuttle'){
@@ -3730,6 +3781,8 @@ function updateFlat(){
  const units=direct?apartmentBays(p,site,level,side):[]
  if(direct)v.bay=min(v.bay,units.length-1)
  const home=homeAt(state,town,v.index,p,site,level,side,v.bay)
+ v.resident=direct&&state.minute>=330&&state.minute<1410&&home.adults?.map(id=>roster(state).get(id))
+  .find(p=>activity(state,p,coords)?.how==='private')
  const room=v.room=apartment(p,site,level,side,town,units[v.bay],home)
  const direction=k=>['South','East','North','West'][(round(room.a*2/PI)+4-side+k)%4]
  $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
@@ -4531,12 +4584,12 @@ const stopName=i=>ports[i]?.name||towns[i][0]
 // same base addresses. Keep one packed copy outside the working heap,
 // and retain the corresponding GPU entries until arrival or a rebuild.
 function stationSnapshot(){
- return {town,world,walls,bookRooms,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr,
+ return {town,world,walls,bookRooms,venueRooms,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr,
   bytes:new Uint8Array(mem,base,ptr-base).slice()}
 }
 function restoreStation(station){
  footways=null;neighbors=[];shoreWalks=null
- ;({town,world,walls,bookRooms,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr}=station)
+ ;({town,world,walls,bookRooms,venueRooms,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr}=station)
  new Uint8Array(mem,base,station.bytes.length).set(station.bytes)
 }
 function prepareStation(j){
@@ -5314,7 +5367,7 @@ function action(id){
    tour.stop();following=false
    // Leave room for the counter and its customers in a portrait viewport.
    const {x,z,yaw:dir,key}=spot
-   const side=({market:-1.1,exchange:-.95,debate:.9,music:-.8,arcade:-.82,porch:-.9,hotel:-.96,eastbank:1.38,gauge:-2.05,wings:1.41,lift:1.5,light:2})[key]||0
+   const side=({market:-1.1,exchange:-.95,debate:.9,music:-4.15,arcade:-4.15,porch:-.9,hotel:-.96,eastbank:1.38,gauge:-2.05,wings:1.41,lift:1.5,light:2})[key]||0
    const back=['pier','clock','green','basin','gauge','light','lift'].includes(key)?0:2.5
    const dx=x-sin(dir)*back+cos(dir)*side,dz=z+cos(dir)*back+sin(dir)*side
    const tilt=key==='iceprint'?.105:['clock','pier','green'].includes(key)?.10:-.09
@@ -5636,6 +5689,7 @@ document.addEventListener('change',async e=>{
  }catch{note('This city file could not be read.')}
 })
 
+let lastBeat=-1,ambientChord
 let propNoise,propPan,audio,master,rainGain,waves,rail,wind,railPan,noiseBuffer,traffic,musicAt=4,hornAt=14,lastAnnounce=-20
 function noise(freq,q,pan=0){
  let src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain(),p=audio.createStereoPanner()
@@ -5696,7 +5750,7 @@ function soundscape(){
   prop=hydro*.39+lift*(.28+.16*sin(t*4))
  }
  propNoise.setTargetAtTime(prop,a,.18)
- rainGain.setTargetAtTime((state.weather===4?0:wet)*(viewing||airportInside||insideStore()||ride||roadTrip?.train||roadTrip&&!roadTrip.walk&&!roadTrip.boarding?.032:pos.x<-5&&pos.x>-15?.11:.167),a,.22)
+ rainGain.setTargetAtTime((state.weather===4?0:wet)*(viewing||airportInside||insideStore()||pos.y<4&&venueRooms.some(({room})=>inBookRoom(room,pos))||ride||roadTrip?.train||roadTrip&&!roadTrip.walk&&!roadTrip.boarding?.032:pos.x<-5&&pos.x>-15?.11:.167),a,.22)
  wind.setTargetAtTime(.08+.06*sin(t*.46),a,.33)
  traffic.setTargetAtTime(.09/(1+abs(pos.x)*.08),a,.35)
  waves.setTargetAtTime(hydro?hydro*.68:town&&town!==5&&town!==6?0:(.34+.09*sin(t*1.5))*clamp((-pos.x-25)/36),a,.16)
@@ -5708,8 +5762,14 @@ function soundscape(){
  if((!town||town===5)&&t>hornAt){hornAt=t+44;tone(86,.081,5,0,-.72);tone(129,.035,4.5,0,-.72)}
  if(t>musicAt){
  musicAt=t+7.8
- let chord=pick([[146.83,220,329.63,369.99],[110,164.81,246.94,329.63],[130.81,196,293.66,329.63],[98,146.83,246.94,293.66]])
- chord.forEach((hz,j)=>{let delay=[0,.25,1.82,3.16][j];tone(hz,.043,6.4,delay,j*.19-.3);tone(hz*2,.014,3.4,delay);tone(hz*1.003,.012,8,delay,.4,'triangle')})
+ ambientChord=pick([[146.83,220,329.63,369.99],[110,164.81,246.94,329.63],[130.81,196,293.66,329.63],[98,146.83,246.94,293.66]])
+ ambientChord.forEach((hz,j)=>{let delay=[0,.25,1.82,3.16][j];tone(hz,.043,6.4,delay,j*.19-.3);tone(hz*2,.014,3.4,delay);tone(hz*1.003,.012,8,delay,.4,'triangle')})
+ }
+ // Emit only the current beat, so leaving a doorway never queues a song.
+ const beat=floor(t/.4875)
+ if(ambientChord&&beat!==lastBeat&&!mode&&!viewing&&!ride&&!roadTrip&&!drawing&&pos.y<4){
+  lastBeat=beat
+  venueMusic(venueRooms,state.minute,t,pos,yaw,closedForWork,ambientChord,tone)
  }
 }
 let reduced=false,lastActive=-10,autoBudget=gpu?800000:165000,tuneTime=0,sampleTime=0,samples=0
