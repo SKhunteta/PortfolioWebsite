@@ -1,4 +1,4 @@
-import {emptyGrid,restoreGrid} from './streetGrid.js'
+import {corridors,emptyGrid,restoreGrid} from './streetGrid.js'
 import {disruption,railPhase,railMinutes,railColor,railProgress,restoreRail} from './rail.js'
 import * as river from './millRiver.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
@@ -9,7 +9,7 @@ import {restoreIndustry} from './industry.js'
 import {ports,match,chartPanel,seaChart,restorePassage} from './passage.js'
 import {coverage,restored,routeName,busDelay} from './bus.js'
 import {newBikes,restoreBikes,bikeShift,network as bikeNetwork} from './bikes.js'
-import {restore,townStats} from './plots.js'
+import {conflict,detailLimit,detailUsage,preset,restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
 // Alderton regional planning model. Money in this module is in nominal game dollars.
 const inset=.45,quayAnchor=[408,457]
@@ -48,6 +48,25 @@ export function normalizeRegion(s){
  a.sea=restorePassage(r.sea)
  a.industry=restoreIndustry(r.industry)
  s.region=a
+}
+// Append after restoring street edits and before assigning leases. Keep existing
+// plot indices stable and honour removals, even when a preferred site opens up.
+export function seedWarehouses(s){
+ if(s.warehouses)return
+ s.warehouses=true
+ const {plots,grid}=s.region
+ for(const [id,x,sites] of [[4,132,[38,-2]],[5,94,[-40,-2,38]]]){
+  const list=plots[id],roads=corridors(id,grid[id])
+  const store={...preset(16),w:30,d:24,x,costco:true,customName:dayTrips[id]+' Costco'}
+  if(list.some(p=>p.costco)||detailUsage(list,store).projected>detailLimit)continue
+  for(const z of sites){
+   // Face the nearest cross street with clearance for the sidewalk.
+   const p={...store,z,r:z===-2?2:0}
+   if(conflict({...p,w:p.w+3,d:p.d+3},roads,list))continue
+   list.push(p)
+   break
+  }
+ }
 }
 export function fundRail(state,i){
  const r=state.region

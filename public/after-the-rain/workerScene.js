@@ -61,6 +61,14 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
  box(0,.005,0,.082,.34,.36,0xefd6a7)
  box(.12,.03,.178,.13,.091,.012,paper)
  const pack=mesh()
+ box(0,0,0,.24,.28,.16,0xe6b247)
+ box(0,0,.083,.21,.12,.01,paper)
+ const scan=mesh()
+ box(0,0,0,.52,.36,.25,0x286070)
+ for(const k of [-1,1])box(k*.18,-.18,0,.065,.072,.085,ink)
+ box(0,.21,0,.16,.068,.06,ink)
+ box(.1,.02,.13,.09,.14,.018,paper)
+ const bags=mesh()
  box(0,0,0,.44,.04,.35,0x704636)
  box(0,.027,0,.39,.02,.29,paper,9)
  for(let i=-2;i<=2;i++)box(0,.04,i*.04,.26,.008,.009,ink)
@@ -82,7 +90,7 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
    panes.set(key+w,mesh())
   }
  }
- return {seated,smoke,lunch,wisp,serve,pack,notes,repair,pencil,panes}
+ return {seated,smoke,lunch,wisp,serve,pack,scan,bags,notes,repair,pencil,panes}
 }
 
 export function working(actors,m,p,q,task,time,push){
@@ -108,7 +116,9 @@ export function working(actors,m,p,q,task,time,push){
    put(g.wisp,u+.11*f+.038*sin(t*3+i),h+.53*f,v+.14+.063*f)
   }
  }else if(task==='serve')put(g.serve,0,1.145+bob,.45,.17*sin(t*2))
- else if(task==='pack')put(g.pack,0,1.16+bob,.42)
+ else if(task==='scan')put(g.scan,.24*sin(t*3),1.16+bob,.47)
+ else if(task==='bags')put(g.bags,0,1.09+.085*sin(t*2),.5+.08*cos(t*2))
+ else if(task==='pack')put(g.pack,0,1.16+bob,.42+.08*sin(t*2))
  else{
   put(task==='books'?actors.book:g.notes,-.082,1.156+bob,.45)
   put(task==='repair'?g.repair:g.pencil,.14+reach,1.19+tap,.41,reach*6)
