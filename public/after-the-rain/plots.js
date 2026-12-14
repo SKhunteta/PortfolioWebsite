@@ -49,7 +49,7 @@ export function restore(list){
   const q=preset(p.style)
   if(!['x','z','w','d','r','h','shop','mat','trees'].every(k=>Number.isFinite(p[k])))continue
   if(!['w','d','r','h','shop','mat','trees'].every(k=>Number.isInteger(p[k])&&p[k]>=0))continue
-  if((p.style>=4&&p.h!==0)||p.r>3||p.mat>3||p.shop>5||p.trees>6||p.h>24||(p.style<4&&!p.h))continue
+  if((p.style>=4&&p.h!==0)||p.r>3||p.mat>3||p.shop>6||p.trees>6||p.h>24||(p.style<4&&!p.h))continue
   const b=limits(p.style)
   if(b?p.w<b[0]||p.w>b[1]||p.d<b[2]||p.d>b[3]:p.w!==q.w||p.d!==q.d)continue
   for(const k in q)q[k]=typeof q[k]==='boolean'?p[k]===true:p[k]

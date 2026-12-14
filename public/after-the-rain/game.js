@@ -291,14 +291,14 @@ function bench(x,z){
  for(let j=0;j<3;j++)box(x,.65+j*.122,z,2,.1,.06,0xa66439)
 }
 const names=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
-const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T']
-const styles=['Brick lofts','Cedar frame','Stone terraces','Glass tower','Public park','Civic plaza','Surface lot','Single-family home'],mats=['Kiln brick','Red cedar','Limestone','Blue steel'],fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market']
+const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
+const styles=['Brick lofts','Cedar frame','Stone terraces','Glass tower','Public park','Civic plaza','Surface lot','Single-family home'],mats=['Kiln brick','Red cedar','Limestone','Blue steel'],fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market','Bar']
 const defaults=[
  [19,-15,0,4],[19,-35,1,6],[19,15,6,0],[19,35,2,7],[19,-65,3,20],[19,-85,2,10],
  [-26,-15,1,4],[-26,-35,0,5],[-26,15,5,0],[-26,35,2,6],[-46,15,4,0],[-46,-15,1,3],
  [37,-15,2,8],[37,-35,0,4],[37,15,1,7],[37,35,0,4],[-46,-35,2,5],[-46,35,1,4],[-26,-65,3,14],[-26,-85,6,0],[-46,-65,1,5],[-46,-85,4,0],[37,-65,3,23],[37,-85,0,6]]
 const coords=defaults.map(([x,z],i)=>({x,z,angle:x==19||x==-46?-PI/2:PI/2,id:i,name:names[i]}))
-const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:1860,trust:71,fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
+const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i===11||i===14?6:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:1860,trust:71,fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
 // Restore previous cities and imported journals without touching embedded photographs.
 const saveKey='atr.alderton.1',legacyCity='Meridian',legacyKey='atr.'+legacyCity.toLowerCase()+'.1'
 function parseCity(raw){
@@ -306,7 +306,7 @@ function parseCity(raw){
 }
 // Shared by startup and file import. A save that fails these checks is never loaded.
 function validCity(s){
- const valid=p=>p&&[['style',0,7],['mat',0,3],['shop',0,5],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
+ const valid=p=>p&&[['style',0,7],['mat',0,3],['shop',0,6],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
  return !!s&&typeof s=='object'&&!/[<>]/.test(JSON.stringify(s))&&Array.isArray(s.lots)&&s.lots.length==24&&s.lots.every(valid)&&Array.isArray(s.gifts)&&s.gifts.every(g=>g&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))&&[s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)&&[0,1,5,60].includes(s.speed)&&[0,1,2,3,4].includes(s.weather)&&[4,5,6].includes(s.street)&&!!s.taste&&typeof s.taste=='object'&&Array.isArray(s.taste.built)&&s.taste.built.every(valid)&&!!s.taste.kept&&!!s.taste.visits&&!!s.taste.photos&&Array.isArray(s.awards)&&Array.isArray(s.log)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&Number.isInteger(j.i)&&s.lots[j.i]&&valid(j.p))&&(!s.previous||valid(s.previous.p))
 }
 let tutorial=null,atlas=null;let state=init(),resumed=false,unreadableSave=false
@@ -348,7 +348,8 @@ function interior(w,d,shop){
  for(let k=-2;k<=2;k++){
  let xx=j*(w*.5-.33),zz=k*d*.175
  box(xx,2.06,zz,.075,2.73,1.87,black)
- box(xx-j*.05,2.06,zz,.04,2.54,1.68,shop==1?0xf0dac1:0xc07843,9)
+ box(xx-j*.05,2.06,zz,.04,2.54,1.68,shop==1?0xf0dac1:shop==6?0x5a3a26:0xc07843,9)
+ if(shop==6)continue
  box(xx-j*.08,2.42,zz,.04,.73,1.38,shop==1?0x694934:0x56392c,9)
  for(let n=0;n<5;n++)box(xx-j*.08,1.74-.14*n,zz,.047,.038,1.15-.1*(n%3),0x553821,9)
  }
@@ -365,14 +366,31 @@ function interior(w,d,shop){
  if(i%2===0)table(x,d/2-2.4)
  }
  for(let j=0;j<6;j++){let x=(j-2.5)*w/6.4
- box(x,1.5,-d/2+.6,2.21,3,.43,0x733c20,9)
+ box(x,1.5,-d/2+.6,2.21,3,.43,shop==6?0x22191a:0x733c20,9)
  for(let k=0;k<5;k++){
  box(x,.4+k*.48,-d/2+.86,2.2,.055,.55,0xf8c082,9)
- for(let a=0;a<13;a++)box(x-1+a*.16,.625+k*.48,-d/2+.96,.145,rand()*.18+.19,.14,pick([0xf5b968,0x636755,0xd87249,0xf6daa9,0x784735]),9)
+ if(shop==6){
+ // Back bar: lit shelves of bottles.
+ box(x,.43+k*.48,-d/2+.7,2.1,.03,.05,warm,1)
+ for(let a=0;a<7;a++){
+ // Backlit glass: amber, green, red and clear spirits with narrow necks.
+ let bx=x-.84+a*.28,tall=.2+rand()*.08,glass=pick([0x8a5a1c,0x2f5a2a,0x6a2418,0xb9a77a,0x9a6b22])
+ box(bx,.45+tall/2+k*.48,-d/2+.96,.11,tall,.11,glass,1)
+ box(bx,.45+tall+.05+k*.48,-d/2+.96,.04,.1,.04,glass,1)
+ }
+ }else for(let a=0;a<13;a++)box(x-1+a*.16,.625+k*.48,-d/2+.96,.145,rand()*.18+.19,.14,pick([0xf5b968,0x636755,0xd87249,0xf6daa9,0x784735]),9)
  }}
  box(0,.56,-1,w*.58,1.12,1.1,0xb3743d,9,wood)
  box(0,1.15,-1,w*.6,.1,1.24,0x513628)
+ if(shop==6){
+ // Tap tower and pint glasses along the counter.
  for(let j of [-1,1]){
+ let xx=j*w*.2
+ box(xx,1.32,-1.1,1.5,.26,.16,0xb8bcbc,9)
+ for(let k=-2;k<=2;k++)pole(xx+.3*k,1.6,-1.1,.035,.34,pick([0x2b2b2b,0x8a3b26,0x3d6b5a]),9)
+ }
+ for(let k=-3;k<=3;k++)pole(k*1.1+.4,1.32,-.72,.07,.2,0xf1c36b,9)
+ }else for(let j of [-1,1]){
  let xx=j*w*.24
  box(xx,1.44,-1,.82,.5,.57,0x3c4144,9);box(xx,1.44,-.7,.66,.33,.04,0xffddad,9)
  for(let k=-1;k<=1;k++){pole(xx+.19*k,1.76,-1,.132,.16,0xefe2d1,9);pole(xx+.19*k,1.84,-1,.108,.012,black)}
@@ -469,8 +487,8 @@ function site(i,p,local=false){
  }
  if(enter){table(-w*.3,F+1.47);table(w*.31,F+1.47)
  box(-2,.6,F+1.22,.86,1.2,.11,0x775338)
- sign(-2,.82,F+1.29,.8,.225,shop==0?'E S P R E S S O':'O P E N')
- sign(-2,.51,F+1.29,.8,.15,'08   –   22')
+ sign(-2,.82,F+1.29,.8,.225,shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N')
+ sign(-2,.51,F+1.29,.8,.15,shop==6?'16   –   01':'08   –   22')
  for(let j=-3;j<=3;j++){let u=j*W/8;box(u,3.22,F+.37,.5,.06,.2,warm,1)}
  }
  }
@@ -1138,6 +1156,11 @@ function townLife(dt){
  content.querySelectorAll('p').forEach((node,i)=>{if(labels[i]&&labels[i].textContent!==node.textContent)labels[i].textContent=node.textContent})
  }
 }
+// Regulars gather outside bars from 16:00 until close, most of all after the evening trains.
+const barCrowd=m=>m>=960||m<60?(m>=1050&&m<1380?4:2):0
+// [metres along the frontage, metres out from the facade, turn from facing the street]
+// Pairs stand in the gaps between the street tree planters (u = ±1.82, ±4.5, ±7.18) and clear of the door sign.
+const barSpots=[[-.42,1.15,PI/2],[.42,1.15,-PI/2],[-3.5,1.15,PI/2],[-2.88,1.15,-PI/2]]
 function townActors(push){
  const a=context(),time=t-arrivalTime
  wildlifeActors({...a,push,wildlife:actors.wildlife,pos})
@@ -1190,6 +1213,15 @@ function townActors(push){
  walkLegs(p,!far,push,x,y,z,angle,t*5.1*speed+i,walking)
  }
  if(town===5)airportTraffic(push,person)
+ const crowd=barCrowd(state.minute)
+ if(crowd)state.region.plots[town].forEach((p,n)=>{
+  if(!(p.style<4||p.style===8)||p.shop!==6)return
+  const r=p.r*PI/2,c=cos(r),b=sin(r)
+  for(let k=0;k<crowd;k++){
+   const [u,v,h]=barSpots[k],du=u*p.w/18,dv=p.d/2-(p.cover?2.6:1.1)+v-1.15
+   person((5+n*7+k*3)%33,p.x+du*c+dv*b,p.z+dv*c-du*b,r+h,false)
+  }
+ })
  if(pos.z<185){
  for(let j=0;j<(a.rail?9:5);j++){
  let k=j%2?1:-1
@@ -1838,6 +1870,19 @@ function moveActors(dt){
  walkLegs(p,close,push,x,y,z,a,t*5.9+i,walk)
  })
  }
+ const crowd=barCrowd(state.minute)
+ if(!town&&crowd)state.lots.forEach((p,n)=>{
+  if(p.style>=4||p.shop!==6||state.jobs.some(j=>j.i===n))return
+  const c=coords[n],a=c.angle,cx=c.x-sin(a)*p.set
+  for(let k=0;k<crowd;k++){
+   const [u,v,h]=barSpots[k],du=u,dv=p.d/2+v,x=cx+du*cos(a)+dv*sin(a),z=c.z+dv*cos(a)-du*sin(a)
+   const id=(9+n*5+k*4)%people.length,distance=hypot(pos.x-x,pos.z-z)
+   if(distance>70)continue
+   const close=hypot(distance,pos.y-1)<=max(17,f*.048)
+   dressWalker(people[id],id,state.minute,wet>.32&&!p.cover,close,push,x,.04,z,a+h)
+   walkLegs(people[id],close,push,x,.04,z,a+h,0,0)
+  }
+ })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
  routeActors(push);workActors(push);tenantMeetings(push)
  journeyActors(push)
@@ -1964,8 +2009,8 @@ function survey(list=state.lots){
  homes+=capacity(p,0)
  walk+=(park?73:idle?17:57)+min(12,p.trees*3)+p.light*5+p.cover*12+p.set*2
  culture+=29+(p.shop==3&&high?26:0)+p.art*36+p.protected*26+p.fountain*9+park*16+min(p.age*.12,18)
- charm+=25+mix*3+(p.style<2?13:0)+(p.protected?24:0)+p.value+min(p.age*.24,11)+park*13
- publicSpace+=park?1:0;commerce+=high?(p.cover?1.28:1)+p.light*.16:park?.68:0
+ charm+=25+mix*3+(p.style<2?13:0)+(p.shop==6&&high?10:0)+(p.protected?24:0)+p.value+min(p.age*.24,11)+park*13
+ publicSpace+=park?1:0;commerce+=high?(p.cover?1.28:1)+p.light*.16+(p.shop==6?.2:0):park?.68:0
  })
  let avg=n=>clamp(round(n/list.length),0,100)
  const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,streetWidth,list)
