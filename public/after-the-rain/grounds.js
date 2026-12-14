@@ -34,3 +34,52 @@ export function groundTree(style,j,frontage,height,type,{tree,tri,snow}){
   tri([u,y,v],edge(k),edge(k+1),snow?0xd7e1e8:0x613f2c,0,0,.93+.06*Math.cos(3*k+j))
  tree(u,v,height,type,y)
 }
+
+// Six mechanical platforms sit within the striped bays, clear of the tree strip.
+export function parkingLifts({box,sign}){
+ const steel=0x384854
+ for(let i=0;i<=bays;i++){
+  const x=center(i)-pitch/2
+  for(const z of [-5.3,-.65]){
+   box(x,1.29,z,.14,2.48,.18,steel)
+   box(x,.56,z,.16,.35,.2,0xffbf53)
+  }
+  if(i===bays)continue
+  const u=center(i)
+  box(u,2.16,-3,2.53,.14,5.14,steel)
+  box(u,2.22,-.42,2.53,.1,.06,0xe7b764)
+ }
+ sign(0,2.14,-.32,3.4,.43,'P   /   12 SPACES','#23505d')
+}
+
+// Three reserved floors and a public roof deck. The columns share the
+// original six-stall pitch. Rear trees stay outside the slab edge.
+export function deckScene({box,flat,sign}){
+ const trim=0x3a5455,stone=0xb6b6ae,amber=0xf5ce77
+ for(let j=0;j<=6;j++){
+  const x=center(j)-pitch/2
+  for(const z of [-5.72,.16])box(x,4.65,z,.2,9.22,.22,trim)
+ }
+ for(let i=1;i<=3;i++){
+  const y=3.05*i
+  box(0,y-.06,-2.83,16.44,.24,6.32,stone)
+  box(0,y-.08,.37,16.56,.34,.18,trim)
+  box(0,y+.36,-5.92,16.46,.7,.16,stone)
+  for(const k of [-1,1])box(k*8.13,y+.36,-2.85,.16,.7,6.23,stone)
+  for(let j=0;j<=6;j++){
+   const x=center(j)-pitch/2
+   flat(x,y+.066,-3,.072,5.84,0xe7dec6)
+   if(j<6)box(center(j),y-.21,-2.92,1.6,.048,.16,0xffe2a6,1)
+  }
+  box(0,y+.83,.24,16.48,.072,.094,trim)
+  box(0,y+.41,.24,16.48,.073,.09,amber)
+  sign(0,y-.08,.49,4.28,.48,i===3?'04   /   VISITOR':'0'+(i+1)+'   /   PERMIT','#224d49')
+ }
+ // Vehicle elevator and entry beacon beside the apron.
+ box(6.52,4.99,2.36,3.38,9.86,4.02,trim)
+ box(6.52,1.42,4.41,2.99,2.65,.11,0x192326)
+ for(let j=0;j<5;j++)box(6.52,.4+j*.49,4.49,2.89,.45,.09,0x717978)
+ sign(6.52,3.28,4.47,3.14,.63,'CAR LIFT','#25434a')
+ sign(6.52,7.97,4.47,2.48,2.58,'P','#236074')
+ box(6.52,2.83,4.54,3.09,.103,.14,amber,1)
+}

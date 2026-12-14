@@ -2,6 +2,8 @@
 // when it enters the view. Even a long-running city needs no tree ledger.
 // The contrasting paths on till and alluvium follow the paired drawings
 // in The Nature of Southeast Alaska, pp. 40 and 51. Timings are game rules.
+import {footprint,isCut,appearance,methods} from './forestFootprint.js'
+import {surveyForest} from './longwater.js'
 import {dateOf} from './calendar.js'
 
 const {min,max,floor,round}=Math
@@ -70,7 +72,7 @@ function profile(age,flood,origin,windDay,site){
 }
 export function standReader(f){
  // Index reclaimed footprints once. Each may overlap up to four stands.
- const returns=new Map(),cache=new Map()
+ const returns=new Map(),cache=new Map(),find=footprint(f)
  const cell=x=>floor((x+32)/64)
  for(const p of f?.returning||[]){
   for(let i=cell(p.x-32);i<=cell(p.x+32);i++)for(let j=cell(p.z-32);j<=cell(p.z+32);j++){
@@ -98,18 +100,43 @@ export function standReader(f){
   cache.set(k,stand)
   return stand
  }
+ function affected(x,z,a){
+  const site=find(x,z)
+  if(!site)return a
+  const w=site.w,origin=appearance(f,w)
+  if(!isCut(w)&&w.retired==null)return {...a,origin,label:origin,age:0,logs:0,down:false,browse:0,density:0,height:0,old:false,closed:false,canopy:0,light:1,floor:w.open?0x625d51:0x936f4c}
+  const age=max(0,now-(w.retired??w.day))/365.2425
+  const years=floor(age+(w.planted==null?0:min(14,max(0,now-w.planted)/600)))
+  if(w.retired==null&&w.type!=='clear'){
+   const loss=methods[w.type][1]*max(0,1-years/32)
+   const canopy=a.canopy*(1-loss)
+   return {...a,origin,label:origin,canopy,light:1-canopy,logs:w.type==='salvage'?0:a.logs,
+    down:w.type!=='salvage'&&a.down,density:a.density*(1-loss),browse:min(1,a.browse+loss)}
+  }
+  const next=profile(years,a.flood,origin,undefined,.35)
+  if(age<300)next.old=false
+  return {...next,age:floor(age),label:years<4?origin:next.old?'Old growth':years>=150?'Mixed crowns':next.label}
+ }
  return {
   // The rail scene compresses the valley. Preserve the order of the plots.
-  rail(x,s){return read(round(x/64),round((1200-s)/64),true,false)},
+  rail(x,s){
+   const a=read(round(x/64),round((1200-s)/64),true,false)
+   if(!f?.works?.length)return a
+   const p=surveyForest().sites[0]
+   return affected(p.x+x,p.z+1200-s,a)
+  },
   // Offsets for the indices below are relative to the surveyed trailhead.
   at(x,z,r,y,trail){
    if(y<2||y>=1070||r===5||r===7)return null
    const replanted=returns.get(cell(z)*10000+cell(x))
    if(replanted)for(let n=replanted.length-1;n>=0;n--){
     const p=replanted[n]
-    if((x-p.x)**2+(z-p.z)**2<=32**2)return p.stand
+    if((x-p.x)**2+(z-p.z)**2<=32**2){
+     const work=find(x,z)?.w
+     return work&&work.day>p.day?affected(x,z,p.stand):p.stand
+    }
    }
-   return read(cell(x-trail.x),cell(z-trail.z),r===0,r===1)
+   return affected(x,z,read(cell(x-trail.x),cell(z-trail.z),r===0,r===1))
   }
  }
 }

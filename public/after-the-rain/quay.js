@@ -124,7 +124,7 @@ function outerWalks(){
  rail(west-.45,140,.22,40)
  end()
 }
-function roads(streetWidth){
+function roads(streetWidth,parkingCurb=0){
  overhead(0,streetWidth,{pole,box,quad,end})
  let b=streetWidth
  for(let x of [0,51,103,155]){
@@ -160,7 +160,13 @@ function roads(streetWidth){
  for(let k of [-1,1])for(let j of [-13,0,13]){
  let x=k*(b+1.21)
  if(j!=0)lamp(x,z+j)
- if(j!=0&&k>0){tree(x+.97,z+j+2,7+rand()*2,j>0?2:1);flat(x+.97,.057,z+j+2,1.3,1.3,black)}
+ if(j!=0&&k>0){
+  const height=7+rand()*2
+  if(parkingCurb!==2){
+   tree(x+.97,z+j+2,height,j>0?2:1)
+   flat(x+.97,.057,z+j+2,1.3,1.3,black)
+  }
+ }
  if(j==0&&k<0)bench(x-2,z+j)
  }
  }

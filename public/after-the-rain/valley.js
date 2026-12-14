@@ -53,9 +53,21 @@ export function valley(a){
  if(z<120)block(-11,z,.61,.61)
  }
  function road(z){
- flat(0,.005,z,10,24.01,white,6,asphalt,2,4.8)
- for(let i=-10;i<12;i+=4)flat(0,.019,z+i,.122,2.35,0xf3c976)
- for(let k of [-1,1])flat(4.41*k,.019,z,.12,24,white)
+ const wide=a.highway&&z>=168
+ flat(0,.005,z,wide?13:10,24.01,white,6,asphalt,2,4.8)
+ if(wide){
+  box(0,.32,z,.36,.64,24,0xadaea2,0,concrete)
+  for(const k of [-1,1]){
+   flat(.34*k,.019,z,.13,24,0xf3c976)
+   for(let i=-10;i<12;i+=6)flat(3.26*k,.019,z+i,.13,3,white)
+   if(z===216||z===456)facade(7.1*k,z,k===1?0:PI,()=>{
+    box(0,2.85,0,.15,5.7,.16,steel)
+    box(-3.36,5.64,0,6.88,.21,.21,steel)
+    sign(-3.45,5.28,.14,5.9,1.3,'HIGHWAY  '+a.highway,'#1e594d')
+   })
+  }
+ }else for(let i=-10;i<12;i+=4)flat(0,.019,z+i,.122,2.35,0xf3c976)
+ for(let k of [-1,1])flat((wide?6.25:4.41)*k,.019,z,.12,24,white)
  if((rail||phase>=0)&&z>=0)viaduct(z)
  }
  function terrain(x0,x1,z0,z1){
@@ -80,7 +92,10 @@ export function valley(a){
  lamp(k*5.39,z,4.3)
  box(k*5,.038,z,.12,.15,15.2,grey)
  }
- if(z!==-24&&z!==48&&z!==0)tree(k*7.58,z+3.71,6+rand()*2,(z/24+9)%3)
+ if(z!==-24&&z!==48&&z!==0){
+  const height=6+rand()*2
+  if(a.parkingCurb!==2||![-96,-72,24].includes(z))tree(k*7.58,z+3.71,height,(z/24+9)%3)
+ }
  }
  end()
  }
@@ -222,7 +237,7 @@ export function valley(a){
  for(let z=144;z<=552;z+=24){
  road(z)
  for(let k of [-1,1]){
- let x=k>0?6:-16
+ let x=k>0?(a.highway?8.4:6):-16
  if(z%48===0){
  pole(x,4,z,.169,8,0x604436)
  box(x,7.42,z,3,.13,.17,cedar)

@@ -1,3 +1,4 @@
+import {tripRoad} from './highways.js'
 import {roster} from './people.js'
 import {capacity,protectedCount,qualifies,limitedRent,rentBudget} from './housing.js'
 import {attachment} from './attachment.js'
@@ -44,7 +45,7 @@ export function relocate(s,profiles=[]){
    if(!limited&&(n-r.leases.length<=reserved||r.ask>rentBudget(h)))continue
    const rent=limited?limitedRent(h,r.ask):r.ask
    const rail=!!(s.region.rail[from]&&s.region.rail[to])
-   const travel=rail?65:from>=6||to>=6?335:215
+   const travel=rail?65:from>=6||to>=6?335:Math.round(215*(tripRoad(s.region,from,to)?.factor??1))
    const gain=h.rent-rent-travel+school(to)-school(from)+benefit(profiles[to])-benefit(profiles[from])
    if(!best||gain>best.gain)best={site,limited,rent,rail,gain}
   }

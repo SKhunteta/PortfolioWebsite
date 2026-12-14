@@ -12,6 +12,8 @@ import {airportMarks,terminalScene} from './airport.js'
 import {ports} from './passage.js'
 import {terminal} from './islands.js'
 import {lotFrame,footprint,overlap} from './plots.js'
+import {lotUse,uses} from './fuel.js'
+import {millRoute,exitsFor,roads} from './highways.js'
 import * as river from './millRiver.js'
 import {foodType,storeFrame} from './groceries.js'
 import {forkTrack,spanSeconds} from './works.js'
@@ -87,6 +89,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   white:0xffffff,steel:0x526062,wood:1,paving:2,concrete:3,asphalt:4,brick:5,
   tri:(a,b,c,col,m)=>polygon([a,b,c],col,m),quad:(a,b,c,d,col,m)=>polygon([a,b,c,d],col,m)}
  if(corridor){
+  api.highway=region.highways?.[millRoute]!=null&&region.highways[millRoute]>=0
   for(let i=0;i<river.length/river.span;i++)river.section(api,i,0)
  }else if(!id){
   const scene=quay(api)
@@ -109,14 +112,19 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   const store=foodType(p,id),park=p.style===4,house=p.style===7
   let [x,z,w,d]=id?footprint(p):[store?site.x:siteX(site,p),site.z,p.d/2,p.w/2]
   if(!id&&p.style>=4&&!store){w=8;d=8.9}
-  const building=p.style<4||house||store||id&&p.style===8
+  const use=lotUse(p)
+  const building=p.style<4||house||store||id&&p.style===8||use===4
   const vacant=!id&&i>=24&&p.style===6&&!p.newWork
-  const color=vacant?'#58744f':park||id&&p.style===10?'#6c9855':store?'#eeb868':building?'#d3b998':p.style===6?'#39474b':'#899697'
+  const color=Number.isInteger(p.exitIndex)?'#2477a8':use===1?'#46ccbd':use===2?'#f17d55':use===4?'#99b7bd':vacant?'#58744f':park||id&&p.style===10?'#6c9855':store?'#eeb868':building?'#d3b998':p.style===6?'#39474b':'#899697'
   const firm=tenantFirm(p,id)
-  const name=(p.customName&&projectName(p,i))||firm?.name||store?.name||projectName(p,i)
-  if(name)marks.push({name,x,z,custom:!!(p.customName||firm)})
+  const name=(p.customName&&projectName(p,i))||firm?.name||store?.name||(use&&uses[use])||projectName(p,i)
+  if(name)marks.push({name,x,z,custom:!!(p.customName||firm||use)})
   const parcel={x,z,w:w*2,d:d*2,color,building:!!building,house}
-  if(store){
+  if(use===4){
+   const frame=id?lotFrame(p):{scaleX:1,scaleZ:1},a=id?p.r*Math.PI/2:site.angle
+   const offset=-2.83*frame.scaleZ
+   parcel.structure={x:x+sin(a)*offset,z:z+cos(a)*offset,angle:a,w:16.44*frame.scaleX,d:6.32*frame.scaleZ}
+  }else if(store){
    const f=storeFrame(p,id?null:site)
    const [u,v,a,b]=f.block(0,(f.back+f.front)/2,f.side*2,f.front-f.back)
    parcel.structure={x:u,z:v,w:a,d:b}
@@ -187,6 +195,11 @@ export function transit(g,plan,region,seconds,xy,showRail=true,showBuses=true){
  function rail(path,stops,building=false){
   line(path,'#112935',5,building);line(path,building?railColor:'#85e9d3',2.6,building)
   for(const p of stops)dot(p,'#a2f1de',6)
+ }
+ for(const {x,z,index,age} of exitsFor(region,id)){
+  const [u,v]=xy([x,z])
+  dot([x,z],age<0?'#ff853e':'#2477a8',9)
+  g.font='bold 11px Arial';g.fillStyle='#fff6dc';g.fillText(roads[index].number,u,v+4)
  }
  if(showRail&&(region.rail[id]||region.railWork?.[id]!=null)){
   const {x,from,to}=cityTrack

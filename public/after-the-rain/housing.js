@@ -1,3 +1,6 @@
+import {rememberAddresses} from './sprawl.js'
+import {roadExposure} from './roadEnvironment.js'
+import {transportCost} from './ownership.js'
 import {officeArea} from './premises.js'
 import {floorArea} from './architecture.js'
 // Household rents and incomes are monthly dollars. Construction grants are in $k.
@@ -38,6 +41,7 @@ function assignUnits(r,n){
  }
 }
 export function initHousing(s,coords,lease){
+ rememberAddresses(s,coords)
  const last=s.housing,restore=last?.version===1&&valid(last.serial)&&valid(last.cycle)
  const m=s.housing={version:1,serial:restore?last.serial:0,cycle:restore?last.cycle:0,areas:[],queue:[],news:[]}
  if(restore){
@@ -85,6 +89,7 @@ export function asking(s,coords,base,id,i,p){
   const a=point(q,id,j,coords),dist=hypot(x-a.x,z-a.z)
   if(dist<38)premium+=(1-dist/38)*([4,5].includes(q.style)?145:q.style===6?-65:q.newWork?82:6*q.trees)
  })
+ if(s.region.highways?.some(age=>age!=null))premium-=roadExposure(s,id,x,z,p).rent
  return round(max(640,base*zoneFactor(id)*(1+(s.economy?.pressure?.[id]||0)/100)+premium))
 }
 function reachable(id,x,z,grid){
@@ -182,7 +187,9 @@ export function renew(s,coords,base,label,migration){
      if(r.ask<h.rent)h.rent=max(h.rent-85,r.ask)
      else if(h.tenure%leaseDays===0)h.rent=min(r.ask,h.rent+Math.floor(h.rent*rentCapPercent/100))
     }
-    h.stress=h.rent>h.pay*.39?h.stress+1:0
+    // Private transport expenses reduce the income available to pay rent.
+    // Protected rent caps still apply to gross household pay.
+    h.stress=h.rent>(h.pay-transportCost(s,h))*.39?h.stress+1:0
     // Stagger voluntary moves across a roughly annual renewal window.
     // Only a fraction leave each time, so some families can span generations.
     if(h.stress<stressDays){

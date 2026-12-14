@@ -1,3 +1,4 @@
+import {forestScenery} from './forestScenery.js'
 import {standReader} from './forestLife.js'
 import * as T from './three.js'
 import {hash,region,surveyForest,clamp} from './longwater.js'
@@ -37,7 +38,7 @@ function sceneryTexture(){
  const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping
  return tex
 }
-export function createView(canvas,state,season,berry=()=>null){
+export function createView(canvas,state,season,berry=()=>null,low=false,cars=[]){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true})
  if(!gl)return null
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
@@ -57,6 +58,7 @@ export function createView(canvas,state,season,berry=()=>null){
  const plain=hold(new T.MeshLambertMaterial({side:T.DoubleSide}))
  const timber=geo(new T.CylinderGeometry(.58,1,1,8)),cube=geo(new T.BoxGeometry()),stone=geo(new T.DodecahedronGeometry(1,0))
  const branch=geo(new T.PlaneGeometry(1,1)),cone=geo(new T.ConeGeometry(1,1,5))
+ const works=forestScenery(state,{cube,timber,stone,scene,cars})
  const water=hold(new T.MeshPhongMaterial({color:0x216074,specular:0x98d5d1,shininess:28}))
  const sea=new T.Mesh(geo(new T.PlaneGeometry(64000,64000,64,64)),water)
  sea.rotation.x=-PI/2;scene.add(sea)
@@ -85,7 +87,7 @@ export function createView(canvas,state,season,berry=()=>null){
    for(const [g,{items,m}] of lists){
     const mesh=new T.InstancedMesh(g,m,items.length)
     items.forEach(([color,x,y,z,w,h,d,a,b,c],i)=>{
-     dummy.position.set(x,y,z);dummy.rotation.set(a,b,c);dummy.scale.set(w,h,d);dummy.updateMatrix()
+     dummy.position.set(x,y,z);dummy.rotation.set(a,b,c,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix()
      mesh.setMatrixAt(i,dummy.matrix)
      mesh.setColorAt(i,tint.set(color))
     })
@@ -105,7 +107,7 @@ export function createView(canvas,state,season,berry=()=>null){
    const ice=y>(winter?230:r===3?1350:1510)+hash(u,v)*75
    const col=onTrail?0xb89a71:ice?(r===3?0xc3e8f1:0xf1f4f9):y>1070?0x7c8585:y<3?0xa5997b:r===5?0x99804a:
     winter?0xc2d2cf:size>256?0x35584a:[0x70913d,0x55753e,0x616735][season]
-   const a=!onTrail&&!ice&&!winter&&size<=512&&y>3&&stand(u,v,r,y)
+   const a=!onTrail&&!ice&&(!winter||works.at(u,v))&&(size<=512||works.at(u,v))&&y>3&&stand(u,v,r,y)
    tint.set(a?a.floor:col).multiplyScalar((.57+hash(u,v)*.53)*(a?.closed?.54:1))
    colors.push(tint.r,tint.g,tint.b);vert.push(u,y,v);uv.push((u-x)/8,(v-z)/8)
    if(i&&j)indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
@@ -209,9 +211,15 @@ export function createView(canvas,state,season,berry=()=>null){
     box(a,.15,b+4,8,.3,2,0xb0916d);box(a+2,h+2,b,1,3,1,0x504b47)
    }
    if(p.use!=null){
-    const count=[1,1,3,6,8][p.use]
+    const count=[1,1,3,6,8,1,1][p.use]
     for(let l=0;l<count;l++)hut(count===1?0:(l%2?9:-9),-7+floor(l/2)*10,l%2?0x9e523b:0xd9b37e,p.use===4&&l<2)
-    if(p.use===1)for(let j=0;j<7;j++)put(timber,0x906646,u+8,y+.4+j%2,v-6+floor(j/2),.52,8,.52,0,0,PI/2)
+    if(p.use===5||p.use===6){
+     box(11,2,-6,10,4,16,p.use===5?0x9b4933:0x556569)
+     box(11,4.3,-6,11,.55,17,0x353d40)
+     if(p.use===5)put(timber,0x303638,u+14,y+5,v-11,.55,12,.55)
+     for(let j=0;j<7;j++)box(-9,.3+j*.34,-3,4,.24,7,0xd2a261)
+    }
+    if([1,5,6].includes(p.use))for(let j=0;j<7;j++)put(timber,0x906646,u+8,y+.4+j%2,v-6+floor(j/2),.52,8,.52,0,0,PI/2)
     box(0,.08,7,4,.15,33,0xa59271)
    }else if(p.r===6){
     put(timber,0xfff5d9,u+4,y+6,v-9,2.3,13,2.3)
@@ -260,6 +268,7 @@ export function createView(canvas,state,season,berry=()=>null){
     sign.position.set(u+3,y+1.44,v-5.87);sign.userData.sign=true;group.add(sign)
    }
   }
+  works.draw(put,x,z,size,flight)
   finish();return group
  }
  function release(g){
@@ -312,15 +321,16 @@ export function createView(canvas,state,season,berry=()=>null){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
   const ratio=min(1.5,Math.sqrt((software?172000:660000)/(w*h)))
-  const clip=flight?15:.25
+  const clip=flight&&!low?15:.25
   if(eye.near!==clip){eye.near=clip;eye.updateProjectionMatrix()}
   if(canvas.width!==floor(w*ratio)||canvas.height!==floor(h*ratio)){
    renderer.setSize(floor(w*ratio),floor(h*ratio),false);eye.aspect=w/h;eye.updateProjectionMatrix()
   }
-  stream(x,z,flight)
+  stream(x,z,flight&&!low)
+  works.animate(p,time,flight)
   sea.position.set(x,0,z)
   const y=local(x,z)
-  eye.position.set(x,max(0,y)+(flight?1050:y<0?.86:1.74),z)
+  eye.position.set(x,max(0,y)+(flight?low?90:1050:y<0?.86:1.74),z)
   eye.rotation.set(pitch,-yaw,0,'YXZ')
   const day=clamp(.6+.9*cos((hour-780)*PI/720),.24,1)
   sky.set(weather===2?0x97c7e2:0xbdcdd0).multiplyScalar(day)
@@ -329,13 +339,14 @@ export function createView(canvas,state,season,berry=()=>null){
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}
   const a=time-herd.t,u=herd.x-6+a*.55,v=herd.z-7+sin(a*.36)*1.2,b=local(u,v)
   const patch=stand(herd.x,herd.z,region(herd.x,herd.z),local(herd.x,herd.z))
-  deer.visible=!flight&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
+  deer.visible=!flight&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
   deer.position.set(u,b+.045*sin(4*a),v)
   legs.forEach((l,i)=>l.rotation.z=.25*sin(4*a)*(i===0||i===3?1:-1))
   renderer.render(scene,eye)
   return y
  }
  return {draw,dispose(){
+  works.dispose()
   for(const g of tiles.values())release(g)
   for(const o of [...geometry,...materials,...textures])o.dispose()
   renderer.resetState();renderer.dispose()

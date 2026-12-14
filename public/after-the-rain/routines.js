@@ -1,3 +1,4 @@
+import {travelPlan} from './travelChoices.js'
 import {schoolPlan,eveningPlan,localDay,barriers} from './community.js'
 import {serviceDay,servicePost} from './serviceShifts.js'
 import {station,deskSeat,counterSeat,ellisOffice,point,taskFor,openShop} from './workplaces.js'
@@ -223,6 +224,13 @@ function plan(s,p,c){
   walk(1069,1077,hall,'Community choir')
   return end(1120)
  }
+ if(p.forestry){
+  const job=stop(d,d?-6.7:-6.6,12,p.forestry.name+' · Crew stop')
+  walk(405+u,420+u,job,'Leaving for Longwater · '+p.forestry.job)
+  day.push(at(430+u,job,p.forestry.name+' · '+p.forestry.job+' shift','private'))
+  day.push(at(940+u,job,'Back from Longwater'))
+  return end(950+u)
+ }
  if(p.job==='University student'){
   const library=(d?s.region.plots[d]:s.lots).findIndex(q=>bookseller(q,d))
   const study=library<0?green(d):door(s,c,d,library,'Bookshop')
@@ -316,7 +324,7 @@ const gatherings={
  'Counting flashes offshore':'Counted the flashes until the light came round again.'
 }
 const cache=new WeakMap()
-export function itinerary(s,p,coords){
+export function baseItinerary(s,p,coords){
  if(!p)return []
  const k=[s.community?.towns[p.d]?.access,s.community?.towns[p.d]?.festival,s.region.lines?.length,s.economy?.revision,s.day,s.weather,s.sound?.view,s.sound?.dry,!!s.region.industry.job,s.people.service,s.people.hold,...s.region.sea.levels,s.region.industry.yard].join('/')
  const last=cache.get(p)
@@ -324,6 +332,41 @@ export function itinerary(s,p,coords){
  const steps=eveningPlan(s,p,coords,plan(s,p,coords)).filter((a,i,day)=>day[i+1]?.t!==a.t)
  cache.set(p,{k,steps})
  return steps
+}
+// The commute ends back at home. A later concert or rehearsal is a
+// separate outing, and an off-map shift does not count as returning home.
+export function commuteEnd(steps){
+ const back=steps.findIndex((a,i)=>i>0&&a.how==='private'&&a.to===steps[0].to)
+ return back<0?steps.length-1:back
+}
+// The register, street scene and resident journal consume the same trip
+// intervals. A work break never moves a car out of its reserved visitor bay.
+const travelCache=new WeakMap()
+export function itinerary(s,p,coords){
+ const steps=baseItinerary(s,p,coords)
+ if(!steps.length)return steps
+ const choice=travelPlan(s)?.people.get(p.id)
+ if(!choice||choice.fixed||choice.mode==='walk')return steps
+ const last=travelCache.get(p)
+ if(last?.steps===steps&&last.choice===choice)return last.itinerary
+ const itinerary=steps.slice()
+ if(choice.mode==='drive'){
+  for(const trip of choice.trips){
+   const i=trip.index
+   itinerary[i]={...steps[i],t:trip.start,how:'drive',trip,label:'Driving to '+trip.destination}
+   if(trip.home)itinerary[i+1]={...steps[i+1],t:trip.end}
+  }
+ }else{
+  for(const i of [1,commuteEnd(steps)-1]){
+   if(steps[i]?.how!=='walk')continue
+   const bike=choice.mode==='bike'
+   const from=steps[i].to,to=steps[i+1].to
+   const transitTrip=bike?undefined:{d:from.d,fromX:from.x,fromZ:from.z,x:to.x,z:to.z}
+   itinerary[i]={...steps[i],how:bike?'bike':'bus',transitTrip,label:(bike?'Cycling to ':'Transit to ')+to.label}
+  }
+ }
+ travelCache.set(p,{steps,choice,itinerary})
+ return itinerary
 }
 export function activity(s,p,c,minute=s.minute){
  const steps=itinerary(s,p,c),i=steps.findLastIndex(a=>a.t<=minute)

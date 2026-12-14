@@ -569,3 +569,12 @@ body:has(#architect[open]) #hud{visibility:hidden}
 .ageBand{display:grid;grid-template-columns:44px 1fr 50px;gap:8px;align-items:center;margin:6px 0}
 .ageBand b{display:block;height:15px;background:#8bcebb;margin:auto;border-radius:2px}
 .ageBand span:last-child{text-align:right;color:var(--gold)}
+
+/* Transport · daily resident choices */
+.modeBand{display:flex;overflow:hidden;gap:2px;height:9px;border-radius:4px;margin:12px 0 9px}
+.mode-walk{background:#94cfab}.mode-bike{background:#8dcadd}.mode-transit{background:#f5cb8d}.mode-drive{background:#e68d75}
+.modeLegend{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-bottom:18px}
+.modeLegend span{display:flex;align-items:center;gap:7px}
+.modeLegend i{height:8px;width:8px;border-radius:50%}
+.modeLegend b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:500}
+.transportPoll{width:100%;accent-color:#9fd9c7;height:8px}

@@ -12,6 +12,8 @@ export const districts=[
  [1800,'Raven Crossing'],[1940,'Glacier Approach'],[2250,'Stillwater']
 ]
 export const district=s=>districts.findLast(([start])=>s>=start)[1]
+// The highway merges back to the town roads outside both downtowns.
+export const laneBlend=s=>ease((s-120)/60)*ease((2220-s)/60)
 export const onBridge=s=>s>=1788&&s<1944
 export function frame(town,x,s){
  return town?[-x,12+length-s]:[x,12+s]
@@ -98,12 +100,22 @@ export function section(api,index,layer){
     const bank=(s,side)=>point(s,river(s)+side*(breadth(s)+6),-3.4)
     quad(bank(a,-1),bank(a,1),bank(b,1),bank(b,-1),0x367377,7)
    }
-   ribbon(a,b,0,.008,10,0xffffff,6,asphalt)
+   const wide=api.highway&&a>=120&&a<2220
+   ribbon(a,b,0,.008,wide?12.4:10,0xffffff,6,asphalt)
    for(const side of [-1,1]){
-    ribbon(a,b,side*6.5,.052,3,snow?0xdce7ec:0xbfb8a8,5,paving)
-    ribbon(a,b,side*4.48,.029,.13,cream)
+    ribbon(a,b,side*(wide?7.1:6.5),.052,wide?1.8:3,snow?0xdce7ec:0xbfb8a8,5,paving)
+    ribbon(a,b,side*(wide?6:4.48),.029,.13,cream)
+    if(wide){
+     ribbon(a,a+3,side*3.12,.029,.13,cream)
+     ribbon(a,b,side*.3,.029,.105,0xf8cb78)
+    }
+    if(api.works&&a%18===0){
+     box(center(a)+side*4.38,.38,z(a),.28,.76,.28,0xf48336)
+     box(center(a)+side*4.38,.52,z(a),.29,.14,.29,cream)
+    }
    }
-   ribbon(a,a+3,0,.028,.13,0xf8cb78)
+   if(wide)girder(a,b,0,.61,.34,.61,0xb4afa4)
+   else ribbon(a,a+3,0,.028,.13,0xf8cb78)
    if(onBridge(a)){
     girder(a,b,0,-.025,16.4,.85,0x756358)
     for(const side of [-1,1]){

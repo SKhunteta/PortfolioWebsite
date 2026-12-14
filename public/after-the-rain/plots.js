@@ -1,3 +1,6 @@
+import {deckPrice,deckSpaces,extraBays} from './parking.js'
+import {garage} from './garages.js'
+import {equipment,lotUse,setUse} from './fuel.js'
 import {facilities,facility} from './communitySites.js'
 import {plant,species,restorePlant} from './nursery.js'
 import {firms,readSpace,fitCost,officeArea} from './premises.js'
@@ -53,12 +56,19 @@ export function priceOf(p){
  if(facility(p,1))return facility(p,1).cost
  if(s>=15)return foodPrice(p,1)
  const base=s<4?57+(p.w*p.d+floorArea(p))*.082:s<9?[.18,.23,.12,.47,.52][s-4]*p.w*p.d:s===9?1+p.w*p.d*.09:[2,4,2,18,24][s-10]
- return round(base+fitCost(p)+3*p.trees+6*p.light+11*p.cover+14*p.roof+18*p.art+19*p.fountain)
+ return garage(p).cost+equipment(p)+round(base+fitCost(p)+3*p.trees+6*p.light+11*p.cover+14*p.roof+18*p.art+19*p.fountain)
 }
-export const costOf=(p,old)=>!old?priceOf(p):max(1,round(.1*priceOf(old))+priceOf(p)-priceOf(old))
+export function costOf(p,old){
+ if(!old)return priceOf(p)
+ // Demolished parking structures cannot offset the price of new housing.
+ const oldDeck=deckSpaces(old)?deckPrice:0,newDeck=deckSpaces(p)?deckPrice:0
+ const prior=priceOf(old)-garage(old).cost-oldDeck
+ const work=priceOf(p)-garage(p).cost-newDeck
+ return max(1,round(.1*prior)+work-prior)+(garage(p)===garage(old)?0:garage(p).cost)+max(0,newDeck-oldDeck)
+}
 // A geometry allowance leaves room for a full station, the market and a preview on mobile.
 export const detailLimit=440
-export const weight=p=>plant(p)&&species[p.species].height<4?3:p.style>=15?(p.style===15?22:35):p.style<4?5+p.h*(p.style===3&&!p.plan ? .4 : 1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
+export const weight=p=>plant(p)&&species[p.species].height<4?3:p.style>=15?(p.style===15?22:35):p.style<4?5+(garage(p).spaces||extraBays(p)?2:0)+p.h*(p.style===3&&!p.plan ? .4 : 1.8)+p.trees*.7+3*p.roof:p.style<9?4+(deckSpaces(p)?18:lotUse(p)?9:0)+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
 // Each cost is in tenths. Round away floating-point drift at the boundary.
 export function detailUsage(list,p,index=-1){
  const used=round(list.reduce((n,q)=>n+weight(q),0)*10)/10
@@ -81,6 +91,10 @@ export function restore(list){
   if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
   if(Number.isInteger(p.business)&&p.business>0&&p.business<=firms.length)q.business=p.business
   readSpace(p,q,1)
+  if(garage(p).spaces)q.garage=p.garage
+  if(extraBays(p))q.extraBays=p.extraBays
+  if(q.style<4&&Number.isInteger(p.requiredParking)&&p.requiredParking>0&&p.requiredParking<=garage(p).spaces+extraBays(p))q.requiredParking=p.requiredParking
+  if(lotUse(p)&&p.w>=16&&p.d>=15)setUse(q,lotUse(p))
   if(q.style===16&&p.costco===true)q.costco=true
   if(typeof p.customName==='string'&&p.customName)q.customName=p.customName
   if(p.plan!==undefined){

@@ -1,9 +1,11 @@
+import {lotUse} from './fuel.js'
 // A name, lease, age or an unused slider from a previous style is not a redesign.
 export function matchesSite(p,site){
  if(p.style!==site.style)return false
  if(p.style>=8)return true // fixed grocery formats
  const keys=['trees','art','fountain','light']
- if(p.style<4)keys.push('layout','offices','reserve','w','h','d','bays','mat','shop','set','roof','cover')
+ if(p.style<4)keys.push('garage','layout','offices','reserve','w','h','d','bays','mat','shop','set','roof','cover')
+ if(p.style===6&&lotUse(p)!==lotUse(site))return false
  if(p.style===7)keys.push('w','d','mat','reserve')
  if(p.style===5)keys.push('cover') // Terminal Yard shelter
  return keys.every(k=>(p[k]??0)===(site[k]??0))&&JSON.stringify(p.plan)===JSON.stringify(site.plan)

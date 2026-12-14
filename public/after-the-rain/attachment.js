@@ -1,3 +1,4 @@
+import {socialReach} from './sprawl.js'
 import {roster,friends} from './people.js'
 import {active} from './premises.js'
 
@@ -19,10 +20,12 @@ export function attachment(s,h,d){
   if(!p?.h||p.d!==d)continue
   members.push(p.id)
   family+=[0,.04,.11,.12][part]
-  for(const {person,count} of friends(s,p.id)){
+  const ties=friends(s,p.id)
+  const reach=ties.length?socialReach(s,p):1
+  for(const {person,count} of ties){
    if(person.status!=='housed'||person.h?.id===h.id||!count)continue
    // Match the three shared days required for a friendship in the journal.
-   community+=(count>=3 ? .08 : .02)*(person.d===d ? 1 : .5)
+   community+=(count>=3 ? .08 : .02)*(person.d===d ? 1 : .5)*reach
   }
  }
 

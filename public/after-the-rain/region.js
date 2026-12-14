@@ -1,3 +1,11 @@
+import {alignmentPicker,footprintSummary} from './forestPolicy.js'
+import {regionalQuote,routePoints} from './forestIndustry.js'
+import {restoreParking,parkingEffects} from './parking.js'
+import {sprawlDemand} from './sprawl.js'
+import {restoreExits,highwayQuote} from './interchanges.js'
+import {evShare,percent,restoreFleet,setUse} from './fuel.js'
+import {roads,defaultRoute,restoreHighways,roadImpact,junctions} from './highways.js'
+import {highwayPanel} from './highwayPanel.js'
 import {disruption,railPhase,railDays,railColor,railProgress,restoreRail,railTotal,drawFor,workDays,trafficRestricted} from './rail.js'
 import {corridors,emptyGrid,restoreGrid} from './streetGrid.js'
 import * as river from './millRiver.js'
@@ -22,12 +30,13 @@ export const towns=[
  [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis. They call a good downpour city weather.'],
  [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens. The first shift meets for toast at the west café.']
 ]
-export const newRegion=()=>({grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({parking:restoreParking(),interchanges:roads.map(()=>null),retired:roads.map(()=>false),reclaimed:Array(6).fill(0),humanEV:restoreFleet(),highways:restoreHighways(),grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
  for(let i=2;i<8;i++){
  a.plots[i]=restore(r.plots?.[i])
+ if(i>=6)for(const p of a.plots[i]){setUse(p,0);delete p.garage}
  if(i<6)a.rail[i]=r.rail?.[i]===true
  if(a.rail[i]&&Number.isFinite(r.age?.[i]))a.age[i]=Math.min(1e6,Math.max(0,r.railClock==='days'?r.age[i]:stationAgeFromSeconds(r.age[i])))
  if(i<6&&r.railMode?.[i]===1)a.railMode[i]=1
@@ -45,6 +54,11 @@ export function normalizeRegion(s){
  a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
  a.railWork=restoreRail(a,r.railWork,r.railClock==='days')
  for(let i=0;i<6;i++)if(a.railWork[i]==null)a.railHold[i]=false
+ if(r.life?.[0]?.soundWall===true)a.life[0].soundWall=true
+ a.parking=restoreParking(r.parking)
+ a.humanEV=restoreFleet(r.humanEV)
+ a.highways=restoreHighways(r.highways)
+ restoreExits(s,a,r)
  a.grid=restoreGrid(r.grid,a.plots)
  a.lines=restored(r.lines,a.grid)
  a.bikes=restoreBikes(r.bikes,a.grid)
@@ -97,7 +111,7 @@ export function network(r){
 }
 export function carShare(s,n,width,list){
  const detached=list.filter(p=>p.style===7).length
- return Math.min(97,Math.max(9,49+(s.region.roads-1)*25+2*s.region.auto+(width-5)*7-s.transit*7+detached*1.2+n.projects*2-n.links*3-coverage(s.region.lines,0)-bikeShift(s.region.bikes,0)))
+ return Math.min(97,Math.max(9,49+roadImpact(s.region,0,list).demand+(s.region.roads-1)*25+2*s.region.auto+(width-5)*7-s.transit*7+detached*1.2+n.projects*2-n.links*3-coverage(s.region.lines,0)-bikeShift(s.region.bikes,0)+parkingEffects(s.region,0).bike))
 }
 export function market(r,homes,beauty,n){
  // Local supply shifts rents more than homes a long commute away.
@@ -126,11 +140,15 @@ function onChart(id,[x,z]){
 }
 const stationAt=i=>towns[i].slice(1,3)
 const berthAt=i=>onChart(i,ports[i].berth)
-const routes=[[0,5],[0,2],[2,3],[0,4],[3,4],[4,5]]
 export function createMap(root,access,commit,leave){
  const q=s=>root.querySelector(s)
  const chartTowns=[...towns,...[6,7].map(i=>[ports[i].name,...ports[i].at])]
  const available=()=>access().tutorial?towns:chartTowns
+ let style=0,planning=false,selected=0,removing=false,shields=[],kinds=[0,0],consent=null
+ function selectRoad(i,alignment=0){
+  style=alignment;selected=i;kinds=[0,0];consent=null;removing=false;planning=true;local=corridor=marine=false
+  info();q('aside').scrollTop=0
+ }
  let marine=false,local=true,corridor=false,from=0,to=6,frequency=1,source=null
  function pair(a,b){
   from=a;to=a===b?(a>=6?5:6):b
@@ -151,6 +169,7 @@ export function createMap(root,access,commit,leave){
  <aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button>
  <div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>
  <div class="layers"><button data-map="layer0"></button><button data-map="layer1"></button><button data-map="layer2">Rail</button></div>
+ <button class="action" data-map="highways">Build highways</button>
  <button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="longwater">Longwater Rainforest</button><button class="action" data-map="buses">Draw bus routes</button>
  <div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>`
  const c=q('canvas'),g=c.getContext('2d'),plans=new Map()
@@ -263,18 +282,39 @@ export function createMap(root,access,commit,leave){
  function networkView(){
   const {region:r,seconds}=access()
   frame(marine?[105,255,645,760]:[100,105,985,765])
-  const paths=[]
+  shields=[]
+  let selectedExits=[]
   function connect(a,b,color,width,dash=false){
    const [x,y]=scaled(...a),[u,v]=scaled(...b)
    g.beginPath();g.moveTo(x,y);g.lineTo(u,v)
    g.strokeStyle='#101f26';g.lineWidth=width+3;g.setLineDash(dash?[5,5]:[]);g.stroke()
    g.strokeStyle=color;g.lineWidth=width;g.stroke();g.setLineDash([])
   }
-  if(!marine&&layers[0])for(const [a,b] of routes){
-   const number=roadBetween(a,b)
-   const start=onChart(a,[0,b===2?-100:57]),end=onChart(b,[0,-21])
-   connect(start,end,'#dca765',3)
-   paths.push([number,...scaled((start[0]+end[0])/2,(start[1]+end[1])/2)])
+  // Preserve bends when projecting a survey onto the schematic. The two
+  // ends stay attached to the actual stations or selected interchanges.
+  function crossing(link,a,b,preview=false){
+   const f=access().state?.longwater
+   const w=f?.works?.find(q=>q.link===link&&q.retired==null)
+   const ps=w?.points||(preview&&f?routePoints(f,link,style):null)
+   if(!ps||ps.length<3)return [a,b]
+   const p=ps[0],q=ps.at(-1),dx=q.x-p.x,dz=q.z-p.z,k=dx*dx+dz*dz
+   if(!k)return [a,b]
+   return ps.map(v=>{
+    const u=((v.x-p.x)*dx+(v.z-p.z)*dz)/k,t=((v.z-p.z)*dx-(v.x-p.x)*dz)/k
+    return [a[0]+u*(b[0]-a[0])-t*(b[1]-a[1]),a[1]+u*(b[1]-a[1])+t*(b[0]-a[0])]
+   })
+  }
+  if(!marine&&(planning||layers[0]))for(const [i,{a,b,number,bypass}] of roads.entries()){
+   const age=r.highways[i],active=planning&&selected===i
+   if(bypass&&age==null&&!planning)continue
+   const preview=active&&age==null?highwayQuote(access().state,i,kinds,access().coords):null
+   const [start,end]=(preview?.pair||junctions(r,i)).map(({x,z},k)=>onChart(k?b:a,[x,z]))
+   if(active)selectedExits=[start,end]
+   const path=crossing('h'+i,start,end,active)
+   if(active)for(let j=1;j<path.length;j++)connect(path[j-1],path[j],'#67bdff',10)
+   for(let j=1;j<path.length;j++)connect(path[j-1],path[j],age==null?'#dca765':age<0?'#ff853e':'#fff6de',age==null?3:6,age<0||bypass&&age==null)
+   const mid=path.length===2?[(start[0]+end[0])/2,(start[1]+end[1])/2]:path[Math.floor(path.length/2)]
+   shields.push({number,i,x:ox+s*mid[0],y:oy+s*mid[1]})
   }
   for(const i of available().keys()){
    if(i===1||marine&&!ports[i])continue
@@ -293,10 +333,11 @@ export function createMap(root,access,commit,leave){
    }
    g.restore()
   }
-  if(!marine&&layers[2]){
+  if(!marine&&!planning&&layers[2]){
    for(let i=1;i<6;i++){
     const built=r.rail[i],funded=r.railWork[i]!=null
-    connect(stationAt(i<=1||i>3?0:1),stationAt(i),built?'#89e8d2':funded?railColor:'#badbd0',built||funded?3:1.7,!built)
+    const line=crossing('r'+i,stationAt(i<=1||i>3?0:1),stationAt(i),i>1&&chosen===i&&!built&&!funded)
+    for(let j=1;j<line.length;j++)connect(line[j-1],line[j],built?'#89e8d2':funded?railColor:'#badbd0',built||funded?3:1.7,!built)
    }
    if(Number.isFinite(r.life[4].viaduct)){
     const building=seconds-r.life[4].viaduct<spanSeconds
@@ -307,15 +348,16 @@ export function createMap(root,access,commit,leave){
    g.save();g.translate(ox,oy);g.scale(s,s)
    seaChart(g,s,r,marine?match(from,to):-1,berthAt);g.restore()
   }
-  for(const [n,x,y] of paths){
-   dot(x,y,9,'#77532f');g.font='bold 11px Arial';g.fillStyle='#fff0d0';g.fillText(n,x,y+4)
+  for(const {number,i,x,y} of shields){
+   const active=planning&&selected===i
+   dot(x,y,planning?13:9,active?'#2477a8':'#77532f');g.font='bold 12px Arial';g.fillStyle='#fff0d0';g.fillText(number,x,y+4)
   }
   for(const i of available().keys()){
    if(marine&&!ports[i])continue
    let [x,y]=scaled(...(marine||i>=6?berthAt(i):stationAt(i)))
    points[i]=[x,y]
-   const active=marine?i===from||i===to:chosen===i
-   dot(x,y,active?7:5,active?'#ffdf9d':r.rail[i]?'#a9f4e6':'#f4f0db')
+   const active=planning?i===roads[selected].a||i===roads[selected].b:marine?i===from||i===to:chosen===i
+   if(!planning||!active)dot(x,y,active?7:5,active?'#ffdf9d':r.rail[i]?'#a9f4e6':'#f4f0db')
    if(x<0||x>w||y<0||y>h)continue
    g.font=(active?'bold ':'')+(w<540?12:15)+'px Arial'
    const name=chartTowns[i][0],half=g.measureText(name).width/2+6
@@ -326,6 +368,7 @@ export function createMap(root,access,commit,leave){
    g.fillStyle='#0e1b20ef';g.fillRect(lx-half,ly-11,half*2,22)
    g.fillStyle=active?'#ffde9c':'#f6efe4';g.fillText(name,lx,ly+5)
   }
+  for(const point of selectedExits)dot(...scaled(...point),7,'#2477a8')
   q('.scaleBar').style.width='auto';q('.scaleBar').textContent='Schematic routes'
  }
  function draw(){
@@ -345,12 +388,13 @@ export function createMap(root,access,commit,leave){
  }
  function info(){
  root.classList.toggle('maritime',marine)
- const title=marine?(source===null?'Inside Passage':'Choose destination'):corridor?'Mill River':local?chosen<2?'Alderton':chartTowns[chosen][0]:'Alderton Sound'
+ const title=planning?'Highways':marine?(source===null?'Inside Passage':'Choose destination'):corridor?'Mill River':local?chosen<2?'Alderton':chartTowns[chosen][0]:'Alderton Sound'
  q('.mapHeading small').textContent=(corridor&&!marine?'Quay – Stillwater  /  2.4 km':local&&!marine?'Local map  /  ↑ North':'Regional network')+'  /  '+access().year
  q('.mapHeading h2').textContent=title
  q('.mapKey').hidden=marine||!local||(chosen===1?0:chosen)!==access().current
  c.setAttribute('aria-label',title+(local&&!marine?' street map':' route map'))
- q('[data-map=longwater]').style.display=access().tutorial?'none':''
+ q('[data-map=highways]').style.display=planning||marine||access().tutorial?'none':''
+ q('[data-map=longwater]').style.display=planning||access().tutorial?'none':''
  q('[data-map=river]').style.display=access().tutorial?'none':''
  for(const id of ['local','network','river']){
   const a=q('[data-map='+id+']'),on=!marine&&id===(corridor?'river':local?'local':'network')
@@ -362,11 +406,15 @@ export function createMap(root,access,commit,leave){
   button.textContent=name;button.setAttribute('aria-pressed',local&&i<2?(i?places:buses):layers[i])
  })
  q('[data-map=passage]').textContent=marine?'Return to map':'Inside Passage · Ferries'
- q('[data-map=passage]').style.display=access().tutorial?'none':''
- q('[data-map=buses]').style.display=marine||corridor||chosen>=6||access().tutorial?'none':''
- q('.layers').style.display=marine||corridor?'none':''
+ q('[data-map=passage]').style.display=planning||access().tutorial?'none':''
+ q('[data-map=buses]').style.display=planning||marine||corridor||chosen>=6||access().tutorial?'none':''
+ q('.layers').style.display=planning||marine||corridor?'none':''
  for(const i of [0,2])q('[data-map=layer'+i+']').style.display=local&&chosen>=6?'none':''
- q('#policies').style.display=marine||chosen>=6?'none':''
+ q('#policies').style.display=planning||marine||chosen>=6?'none':''
+ if(planning){
+  q('#placeInfo').innerHTML=highwayPanel(access(),selected,towns,removing,kinds,consent,style)
+  draw();return
+ }
  if(marine){q('#placeInfo').innerHTML=chartPanel(access(),from,to,frequency);draw();return}
  if(corridor){
   q('#policies').style.display='none'
@@ -375,7 +423,7 @@ export function createMap(root,access,commit,leave){
  }
  const {region:r,cash,metrics:m}=access(),[name,x,y,pop,share,cost,desc]=chartTowns[chosen],i=chosen
  const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
- let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)-bikeShift(r.bikes,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
+ let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share+roadImpact(r,i).demand+sprawlDemand(r,i)+parkingEffects(r,i).bike-coverage(r.lines,i)-bikeShift(r.bikes,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
  let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+available().map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+(desc||ports[i].detail)+'</p>'
  if(chosen>=6){
   q('#placeInfo').innerHTML=html+row('Village population',(m.populations?.[i]??(ports[i].pop+settlement(r,i).people)).toLocaleString())+row('Local projects',r.plots[i].length)
@@ -411,21 +459,24 @@ export function createMap(root,access,commit,leave){
  if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=spanSeconds?'Open':'Under construction')
  if(rural&&!r.rail[i]&&!work){
   const draw=drawFor(i),open=drawFor(i,1),days=railDays[i]
-  html+='<p>Rail to '+towns[i<=3?1:0][0]+' takes about '+days+' days. Pay a $'+cost+'k deposit now, then $'+draw+'k each midnight until testing ends. Work pauses whenever the treasury cannot cover a day.</p>'+
-   row('Shoulder closure',dollars((cost+railTotal(i))*1000)+' · '+days+' days')+row('Keep Main Street open',dollars((cost+railTotal(i,1))*1000)+' · '+workDays(i,1)+' days')+
+  const survey=access().tutorial?{html:'',premium:0}:alignmentPicker(access().state,'r'+i,style)
+  html+=survey.html
+  html+='<p>Rail to '+towns[i<=3?1:0][0]+' takes about '+days+' days. Pay a $'+(cost+survey.premium)+'k deposit now, then $'+draw+'k each midnight until testing ends. Work pauses whenever the treasury cannot cover a day.</p>'+
+   row('Shoulder closure',dollars((cost+survey.premium+railTotal(i))*1000)+' · '+days+' days')+row('Keep Main Street open',dollars((cost+survey.premium+railTotal(i,1))*1000)+' · '+workDays(i,1)+' days')+
    '<p>Keeping Main Street open costs $'+open+'k a day. Cars and buses keep their normal speeds, shops lose less trade and the satisfaction penalty is halved.</p>'+
    '<button class="primary" data-map="rail">Fund rail · shoulder closure</button><button class="action" data-map="railOpen">Fund rail · keep Main Street open</button>'
  }
+ if(rural&&n<3&&access().state?.longwater)html+='<details><summary>Willow Lane · Forest impact</summary>'+footprintSummary(regionalQuote(access().state,'e'+i+n))+'</details>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
  if(access().current>=6)html+='<button class="primary" data-map="passage">Plan a return by sea or air</button>'
  else if(rural)html+='<button class="primary" data-map="visit">'+(access().current===i?'Explore town':'Travel to '+name)+'</button>'
  else html+='<button class="primary" data-map="visit">Walk at this station</button>'
  q('#placeInfo').innerHTML=html+'<div role="status" id="mapStatus"></div>'
- q('#policies').innerHTML='<hr><small>Regional transport</small><label>Land use<select aria-label="Land use" id="roads">'+['Transit first','Mixed access','Car dependent'].map((l,k)=>'<option '+(r.roads===k?'selected':'')+' value="'+k+'">'+l+'</option>').join('')+'</select></label><label>Autonomous cars<select id="auto" aria-label="Autonomous cars">'+[0,25,50,75,100].map((l,k)=>'<option value="'+k+'" '+(k===r.auto?'selected':'')+'>'+l+'%</option>').join('')+'</select></label>'+row('Human drivers',(100-r.auto*25)+'%')+row('District car trips',Math.round(m.driving)+'%')+row('District rent',dollars(m.housing.lease)+'/mo')+'<p>Policy changes apply immediately. Roof sensors mark autonomous cars. Teal lines are open. Amber means construction. Pale dotted lines are proposals. Select a town to fund a connection or build homes.</p>'
+ q('#policies').innerHTML='<hr><small>Regional transport</small><label>Land use<select aria-label="Land use" id="roads">'+['Transit first','Mixed access','Car dependent'].map((l,k)=>'<option '+(r.roads===k?'selected':'')+' value="'+k+'">'+l+'</option>').join('')+'</select></label><label>Autonomous cars<select id="auto" aria-label="Autonomous cars">'+[0,25,50,75,100].map((l,k)=>'<option value="'+k+'" '+(k===r.auto?'selected':'')+'>'+l+'%</option>').join('')+'</select></label>'+row('Human drivers',(100-r.auto*25)+'%')+row('Local EVs · gas cars',percent(evShare(r,i))+' · '+percent(100-evShare(r,i)))+row('District car trips',Math.round(m.driving)+'%')+row('District rent',dollars(m.housing.lease)+'/mo')+'<p>Policy changes apply immediately. Every autonomous car is electric. Look for the roof sensors. More chargers encourage human drivers to choose EVs. More gas stations favor gas cars. The local mix shifts over several weeks. Teal lines are open. Amber means construction. Pale dotted lines are proposals. Select a town to fund a connection or build homes.</p>'
  draw()
  }
  function change(id,value){
- let result=commit(id,value)
+ let result=commit(id,value,style)
  if(id==='rail'||id==='railOpen'||id==='estate'){plans.delete(value);if(value===4)plans.delete(-1)}
  info();q('#mapStatus').textContent=result
  }
@@ -438,15 +489,36 @@ export function createMap(root,access,commit,leave){
   if(id==='frequency')frequency=v
   info();return
  }
- if(id==='town'){chosen=v;fit();info()}
+ if(id==='alignment'){style=v;consent=null;info();return}
+ if(id==='highwayRoute'&&planning)return selectRoad(v)
+ if(planning&&(id==='exit0'||id==='exit1')){
+  kinds[+id.at(-1)]=v;consent=null;info();return
+ }
+ if(id==='town'){chosen=v;style=0;fit();info()}
  else if(['roads','auto'].includes(id))change(id,v)
  }
  const magnify=k=>{let before=zoom;zoom=Math.min(corridor?12:5,Math.max(1,zoom*k));dx*=zoom/before;dy*=zoom/before;draw()}
  root.onclick=e=>{
  let b=e.target.closest('[data-map]');if(!b)return
  let id=b.dataset.map
+ if(id==='highways'&&!planning&&!access().tutorial){
+  fit();return selectRoad(defaultRoute(chosen))
+ }
+ if(planning&&id==='reviewHighway'){
+  consent=highwayQuote(access().state,selected,kinds,access().coords)?.consent
+  info();return
+ }
+ if(planning&&id==='declineHighway'){kinds=[0,0];consent=null;info();return}
+ if(planning&&['undoHighway','keepHighway'].includes(id)){removing=id==='undoHighway';info();return}
+ if(planning&&['fundHighway','removeHighway'].includes(id)){
+  if(id==='removeHighway'&&!removing)return
+  const input=id==='fundHighway'&&kinds.some(Boolean)?{index:selected,kinds,consent}:selected
+  if(id==='removeHighway')kinds=[0,0]
+  removing=false;consent=null;plans.clear();change(id,input);q('aside').scrollTop=0
+  return
+ }
  if(id==='quay'||id==='still'){chosen=id==='still'?4:0;id='local'}
- if(['local','network','river'].includes(id)){local=id==='local';corridor=id==='river';return seaView(false)}
+ if(['local','network','river'].includes(id)){planning=false;local=id==='local';corridor=id==='river';return seaView(false)}
  if(id==='passage')return seaView(!marine,chosen>=6?chosen:undefined)
  if(id==='homePort')return seaView(true)
  if(id==='service'||id==='retire'){
@@ -456,6 +528,7 @@ export function createMap(root,access,commit,leave){
  if(['sail','air','airHome','wharf','pier'].includes(id)){
   root.close();leave(-3,{op:id,from,to:id==='airHome'?5:to});return
  }
+ if(id==='surveyLine'){root.close();leave(-5,{link:planning?'h'+selected:'r'+chosen,style});return}
  if(id==='longwater'){root.close();leave(-5);return}
  if(id==='airport'){root.close();leave(-4);return}
  if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
@@ -484,6 +557,11 @@ export function createMap(root,access,commit,leave){
  let v=pan.get(e.pointerId);pan.delete(e.pointerId)
  if(v&&v.travel<9){
  let box=c.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top
+ if(planning){
+  const shield=shields.find(p=>Math.hypot(p.x-x,p.y-y)<18)
+  if(shield)selectRoad(shield.i)
+  return
+ }
  let i=points.findIndex(p=>p&&Math.hypot(p[0]-x,p[1]-y)<12)
  if(i<0)i=labels.findIndex(label=>label&&Math.abs(label[0]-x)<label[2]&&Math.abs(label[1]-y)<13)
  if(i<0)i=insets.find(p=>x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom)?.i??-1
@@ -491,7 +569,7 @@ export function createMap(root,access,commit,leave){
   if(marine){
    if(source===null){source=i;pair(i,i===to?from:to)}
    else{pair(source,i);source=null}
-  }else {chosen=i;if(!local){local=true;corridor=false;fit()}}
+  }else {chosen=i;style=0;if(!local){local=true;corridor=false;fit()}}
   info();q('aside').scrollTop=0
  }
  }
@@ -500,5 +578,9 @@ export function createMap(root,access,commit,leave){
  root.oncancel=e=>{e.preventDefault();root.close();leave(-1)}
  root.onclose=()=>{if(!root.open)plans.clear()}
  new ResizeObserver(draw).observe(c)
- return (i,sea=false)=>{plans.clear();chosen=i;local=true;corridor=false;root.showModal();seaView(sea)}
+ return (i,sea=false,highways=false,survey=null)=>{
+  plans.clear();style=survey?.style||0;chosen=i;local=true;corridor=planning=false;root.showModal()
+  if(highways&&!access().tutorial){fit();return selectRoad(survey?+survey.link[1]:defaultRoute(i),style)}
+  seaView(sea)
+ }
 }

@@ -49,3 +49,17 @@
 }
 @media(max-height:550px){#longwater .lwstick{bottom:68px;width:88px;height:88px}#longwater .lwtip{bottom:70px;font-size:12px}}
 #longwater .primary:hover{color:#18272b}
+#longwater .lwtree,#longwater .lwactive{width:100%;margin:7px 0 12px;background:#203d38;color:#c9e7ca;border:1px solid #83b99b70}
+#longwater .lwactive{background:#355452;color:var(--gold)}
+#longwater .lwguide{padding:8px 10px;border-left:2px solid #e4c286;background:#192f30;margin:10px 0}
+#longwater .lwguide b,#longwater .lwrow b{color:#f1d7a6}
+#longwater .lwrow{display:flex;gap:12px;justify-content:space-between;align-items:baseline;margin:9px 0;font-size:13px}
+#longwater .lwrow b{text-align:right;font-weight:500}
+#longwater .lwpick{display:block;color:#bed5d3;font-size:13px;margin:12px 0}
+#longwater .lwreport{border-top:var(--border);margin-top:14px;font-size:14px}
+#longwater .lwreport summary{padding:12px 0;color:#eed39d;cursor:pointer}
+#longwater .lwalert:not(:empty){padding:8px 0;font-size:14px}
+#longwater .lwbar button{min-width:60px;padding:5px 6px}
+#longwater aside{min-width:0;overflow-wrap:anywhere}
+#longwater .forestEstimate,#region .forestEstimate{font-size:13px;line-height:1.6;margin:10px 0;color:#c8d6d6}
+#longwater .forestEstimate b,#region .forestEstimate b{font-size:15px;color:#f1d7a6}

@@ -1,3 +1,6 @@
+import {roadExposure,footfallLoss} from './roadEnvironment.js'
+import {exitsFor} from './highways.js'
+import {canReachJob} from './sprawl.js'
 import {dailyCall} from './seasons.js'
 import {powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList} from './premises.js'
 import {foodReport} from './groceries.js'
@@ -63,6 +66,7 @@ function news(s,d,text){
  e.news.length=min(42,e.news.length)
 }
 const worker=p=>p.house===undefined&&p.status==='housed'&&p.age>=18&&p.age<66&&(p.role<0||p.role>2)
+import {impact,industryJobs} from './forestIndustry.js'
 export function refresh(s){
  const e=s.economy
  if(!e)return
@@ -70,7 +74,10 @@ export function refresh(s){
  const taken=new Set(),people=[...(roster(s)?.values()||[])].filter(worker)
  for(const d of districts){
   const pool=people.filter(p=>p.d===d),byId=new Map(pool.map(p=>[p.id,p]))
-  const tenants=stock(s,d).flatMap(tenantList)
+  const tenants=[],workplaces=new Map()
+  stock(s,d).forEach((p,i)=>{
+   for(const b of tenantList(p)){tenants.push(b);workplaces.set(b,i)}
+  })
   let impact=0
   for(const b of tenants){
    if(b.owner&&(!byId.has(b.owner)||taken.has(b.owner)))b.owner=0
@@ -85,12 +92,24 @@ export function refresh(s){
     for(const p of pool){
      if(b.staff.length>=b.jobs)break
      if(taken.has(p.id)||skilled&&!f.skills.includes(p.job))continue
+     if(!canReachJob(s,p,workplaces.get(b)))continue
      taken.add(p.id);b.staff.push(p.id)
     }
    }
    impact+=b.jobs*(f.pay>75?1.5:.65)*(b.homes?.2:1)*(b.local?.6:1)
   }
   e.pressure[d]=min(22,round(impact/(9+totals(s,d).vacant)))
+ }
+ const posts=industryJobs(s.longwater)
+ for(const p of people)delete p.forestry
+ for(const post of posts){
+  let places=post.count
+  for(const p of people){
+   if(taken.has(p.id)||p.role>=0||p.job==='University student'||p.d>=6)continue
+   taken.add(p.id)
+   p.forestry={name:post.name,job:post.job}
+   if(!--places)break
+  }
  }
 }
 // Split a finite pool of purchases across open visitor-facing businesses.
@@ -120,7 +139,7 @@ export function markets(s,c,tradeDay=s.day){
   const stops=r.lines.filter(l=>l.id===d).flatMap(l=>stopsOf(l).map(v=>locate(l.path,v)))
   const ferry=sum(edges(d),i=>r.sea.levels[i])
   const connected=d<6||edges(d).some(i=>r.sea.levels[i]&&other(i,d)<6)
-  const regularVisitors=([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
+  const regularVisitors=(1-impact(s).tourism/100)*([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
   const call=dailyCall(calendar,d)
   const visitors=regularVisitors+min(15,Math.floor((call?.visitors||0)/120))
   const pool=people.filter(p=>p.d===d)
@@ -163,8 +182,25 @@ export function markets(s,c,tradeDay=s.day){
    }
    for(const {u} of closest.values())u.customers+=a.count
   }
+  // A finite pool of travelers stops along East Road. Divide the potential
+  // visits over every shop entrance so adding empty units cannot mint sales.
+  if(d>=2&&d<=5){
+   const retail=m.units.filter(u=>u.p.style===8&&u.at.x>=145&&u.j<groundCount(u.p))
+   if(retail.length){
+    const pool=sum(exitsFor(r,d),e=>e.age<0?0:(e.kind===1?60:e.kind===2?12:32)*(1+min(e.age,90)/180))
+    for(const u of retail){
+     u.highway=floor(min(120,pool)/retail.length)
+     if(active(u.b)&&visitorShops.has(u.b.k))u.customers+=u.highway
+    }
+   }
+  }
   const severity=s.census?.towns?.[d]?.decline?.severity||0
   if(severity)for(const u of m.busy)u.customers=round(u.customers*(1-.42*severity))
+  // Local roadside exposure affects the walk-in catchment before ship visits.
+  for(const u of m.busy)if(u.customers&&d<6){
+   const loss=footfallLoss(roadExposure(s,d,u.at.x,u.at.z,u.p))
+   if(loss)u.customers=round(u.customers*(1-loss/100))
+  }
   cruiseTrade(m,call)
  }
  const supply={},demand={}
@@ -191,6 +227,7 @@ export function suitability(m,u,f){
  add(a?18:0,'Local specialty')
  add(min(11,round((u.area-f.min)/14)),'Floor space')
  add(passers?10:0,'Transit nearby')
+ if(u.highway&&visitorShops.has(f.k))add(min(18,u.highway),'Highway visitors')
  add(u.p.cover?4:0,'Sheltered frontage')
  add(policy[1]||publiclyRun.includes(u.layout)?9:0,'Lower rent')
  add(policy[2]||skilled(m,f)>1?7:0,'Skilled workers')
@@ -363,7 +400,7 @@ function departure(s,m,u){
 function viable(m,u,k,owner){
  if(!m.wait[k])return true
  const f=sectors[k],rivals=m.busy.filter(v=>v.b.k===k)
- const customers=sum(m.food.points,a=>{
+ const customers=(visitorShops.has(k)?u.highway||0:0)+sum(m.food.points,a=>{
   const d=distance(a,u.at)
   return d<=f.radius&&!rivals.some(v=>distance(a,v.at)<=d)?a.count:0
  })
