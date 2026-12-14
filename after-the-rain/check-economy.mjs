@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import {normalizeRegion,newRegion} from '../public/after-the-rain/region.js'
+import {initHousing,capacity,asking} from '../public/after-the-rain/housing.js'
+import {initPeople,roster} from '../public/after-the-rain/people.js'
+import {itinerary} from '../public/after-the-rain/routines.js'
+import {initEconomy,settle,markets,bids,founders,decide,accounts,choices,balance,districts} from '../public/after-the-rain/economy.js'
+import {spaces,tenantList,reconcile,sectors,signs} from '../public/after-the-rain/premises.js'
+import {trade,invite} from '../public/after-the-rain/commerce.js'
+import {powerReport} from '../public/after-the-rain/industry.js'
+import {preset,priceOf} from '../public/after-the-rain/plots.js'
+import {localPanel} from '../public/after-the-rain/economyPanel.js'
+
+const coords=Array.from({length:24},(_,i)=>({x:i*8-50,z:0,angle:0,name:'Block '+i}))
+const city=()=>({day:0,minute:650,transit:0,trust:70,weather:0,region:newRegion(),lots:coords.map(()=>({...preset(1),h:5,set:0})),jobs:[],cash:2000})
+const store=(layout,x=35,z=16)=>({...preset(8),layout,x,z,w:16,d:14})
+const restore=s=>{
+ normalizeRegion(s);initHousing(s,coords,1750);initPeople(s,coords);initEconomy(s)
+ return s
+}
+const advance=(s,n=1)=>{for(let i=0;i<n;i++){s.housing.cycle++;settle(s,coords)}}
+const act=(s,d,a)=>decide(s,coords,d,a)
+const simulate=s=>markets(s,coords)
+const clone=s=>restore(JSON.parse(JSON.stringify(s)))
+const s=restore(city())
+const office={...s.lots[0],offices:2,layout:3}
+assert.equal(spaces(office).length,6)
+assert.ok(capacity(office,0)<capacity(s.lots[0],0)&&priceOf(office)>priceOf(s.lots[0]))
+assert.equal(spaces({...office,h:1}).length,4)
+const x=simulate(s),anika=s.people.cast[3]
+assert.equal(founders(x[0],x).find(v=>v.p.id===anika).k,6)
+assert(!act(s,0,'start-6-1-0-999999-1'))
+assert(act(s,0,'start-6-1-0-'+anika+'-1'))
+assert.equal(s.cash,1964)
+assert(!act(s,0,'start-6-2-0-'+anika+'-1'))
+assert.match(signs(s.lots[1])[0],/SOON/)
+advance(s)
+const bakery=s.lots[1].tenants[0]
+assert(bakery.staff.includes(anika))
+assert(bakery.revenue>0)
+assert.match(signs(s.lots[1])[0],/Anika/)
+assert(itinerary(s,roster(s).get(anika),coords).some(a=>a.label.includes('Anika')))
+assert.equal(clone(s).lots[1].tenants[0].owner,anika)
+assert.ok(invite(s,0,2,1))
+advance(s)
+assert.equal(s.lots[2].tenants[0].name,'Tidepool Books')
+assert(!s.lots[2].business)
+assert.equal(trade(s.lots,coords,0,[],s.region).branches.length,2)
+advance(s,2)
+assert(s.lots.flatMap(tenantList).length>2)
+const staff=s.lots.flatMap(tenantList).flatMap(b=>b.staff)
+assert.equal(staff.length,new Set(staff).size)
+const edited={...s.lots[1],layout:4}
+reconcile(edited,s.lots[1],0)
+assert(!edited.tenants)
+assert.equal(s.lots[1].tenants[0].owner,anika)
+const growth=clone(s)
+advance(growth,16)
+assert(growth.lots.flatMap(tenantList).some(b=>b.branch))
+const fresh=city()
+fresh.region.plots[6]=[store(10,-40,23)]
+fresh.region.plots[4]=[store(8,-20,14)]
+fresh.region.plots[5]=[store(10,-18,30)]
+fresh.region.plots[2]=[store(3,24,12)]
+fresh.region.industry.yard=true
+fresh.region.industry.plant=true
+const t=restore(fresh)
+for(const d of districts)act(t,d,'policy-0')
+act(t,5,"policy-0")
+const quote=bids(simulate(t),6,13,6)
+assert(quote.local.length&&quote.rival&&quote.local[0].score+20>=quote.target)
+const rent=asking(t,coords,1750,6,0,t.region.plots[6][0]),mw=powerReport(t).imports
+assert(act(t,6,'bid-13-0-0-6'))
+assert.equal(t.cash,2000-quote.cost)
+assert(!act(t,6,'bid-13-0-0-6'))
+advance(t,3)
+assert(powerReport(t).imports>mw)
+assert(asking(t,coords,1750,6,0,t.region.plots[6][0])>rent)
+const ref=clone(t)
+assert.deepEqual(ref.region.plots,t.region.plots)
+assert.equal(ref.economy.policy[6][0],false)
+const m=simulate(t)[6]
+assert.equal(m.busy.length,1)
+assert(m.output.parts&&m.needs.timber)
+t.region.sea.levels[3]=0
+assert(simulate(t)[6].freight<m.freight)
+assert(act(t,6,'policy-4'))
+assert.equal(balance(t,6),-3)
+const kit={row:(a,b)=>a+b,btn:(a,b)=>b,money:String,address:(d,i)=>d+'/'+i,choose:()=>''}
+for(const d of districts)for(const view of ['overview','opportunities','opportunities-quick','opportunities-firm-13-4','businesses','businesses-space','policies']){
+ const h=localPanel(t,d,coords,view,-1,kit)
+ assert(!/undefined|NaN/.test(h),h)
+}
+const a=restore(city())
+act(a,0,'policy-0')
+advance(a,9);assert.equal(a.lots.flatMap(tenantList).length,0)
+assert(choices(simulate(a)[0],sectors[9]).length===0)
+assert.equal(act(a,0,'bid-9-0-0-0'),undefined)
+assert(act(a,0,'policy-1'))
+assert.equal(balance(a,0),-3)
+assert.equal(act(a,0,'relief-999'),undefined)
+const m2=simulate(t)[6]
+assert(Number.isFinite(accounts(m2,m2.busy[0]).revenue))
+const malformed=city()
+malformed.lots[0].tenants=[{uid:8,k:700,staff:[]}]
+assert.equal(restore(malformed).lots[0].tenants,undefined)
+console.log('Commercial fit-outs, founders, employment, competitor bids, policies, freight, energy, rent pressure, UI and save round trips passed')
+
+// A poor bid loses to a better address without charging the losing town.
+const contest=city()
+contest.region.plots[2]=[store(9,165,82)]
+contest.region.plots[4]=[store(9,-20,14)]
+restore(contest)
+assert.match(act(contest,2,'bid-9-0-0-0'),/Stillwater/)
+assert.equal(contest.cash,2000)
+assert.equal(contest.region.plots[4][0].tenants[0].k,9)
+assert(!act(contest,2,'bid-9-0-0-0'))
+
+// A remote shop closes after six losses. Its grant cannot be claimed twice.
+const weak=city()
+weak.region.plots[2]=[store(0,168,86)]
+restore(weak)
+act(weak,2,'policy-0')
+assert(invite(weak,2,0,1))
+advance(weak,4)
+const weakShop=weak.region.plots[2][0]
+assert.equal(weakShop.tenants[0].bad,4)
+assert.match(signs(weakShop)[0],/FINAL DAYS/)
+const rescue=clone(weak)
+assert(act(rescue,2,'relief-'+weakShop.tenants[0].uid))
+assert(!act(rescue,2,'relief-'+weakShop.tenants[0].uid))
+advance(rescue,2)
+assert.equal(rescue.region.plots[2][0].tenants[0].relief,4)
+advance(weak,2)
+assert.equal(tenantList(weakShop).length,0)
+assert.match(signs(weakShop)[0],/CLOSED/)
+const street=city()
+street.region.plots[2]=[store(0,20,12)]
+restore(street)
+assert(invite(street,2,0,0))
+street.region.railWork[2]=120
+advance(street)
+const cafe=street.region.plots[2][0].tenants[0]
+assert.equal(cafe.loss,40)
+street.region.lines=[{id:2,slot:0,path:[[0,-90],[0,90]],stops:[0,90,180],start:0}]
+advance(street)
+assert.equal(cafe.loss,15)
+street.region.railWork[2]=null
+advance(street)
+assert.equal(cafe.loss,0)
+const multiple=city()
+multiple.lots[0].layout=3
+restore(multiple)
+assert(act(multiple,0,'bid-0-0-0-6'))
+assert(act(multiple,0,'bid-6-0-1-6'))
+advance(multiple,3)
+assert.equal(tenantList(clone(multiple).lots[0]).length,2)
+assert.equal(signs(multiple.lots[0]).length,4)
+assert.equal(balance(multiple,0),tenantList(multiple.lots[0]).reduce((n,v)=>n+v.rent,-2))
+console.log('Losing bids, sustained losses, closure, rescue, rail disruption and split public leases passed')

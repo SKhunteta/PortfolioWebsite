@@ -1,3 +1,4 @@
+import {officeArea} from './premises.js'
 import {floorArea} from './architecture.js'
 // Household rents and incomes are monthly dollars. Construction grants are in $k.
 // Each district mirrors its editable plots. A renovation retains the lease book.
@@ -6,7 +7,7 @@ import {locate,stopsOf,roadsFor} from './bus.js'
 const {max,min,round,ceil,hypot}=Math
 const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1e9
 export const shares=[0,10,20,30,50,75,100]
-export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.style<4?max(1,round(floorArea(p,true)/56)):0
+export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.style<4?max(1,round((floorArea(p,true)-officeArea(p))/56)):0
 export const protectedCount=(p,id)=>ceil(capacity(p,id)*(shares[p?.reserve]||0)/100)
 export const grant=(p,old,id)=>max(0,protectedCount(p,id)-protectedCount(old,id))*6
 const district=()=>({sites:[],displaced:0,returned:0,left:0,arrivals:0,wins:0,overruled:0,trend:[]})
@@ -63,7 +64,7 @@ export function asking(s,coords,base,id,i,p){
   const a=point(q,id,j,coords),dist=hypot(x-a.x,z-a.z)
   if(dist<38)premium+=(1-dist/38)*([4,5].includes(q.style)?145:q.style===6?-65:q.newWork?82:6*q.trees)
  })
- return round(max(640,base*zoneFactor(id)+premium))
+ return round(max(640,base*zoneFactor(id)*(1+(s.economy?.pressure?.[id]||0)/100)+premium))
 }
 function reachable(id,x,z){
  if(id>5)return false

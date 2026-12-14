@@ -24,7 +24,7 @@ export function industryPanel(state,town,tab,{row,btn,money}){
       '<p>'+c.seconds+' s of work · +'+c.load+' MW · '+money(c.pay)+' on launch</p>'
     })
    }
-   h+=row('Vessels returned',s.done)+row('Service fees / period',signed(p.maintenance))+row('Yard load · '+(s.cable?'Grid':'Diesel'),p.yard+' MW')
+   h+=row('Vessels returned',s.done)+row('Service fees / period',signed(p.maintenance))+row('Bellhaven load · '+(s.cable?'Grid':'Diesel'),p.yard+' MW')
    if(!s.shop)h+=buy('shop')+'<p>Unlock larger tug contracts.</p>'
   }
   h+=town===6?btn('worksWalk','Walk the fishing pier','action'):btn('passage','Find a ferry to Bellhaven','action')
@@ -40,6 +40,6 @@ export function industryPanel(state,town,tab,{row,btn,money}){
  }
  if(s.plant&&s.yard&&!s.cable)h+=buy('cable')+'<p>Use spare mainland power at the shipyard instead of diesel.</p>'
  else if(s.cable)h+=row('Bellhaven cable','Connected')
- h+='<hr><small>Operating budget · 22 seconds</small>'+row('Service fees',signed(p.maintenance))+row('Power savings less yard use',signed(p.savings))+row('Grid upkeep',signed(-p.upkeep))+row('Net effect',signed(p.net))
+ h+='<hr><small>Operating budget · 22 seconds</small>'+row('Service fees',signed(p.maintenance))+row('Power savings less new loads',signed(p.savings))+row('Grid upkeep',signed(-p.upkeep))+row('Net effect',signed(p.net))
  return h+btn('economy','Municipal ledger','action')
 }
