@@ -935,6 +935,14 @@ function pickProject(ray){
 function occupiedGarden(i){
  return state.gardens.some(p=>Math.abs(p.x-coords[i].x)<=8&&Math.abs(p.z-coords[i].z)<=7.5)
 }
+const siteDepth=i=>coords[i].x===19?17:14
+// A move takes the existing building and its leases, never the Studio preview.
+function relocationTarget(i){
+ const original=state.lots[i]
+ if(!(original.style<4||original.style===7)||original.protected||occupiedGarden(i)||state.jobs.some(job=>job.i===i))return -1
+ return state.lots.findIndex((lot,j)=>j!==i&&lot.style===6&&!lot.protected&&siteDepth(j)>=original.d&&
+  !occupiedGarden(j)&&!state.jobs.some(job=>job.i===j))
+}
 function lotConflict(p,index=-1){
  return town?conflict(p,land,parcels,index):gardenConflict(p,gardenSites(state,coords),parcels,index)
 }
@@ -3279,7 +3287,7 @@ function homeCount(n){return n+(abs(n)===1?' home':' homes')}
 function storeDefaults(p){
  delete p.plan
  const large=p.style===9
- Object.assign(p,{w:large?18:12,d:large?(coords[selected].x===19?17:14):11,set:0,
+ Object.assign(p,{w:large?18:12,d:large?siteDepth(selected):11,set:0,
   art:false,trees:0,light:true,cover:false,fountain:false,roof:false})
 }
 function foodSummary(p){
@@ -3662,7 +3670,7 @@ function show(){
  else if(page===0){
   const choices=p.plan?[...styles,'Custom architecture']:styles
   html+=field('Design',choose('style',choices,p.plan?styles.length:p.style))+homeControls(p)
-  const maxDepth=coords[selected].x===19?17:14
+  const maxDepth=siteDepth(selected)
   if(!p.plan&&(p.style<4||p.style===7))html+=field('Cladding',choose('mat',mats,p.mat))
   if(p.style<4){
    html+=field('Storefront',choose('shop',fronts,p.shop))+fittings(p,'',field,choose)
@@ -3681,8 +3689,9 @@ function show(){
  if(preferred!='Self')html+=btn('proposal',preferred=='Artist'?'Commission a sculpture preview':'Generate a proposal','action')
  if(price().bot)html+=field('Public record',choose('credit',credits,credit))+'<p>'+(credit>=2?'The original plans will remain in the municipal archive.':'The design team will be listed in the public register.')+'</p>'
  html+='<hr>'+row('Current record',state.lots[selected].author)+row('Crews available',available()+' / '+state.fleet)
- let free=state.lots.map((p,i)=>p.style==6&&!p.protected&&!occupiedGarden(i)&&!occupiedGarden(selected)&&i!=selected&&!state.jobs.some(j=>j.i==i)?i:-1).filter(i=>i>=0)
- if(free.length&&(p.style<4||p.style==7))html+=btn('move'+free[0],'Relocate original to '+cityName(free[0])+' · $160k','action')
+ const original=state.lots[selected],target=relocationTarget(selected)
+ if(target>=0)html+=btn('move'+target,'Relocate original to '+cityName(target)+' · $160k','action')
+ else if(original.style<4||original.style===7)html+='<p>Relocation needs an available surface lot at least '+original.d+' m deep. No matching site is free.</p>'
  }
  html+='<hr><div id="forecast"></div><div class="buttons">'+btn('suggest','Ask Pip')+btn('resetDraft','Revert preview')+'</div>'+
   '<div id="commissionIssue" role="status"></div>'+(!state.speed?btn('resumeDesk','Resume clock','action'):'')+
@@ -5056,8 +5065,13 @@ function action(id){
  let o=state.lots[selected];o.protected=!o.protected;state.taste.kept[selected]=o.protected
  history(cityName(selected)+(o.protected?' entered the preservation register.':' was released from protection.')+trustNote(changeTrust(state,preservationTrust(o))));closePanel()
  }
- if(id.startsWith('move')&&spend(160)){
- let j=+id.slice(4),p=state.lots[selected];state.lots[selected]=state.lots[j];state.lots[j]={...p,d:min(14,p.d)}
+ if(id.startsWith('move')){
+ const j=relocationTarget(selected),p=state.lots[selected]
+ if(j<0||j!==+id.slice(4))return note('This site is no longer available for the original building.')
+ if(!spend(160))return
+ const vacant=state.lots[j]
+ state.lots[selected]={...vacant,d:min(siteDepth(selected),vacant.d)}
+ state.lots[j]=p
  const books=state.housing.areas[0].sites
  ;[books[selected],books[j]]=[books[j],books[selected]]
  handover(state,coords,survey().housing.lease,0,j,cityName(j))
