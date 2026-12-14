@@ -665,14 +665,15 @@ function interior(w,d,shop,brand,bakery=false,venue=false,sx=1){
 function groceryGeometry(p,id,coord,preview=false){
  const f=storeFrame(p,coord)
  facade(preview?0:f.x,preview?0:f.z,preview?0:f.a,()=>{
-  groceryScene(p,id,{box,wall,sign,flat,concrete,wood,warehousePanel,block:(...b)=>walls.push(b)},coord,preview)
+  groceryScene(p,id,{box,wall,sign,flat,concrete,wood,warehousePanel,name:nameText(p.customName),block:(...b)=>walls.push(b)},coord,preview)
  })
 }
 const facadeDetails=()=>({seats:[],leases:new Map()})
 function site(i,p,local=false,details=facadeDetails(),sx=1){
+ const name=nameText(p.customName)
  if(!local&&facility(p,0)){
   const {x,z,angle}=coords[i]
-  facade(x,z,angle,()=>civicBuilding(facility(p,0),{box,wall,flat,sign,win,wood,paving,bench}))
+  facade(x,z,angle,()=>civicBuilding(facility(p,0),{name,box,wall,flat,sign,win,wood,paving,bench}))
   walls.push([x-sin(angle),z,4.5,6.5])
   const mesh=end();mesh.site=i;lots.push(mesh)
   return
@@ -703,13 +704,14 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  if(!local&&i>=24&&style===6&&!p.newWork&&!p.trees&&!lotUse(p)){
  flat(0,.048,0,17.8,16,0x738964,0,concrete,4,4)
  pole(0,.74,5,.09,1.5,steel)
- sign(0,1.5,5.08,3.6,.66,'E A S T B A N K','#23433b')
+ sign(0,1.5,5.08,3.6,.66,name||'E A S T B A N K','#23433b')
  return
  }
  if(style==7){
  const material=[0xffe4cb,0xffebd3,0xf1eada,0x526d74][mat]
  flat(0,.053,0,17.9,16,0x769065,0,concrete,3,3)
  stampMesh('house',{siding:material,mat},w/16,d/16)
+ if(name)sign(0,4.12,4.29*d/16,4.4*w/16,.59,name,'#23433b','#fff0ca',true)
  let endStep=6.475*d/16
  flat(0,.07,(8.4+endStep)/2,2,8.4-endStep,white,5,paving,1,1)
  flat(6.32,.076,2.7,3.04,10.6,white,5,concrete,1,3)
@@ -722,11 +724,13 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  flat(0,.048,0,17.8,16,style==4?0x85ae64:white,style==6?6:style==4?0:5,style==6?asphalt:style==4?concrete:paving,4,4)
  if(style==6){
  parkingRow(p.trees,{flat,box,snow:snowCover})
- if(deckSpaces(p))deckScene({box,flat,sign})
- else if(station(p))stationScene(p.fuel,{box,sign})
+ if(deckSpaces(p)){
+  deckScene({box,flat,sign})
+  if(name)sign(6.52,5.1,4.47,3.25,.53,name,'#25434a')
+ }else if(station(p))stationScene(p.fuel,{box,sign,name})
  else{
   if(stacked(p))parkingLifts({box,sign})
-  pole(-6,1.34,6,.07,2.68,steel);sign(-6,2.38,6.05,3,.57,'P    /    PUBLIC    02','#344452')
+  pole(-6,1.34,6,.07,2.68,steel);sign(-6,2.38,6.05,3,.57,name||'P    /    PUBLIC    02','#344452')
  }
  }else{
  if(style==4){flat(0,.058,0,17.7,2.4,white,5,paving,4,1);flat(0,.06,0,2.45,16,white,5,paving,1,4)}
@@ -735,7 +739,10 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
   for(const k of [-6,6])for(const j of [-4,4])box(k,2,j,.24,4,.24,steel)
   box(0,4,0,14,.24,10,0x315865)
   box(0,1,-3,5,2,1,0x955735)
-  sign(0,3.52,5.01,8,.85,'CRUISE PIER   /   TICKETS','#244345')
+  sign(0,3.52,5.01,8,.85,name||'CRUISE PIER   /   TICKETS','#244345')
+ }else if(name){
+  for(const x of [-6,-3])box(x,.78,6,.1,1.48,.1,steel)
+  sign(-4.5,1.36,6.07,3.6,.58,name,'#23433b','#fff0ca',true)
  }
  }
  }else{
@@ -755,7 +762,7 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  }
  for(let level=1;level<=floors;level++)officeRoom(w,d,{box,flat,wood},level)
  if(desk)officeRoom(w,d,{box,flat,wood})
- else if(enter)interior(w,d,shop,seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6,venue,sx)
+ else if(enter)interior(w,d,shop,(!labels.length&&name)||seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6,venue,sx)
  else box(0,1.95,0,w-.2,4,d-.2,0xb08a62,9,wood)
  for(let k=0;k<4;k++){
  rot=a+k*PI/2
@@ -800,6 +807,13 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  }
  box(0,3.79,F+.18,W,.87,.4,black)
  box(0,3.29,F+.29,W,.09,.64,trim)
+ // Keep each tenant and its clickable vacancy sign in its original bay.
+ // A shared name goes on the transom or the outer edge of the canopy.
+ if(name&&(labels.length||p.cover)){
+  const width=min(9,W*.8),z=F+(p.cover?3.67:.64),y=p.cover?3.24:3
+  box(0,y,z,width+.16,.76,.14,black)
+  sign(0,y,z+.08,width,.67,name,'#193c3c','#ffe0ac',true)
+ }
  if(labels.length){
   const span=W/labels.length
   labels.forEach((text,j)=>{
@@ -818,7 +832,7 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
    }
   })
   for(const [j,b] of (p.tenants||[]).entries())if(b&&j>=labels.length)sign(0,(floors?4.42:5.86)+3.18*(j-labels.length),F+.45,W*.55,floors?.46:.78,b.name,'#183438','#dfefef')
- }else sign(0,3.79,F+.397,min(8,W*.77),.78,tenantFirm(p,local?town:0)?.name.toUpperCase()||shops[shop],'#1c2424','#ffe0ac',true)
+ }else if(!name||!p.cover)sign(0,3.79,F+.397,min(8,W*.77),.78,name||tenantFirm(p,local?town:0)?.name.toUpperCase()||shops[shop],'#1c2424','#ffe0ac',true)
  for(let j=-4;j<=4;j++){
  let u=j*W/9
  // Three open bays give even the smallest scaled shop a usable doorway.
@@ -1077,7 +1091,7 @@ function lotGeometry(p,preview=false,details=facadeDetails()){
  const local=(u,v)=>[x+u*c+v*b,z+v*c-u*b]
  const bounds=(u,v,w,d)=>[...local(u,v),abs(c)*w+abs(b)*d,abs(b)*w+abs(c)*d]
  if(facility(p,town)){
-  civicBuilding(facility(p,town),{box,wall,flat,sign,win,wood,paving,bench})
+  civicBuilding(facility(p,town),{name:nameText(p.customName),box,wall,flat,sign,win,wood,paving,bench})
   solid=bounds(0,-1,6.5,4.5)
  }else if(s<=8){
  const frame=lotFrame(p),{high,width,depth}=frame
@@ -1960,7 +1974,7 @@ function assembleDistrict(){
  if(i===viewing?.index)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
- let hash=[!!job,p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,p.garage,p.extraBays,p.exitIndex,lotUse(p),station(p)?state.region.auto:0,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
+ let hash=[!!job,JSON.stringify(p.customName),p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,p.garage,p.extraBays,p.exitIndex,lotUse(p),station(p)?state.region.auto:0,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
  addPublicRoom(p,i,coords[i])
  rebuildChunk(i,hash,()=>{
   site(i,p)
@@ -3928,7 +3942,7 @@ const scheme=()=>drawing?drawing.p:draft
 // City files reject literal angle brackets. Encode once for the same text in
 // panels, journal entries and housing news. Only decode for plain-text sinks.
 const nameHTML=value=>value.trim().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const nameText=value=>(value||'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
+function nameText(value){return (value||'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')}
 function nameField(fallback,existing){
  const input='<input id="buildingName" type="text" aria-label="Building name" autocomplete="off" enterkeyhint="done" placeholder="'+fallback+'">'
  return '<label class="nameLabel" for="buildingName">Building name'+(existing?'':' (optional)')+'</label><div class="buildingName">'+input+(existing?btn('rename','Rename','','disabled'):'')+'</div>'
@@ -3949,6 +3963,7 @@ function renameBuilding(){
  if(p.customName)target.customName=p.customName
  else delete target.customName
  syncPeople(state,coords)
+ build()
  show()
  note(!save()?saveMessages[saveStatus]:p.customName?'Renamed to '+nameText(p.customName):'Default name restored.')
 }
@@ -6253,6 +6268,7 @@ function action(id){
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)action(b.dataset.act)})
 let rebuildPending=false
 document.addEventListener('change',e=>{
+ if(e.target.id==='buildingName'&&drawing?.index===-1)makeSample()
  if(e.target.id==='h'||e.target.id==='lot-h'){
   if(drawing||draft)show()
  }

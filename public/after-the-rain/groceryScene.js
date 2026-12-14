@@ -59,6 +59,7 @@ export function groceryScene(p,id,api,citySite,preview=false){
   box(0,5.05,F,2*S+.23,3.94,.38,0xe2e1da,0,concrete)
   box(0,6.94,F+.22,2*S+.34,.26,.18,accent)
   box(0,3.4,F+1.76,2*S,.65,.21,accent)
+  if(api.name)sign(0,3.4,F+1.88,7,.62,api.name,'#b81c2e','#ffffff')
   box(0,5.29,F+.28,12.2,3.02,.24,brand)
   wall(0,5.29,F+.42,11.88,2.82,0xffffff,9,api.warehousePanel)
   for(const k of [-1,1]){
@@ -68,7 +69,7 @@ export function groceryScene(p,id,api,citySite,preview=false){
  }else{
   box(0,3.32,F+1.76,min(large?10.4:7.65,2*S),.98,.21,brand)
   box(0,3.64,F,2*S+.23,1.17,.41,brand)
-  sign(0,3.32,F+1.876,min(large?10:7,S*1.79),.96,large?'S O U N D   F O O D S':'ALDER   GROCERY',color,'#fff1ce',!large)
+  sign(0,3.32,F+1.876,min(large?10:7,S*1.79),.96,api.name||(large?'S O U N D   F O O D S':'ALDER   GROCERY'),color,'#fff1ce',!large)
   if(large){
    box(0,4.61,F,2*S,.87,.25,ink)
    for(let j=-5;j<=5;j++)box(j*S/5.5,4.59,F+.14,S/5.5-.11,.66,.05,light,2)
