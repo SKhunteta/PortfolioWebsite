@@ -1,16 +1,31 @@
 import assert from 'node:assert/strict'
 import {fundRail,newRegion,normalizeRegion,network,towns} from '../public/after-the-rain/region.js'
-import {grow} from '../public/after-the-rain/growth.js'
-import {railMinutes,railPhase,railProgress} from '../public/after-the-rain/rail.js'
+import {grow,stationAgeFromSeconds,stationLoss,stationHomes,settlement} from '../public/after-the-rain/growth.js'
+import {railDays,railDuration,railPhase,railProgress,dailyDraw,payRailWorks,railTotal,keepOpen} from '../public/after-the-rain/rail.js'
+import {minutesPerSecond} from '../public/after-the-rain/calendar.js'
 import {serviceAt} from '../public/after-the-rain/housing.js'
 import {districtPlan} from '../public/after-the-rain/cartography.js'
 
+// Rail is timed in civic days. grow() receives simulation seconds like the game loop.
+const day=1440/minutesPerSecond
+const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<e,a+' ≉ '+b)
 const fresh=()=>({region:newRegion(),cash:2000,scandal:0})
-const old={region:{rail:[true,true,true],age:[0,0,137]}}
+
+// A save from before civic-day rail keeps each station's stage and each
+// contract's share of work complete.
+const old={region:{rail:[true,true,true,false],age:[0,0,137,0],railWork:[null,null,null,600]}}
 normalizeRegion(old)
-assert.equal(old.region.age[2],137)
+near(old.region.age[2],stationAgeFromSeconds(137))
+assert.ok(old.region.age[2]>150&&old.region.age[2]<365)
+near(old.region.railWork[3],railDays[3]/2)
+assert.equal(old.region.railClock,'days')
 assert.equal(network(old.region).links,1)
-assert.deepEqual(old.region.railWork,Array(6).fill(null))
+near(stationAgeFromSeconds(198),365)
+near(stationAgeFromSeconds(44),45)
+const current={region:{railClock:'days',rail:[true,true,true],age:[0,0,137]}}
+normalizeRegion(current)
+assert.equal(current.region.age[2],137)
+assert.deepEqual(current.region.railWork,Array(6).fill(null))
 const damaged={region:{rail:[true,true,true],railWork:[0,1,0,-1,'4',Infinity,90]}}
 normalizeRegion(damaged)
 assert.deepEqual(damaged.region.railWork,Array(6).fill(null))
@@ -22,8 +37,9 @@ for(const i of [0,1,6,7,-1,2.5]){
 
 for(const i of [2,3,4,5]){
  let s=fresh()
- const duration=railMinutes[i]*60,price=towns[i][5],events=[]
- assert.ok(duration>=600)
+ const duration=railDuration(s.region,i),price=towns[i][5],events=[]
+ assert.ok(duration>=90,'Construction should take months, not hours')
+ assert.equal(duration,railDays[i])
  s.cash=price-1
  assert.ok(fundRail(s,i))
  assert.equal(s.cash,price-1)
@@ -32,9 +48,10 @@ for(const i of [2,3,4,5]){
  assert.equal(fundRail(s,i),null)
  assert.ok(fundRail(s,i))
  assert.equal(s.cash,2000-price)
- const tick=dt=>grow(s.region,dt,(id,event)=>events.push([id,event]))
+ const tick=days=>grow(s.region,days*day,(id,event)=>events.push([id,event]))
  tick(0)
  assert.equal(railProgress(s.region,i).percent,0)
+ assert.equal(railProgress(s.region,i).days,duration)
  for(const [phase,percent] of [0,15,55,90].entries()){
   tick(duration*percent/100-s.region.railWork[i])
   const loaded=JSON.parse(JSON.stringify(s))
@@ -58,20 +75,61 @@ for(const i of [2,3,4,5]){
  assert.equal(railProgress(s.region,i),null)
  assert.equal(network(s.region).links,1)
  assert.equal(serviceAt(s,i,-11,12),true)
- assert.equal(s.region.age[i],2.5)
+ near(s.region.age[i],2.5,1e-6)
  assert.ok(fundRail(s,i))
  assert.equal(s.cash,2000-price)
- tick(41.5)
+ tick(45-s.region.age[i])
  assert.deepEqual(events.map(e=>e[1]),[-1,-1,-1,0,1])
 }
 const parallel=fresh()
 for(const i of [2,5])fundRail(parallel,i)
-grow(parallel.region,600,()=>{})
+grow(parallel.region,100*day,()=>{})
 assert.equal(parallel.region.rail[5],true)
 assert.equal(parallel.region.rail[2],false)
-assert.equal(parallel.region.railWork[2],600)
-assert.equal(parallel.region.age[5],0)
-console.log('Rail funding, phasing, geography, service, concurrent projects and save migration passed')
+near(parallel.region.railWork[2],100)
+near(parallel.region.age[5],0)
+console.log('Rail funding, phasing in days, geography, service, concurrent projects and save migration passed')
+
+// Each midnight draws the day's cost. A day that cannot be paid stops the work
+// until the treasury recovers, and the full price is known before funding.
+{
+ const s=fresh(),r=s.region
+ fundRail(s,2)
+ assert.equal(s.cash,2000-towns[2][5])
+ assert.equal(railTotal(2),railDraw2())
+ function railDraw2(){return dailyDraw(r,2)*railDays[2]}
+ const before=s.cash
+ assert.deepEqual(payRailWorks(s),[])
+ assert.equal(s.cash,before-dailyDraw(r,2))
+ grow(r,10*day,()=>{})
+ near(r.railWork[2],10)
+ s.cash=dailyDraw(r,2)-1
+ assert.deepEqual(payRailWorks(s),[{i:2,held:true,cost:dailyDraw(r,2)}])
+ assert.equal(s.cash,dailyDraw(r,2)-1)
+ assert.equal(railProgress(r,2).held,true)
+ grow(r,30*day,()=>{})
+ near(r.railWork[2],10)
+ const loaded=JSON.parse(JSON.stringify(s));normalizeRegion(loaded);assert.equal(loaded.region.railHold[2],true)
+ assert.deepEqual(payRailWorks(s),[])
+ s.cash=500
+ assert.deepEqual(payRailWorks(s),[{i:2,held:false,cost:dailyDraw(r,2)}])
+ assert.equal(s.cash,500-dailyDraw(r,2))
+ grow(r,5*day,()=>{})
+ near(r.railWork[2],15)
+ assert.equal(payRailWorks({...s,region:{...r,railWork:Array(6).fill(null)}}).length,0)
+}
+// Keeping Main Street open is slower and dearer, with half the disruption.
+{
+ const s=fresh(),r=s.region
+ assert.equal(fundRail(s,3,1),null)
+ assert.equal(r.railMode[3],1)
+ near(railDuration(r,3),railDays[3]*keepOpen.time)
+ assert.equal(dailyDraw(r,3),Math.round(dailyDraw(newRegion(),3)*keepOpen.draw))
+ assert.ok(railTotal(3,1)>railTotal(3))
+ assert.equal(railTotal(3,1),dailyDraw(r,3)*railDuration(r,3))
+ const loaded=JSON.parse(JSON.stringify(s));normalizeRegion(loaded);assert.deepEqual(loaded,s)
+}
+console.log('Daily construction draws, paused works, resumption and the Main Street option passed')
 
 import {disruption,streetWorks} from '../public/after-the-rain/rail.js'
 import {busAt,busDelay,retimeBus} from '../public/after-the-rain/bus.js'
@@ -108,7 +166,7 @@ const normalTraffic=traffic(),normalTrade=receipts(20)
 fundRail(city,2)
 assert.equal(disruption(r,2),0)
 const pos=busAt(main,r.serviceTime)
-grow(r,108,()=>{})
+grow(r,railDays[2]*.15*day+60,()=>{})
 assert.ok(streetWorks(railPhase(r,2)))
 assert.ok(Math.abs(busAt(main,r.serviceTime,5,true).z-pos.z)<.001)
 assert.equal(east.start,0)
@@ -127,10 +185,42 @@ assert.equal(receipts(20).jobs,normalTrade.jobs)
 assert.ok(receipts(20).income<normalTrade.income)
 r.life[2].filtered=true
 assert.equal(disruption(r,2),2)
-grow(r,540,()=>{})
+grow(r,railDays[2]*.75*day,()=>{})
 assert.equal(railPhase(r,2),3)
 assert.equal(disruption(r,2),0)
 assert.equal(traffic(),normalTraffic)
 assert.deepEqual(receipts(20),normalTrade)
 assert.equal(r.rail[2],false)
 console.log('Rail disruption, bus timing and continuity, Willow Lane, local trade and recovery passed')
+
+// Main Street kept open halves the loss; an open station brings more trade.
+{
+ const city=fresh(),r=city.region
+ const shop=(x,id=2)=>trade([{style:8,shop:0,business:1,x,z:12}],[],id,[{x,z:12,count:36}],r)
+ const base=shop(20)
+ fundRail(city,2,1)
+ grow(r,railDuration(r,2)*.3*day,()=>{})
+ assert.ok(streetWorks(railPhase(r,2)))
+ assert.equal(disruption(r,2),2)
+ assert.equal(shop(20).branches[0].loss,15)
+ r.lines=[main]
+ assert.equal(shop(20).branches[0].loss,5)
+ r.lines=[]
+ grow(r,railDuration(r,2)*.8*day,()=>{})
+ assert.equal(r.rail[2],true)
+ assert.equal(shop(20).branches[0].loss,-4)
+ assert.ok(shop(20).income>=base.income)
+ assert.equal(shop(20).lostTax,0)
+ assert.equal(shop(100).branches[0].loss,0)
+ assert.equal(stationLoss(r,3,false),0)
+ const grown=[]
+ grow(r,400*day,(id,event)=>grown.push(event))
+ assert.equal(settlement(r,2).units,16)
+ grow(r,200*day,(id,event)=>grown.push(event))
+ assert.deepEqual(grown.slice(0,3),[1,2,3])
+ assert.ok(grown.includes(4))
+ assert.equal(shop(20).branches[0].loss,-12)
+ assert.equal(settlement(r,2).units,stationHomes(r.age[2]))
+ assert.ok(settlement(r,2).units>=16)
+}
+console.log('Main Street option, station footfall and station quarter growth passed')

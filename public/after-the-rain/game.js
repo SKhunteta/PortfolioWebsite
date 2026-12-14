@@ -13,7 +13,7 @@ import {openForest} from './longwaterView.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
 import {gardenSites,gardenAt,gardenConflict,gardenSpace} from './gardenSites.js'
 import {plantMesh} from './nurseryScene.js'
-import {railPhase,railProgress,streetWorks,disruption,workZone} from './rail.js'
+import {railPhase,railProgress,streetWorks,disruption,workZone,payRailWorks,dailyDraw} from './rail.js'
 import {recommend,restoreGuide,record,voices,newspaper,residentName} from './discovery.js'
 import {localPanel,fittings} from './economyPanel.js'
 import {initEconomy,settle,refresh,decide as economicDecision,balance as localBalance} from './economy.js'
@@ -60,7 +60,7 @@ import {restore as restorePlots,designs,preset,limits,lotFrame,footprint,units,c
 import {planeKit,airActors,airPose} from './portellis.js'
 import {wildlifeKit,wildlifeActors} from './wildlife.js'
 import {routes,dayTrips} from './valley.js'
-import {grow,settlement,stageAt,milestones,events} from './growth.js'
+import {grow,settlement,stageAt,milestones,events,riders,riderMilestones,stationHomes} from './growth.js'
 import {pathTick,pathInfo,pathActors,sheltered} from './paths.js'
 import {quietKit,quietActors,quietInfo,quietTick} from './quiet.js'
 import {schoolActors,schoolInfo,schoolTick} from './school.js'
@@ -1294,7 +1294,7 @@ function localName(){
 }
 function townLife(dt){
  grow(state.region,dt,(i,j)=>{
- const event=j<0?railProgress(state.region,i).label:events[j]
+ const event=j<0?railProgress(state.region,i).label:j===4?'Station quarter grows to '+stationHomes(state.region.age[i])+' homes':events[j]
  history(dayTrips[i]+' · '+event+(j===0?trustNote(changeTrust(state,3)):''),j===0?'project':j<0?'detail':undefined)
  if(i===town){dirty=true;dirtyAt=0}
  if(roadTrip?.staged?.town===i)roadTrip.staged=null
@@ -2800,6 +2800,17 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  if(sum(state.housing.areas,d=>d.wins)>wins)note('Transit campaign won · Residents thanked the city')
  else if(!tutorial&&totals(state,town).petitions>last)note('Tenants petition for transit · See Manage → Housing')
  state.cash+=metrics.income;state.scandal=max(0,state.scandal-1)
+ if(!tutorial)for(const {i,held,cost} of payRailWorks(state)){
+  const text=dayTrips[i]+(held?' · Rail works paused · the treasury could not cover $'+cost+'k':' · Rail works resumed')
+  history(text,held?'project':'detail');note(text)
+ }
+ for(let i=2;i<=5;i++){
+  if(!region.rail[i])continue
+  const life=region.life[i],n=riders(region,i,towns[i][3]+settlement(region,i).people,state.transit)
+  life.riders=n
+  const passed=riderMilestones.filter(m=>n>=m).at(-1)||0
+  if(passed>(life.ridersBest||0)){life.ridersBest=passed;history(dayTrips[i]+' · '+passed.toLocaleString()+' daily riders'+trustNote(changeTrust(state,1)),'project')}
+ }
  for(let [i,p] of state.lots.entries()){
  p.age++
  if(preservationTrust(p))history(cityName(i)+' · Landmark preserved'+trustNote(changeTrust(state,1)))
@@ -3527,6 +3538,11 @@ function show(){
   row('Buildings & grounds',signed(-b.sites))+row('Rail upkeep',signed(-b.rail))+row('Ferry upkeep',signed(-b.ferries))+row('Public services',signed(-b.services))+row('Resident rebates',signed(-b.rebate))+
   '<p>Public services use 75% of the surplus after upkeep. The reserve grows with infrastructure, up to $6M. Residents receive any new surplus above the limit. Grants and shipyard payouts stay in the treasury.</p></details>'+
   row('Alderton residents',metrics.population.toLocaleString())+'<hr>'
+ const works=[2,3,4,5].map(i=>railProgress(state.region,i)&&[i,railProgress(state.region,i)]).filter(Boolean)
+ if(works.length){
+  html+='<small>Rail construction · paid each midnight</small>'
+  for(const [i,w] of works)html+=row(dayTrips[i],(w.held?'Paused · ':'')+'$'+w.draw+'k a day · '+w.time)
+ }
  if(metrics.railPenalty){
   html+='<small>Rail works · temporary effects</small>'+row('Satisfaction','−'+metrics.railPenalty+' points')
   if(metrics.lostTax)html+=row('Shop tax lost per budget','−'+money(metrics.lostTax))
@@ -4297,7 +4313,7 @@ function tripHud(){
 }
 function railStatus(i){
  const work=railProgress(state.region,i)
- return work?stopName(i)+' · '+work.label+' · '+work.percent+'% · '+work.time+' left at normal speed.':''
+ return work?stopName(i)+' · '+work.label+' · '+work.percent+'% · '+(work.held?'paused until the treasury covers $'+work.draw+'k a day.':'about '+work.time+' left.'):''
 }
 function timetable(){
  if(town>=6)return islandPanel()
@@ -4345,7 +4361,7 @@ function villagePanel(){
  }
  if(tabTown===0){
  h+=row('Town residents',(towns[town][3]+s.people).toLocaleString())+row('Train service',a.rail?'Connected':a.railPhase>=0?'Under construction':'No rail')+
- (a.rail?'<p>'+events[s.stage]+'. '+(s.stage<3?'Next · '+events[s.stage+1]+' in '+Math.ceil(milestones[s.stage+1]-a.age)+' simulation seconds.':'The station neighborhood has matured.')+'</p>':a.railPhase>=0?'<p>'+railStatus(town)+'</p>':'<p>Connecting the town to rail will bring commuters, shops and housing.</p>')+
+ (a.rail?row('Daily riders',(a.life.riders||0).toLocaleString())+'<p>'+events[s.stage]+'. '+(s.stage<3?'Next · '+events[s.stage+1]+' in '+Math.ceil(milestones[s.stage+1]-a.age)+' days.':s.units<64?'The station quarter has '+s.units+' homes. Eight more follow every six months, up to 64.':'The station quarter is complete.')+'</p>':a.railPhase>=0?'<p>'+railStatus(town)+'</p>':'<p>Connecting the town to rail will bring commuters, shops and housing.</p>')+
  btn('scenic','Take the long way with Pip','primary')+btn('ride','Travel to another town','action')+'<hr><small>Field trips</small>'+
  (town===5?btn('pierWalk','Walk the floatplane pier','action')+btn('flight','Follow a flight over the Sound','action'):btn('watchMoose','Moose watching · valley verge','action'))+
  (town===4?btn('westWalk','Walk the West Fork Bridge','action'):'')+([3,4].includes(town)?btn('glacier','Glacier overlook','action'):'')+'<hr><small>Places to explore</small><p>Inspect a landmark from above, then choose Walk to land nearby.</p>'
@@ -4434,12 +4450,12 @@ function regionChange(id,v){
  if(v===town)undoLot=null
  r.estates[v]++;change=name+' added 42 houses on seven hectares.'
  }else{
- const error=fundRail(state,v)
+ const error=fundRail(state,v,id==='railOpen'?1:0)
  if(error)return error
- change=name+' rail funded · Survey and permits'
+ change=name+' rail funded · '+(id==='railOpen'?'Main Street stays open':'Full closure')+' · $'+dailyDraw(r,v)+'k a day'
  }
  }
- history(change,id==='estate'?'project':undefined);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
+ history(change,id==='estate'||id==='rail'||id==='railOpen'?'project':undefined);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
  return change
 }
 const forestWindow=$('#longwater')
@@ -4485,7 +4501,7 @@ function lesson(step){
  ['The forecast shows homes and rent. Adjust the design, then scroll down and choose Commission.','Commission this design','build'],
  ['The crew is on site. When the work is done, we’ll walk over together.','',''],
  ['Open Map, select Alder Flats and fund rail. Check the construction schedule, then close the map.','Open Map','map'],
- ['The line is funded. Trains and the drop in car trips come after testing. In your city, you can speed up construction with the clock.','Return to my city','end']
+ ['The line is funded. Works take months, and each midnight draws a share of the cost. Trains and the drop in car trips come after testing. In your city, advance the calendar with the clock.','Return to my city','end']
  ][step]
  let guide=$('#guide')
  guide.hidden=false

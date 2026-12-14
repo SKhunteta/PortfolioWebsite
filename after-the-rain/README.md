@@ -28,7 +28,7 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - **City clock** advances one day, one week, to the next March, June, September or December, or to the same date next year. February 29 advances to February 28 in an ordinary year. Confirm the target date, then use **Stop here** to keep the days already simulated. The city returns to its previous speed, including pause. Construction, gardens, housing, commerce and families continue during the skip. The travel clock and camera stay put.
 - **Manage → City timeline** shows the current year and annual summaries with regional population, trust, project and arrival counts, and up to three examples each of projects, new households and news. Earlier saves start a timeline on the date loaded. Letters still includes the latest 65 detailed entries.
 - **Treasury → Daily budget breakdown** lists costs for buildings, grounds, rail and active ferries. Each midnight, public services receive 75% of the operating surplus, rounded down to thousands. The city saves the remainder up to $3M plus 20 days of upkeep, capped at $6M. Surpluses above that reserve go back to residents. Existing savings, grants and shipyard payments can exceed the limit. Deficits draw down cash to zero.
-- Trust moves one point toward 60 each week. Scandals pause recovery. New parks and plazas earn two points, added affordable housing earns up to three, rail openings earn three, and preserving a mature building earns one. Replacing a beloved building with a different style costs five points. The design desk shows that warning before you commit, separately from any hearing penalty.
+- Trust moves one point toward 60 each week. Scandals pause recovery. New parks and plazas earn two points, added affordable housing earns up to three, rail openings earn three, each rider milestone earns one, and preserving a mature building earns one. Replacing a beloved building with a different style costs five points. The design desk shows that warning before you commit, separately from any hearing penalty.
 - Pip varies proposals that would repeat the site or last preview. An unavailable **Commission** button explains what needs changing. In town, **Build anywhere** shows the current and projected use of the 440-point detail allowance.
 - **Views → District orbit** centers on the district. The dusk preset recenters orbit too. Selecting a landmark or editing a building still frames the subject.
 - Browser autosaves compact resident journal fields. The settings badge warns about low storage or failed writes. Export a plain JSON copy under **Controls and saves** before switching devices or opening an older version of the game. Imports accept legacy and compact records up to 16 MiB.
@@ -119,24 +119,28 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 ### Rail extensions
 
-Select a mainland town on **Map** and choose **Fund rail**. The city pays once, up front. Close the map to let construction advance. Other towns can build their own lines at the same time.
+Select a mainland town on **Map** and choose **Fund rail**. Pay a deposit now. Each midnight of construction then draws a daily share of the cost. If the treasury cannot cover a day, the works stop where they are until a later midnight finds the money. Other towns can build their own lines at the same time, but an early treasury cannot carry several lines without pauses.
 
-| Destination | Cost | Normal speed | Fast ×5 |
-| --- | ---: | ---: | ---: |
-| Port Ellis | $390k | 10 min | 2 min |
-| Alder Flats | $410k | 12 min | 2 min 24 s |
-| Stillwater | $520k | 16 min | 3 min 12 s |
-| Foxglove | $590k | 20 min | 4 min |
+| Destination | Deposit | Per day | Full closure | Keep Main Street open |
+| --- | ---: | ---: | ---: | ---: |
+| Port Ellis | $390k | $10k | 100 days · $1.39M | 135 days · $2.15M |
+| Alder Flats | $410k | $9k | 120 days · $1.49M | 162 days · $2.19M |
+| Stillwater | $520k | $12k | 160 days · $2.44M | 216 days · $3.76M |
+| Foxglove | $590k | $14k | 200 days · $3.39M | 270 days · $5.45M |
 
-Check the map or travel menu for progress through surveying and permits, foundations and piers, track and station work, and testing. Use the city clock to pause or accelerate the work. Cars and fast travel remain available. Passenger service, lower car use and station growth begin at opening. Saves retain progress and previously opened lines stay open.
+Choose **Fund rail · keep Main Street open** to take 35% longer at 25% more a day, with half the disruption described below. The treasury lists every line's daily draw under **Rail construction**.
+
+Check the map or travel menu for progress through surveying and permits, foundations and piers, track and station work, and testing. Advance the calendar from the city clock to see the work through. Cars and fast travel remain available. Passenger service, lower car use and station growth begin at opening. Saves retain progress and previously opened lines stay open.
 
 **During construction.** From 15% to 90%, the crew occupies the shoulder of Main Street for 48 m beside the station. Cars slow down and buses need one extra second for every six metres of the work zone on their route. Check the map for delays by line, or compare alternate routes in the bus planner. Fast travel stays available.
 
-- Drivers cut through Willow Lane. Each town in heavy construction costs four satisfaction points. In **Build → Town projects**, filter the street to block through traffic and halve that penalty. Your street policy stays in place after opening.
-- Invited businesses within 45 m of the station lose 40% of their sales receipts. A bus stop within 32 m of the shop reduces the loss to 15%. Repeated operating losses can eventually force a move or closure. The ledger shows the resulting loss of municipal tax income.
+- Drivers cut through Willow Lane. Each town in heavy construction costs four satisfaction points, or two with Main Street kept open. In **Build → Town projects**, filter the street to block through traffic and halve that penalty. Your street policy stays in place after opening.
+- Invited businesses within 45 m of the station lose 40% of their sales receipts. A bus stop within 32 m of the shop reduces the loss to 15%. With Main Street kept open the losses are 15% and 5%. Months of reduced trade can close a struggling shop, so consider rent relief. Repeated operating losses can eventually force a move or closure. The ledger shows the resulting loss of municipal tax income.
 - Restrictions end when testing begins. Through traffic settles back down and normal bus schedules resume. Trains open to passengers after testing.
 
-Run `node after-the-rain/check-rail.mjs` to check project costs, construction stages, service eligibility, bus delays, local trade, recovery and save compatibility.
+**After opening.** The station keeps changing the town for years. Market stalls arrive after 45 days, the cycle shelter after 150 and the first 16 homes above the shops after a year. The station quarter then adds eight homes every six months, up to 64. Businesses within 45 m of the station gain 4% to 12% more trade as the neighborhood matures. Daily riders grow with the town, the station stage, feeder bus lines and extra Sound Line trains. The first 250, 500 and 1,000 daily riders each earn a point of trust and a place in the city timeline. Check riders and the station quarter on **Map** or in the town panel.
+
+Run `node after-the-rain/check-rail.mjs` to check project costs, construction stages in days, daily draws and pauses, the Main Street option, service eligibility, bus delays, local trade, station growth, recovery and save compatibility. Run `node after-the-rain/check-rail-longrun.mjs` to play five years of the real game with two lines and compare their towns with two towns left on the coach. Saves from before civic-day construction keep each line's share of work complete and each station's stage.
 
 ## The valley and the Sound
 

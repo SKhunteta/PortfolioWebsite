@@ -137,7 +137,7 @@ const street=city()
 street.region.plots[2]=[store(0,20,12)]
 restore(street)
 assert(invite(street,2,0,0))
-street.region.railWork[2]=120
+street.region.railWork[2]=30 // civic days: foundations and piers
 advance(street)
 const cafe=street.region.plots[2][0].tenants[0]
 assert.equal(cafe.loss,40)

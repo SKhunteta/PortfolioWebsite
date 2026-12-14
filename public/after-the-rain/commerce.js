@@ -1,4 +1,5 @@
 import {streetWorks,railPhase} from './rail.js'
+import {stationLoss} from './growth.js'
 import {stopsOf,locate} from './bus.js'
 import {valleyStop} from './valley.js'
 // Frontage concessions stay with the premises. Editing the use ends the lease.
@@ -38,9 +39,9 @@ export function trade(stock,coords,id,points,region){
   b.jobs=Math.min(b.f.jobs,Math.ceil(b.customers/3))
   jobs+=b.jobs
   // Reduced footfall affects receipts, never lease eligibility or staffing.
-  const near=restricted&&Math.hypot(b.at.x-valleyStop[0],b.at.z-valleyStop[1])<=45
-  const served=near&&stops.some(p=>Math.hypot(p.x-b.at.x,p.z-b.at.z)<=32)
-  b.loss=near?(served?15:40):0
+  const near=region&&id>=2&&Math.hypot(b.at.x-valleyStop[0],b.at.z-valleyStop[1])<=45
+  const served=near&&restricted&&stops.some(p=>Math.hypot(p.x-b.at.x,p.z-b.at.z)<=32)
+  b.loss=near?stationLoss(region,id,served):0
   normal+=b.jobs*.42
   income+=b.jobs*.42*(1-b.loss/100)
  }
@@ -53,7 +54,7 @@ export function trade(stock,coords,id,points,region){
    normal+=b.tax+b.lost
   }
  })
- return {jobs,income:Math.floor(income),lostTax:Math.floor(normal)-Math.floor(income),branches}
+ return {jobs,income:Math.floor(income),lostTax:Math.max(0,Math.floor(normal)-Math.floor(income)),branches}
 }
 export function invite(s,id,i,k){
  const f=firms[k]
@@ -68,7 +69,7 @@ export function commercePanel(s,id,coords,points,choice,{row,btn,money,address})
  const current=trade(stock,coords,id,points,s.region)
  let h='<small>Commercial leases &nbsp; / &nbsp; '+money(s.cash)+'</small><h2>Local businesses</h2>'+
  row('Local jobs',current.jobs)+row('Tax per budget',money(current.income))
- if(streetWorks(railPhase(s.region,id)))h+='<p>Rail works reduce receipts within 45 m of the station by 40%. A bus stop within 32 m of a shop limits its loss to 15%.</p>'+btn('buses','Plan bus access','action')
+ if(streetWorks(railPhase(s.region,id)))h+=(s.region.railMode?.[id]?'<p>Main Street stays open during rail works. Receipts within 45 m of the station fall by 15%, or 5% with a bus stop within 32 m.</p>':'<p>Rail works reduce receipts within 45 m of the station by 40%. A bus stop within 32 m of a shop limits its loss to 15%.</p>')+btn('buses','Plan bus access','action')
  const f=firms[choice]
  if(f){
   h+=btn('commerce','‹ All businesses','action')+'<h3>'+f.name+'</h3><p>Sign a flexible storefront for a one-time grant of '+money(f.grant)+'. Homes above stay occupied. The opening forecast uses nearby homes. Operating results begin next budget.</p>'
@@ -92,6 +93,6 @@ export function commercePanel(s,id,coords,points,choice,{row,btn,money,address})
  h+='<p>These grants open a flexible storefront immediately. The business joins the full economy at the next budget.</p>'
  for(const [k,f] of firms.entries())h+=btn('offer-'+k,f.name+' · '+money(f.grant)+' · up to '+f.jobs+' jobs','action')
  if(current.branches.length)h+='<hr><small>Open for business</small>'
- for(const {i,f,jobs,customers,loss} of current.branches)h+='<div class="report"><b>'+f.name+'</b><p>'+address(id,i)+' · '+jobs+' jobs · '+customers+' homes'+(loss?' · Receipts down '+loss+'%':'')+'</p>'+btn('shopVisit-'+i,'Visit storefront','action')+'</div>'
+ for(const {i,f,jobs,customers,loss} of current.branches)h+='<div class="report"><b>'+f.name+'</b><p>'+address(id,i)+' · '+jobs+' jobs · '+customers+' homes'+(loss>0?' · Receipts down '+loss+'%':loss<0?' · Station footfall +'+(-loss)+'%':'')+'</p>'+btn('shopVisit-'+i,'Visit storefront','action')+'</div>'
  return h
 }

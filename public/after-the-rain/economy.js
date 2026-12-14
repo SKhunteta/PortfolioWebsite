@@ -5,7 +5,7 @@ import {totals} from './housing.js'
 import {roster,record,placeName} from './people.js'
 import {edges,other} from './passage.js'
 import {locate,stopsOf} from './bus.js'
-import {streetWorks,railPhase} from './rail.js'
+import {stationLoss} from './growth.js'
 import {valleyStop} from './valley.js'
 import {powerReport} from './industry.js'
 
@@ -114,7 +114,7 @@ export function markets(s,c){
    if(!frontage(p,d))return
    const at=d?p:c[i],bus=stops.some(v=>distance(v,at)<=32)
    const near=hypot(at.x-valleyStop[0],at.z-valleyStop[1])<=45
-   const loss=near&&streetWorks(railPhase(r,d))?(bus?15:40):0
+   const loss=near?stationLoss(r,d,bus):0
    const homes=sum(food.points,a=>distance(a,at)<62?a.count:0)
    const locked=p.protected||!d&&s.jobs.some(v=>v.i===i)
    for(const space of spaces(p)){
@@ -186,7 +186,7 @@ export function suitability(m,u,f){
  if(f.mw)add(round(m.freight*14)-6,'Freight connections')
  if(f.input)add(m.supply[f.input]?6:-4,'Regional suppliers')
  add(-min(32,max(0,m.counts[f.k]-(u.b?.k===f.k?1:0))*12),'Competitors')
- add(-round(u.loss/2),'Street works')
+ add(-round(u.loss/2),u.loss<0?'Station footfall':'Street works')
  return {score:max(0,min(100,score)),reasons}
 }
 export function choices(m,f){
