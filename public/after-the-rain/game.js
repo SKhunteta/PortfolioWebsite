@@ -55,7 +55,7 @@ import {movingKit,industryMotion} from './industryScene.js'
 import {windowKit,windowActors} from './windowCats.js'
 import {catAt,catKit,catWindows,showCat} from './cats.js'
 import {touchesCat,petCat,purr,drawPetHeart} from './catTouch.js'
-import {pickApartment,apartmentBays} from './apartmentEntry.js'
+import {pickFacade,apartmentBays} from './apartmentEntry.js'
 import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
@@ -601,7 +601,8 @@ function groceryGeometry(p,id,coord,preview=false){
   groceryScene(p,id,{box,wall,sign,flat,concrete,wood,warehousePanel,block:(...b)=>walls.push(b)},coord,preview)
  })
 }
-function site(i,p,local=false,seats=[]){
+const facadeDetails=()=>({seats:[],leases:new Map()})
+function site(i,p,local=false,details=facadeDetails()){
  if(!local&&foodType(p,0)){
   groceryGeometry(p,0,coords[i])
   const mesh=end();mesh.site=i;lots.push(mesh)
@@ -694,7 +695,7 @@ function site(i,p,local=false,seats=[]){
   wall(u,y,F+.052,wide,2.33,white,2,catPanes,.124,.998,(cat.coat%4+4*(l%2))/8)
   // Keep the moving cat behind the mullion and just above the sill.
   if(wide>1.22)wall(u,y,F+.106,.055,2.33,steel)
-  seats.push({...cat,width:wide,a:rot,x:ox+u*cos(rot)+(F+.078)*sin(rot),
+  details.seats.push({...cat,width:wide,a:rot,x:ox+u*cos(rot)+(F+.078)*sin(rot),
    y:y-.835,z:oz-u*sin(rot)+(F+.078)*cos(rot)})
  }
  else wall(u,y,F+.052,wide,2.33,white,2,win[style%2],.124,.124,((j+i*3+l*5)%8)/8,((l+k*2+j*3)%8)/8)
@@ -718,7 +719,10 @@ function site(i,p,local=false,seats=[]){
   const span=W/labels.length
   labels.forEach((text,j)=>{
    const x=(j-(labels.length-1)/2)*span,b=p.tenants?.[j]
+   const first=data.length/20
    sign(x,3.79,F+.397,min(10,span*.93),.78,text.toUpperCase(),!b?'#51453a':b.bad>=2?'#723d32':b.owner?'#154d49':'#1c2424','#ffe0ac',true)
+   // Tag the actual sign triangles, including the per-letter fallback.
+   if(!b)for(let t=first;t<data.length/20;t++)details.leases.set(t,j)
    if(!b||b.opening){
     // A vacant neighbour's shutter must not cover the shared entrance.
     const half=span*.43,gap=seller?W/6:0
@@ -783,7 +787,7 @@ function site(i,p,local=false,seats=[]){
  walls.push([cx-side,z,.6,w*.29])
  }else walls.push([cx,z,front,w/2])
  }
- let o=end();o.site=i;o.seats=seats;lots.push(o)
+ const o=end();Object.assign(o,details,{site:i});lots.push(o)
 }
 // Two luminous inlays follow the visor's curvature. Only the eye shape changes.
 const moods=['rest','open','curious','pleased','blink','half','left','right','watch']
@@ -973,7 +977,7 @@ function context(id=town){
 let parcels=[],land=[],drawing=null,sample=null,sampleBase=0,lastDesign=preset(),undoLot=null
 // The rural tool reuses the city facade kit. Bake only for committed projects.
 // Moving and rotating a preview just changes the transform of one dynamic mesh.
-function lotGeometry(p,preview=false,seats=[]){
+function lotGeometry(p,preview=false,details=facadeDetails()){
  if(foodType(p,town)){
   groceryGeometry(p,town,null,preview)
   return null
@@ -986,8 +990,8 @@ function lotGeometry(p,preview=false,seats=[]){
  if(s<=8){
  const frame=lotFrame(p),{high,width,depth}=frame
  scaleX=frame.scaleX;scaleZ=frame.scaleZ;center=frame.center
- site(19,{...p,style:s===8?1:s,set:0,w:width,d:depth,bays:clamp(round(width/3),3,7)},true,seats)
- for(const seat of seats){
+ site(19,{...p,style:s===8?1:s,set:0,w:width,d:depth,bays:clamp(round(width/3),3,7)},true,details)
+ for(const seat of details.seats){
   const [sx,sz]=local(seat.x*scaleX,(seat.z-center)*scaleZ)
   seat.width*=abs(cos(seat.a))>.5?scaleX:scaleZ
   seat.x=sx;seat.z=sz;seat.a+=a;seat.y+=.074
@@ -1421,9 +1425,9 @@ function buildVillage(){
  for(let i=0;i<parcels.length;i++){
  const p=parcels[i]
  if(drawing?.index===i||viewing?.index===i)continue
- const seats=[],room=lotGeometry(p,false,seats)
+ const details=facadeDetails(),room=lotGeometry(p,false,details)
  const mesh=end(),life=state.region.life[town]
- mesh.seats=seats;mesh.plot=i
+ Object.assign(mesh,details,{plot:i})
  const opensAt=life.worksX===p.x&&life.worksZ===p.z&&life.worksStart!=null?life.worksStart+16:0
  addBookshop(p,i,undefined,opensAt)
  if(state.seconds<opensAt){
@@ -4355,7 +4359,12 @@ function inspect(x,y,touch=false){
  if(review)return
  if(drawing){if(dir.y<-.01)placeAt(pos.clone().addScaledVector(dir,-pos.y/dir.y));return}
  if(!panel&&!tutorial&&!ride&&!landing){
-  const unit=pickApartment(ray,world,mem,[...win,catPanes],leaves,town?parcels:state.lots,town?null:coords)
+  const unit=pickFacade(ray,world,mem,[...win,catPanes],leaves,town?parcels:state.lots,town?null:coords)
+  if(unit?.lease!=null){
+   econView='lease-'+unit.index+'-'+unit.lease
+   offer=-1;plannedLayout=0
+   return openPanel('commerce')
+  }
   if(unit)return enterFlat(unit)
  }
  if(!town&&!panel&&!ride&&parcels.length){
@@ -5594,7 +5603,7 @@ document.addEventListener('input',e=>{
  }
  if(a.type=='range')a.nextElementSibling.textContent=n
  if(drawing&&id.startsWith('lot-')){plotInput(id.slice(4),a.type==='checkbox'?a.checked:n);return}
- if(id==='deal'&&panel==='commerce'){econView=econView.split('-').slice(0,3).join('-')+'-'+n;show();return}
+ if(id==='deal'&&panel==='commerce'){econView=econView.replace(/-\d+$/,'-'+n);show();return}
  if(id=='destination'){travelTo=n;show();return}
  if(id=='parcel')return editor(n)
  if(id=='quality'){quality=[0,410000,710000,1010000,1750000][n];try{localStorage.setItem('rain.graphics',quality)}catch{}resize();return}

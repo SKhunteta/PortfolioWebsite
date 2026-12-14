@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Ray,Vector3} from '../public/after-the-rain/three.js'
-import {apartmentBays,envelope,pickApartment} from '../public/after-the-rain/apartmentEntry.js'
+import {apartmentBays,envelope,pickFacade} from '../public/after-the-rain/apartmentEntry.js'
 import {apartment} from '../public/after-the-rain/apartment.js'
 import {makePlan} from '../public/after-the-rain/architecture.js'
 import {preset} from '../public/after-the-rain/plots.js'
@@ -24,7 +24,7 @@ function tap(p,site,level,side,bay,blocked=false){
  }
  const world=[{...mesh(0,unit.v+.05,7),site:0,plot:0}]
  if(blocked)world.push(mesh(40,unit.v+1,3))
- return pickApartment(ray,world,data.buffer,[7],[],[p],site?[site]:null)
+ return pickFacade(ray,world,data.buffer,[7],[],[p],site?[site]:null)
 }
 for(const address of [site,null])for(let r=0;r<4;r++)for(let side=0;side<4;side++){
  const p={...plot,r}
