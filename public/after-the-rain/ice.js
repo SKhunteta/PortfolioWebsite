@@ -1,3 +1,4 @@
+import {retreat,moraine} from './glacierLife.js'
 // The head of the valley, seen from the canal and from the far side of
 // the pass in Foxglove. One broad mesh keeps its crest and toe together
 // across the renderer's distance cutoff. No geometry enters the town.
@@ -5,7 +6,7 @@ export function ice(a){
  if(a.id!==3&&a.id!==4)return
  const {tri,concrete,end}=a
  const {abs,sin,cos,min,max,floor,hypot}=Math
- const second=a.id===3
+ const second=a.id===3,shift=retreat(a.day)
  // Keep detail stable across town growth, weather and travel.
  let seed=second?92609:841771
  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
@@ -55,7 +56,10 @@ export function ice(a){
    const ribs=7*sin(.18*x+.01*d)+4*sin(x*.67-d*.058)+4*sin(.26*x+.057*d)
    const shelf=sat(1-abs(t-.17)/.31)*sat((62-abs(x))/23)*sat(t*8)*31
    const h=-4+t*(crest(x)+5)+(ribs+noise()*7)*min(1,t*3)+shelf-cut*(18*t+7)
-   row.push(pt(x,h,d))
+   // Keep the cirque fixed. The low channel under the 2042 tongue
+   // becomes the floor of the exposed lake after the ice draws back.
+   const basin=sat((33-abs(x+4))/9)*sat((229-d)/10)
+   row.push(pt(x,h-(max(0,h)+2)*basin,d))
    if(i&&j)tile(last[j-1],last[j],row[j],row[j-1],crag)
   }
   last=row
@@ -63,7 +67,7 @@ export function ice(a){
  // Abrupt changes in bed gradient produce two cascades of fractured ice.
  // The lowermost row folds down into a scalloped blue terminal cliff.
  const W=32
- const rows=[[0,-21],[0,-8],[0,0],[.035,1],[.08,0],[.09,-3],[.13,1],[.14,0],[.19,-4],[.2,1.5],[.23,0],[.26,-4],[.28,2],[.31,0],[.36,-2],[.39,1],[.43,0],[.5,0],[.54,-2],[.56,3],[.59,-6],[.61,3],[.635,-4],[.66,2],[.7,-3],[.71,1],[.76,0],[.83,0],[.91,0],[1,0],[1.11,-4]]
+ const rows=[...Array.from({length:9},()=>[0,0]),[.035,1],[.08,0],[.09,-3],[.13,1],[.14,0],[.19,-4],[.2,1.5],[.23,0],[.26,-4],[.28,2],[.31,0],[.36,-2],[.39,1],[.43,0],[.5,0],[.54,-2],[.56,3],[.59,-6],[.61,3],[.635,-4],[.66,2],[.7,-3],[.71,1],[.76,0],[.83,0],[.91,0],[1,0],[1.11,-4]]
  const margins=[[],[]]
  const edge=Array.from({length:W+1},()=>noise())
  last=[]
@@ -73,18 +77,21 @@ export function ice(a){
    const f=j/W*2-1,n=abs(f)
    const s=t+.026*sin(f*5+2*t)+n*n*.158*(1-t)+.007*edge[j]
    const x=-6+sin(s*7.4)*9+f*(9+15*s+8*sat((s-.48)*4)+3*sin(12*s))+noise()*.73
-   const d=164+72*s+noise()*.7+(i===0?3:0)
+   const wall=sat(1-i/8)
+   const d=164+shift*sat(1-s)+72*s+noise()*.7+wall*(1.4*sin(j*.78+i*.58)+noise()*3)
    const bed=43+32*s+16*sat((s-.16)/.17)+18*sat((s-.51)/.2)
    const h=bed+step+(1-n*n)*2+edge[j]*(2.29+max(0,.26-t)*9)+noise()*1.39
-   const p=pt(x,h,d)
+   // Ground the foot of the cliff. Thin the lower tongue while leaving
+   // the upper icefall, ridge and camera registration unchanged.
+   const p=pt(x,(h-shift*.36*sat(1-s))*(1-wall)-wall,d)
    row.push(p)
    if(i&&j){
     const f0=(j-.5)/W*2-1
     const dirt=(abs(f0+.251+.038*sin(t*9))<.042||abs(f0-.543+.04*cos(t*8))<.03||n>.91)?1:0
-    const cliff=i<=2,fracture=step-rows[i-1][1]
-    const tone=(cliff?124:219)+noise()*25+20*sin(j*1.68+t*.51)+sat(t)*18
+    const cliff=i<=8,fracture=step-rows[i-1][1]
+    const tone=(cliff?192-50*wall+21*sin(j*.83+i):219)+noise()*25+20*sin(j*1.68+t*.51)+sat(t)*18
     const blue=cliff?.66:sat(.085+fracture*.09+(n-.67)*.27)
-    const c=tone-106*dirt-74*blue
+    const c=tone-(cliff?35:106)*dirt-74*blue
     const tint=rgb(c-16*blue,c+5+30*blue,c+12+39*blue)
     const paint=(p,q,r)=>tri(p,q,r,tint,0,0,.83+.039*noise())
     tile(last[j-1],last[j],row[j],row[j-1],paint)
@@ -118,4 +125,5 @@ export function ice(a){
   }
  }
  end()
+ if(!second&&a.flat)moraine(a)
 }

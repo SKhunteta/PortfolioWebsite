@@ -7,7 +7,7 @@ import {foodReport} from './groceries.js'
 import {tenantFirm,trade} from './commerce.js'
 import {serviceAt} from './housing.js'
 
-const topics=['field','design','submit','housing','commerce','groceries','buses','board','metro','walkFlat','journal','neighbors','camera','ride','passage','airport','orca','yard','hydro','mail','east','town','scenic','westWalk','protect','station']
+const topics=['nature','field','design','submit','housing','commerce','groceries','buses','board','metro','walkFlat','journal','neighbors','camera','ride','passage','airport','orca','yard','hydro','mail','east','town','scenic','westWalk','protect','station']
 export function restoreGuide(s){
  const old=s.guide||{}
  const safe=n=>Number.isFinite(n)&&n>=0?n:0
@@ -38,6 +38,7 @@ export function recommend(s,id,recent=[]){
   add('interior','insideHome','We can check the view from an apartment before we commission it.',67+Math.min(25,h.design*6))
  if(id===4&&!s.found.includes('westfork'))add('west','westWalk','The trail across the West Fork starts just beyond the mill. I can show you the crossing.',97)
  if(id&&!h.town)add('local','town','I found a few places worth a closer look here. Let’s take a walk.',85)
+ if(!h.nature&&elapsed>=100)add('watchWildlife','nature',id?'Try Crouch by a wet rock. When something moves, tap Inspect for a closer look.':'The seals sometimes know about a whale before we do. Watch the water with me.',83)
  if(!h.field&&(h.neighbors||elapsed>=360))add('streetNotes','field',id?'Someone here keeps a record of the rain. Shall we look?':'The hotel kept a photograph of the ice. I found the passenger book at the pier.',55)
  if(!h.neighbors&&(familiar||id))add('voices','neighbors','A few neighbors left notes for us. We could start with the people who live here.',78)
  if(s.people&&h.neighbors&&elapsed>=900&&!Object.values(s.people.pages).some(p=>p.star))

@@ -35,15 +35,16 @@ function environment(){
  for(let j=0;j<10;j++)for(let k=0;k<4;k++)tower(180+k*31,-92+j*26,17+rand()*8,16+rand()*6,12+rand()*(k?84:36),j+k)
  for(let j=-2;j<3;j++)for(let k=0;k<3;k++)tower(j===0?14:31*j,76+k*33,(j===0?7:19)+rand()*8,16+rand()*11,14+rand()*56,j+4+k)
  flat(135,-.13,0,402,650,white,6,asphalt,20,28)
- flat(-580,-1.45,0,1028,1900,0x364e59,7)
  end().base=true
+ flat(-580,-1.45,0,1028,1900,0x364e59,7)
+ end().tidal=true
  box(-65.91,-.87,0,.32,1.84,398,steel)
  for(let i=-40;i<=35;i++){
  let z=i*3.4
  if(abs(z+41)<5.9||abs(z+78)<4.5)continue
- pole(-65.35,.53,z,.085,1.12,steel)
- for(let k=0;k<4;k++)box(-65.35,.27+k*.27,z,.043,.04,3.44,steel)
- if(i%4==0){lamp(-63,z);tree(-58,z,8+rand()*5,0)}
+ if(i!==4)pole(-65.35,.53,z,.085,1.12,steel)
+ if(i!==4)for(let k=0;k<4;k++)box(-65.35,.27+k*.27,z,.043,.04,3.44,steel)
+ if(i%4==0){lamp(-63,z+(i===4?3:0));tree(-58,z+(i===4?3:0),8+rand()*5,0)}
  if(i%4==1)facade(-62,z,-PI/2,()=>bench(0,0))
  if(i%12==6)end()
  }

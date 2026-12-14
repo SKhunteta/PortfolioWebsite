@@ -1,0 +1,11 @@
+#rainLens{color:#eee9d7;background:#142c29;border:1px solid #76998a;border-radius:12px;width:min(480px,94vw);padding:clamp(12px,4vw,24px);max-height:91dvh;margin:auto;box-shadow:0 22px 80px #0008;overflow:auto;pointer-events:auto}
+#rainLens::backdrop{background:#041213a8}
+#rainLens small{color:#cad5ac;font:600 11px/1.4 system-ui;letter-spacing:.12em;text-transform:uppercase}
+#rainLens h2{font:normal clamp(21px,5vw,32px)/1.2 Georgia,serif;margin:7px 0 14px}
+#rainLens .rainArt{border-radius:7px;overflow:hidden;background:#213932}
+#rainLens svg{width:100%;height:auto;display:block;stroke:none}
+#rainLens p{font:normal 16px/1.42 Georgia,serif;margin:14px 0}
+#rainLens div:last-child{display:flex;gap:6px;flex-wrap:wrap}
+#rainLens button{color:inherit;font:600 13px/1.25 system-ui;min-height:40px;padding:7px 10px;background:#ffffff12;border:1px solid #ffffff35;border-radius:6px}
+#rainLens button[aria-pressed=true]{color:#cfdca3;background:#344c38}
+#rainLens button:last-child{background:#e6d5a4;color:#23332f;margin-left:auto}

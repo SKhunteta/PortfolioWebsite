@@ -1,3 +1,4 @@
+import {restoreStands} from './forestLife.js'
 // Longwater uses metres east and south. A hectare survey would be wasteful:
 // keep one record per km² and synthesize detail only near the traveller.
 export const width=204,length=510,area=58000
@@ -154,5 +155,6 @@ export function restoreForest(s){
   if(p&&!checkSite(f,p,p.use))f.projects.push({...point(p),use:p.use,name:clean(p.name)||uses[p.use][0]})
  }
  if(Array.isArray(old.pins))for(const p of old.pins.slice(0,48))if(valid(p)&&clean(p.name))f.pins.push({...point(p),name:clean(p.name)})
+ restoreStands(f,old,s.day,valid)
  return f
 }
