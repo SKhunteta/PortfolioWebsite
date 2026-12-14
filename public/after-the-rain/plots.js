@@ -1,15 +1,16 @@
+import {formats,foodPrice} from './groceries.js'
 // Distances in metres. Rotation counts clockwise quarter turns on the ground.
-export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Evergreen','Street lamp','Bench','Sculpture','Fountain']
+export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Evergreen','Street lamp','Bench','Sculpture','Fountain',...formats.map(f=>f.name)]
 const dimensions=[
- [16,16,4],[15,15,3],[17,17,5],[18,18,10],[16,16],[14,14],[16,15],[11,13],[11,10],[3,15],[2,2],[1,1],[3,1],[3,3],[5,5]
+ [16,16,4],[15,15,3],[17,17,5],[18,18,10],[16,16],[14,14],[16,15],[11,13],[11,10],[3,15],[2,2],[1,1],[3,1],[3,3],[5,5],[12,11],[22,18]
 ]
 const {abs,round,min,max}=Math
 export function preset(style=7){
  const [w,d,h=0]=dimensions[style]
- return {style,w,d,h,reserve:0,x:0,z:0,r:0,mat:style<4?style:1,shop:0,trees:style===4?5:style===5?2:0,roof:false,cover:false,light:style<=5||style===8,art:false,fountain:false}
+ return {style,w,d,h,reserve:0,x:0,z:0,r:0,mat:style<4?style:1,shop:0,trees:style===4?5:style===5?2:0,roof:false,cover:false,light:style<=5||style===8||style>=15,art:false,fountain:false}
 }
 export function limits(s){
- return s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7||s===8?[7,20,8,22]:[5,32,5,32]
+ return s===15?[10,16,10,16]:s===16?[17,30,14,26]:s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7||s===8?[7,20,8,22]:[5,32,5,32]
 }
 export function footprint(p,pad=0){
  return [p.x,p.z,(p.r%2?p.d:p.w)*.5+pad,(p.r%2?p.w:p.d)*.5+pad]
@@ -33,13 +34,14 @@ export function townStats(list=[]){
 }
 export function priceOf(p){
  const s=p.style
+ if(s>=15)return foodPrice(p,1)
  const base=s<4?57+p.w*p.d*(1+p.h)*.082:s<9?[.18,.23,.12,.47,.52][s-4]*p.w*p.d:s===9?1+p.w*p.d*.09:[2,4,2,18,24][s-10]
  return round(base+3*p.trees+6*p.light+11*p.cover+14*p.roof+18*p.art+19*p.fountain)
 }
 export const costOf=(p,old)=>!old?priceOf(p):max(1,round(.1*priceOf(old))+priceOf(p)-priceOf(old))
 // A geometry allowance leaves room for a full station, the market and a preview on mobile.
 export const detailLimit=440
-export const weight=p=>p.style<4?5+p.h*(p.style===3?.4:1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
+export const weight=p=>p.style>=15?(p.style===15?22:35):p.style<4?5+p.h*(p.style===3?.4:1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
 export function restore(list){
  const out=[]
  if(!Array.isArray(list))return out
