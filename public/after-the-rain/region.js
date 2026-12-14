@@ -1,3 +1,4 @@
+import {restoreIndustry} from './industry.js'
 import {ports,match,chartPanel,seaChart,restorePassage} from './passage.js'
 import {coverage,restored} from './bus.js'
 import {restore,townStats} from './plots.js'
@@ -11,7 +12,7 @@ export const towns=[
  ['Stillwater',815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
  ['Port Ellis',514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens.']
 ]
-export const newRegion=()=>({sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
@@ -32,6 +33,7 @@ export function normalizeRegion(s){
  a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
  a.lines=restored(r.lines)
  a.sea=restorePassage(r.sea)
+ a.industry=restoreIndustry(r.industry)
  s.region=a
 }
 // Road number for a car trip between two stops, as marked on the regional map.

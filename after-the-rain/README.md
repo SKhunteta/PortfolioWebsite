@@ -122,3 +122,17 @@ Select the treasury, then **Housing & residents**. Market shows signed rents, va
 - The ledger covers the 24 central sites and player-built parcels in the towns and islands. Background housing and regional subdivisions still use aggregate estimates. Existing cities receive an initial lease book when first opened. Renewals, tenancies, active campaigns and the local histories are saved with the city.
 
 Run `node after-the-rain/check-housing.mjs` from the repository root to verify the lease cycle, affordability, displacement, service coverage, save migration and walkthrough bounds.
+
+## Bellhaven Shipyard and Stillwater Hydro
+
+Open **Treasury → Shipyard & hydropower** from any district. Both projects use reserved waterfront sites. Older cities start with both projects unfunded and no change in revenue.
+
+- **Bellhaven** · Open the yard for $210k. Choose a trawler overhaul, or add a $125k machine shop for tug rebuilds. One vessel fits the lift. The yard takes the contract cost up front and pays on launch after 36 or 64 simulation seconds. Pausing the city clock stops the job. The yard also earns $5k plus $2k per active ferry route each budget period. In Bellhaven choose **Town → Bellhaven Shipyard → Walk the fishing pier** to see the lift.
+- **Stillwater** · Commission an 11 MW unit for $295k and expand to 20 MW for $175k. **Town → Stillwater Hydropower → Walk to the spillway** takes you to the west bank. Change the weather in the city clock to compare dry, snowy and rainy conditions. A $95k battery stores surplus generation up to 18 MWh and discharges automatically when output falls below demand.
+- **Grid** · Each 22-second budget period samples one representative hour. Occupied housing, subdivisions and rail extensions increase mainland demand. The yard uses 2 MW at idle, plus 3 MW for a trawler or 6 MW for a tug. A $125k island cable lets mainland supply serve the yard. The ledger values avoided imports and diesel at $2k per MW each period, less upkeep. Outside supply always covers shortfalls. The model does not simulate individual distribution lines or outages.
+
+Run `node after-the-rain/check-industry.mjs` to check budgets, contracts, save migration, pier access, energy storage and animated equipment.
+
+| Bellhaven • Tug on the lift | Stillwater • Spillway walk |
+| --- | --- |
+| ![Tug and lift seen from the fishing pier](bellhaven-shipyard.jpg) | ![The two generating units below the glacier](stillwater-hydro.jpg) |
