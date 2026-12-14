@@ -243,6 +243,16 @@ html::selection,body::selection{background:transparent}
  #hud.hiking #near .river{min-width:0;padding:10px}
 }
 
+/* Project names share the desk and the town placement panel. */
+#hud #panel .nameLabel{display:block;min-height:0;margin:9px 0 4px;color:var(--gold);font-size:13px}
+.buildingName{display:flex;gap:7px;margin-bottom:10px}
+.buildingName input,.buildingName button{border:var(--line);border-radius:3px;padding:9px 10px;min-height:40px}
+.buildingName input{min-width:0;flex:1;cursor:text;user-select:text;background:#ffffff09;font:16px Georgia,serif}
+.buildingName input::placeholder{color:#adb8bd}
+.buildingName button{color:var(--gold)}
+#panel,#flat,#message{overflow-wrap:anywhere}
+#place{max-width:35vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 /* The sketch overlays the world. Leave the other half available for orbiting. */
 body:has(#architect[open]) #hud{visibility:hidden}
 #architect{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:inherit;background:transparent}

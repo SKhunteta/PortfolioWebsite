@@ -15,6 +15,7 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Drag to look and use WASD, arrows or the touch stick to walk. Shift speeds up walking.
 - 1, 2, 3 and 4 select street, orbit, aerial and cinema modes. Drag to rotate, pinch or scroll to zoom, use movement keys to pan and Q or E to change elevation.
 - Click a building, select Design or press B. Preview options on Building and Grounds. Studio controls collaborators and public attribution. Closing the desk discards uncommissioned building changes. Street works and preservation have separate actions.
+- Enter a building name before commissioning work in Alderton or building a project in town. To change just the name, select the building and choose **Rename** or press Enter. Renaming is free, even during construction or under preservation. Clear the field and choose **Rename** to restore the default. Escape cancels an unsaved name while typing.
 - The starting redevelopment site is Terminal Yard. Ask Pip for a first concept. Commission it, then select Walk to see the site from the sidewalk.
 - M opens the Sound Line timetable. Explore either platform using its lift, or board to travel to the opposite end. The ride advances to the next train.
 - P enters and leaves photo mode. F downloads the view. On a touch screen hold the photo view to download and tap to return.

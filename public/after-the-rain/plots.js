@@ -57,6 +57,7 @@ export function restore(list){
   if(b?p.w<b[0]||p.w>b[1]||p.d<b[2]||p.d>b[3]:p.w!==q.w||p.d!==q.d)continue
   for(const k in q)q[k]=typeof q[k]==='boolean'?p[k]===true:p[k]
   if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
+  if(typeof p.customName==='string'&&p.customName)q.customName=p.customName
   if(p.plan!==undefined){
    if(p.style>=4||!validPlan(p.plan,p.h))continue
    q.plan=p.plan
