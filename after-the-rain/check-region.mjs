@@ -26,7 +26,6 @@ assert.deepEqual(replica,s)
 console.log('Pricing, travel demand and save migration passed')
 
 import {grow,settlement} from '../public/after-the-rain/growth.js'
-import {minutesPerSecond} from '../public/after-the-rain/calendar.js'
 import {pathTick,pathInfo} from '../public/after-the-rain/paths.js'
 import {schoolTick,schoolInfo} from '../public/after-the-rain/school.js'
 import {quietTick,quietInfo} from '../public/after-the-rain/quiet.js'
@@ -37,7 +36,7 @@ import {wildlifeKit,wildlifeActors} from '../public/after-the-rain/wildlife.js'
 import {ice} from '../public/after-the-rain/ice.js'
 const notices=[]
 // Station stages are measured in civic days after opening.
-grow(r,370*1440/minutesPerSecond,(i,j)=>notices.push([i,j]))
+grow(r,370,(i,j)=>notices.push([i,j]))
 assert.deepEqual(notices,[[2,1],[2,2],[2,3]])
 assert.equal(r.age[3],0)
 assert.equal(settlement(r,2).units,16)

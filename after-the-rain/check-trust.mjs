@@ -33,11 +33,17 @@ for(const id of [0,3,7]){
  assert.equal(projectTrust(undefined,park,id),2)
  assert.equal(projectTrust(lot,plaza,id),2)
  assert.equal(projectTrust(plaza,park,id),0)
- assert.equal(projectTrust(park,null,id),0)
+ assert.equal(projectTrust(park,null,id),-2)
+ assert.equal(projectTrust(plaza,lot,id),-2)
+ assert.equal(projectTrust(park,affordable,id),projectTrust(lot,affordable,id)-2)
+ assert.equal(projectTrust(lot,park,id,true)+projectTrust(park,plaza,id,true)+projectTrust(plaza,lot,id,true),0)
+ assert.equal(projectTrust(lot,old,id,true),1)
  assert.ok(projectTrust(old,affordable,id)>0)
  assert.equal(projectTrust(affordable,old,id),0)
  assert.equal(projectTrust(affordable,{...affordable,light:true},id),0)
 }
+assert.match(demolitionWarning(park,lot),/Loss of public space · −2 trust/)
+assert.equal(demolitionWarning(park,plaza),'')
 assert.equal(preservationTrust(old),0)
 assert.equal(preservationTrust({...lot,protected:true,age:20}),0)
 old.protected=true

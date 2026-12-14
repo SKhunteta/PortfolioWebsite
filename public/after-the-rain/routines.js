@@ -1,3 +1,6 @@
+import {serviceDay,servicePost} from './serviceShifts.js'
+import {station,deskSeat,counterSeat,ellisOffice,point,taskFor,openShop} from './workplaces.js'
+import {bookRoom,bookseller} from './bookshop.js'
 import {locals} from './locals.js'
 import {byWalk} from './sound.js'
 import {season} from './seasons.js'
@@ -14,6 +17,21 @@ function door(s,coords,d,i,label){
  return stop(d,c.x+sin(a)*off,c.z+cos(a)*off,label)
 }
 const green=d=>d>=6?stop(d,8,0,'Forest walk'):d?stop(d,7,6,'Town center'):stop(0,-59,12,'West Promenade')
+// Spread packed lunches along the promenade, plaza and station walk.
+function packedLunch(d,p){
+ const k=Math.imul(p.id,2654435761)>>>0
+ const spot=(k>>>6)%9-4
+ if(d){
+  const q=green(d)
+  return {...q,z:q.z+spot}
+ }
+ switch((k>>>16)%4){
+  case 0:return stop(0,-60,21+spot*2,'West Promenade')
+  case 1:return stop(0,-60,-26+spot*2,'Harbor railings')
+  case 2:return stop(0,8,21+spot*2,'Terminal Yard')
+  default:return stop(0,44,21+spot*2,'West Arcade')
+ }
+}
 const pier=d=>stop(d,ports[d].berth[0]+4,ports[d].berth[1],placeName(d)+' ferry')
 const hall=stop(0,-57,15,'Ferry Green · choir')
 const bus=stop(0,-59,-44,'Quay shuttle stop')
@@ -62,7 +80,9 @@ const duties={
 const workplaces={2:'scale berry scale berry berry scale',3:'supper supper cream cream cream supper',4:'gauge gauge iceprint iceprint gauge gauge',5:'salt wings wings wings salt wings',6:'tin tin lift tin lift lift',7:'light chair chair chair chair light'}
 function cottageDay(s,p){
  const {d,house:i}=p,f=season(s),retired=p.age>=66
- const home=d>=6?stop(d,8,-36+i*15,p.home):stop(d,6.5,64+i*7,p.home)
+ const home=d>=6?stop(d,8,-36+i*15,p.home):stop(d,6.5,64+i%6*7,p.home)
+ const post=servicePost(s,p)
+ if(post)return serviceDay(s,p,home,post)
  const jobs=workplaces[d].split(' ')
  // Leave the middle open for someone reading the board or taking a print.
  function meetAt(key){
@@ -71,8 +91,16 @@ function cottageDay(s,p){
   place.z+=Math.sin(byWalk[key].yaw)*side
   return place
  }
- const work=meetAt(jobs[i])
- const lunch=d===5?stop(5,-52,8,'Pilot House'):d>=6?stop(d,-36,-14,d===6?'Drift Coffee':'Spruce Books'):stop(d,-25,30,'Station green')
+ const port=d===5&&!retired&&(i===4||i===1)
+ const portDesk=port&&deskSeat(ellisOffice,i===4?0:1)
+ const work=port?{...portDesk.entry,d,label:ellisOffice.name}:meetAt(jobs[i%jobs.length])
+ const shift=()=>{
+  if(retired||p.post)return
+  const visit=day.at(-1)
+  visit.task=taskFor(p)
+  if(port)visit.seat=portDesk
+ }
+ const lunch=d===5?stop(5,-52+i*1.3,8,'Pilot House'):d>=6?stop(d,-36,-17+i*1.3,d===6?'Drift Coffee':'Spruce Books'):stop(d,-28+i*1.3,30,'Station green')
  const townEvent={
   2:f.festival===3&&['berry','Picking before the next shower',780,1110],
   3:f.harvest&&['supper','Saving seats at harvest supper',1015,1210],
@@ -87,12 +115,21 @@ function cottageDay(s,p){
   day.push(at(t,here,'Walking to '+to.label,'walk'),at(t+12,to,label))
   here=to
  }
- leg(400+i*15,work,retired?'Morning walk':duties[d][i])
+ leg(400+i*15,work,retired||p.post?'Morning walk':duties[d][i])
+ shift()
+ if(port&&i===4&&s.day%3===0){
+  day.push(at(598,work,'Stepping outside','walk'))
+  const outside=stop(5,-20,-36,'Outside '+work.label)
+  day.push({...at(601,outside,'Cigarette break'),task:'smoke'},at(608,outside,'Returning to the office','walk'),at(611,work,duties[d][i]))
+  shift()
+ }
  const boat=d===7&&edges(7).some(k=>s.region.sea.levels[k])
  leg(690+i*3,boat?pier(7):lunch,boat?'Meeting the public ferry':'Lunch outdoors')
- leg(760,work,retired?'Afternoon walk':'Back for the afternoon')
+ if(!boat)day.at(-1).task='lunch'
+ leg(760,work,retired||p.post?'Afternoon walk':port?i===4?'Updating the cargo ledger':'Filing the flight plan':'Back for the afternoon')
+ shift()
  if(townEvent)leg(townEvent[2]+i,meetAt(townEvent[0]),townEvent[1])
- else leg(1000+i*4,meetAt(jobs[(i+2)%6]),'Calling on a neighbor')
+ else leg((port?1080:1000)+i*4,meetAt(jobs[(i+2)%6]),'Calling on a neighbor')
  leg((townEvent?.[3]||1120)+i,home,'Home for the evening')
  day.at(-1).how='private'
  return day
@@ -125,9 +162,20 @@ function plan(s,p,c){
   day.at(-1).how='private'
   return day
  }
+ function duty(task,seat,site){
+  Object.assign(day.at(-1),{task,seat,site})
+ }
+ function midday(work,place,t,label,task,seat){
+  walk(t,t+10,place,'Lunch outdoors')
+  duty('lunch')
+  walk(t+51,t+61,work,label)
+  duty(task,seat)
+ }
  const sea=s.region.sea.levels,yard=s.region.industry.yard,b=evening(s)
  if(role===2&&p.age<66){
   walk(485,500,stop(7,-32,-14,'Spruce Books'),'Opening the bookshop')
+  duty('books',counterSeat())
+  midday(here,green(7),712,'Sorting new arrivals','books',counterSeat())
   if(!sea[1]||!b.nell)return end(1020)
   walk(1020,1029,pier(7),'Waiting with the sheet music')
   sail(b.nell,0,28)
@@ -140,6 +188,8 @@ function plan(s,p,c){
   walk(425,445,pier(0),'Waiting for the morning boat')
   sail(455,6,23)
   walk(478,490,role===0?stop(6,-62,46,'Bellhaven Shipyard'):stop(6,-33,15,'Bellhaven Cannery'),'Working in Bellhaven')
+  duty('repair')
+  midday(here,pier(6),690+role*18,'Back on shift','repair')
   walk(role===0?1030:1010,role===0?1037:1023,pier(6),'Waiting for the Quay ferry')
   const boat=role===0?b.maya:b.leon
   sail(boat,0,23)
@@ -154,30 +204,61 @@ function plan(s,p,c){
  }
  if((role===0||role===1)&&p.age<66){
   walk(449,465,quay,'Working on the mainland')
+  duty('repair')
+  midday(quay,green(0),690+role*18,'Back in the workshop','repair')
   if(role===1)return end(1040)
   walk(1030,1050,green(0),'Sketching the harbor')
   walk(1069,1077,hall,'Community choir')
   return end(1120)
  }
- const retired=p.age>=66,night=role===13,local=green(d)
+ const retired=p.age>=66,night=role===13&&!retired,local=green(d)
  const options=d?s.region.plots[d]:s.lots
  const sites=options.flatMap((q,i)=>q.style<4&&i!==p.i?[i]:[])
- const index=sites[p.id%sites.length]
+ let index=sites[p.id%sites.length]
  const workplace=options.findIndex(q=>q.tenants?.some(b=>b?.staff.includes(p.id)))
  const employer=options[workplace]?.tenants.find(b=>b?.staff.includes(p.id))
- const work=employer?door(s,c,d,workplace,employer.name):retired?local:index===undefined?(d?local:corner):door(s,c,d,index,options[index].customName||(d?placeName(d)+' · '+(index+1):c[index].name))
- const start=night?940:retired?560+u:role===3?332:429+u*5
- walk(start,start+14,work,night?'Opening the bar':retired?'Morning walk':employer?(employer.owner===p.id?'Opening ':'Working at ')+employer.name:p.age<18?'School day':'At work')
- if(!night){
-  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6,25,27,29].includes(b.k)&&b!==employer?[door(s,c,d,i,b.name)]:[]))
-  const lunch=cafes[p.id%cafes.length]
-  walk(702+u,716+u,lunch||local,lunch?'Lunch at '+lunch.label:'Lunch outdoors')
-  walk(769+u,783+u,work,retired?'Afternoon stroll':'Back for the afternoon')
+ const adult=!retired&&p.age>=18
+ // Existing, unleased counters also have regulars before the first grant.
+ const counters={3:0,9:1,13:11}
+ const shop=!d&&adult&&!employer?counters[role]:undefined
+ const regular=shop!==undefined&&options[shop]?.style<4&&!options[shop].tenants&&!options[shop].newWork&&!options[shop].layout
+ if(regular)index=shop
+ const site=employer?workplace:index,q=options[site]
+ const work=retired?local:!q?(d?local:corner):door(s,c,d,site,employer?.name||q.customName||(d?placeName(d)+' · '+(site+1):c[site].name))
+ const seat=!adult?undefined:employer?station(q,site,d?null:c[site],employer,p.id):
+  regular&&(bookseller(q,0)||openShop(q,site))?counterSeat(bookRoom(q,c[site])):undefined
+ // Approach the chair through the open ground floor. Upper-floor
+ // commuters use the street entrance, the same as apartment residents.
+ if(seat?.entry)Object.assign(work,seat.entry)
+ const task=taskFor(p,employer)
+ const start=night?940:retired?560+u:seat?.desk?480+u*5:role===3?332:429+u*5
+ const shift=()=>{if(adult)duty(task,seat,site)}
+ walk(start,start+14,work,retired?'Morning walk':employer?(employer.owner===p.id?'Opening ':'Working at ')+employer.name:night?'Opening the bar':p.age<18?'School day':'At work')
+ shift()
+ // A minority of adults take a short break on some days, in a side bay
+ // clear of the front door. Use a stable roll so clock previews agree.
+ if(adult&&p.age>=21&&employer&&(p.id*37%101)<23&&(s.day+p.id)%3!==1){
+  const r=bookRoom(q,d?null:c[site]),outside=point(r,(p.id%2?1:-1)*r.w*.42,r.d/2+1.51)
+  const t=(night?1140:570)+(p.id*17+s.day*11)%83
+  walk(t,t+3,{...outside,d,label:'Outside '+work.label},'Cigarette break')
+  duty('smoke',null,site)
+  walk(t+10,t+13,work,'Back on shift')
+  shift()
  }
- const finish=night?1390:975+u*6
+ {
+  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6,25,27,29].includes(b.k)&&b!==employer?[door(s,c,d,i,b.name)]:[]))
+  const lunch=p.id%3!==0&&cafes[p.id%cafes.length]
+  const outdoors=packedLunch(d,p)
+  const time=night?1030+u:adult?690+(p.id*13)%64:702+u
+  walk(time,time+14,lunch||outdoors,night?'Dinner break':lunch?'Lunch at '+lunch.label:'Lunch outdoors')
+  day.at(-1).task='lunch'
+  walk(time+55,time+69,work,night?'Back on shift':retired?'Afternoon stroll':'Back for the afternoon')
+  shift()
+ }
+ const finish=night?1390:seat?.desk?1040+u*7:975+u*6
  const visit=cityErrand(s,p)
  const errand=visit?.[0]||destination(s,p,c)
- walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')?'Buying groceries':'Taking the long way home')
+ walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')||errand.label.includes('Costco')?'Buying groceries':'Taking the long way home')
  return end(night?1415:1100+u*4)
 }
 const gatherings={
@@ -234,7 +315,11 @@ export function milestones(s,coords,before){
    if(a.how==='boat'&&p.role===0&&a.t===1090)record(s,p.id,'Took the 18:10 home and missed rehearsal.')
    if(a.label==='Home for dinner')record(s,p.id,'Got home at '+clock(a.t)+(a.t<=1080?' in time to cook.':' after dinner prep began.'))
    if(a.label==='Lunch outdoors'){
-    const other=cast.find(q=>q.house===undefined&&q.id<p.id&&q.d===p.d&&activity(s,q,coords,a.t)?.label===a.label)
+    const other=cast.find(q=>{
+     if(q.house!==undefined||q.id>=p.id)return false
+     const visit=activity(s,q,coords,a.t)
+     return visit?.label===a.label&&visit.d===a.to.d&&hypot(visit.to.x-a.to.x,visit.to.z-a.to.z)<4
+    })
     if(other)encounter(s,p.id,other.id)
    }
   }

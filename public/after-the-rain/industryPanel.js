@@ -1,4 +1,4 @@
-import {contracts,projects,powerReport,yardPhase} from './industry.js'
+import {bookedToday,contracts,projects,powerReport,yardPhase} from './industry.js'
 
 export function industryPanel(state,town,tab,{row,btn,money}){
  const s=state.region.industry,p=powerReport(state)
@@ -11,6 +11,7 @@ export function industryPanel(state,town,tab,{row,btn,money}){
  if(yard){
   if(!s.yard)h+='<p>Extend the fishing pier with a marine lift and repair berth. Earn $5k plus $2k per active ferry route each period, before power.</p>'+buy('yard','primary')
   else{
+   h+='<p>One contract of each type arrives at midnight. Unclaimed jobs expire when the next day begins.</p>'
    if(s.job){
     const c=contracts[s.job.type],a=yardPhase(s.job)
     h+='<small>'+c.name+'</small>'+row('<span id="workPhase">'+a.label+'</span>','<span id="workTime">'+Math.ceil(s.job.left)+'</span> s')+
@@ -20,6 +21,10 @@ export function industryPanel(state,town,tab,{row,btn,money}){
     h+='<small>Open berth</small>'
     contracts.forEach((c,i)=>{
      if(i&&!s.shop)return
+     if(bookedToday(state,i)){
+      h+=row(c.name,'Next at midnight')
+      return
+     }
      h+=btn(i?'invest-tug':'invest-trawler',c.name+' · '+money(c.fee),'action')+
       '<p>'+c.seconds+' s of work · +'+c.load+' MW · '+money(c.pay)+' on launch</p>'
     })

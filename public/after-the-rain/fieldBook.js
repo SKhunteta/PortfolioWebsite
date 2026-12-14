@@ -41,12 +41,16 @@ export function fieldBook(s,d,key,btn){
   h+='<h2>On foot with Pip</h2><p>Choose a place to walk there. Open the street note beside you to see what has changed.</p>'
   if(f.call){
    const [id,start,end,,,stop]=calls.find(row=>row[0]===d)
-   const visit=id===7?'Watch the sail-by':id>=2&&id<=4?'Meet the excursion':'Watch the ship'
-   h+='<small>'+stop+' · '+clock(start)+' – '+clock(end)+'</small>'+
-    link('watchCall',visit+' · Set clock to '+clock((start+end)/2))
+   const inland=id>=2&&id<=4,mid=(start+end)/2
+   h+='<small>'+stop+' · '+clock(start)+' – '+clock(end)+'</small>'
+   if(id===7)h+=link('watchCall','Watch the sail-by · '+clock(mid))
+   else h+=link('watchCall',(inland?'Meet the coaches':'Watch passengers arrive')+' · '+clock(start+9))+
+    link('shoreWalk','Follow a shore excursion · '+clock(mid))+
+    link('shipReturn',(inland?'Return coaches':'All aboard')+' · '+clock(end-9))+
+    '<p>Each view sets the local clock. Look for the guides carrying bright pennants.</p>'
   }
   if(call)h+='<article class="report"><small>Aurora Coastal · '+call.label+'</small>'+
-   (call.visitors?'<p>'+call.visitors.toLocaleString('en-US')+' ashore · estimated spending for this stop</p><p>Stays here &nbsp; '+cash(call.retained)+'<br>Goes outside the Sound &nbsp; '+cash(call.outside)+'</p><small>Visitor spending, separate from city revenue</small>':'<p>Past the light at dusk. No landings.</p>')+'</article>'
+   (call.visitors?'<p>'+call.visitors.toLocaleString('en-US')+' scheduled visitors · estimated spending for this stop</p><p>Stays here &nbsp; '+cash(call.retained)+'<br>Goes outside the Sound &nbsp; '+cash(call.outside)+'</p><small>Visitor spending, separate from city revenue</small>':'<p>Past the light at dusk. No landings.</p>')+'</article>'
   h+=list.map(pin).join('')+link('weather','Change season or hour')
   if(!d||d===4)h+=plate(s)
   if(!d||d>=5)h+='<details><summary>Aurora Coastal · Route card</summary><p>“Leave the city behind.” The ink has changed twice in 130 years. The six hours have stayed the same.</p>'+

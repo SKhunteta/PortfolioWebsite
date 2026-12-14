@@ -1,4 +1,4 @@
-import {railPhase,streetWorks} from './rail.js'
+import {trafficRestricted} from './rail.js'
 // Distances match the tenants' petition radius. Counts are occupied homes,
 // never passenger forecasts. Each address contributes once per network.
 import {locate,stopsOf,roadsFor,closest,valid,lengthOf,looped,busAt,cost} from './bus.js'
@@ -17,7 +17,7 @@ export function demand(state,coords,id,petition){
  ;(id?stock:state.lots).forEach((p,i)=>{
   if(tenantFirm(p,id))hubs.push({...stock[i],label:'Work'})
  })
- return {homes,hubs,works:streetWorks(railPhase(state.region,id))}
+ return {homes,hubs,works:trafficRestricted(state.region,id)}
 }
 const positions=l=>stopsOf(l).map(s=>locate(l.path,s))
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<=32
@@ -64,11 +64,11 @@ export function placeStops(path,data,others){
  if(looped({path})&&stops.length===2)stops.push(Math.round(n/2))
  return stops.sort((a,b)=>a-b)
 }
-export function suggestions(id,slot,data,existing,editing){
- const roads=roadsFor(id),options=[],others=existing.filter(l=>l!==editing)
+export function suggestions(id,slot,data,existing,editing,grid){
+ const roads=roadsFor(id,grid),options=[],others=existing.filter(l=>l!==editing)
  function add(path){
   const line={id,slot,path,stops:placeStops(path,data,others),start:0}
-  if(!valid(line))return
+  if(!valid(line,grid))return
   const report=evaluate(data,existing,line,editing)
   const period=busAt(line,0,5,data.works).period
   const value=report.gain-report.lost+report.petitions*120+report.hubs.length*2
@@ -78,9 +78,10 @@ export function suggestions(id,slot,data,existing,editing){
  for(const [a,b,c,d] of roads){
   add([[a,b],[c,d]])
   if(a!==c)continue
-  const cross=roads.filter(([x,,u])=>x!==u)
+  const cross=roads.filter(([x,z,u])=>x<=a&&a<=u&&x!==u&&b<=z&&z<=d)
   for(let i=0;i<cross.length;i++)for(let j=i+1;j<cross.length;j++){
    const [left,z,right]=cross[i],[west,v,east]=cross[j]
+   if(z===v)continue
    for(const x of [left,a,right])for(const u of [west,a,east]){
     if(x===a&&u===a)continue
     add([...(x!==a?[[x,z]]:[]),[a,z],[a,v],...(u!==a?[[u,v]]:[])])

@@ -1,3 +1,4 @@
+import {portOffice} from './officeScene.js'
 // Port Ellis · the coast road, grain exchange and salt gardens
 export function portellis(api){
  const {box,flat,quad,tri,wall,sign,lamp,tree,pole,bench,facade,end,wood,concrete,paving,brick}=api
@@ -71,7 +72,8 @@ export function portellis(api){
     if(j%4===0)lamp(x,p-.45*s,4.4)
    }
   }
-  for(let j=0;j<5;j++)box(-119,.2+j*.23,z,.07,.055,radius*2,iron)
+  // Leave the south pier's gangway lane clear beside Ellis Light.
+  for(let j=0;j<5;j++)box(-119,.2+j*.23,z===57?58.8:z,.07,.055,z===57?8.4:radius*2,iron)
   bench(-96,z-radius+1)
   end()
  }
@@ -368,7 +370,8 @@ export function portellis(api){
   end()
  }
  field(-27,-86,17,39,seeds[0])
- for(let z of [-56,-40])house(-26,z,PI/2,1,.86)
+ house(-26,-56,PI/2,1,.86)
+ portOffice(api)
  for(let z of [75,97])house(-53,z,-PI/2,2,.87)
  for(let x of [-41,11,74,117]){
   for(let z=-104;z< -31;z+=8)tree(x,z,8+Math.abs(z)%5,0)

@@ -41,6 +41,10 @@ input{accent-color:#e5c58b}input[type=range]{width:43%;margin-left:auto}input[ty
 .buttons,.tabs{display:flex;gap:7px;margin:9px 0;flex-wrap:wrap}.buttons button,.tabs button,.primary,.action{font-size:14px;padding:9px 11px;border:var(--line);border-radius:3px;flex:1;white-space:nowrap}
 .tabs{gap:0;margin-bottom:15px}.tabs button{border:none;border-bottom:var(--line);border-radius:0;padding:8px 4px}.tabs .active{color:var(--gold);border-color:var(--gold)}
 .primary,.action{width:100%;margin-top:7px;padding:12px}.primary{background:#ebcd99;color:#1a2125;font-weight:600}
+.feedback{margin:10px 0 14px;padding-bottom:12px;border-bottom:var(--line)}
+.feedback a{display:flex;align-items:center;gap:8px;color:var(--gold);min-height:44px;text-underline-offset:3px}
+.feedback a:hover{color:#fff}
+.feedback span{display:block;font-size:14px;color:#c2ccd0}
 #panel img{width:100%;margin:8px 0}#stick{display:none;touch-action:none;pointer-events:auto}
 @media(max-width:1030px){nav button{min-width:59px;padding-inline:7px}#hint{font-size:12px}#design{padding:0 13px}}
 @media(pointer:coarse),(max-width:900px){#hint{display:none}#stick{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;border:1px solid #fffd;background:#0c1a254d;position:absolute;bottom:110px;left:30px;opacity:.63}#stick div{width:33px;height:33px;border-radius:50%;background:#fff9}}
@@ -194,7 +198,7 @@ html::selection,body::selection{background:transparent}
 #region.maritime #placeInfo button+hr{margin-top:22px}
 
 /* Apartment walkthrough and tenant ledger */
-#flat:empty,.viewing>:not(#flat,#stick){display:none!important}
+#flat:empty,.viewing>:not(#flat,#stick,#walkSpeed){display:none!important}
 #flat{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);padding:12px 16px;text-align:center;max-width:95vw;width:max-content}
 #flat>div{display:flex;gap:6px;margin:6px 0;align-items:center;justify-content:center;flex-wrap:wrap}
 #flat button{margin:0;padding:8px 12px;width:auto;border:var(--line);border-radius:3px}
@@ -244,6 +248,24 @@ nav button{min-width:78px}
 #letter{max-height:calc(100dvh - 192px);overflow:auto;touch-action:pan-y}
 #letter .action{margin-top:7px}
 #letter .primary{margin-top:15px}
+.pipFeedback{width:100%;margin-top:12px;padding:12px 0 0;border-top:var(--line);text-align:left;align-items:flex-start;color:#dee2e3}
+.pipFeedback b,.pipFeedback svg{color:var(--gold)}
+.pipFeedback span svg{width:15px;height:15px;vertical-align:middle}
+/* Keep the invitation and both choices together on short screens. */
+@media(orientation:landscape) and (max-height:600px){
+ #letter{display:grid;grid-template-columns:minmax(0,1fr) clamp(148px,35vw,200px);gap:6px 14px;
+  width:min(610px,100% - 2 * var(--pad));max-height:max(120px,100dvh - 158px);background:#10191ff2;
+  padding:10px 46px 8px 14px;z-index:2}
+ #letter .letterCopy{grid-row:1/3;overflow:auto;max-height:max(98px,100dvh - 180px)}
+ #letter small{font-size:10px}
+ #letter p{margin:4px 0;font:15px/1.25 Georgia}
+ #letter i{font-size:15px}
+ #letter :is(.primary,.action){margin:0;min-height:44px;padding:5px;white-space:normal}
+ #letter .pipFeedback{grid-column:1/-1;margin:0;padding-top:6px}
+}
+@media(orientation:landscape) and (max-height:380px){
+ #letter:not(.hide)~:is(#near,#stick){visibility:hidden}
+}
 .mast{border-bottom:3px double #a7b5ae;padding-bottom:10px}
 .mast h2{font:27px Georgia;margin:8px 0 0}
 .report{border-bottom:var(--line);padding:16px 0}
@@ -414,9 +436,38 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #calendarDialog progress{width:100%;accent-color:var(--gold)}
 #calendarDialog button{min-height:44px;margin:0}
 #calendarDialog [hidden]{display:none}
-#settings:is([data-storage="low"],[data-storage="failed"])::after{
+#settings:is([data-storage="low"],[data-storage="failed"],[data-storage="conflict"],[data-storage="session"])::after{
  content:"Storage low";position:absolute;right:0;top:100%;padding:2px 8px;
  color:#21180a;background:var(--gold);font:bold 12px/1.3 Arial,sans-serif;border-radius:3px;white-space:nowrap
 }
+#settings[data-storage="session"]::after{content:"Session only"}
+#settings[data-storage="conflict"]::after{content:"Saving off · Other tab";background:#ffb39d}
+#hud:has(#settings[data-storage="session"]) [data-act="save"],
+#hud:not(:has(#settings[data-storage="conflict"])) [data-act="reloadCity"],
+#hud:has(#settings[data-storage="conflict"]) :is([data-act="save"],[data-act="import"]){display:none}
 #settings[data-storage="failed"]::after{content:"Not saved";background:#ffb39d}
-#hud:has(#settings:is([data-storage="low"],[data-storage="failed"])) #storageNotice{color:var(--gold)}
+#hud:has(#settings:is([data-storage="low"],[data-storage="failed"],[data-storage="conflict"],[data-storage="session"])) #storageNotice{color:var(--gold)}
+
+#dispatch.streetEditor #services{margin:18px 0 10px}
+#dispatch.streetEditor [role=status]{min-height:2.7em;font-size:14px;line-height:1.35}
+#dispatch.streetEditor #readout{font-size:14px;margin:10px 0;padding-top:10px}
+#dispatch.streetEditor #help{font-size:14px;min-height:3em;margin:6px 0}
+#dispatch.streetEditor .primary{width:100%}
+@media(max-width:720px) and (orientation:portrait){
+ #dispatch.streetEditor[open]{grid-template-rows:44% 56%}
+ #dispatch.streetEditor #services{margin:8px 0}
+ #dispatch.streetEditor #services button{padding:10px 9px}
+}
+
+#walkSpeed{position:absolute;left:var(--pad);bottom:calc(var(--pad) + 10px);width:88px;height:44px;color:var(--gold);font-weight:600;font-variant-numeric:tabular-nums}
+#walkSpeed[hidden]{display:none}
+#hud:has(#walkSpeed:not([hidden])) #hint{left:calc(var(--pad) + 102px)}
+@media(max-width:1080px){#hud:has(#walkSpeed:not([hidden])) #hint{display:none}}
+@media(pointer:coarse),(max-width:900px){
+ #walkSpeed{left:34px;bottom:216px}
+ .viewing #walkSpeed{bottom:136px}
+}
+@media(max-height:600px) and (pointer:coarse),(max-height:600px) and (max-width:900px){
+ #walkSpeed{left:22px;bottom:167px}
+ .viewing #walkSpeed{bottom:112px}
+}

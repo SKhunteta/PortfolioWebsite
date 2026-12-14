@@ -7,9 +7,10 @@
 <div id="hud">
 <header><button id="brand" data-act="office" title="Office and controls"><svg viewBox="0 0 40 42"><path d="M3 35V22a17 17 0 0 1 34 0v13M9 35V22a11 11 0 0 1 22 0v13M15 35V22a5 5 0 0 1 10 0v13M0 35h40M3 40h34"/></svg><span>AFTER THE RAIN<small id="place">ALDERTON QUAY</small></span></button>
 <div id="status" class="glass"><button data-act="economy" id="balance"></button><button data-act="weather" id="clock"></button><button data-act="sound" id="sound" title="Sound"></button><button data-act="office" title="Controls and saves" aria-label="Controls and saves" id="settings"></button></div></header>
-<div class="glass" id="letter"><button class="dismiss" data-act="dismiss" aria-label="Dismiss letter">×</button><small>OFFICE OF THE FIRST MINISTER</small><p>Welcome, Chief Architect. I took the train home last night. No one lingered outside Alderton Quay. Give them a reason to stay.</p><i>E. Vale</i><button class="primary" data-act="firstSite">Inspect Terminal Yard</button><button class="action" data-act="lesson">Take a practice walk with Pip</button></div>
+<div class="glass" id="letter"><button class="dismiss" data-act="dismiss" aria-label="Dismiss letter">×</button><div class="letterCopy"><small>OFFICE OF THE FIRST MINISTER</small><p>Welcome, Chief Architect. I took the train home last night. No one lingered outside Alderton Quay. Give them a reason to stay.</p><i>E. Vale</i></div><button class="primary" data-act="firstSite">Inspect Terminal Yard</button><button class="action" data-act="lesson">Take a practice walk with Pip</button></div>
 <div id="message" role="status"></div>
 <div id="hint">WASD &nbsp; Walk &nbsp; / &nbsp; Drag &nbsp; Look<br>Tap an apartment window to enter · Tap a wall to design</div>
+<button id="walkSpeed" class="glass" hidden data-act="walkPace" title="Change walking pace · Hold Shift for 4×">Pace 1×</button>
 <div id="stick"><div></div></div>
 <div id="near"></div>
 <button id="landTool" class="glass" hidden data-act="newLot">＋ Build</button><nav class="glass"></nav><button id="design" data-act="views" title="Camera views"></button>

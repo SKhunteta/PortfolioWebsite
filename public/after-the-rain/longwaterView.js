@@ -1,3 +1,4 @@
+import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
 import {surveyForest,classes,colors,seasons,key,region,regions,clamp,width,length,uses,commission,checkSite,income,centre} from './longwater.js'
 import {season as citySeason} from './seasons.js'
 import {atlas} from './longwaterAtlas.js'
@@ -147,7 +148,8 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
   controls()
  }
  function controls(){
-  q('.lwstrip').innerHTML=btn('back','Atlas','')+btn('flying',flight?'Land':'Fly','')+btn('auto',auto?'Stop':flight?'Auto-fly':height(pos.x,pos.z)<0?'Auto-paddle':'Auto-walk','')+btn('weather',['Rain','Cloud','Clear','Storm','Snow'][weather],'')+btn('time',['Dawn','Noon','Dusk','Night'][hour<540?0:hour<990?1:hour<1230?2:3],'')+btn('picture','Photo','')
+  const paddling=height(pos.x,pos.z)<0
+  q('.lwstrip').innerHTML=btn('back','Atlas','')+btn('flying',flight?'Land':'Fly','')+btn('auto',auto?'Stop':flight?'Auto-fly':paddling?'Auto-paddle':'Auto-walk','')+(flight||paddling?'':btn('walkPace',walkPace(),''))+btn('weather',['Rain','Cloud','Clear','Storm','Snow'][weather],'')+btn('time',['Dawn','Noon','Dusk','Night'][hour<540?0:hour<990?1:hour<1230?2:3],'')+btn('picture','Photo','')
  }
  function say(message){
   tip.textContent='Pip  /  '+message;tip.hidden=false;timer=performance.now()+7500
@@ -169,7 +171,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
   q('.lwmap').hidden=aside.hidden=true;field.hidden=false;reset()
   travel=0;started=last=performance.now();nextSave=0
   view=createView(canvas,f,season)||fallback(canvas,f,season)
-  controls();say('Drag to look. Use the stick or WASD to move. Shift runs. Water launches your kayak.')
+  controls();say('Drag to look. Use the stick or WASD to move. Tap Pace or hold Shift for 4×. Water launches your kayak.')
   if(!air)observe()
   canvas.tabIndex=0;canvas.focus()
   frame=requestAnimationFrame(step)
@@ -179,13 +181,15 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
   yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.6
   const forward=(keys.KeyW||keys.ArrowUp||auto?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-axis[1]
   const side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+axis[0]
-  const speed=flight?96:height(pos.x,pos.z)<0?4.5:keys.ShiftLeft||keys.ShiftRight?5.7:1.9
+  const paddling=height(pos.x,pos.z)<0
+  const speed=flight?96:paddling?4.5:walkSpeed(keys,1.9)
   const delta=dt*speed/max(1,hypot(side,forward))
   const x=clamp(pos.x+delta*(forward*sin(yaw)+side*cos(yaw)),0,width*1000-1)
   const z=clamp(pos.z+delta*(side*sin(yaw)-forward*cos(yaw)),0,length*1000-1)
   travel+=hypot(x-pos.x,z-pos.z);pos={x,z}
   if(now>nextSave){f.last=dot(pos);if(!flight)observe();keep();nextSave=now+5000}
   const y=view.draw(pos,yaw,pitch,flight,time,weather,hour)
+  if(!flight&&paddling!==(height(x,z)<0))controls()
   rain(time);if(now>timer)tip.hidden=true
   const name=regions[region(x,z)][0],c=zone[key(x,z)]
   const text='<small>'+seasons[season]+' · '+(flight?'Flight':y<0?'Kayak':'On foot')+' · '+((round(yaw*180/PI)%360+360)%360)+'°</small><h3>'+name+'</h3><div>'+ (y<0?'Open water':classes[c]||'Coast')+' · '+round(max(0,y))+' m · '+(travel>=1000?(travel/1000).toFixed(1)+' km':round(travel)+' m')+' travelled</div>'
@@ -207,6 +211,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
   if(id==='exit')return exit()
   if(id==='back')return end()
   if(id==='flying')return toggleFly()
+  if(id==='walkPace'){cycleWalkPace();q('[data-lw=walkPace]').textContent=walkPace();return}
   if(id==='auto'){auto=!auto;return controls()}
   if(id==='picture'){snap(canvas);return say('Photograph saved.')}
   if(id==='time'){hour=hour<540?750:hour<990?1100:hour<1230?1300:420;return controls()}

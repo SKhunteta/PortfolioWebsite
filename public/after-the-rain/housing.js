@@ -6,6 +6,8 @@ import {units} from './plots.js'
 import {locate,stopsOf,roadsFor} from './bus.js'
 const {max,min,round,ceil,hypot}=Math
 const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1e9
+const leaseDays=365
+export const rentCapPercent=5,stressDays=90
 export const shares=[0,10,20,30,50,75,100]
 export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.style<4?max(1,round((floorArea(p,true)-officeArea(p))/56)):0
 export const protectedCount=(p,id)=>ceil(capacity(p,id)*(shares[p?.reserve]||0)/100)
@@ -19,6 +21,20 @@ const limitedRent=(h,ask)=>min(1200,round(h.pay*.30),ask)
 const tenant=(m,local)=>{const id=++m.serial;return {id,pay:round((3100+(id*3517)%6800)*local),rent:0,tenure:0,stress:0,limited:false}}
 const zoneFactor=id=>id===0?1:id===5?.9:id>=6?.84:.75
 const okTenant=h=>h&&[h.id,h.pay,h.rent,h.tenure,h.stress].every(valid)&&h.pay>0&&typeof h.limited==='boolean'
+// A lease keeps its unit when a neighbour leaves. Migrate older saves in
+// lease order and repair duplicate/out-of-range slots after a renovation.
+function assignUnits(r,n){
+ const used=new Set(),pending=[]
+ for(const h of r.leases){
+  if(valid(h.unit)&&h.unit<n&&!used.has(h.unit))used.add(h.unit)
+  else pending.push(h)
+ }
+ let next=0
+ for(const h of pending){
+  while(used.has(next))next++
+  h.unit=next++
+ }
+}
 export function initHousing(s,coords,lease){
  const last=s.housing,restore=last?.version===1&&valid(last.serial)&&valid(last.cycle)
  const m=s.housing={version:1,serial:restore?last.serial:0,cycle:restore?last.cycle:0,areas:[],queue:[],news:[]}
@@ -40,6 +56,7 @@ export function initHousing(s,coords,lease){
    if(!n)return
    if(Array.isArray(old?.leases)&&valid(old.ask)&&old.leases.every(okTenant)){
     r.leases=old.leases.slice(0,n)
+    assignUnits(r,n)
     if(valid(old.addressId))r.addressId=old.addressId
     for(const k of ['ask','wait','signers'])if(valid(old[k]))r[k]=old[k]
     return
@@ -50,8 +67,10 @@ export function initHousing(s,coords,lease){
     // A mix of incumbent incomes and older, below-market leases.
     if(h.id%4!==0)h.pay=max(h.pay,round(r.ask*(2.62+.17*(h.id%8))))
     h.rent=round(min(r.ask*(.78+(h.id%10)*.02),h.pay*.31))
-    h.tenure=h.id%24;r.leases.push(h)
+    // Stagger incumbent lease anniversaries. New and rehoused tenants start at day zero.
+    h.tenure=(h.id*139)%leaseDays;r.leases.push(h)
    }
+   assignUnits(r,n)
    assign(r,protectedCount(p,id))
   })
  }
@@ -66,9 +85,9 @@ export function asking(s,coords,base,id,i,p){
  })
  return round(max(640,base*zoneFactor(id)*(1+(s.economy?.pressure?.[id]||0)/100)+premium))
 }
-function reachable(id,x,z){
+function reachable(id,x,z,grid){
  if(id>5)return false
- return roadsFor(id).some(([a,b,c,d])=>hypot(x-min(max(x,a),c),z-min(max(z,b),d))<=32)
+ return roadsFor(id,grid).some(([a,b,c,d])=>hypot(x-min(max(x,a),c),z-min(max(z,b),d))<=32)
 }
 function assign(r,quota){
  // Longstanding eligible tenants keep their protection first.
@@ -114,6 +133,7 @@ export function handover(s,coords,base,id,i,label,operation='edit'){
  else{
   r.ask=asking(s,coords,base,id,i,p)
   const count=protectedCount(p,id)
+  assignUnits(r,n)
   assign(r,count)
   news(m,id,label+' · '+n+' homes, '+count+' reserved. '+(n-r.leases.length)+' vacant.')
  }
@@ -152,11 +172,16 @@ export function renew(s,coords,base,label){
    assign(r,quota)
    r.leases=r.leases.filter(h=>{
     h.tenure++
-    if(!h.limited)h.rent=round(max(h.rent-85,min(h.rent+min(36,h.rent*.018),r.ask)))
+    // Asking rents change daily. Pass on falling rents promptly, but raise a
+    // signed rent only on its anniversary, using tenure already stored in saves.
+    if(!h.limited){
+     if(r.ask<h.rent)h.rent=max(h.rent-85,r.ask)
+     else if(h.tenure%leaseDays===0)h.rent=min(r.ask,h.rent+Math.floor(h.rent*rentCapPercent/100))
+    }
     h.stress=h.rent>h.pay*.39?h.stress+1:0
     // Stagger voluntary moves across a roughly annual renewal window.
     // Only a fraction leave each time, so some families can span generations.
-    if(h.stress<3){
+    if(h.stress<stressDays){
      if(h.limited||h.tenure<12||(m.cycle+h.id*73)%390!==0)return true
      const review=Math.floor(m.cycle/390)
      const draw=Math.imul(h.id^Math.imul(review,0x9e3779b1),0x85ebca6b)>>>0
@@ -171,7 +196,7 @@ export function renew(s,coords,base,label){
      d.wins++;s.trust=min(100,s.trust+2)
     }
     r.wait=r.signers=0
-   }else if(reachable(id,x,z)&&(r.signers||r.leases.length>=18&&d.sites.filter(v=>v.signers).length<2)){
+   }else if(reachable(id,x,z,s.region.grid)&&(r.signers||r.leases.length>=18&&d.sites.filter(v=>v.signers).length<2)){
     r.wait++
     if(r.wait>=2){
      if(!r.signers)news(m,id,label(id,i)+' · Tenants are collecting signatures for a transit stop.')
@@ -190,8 +215,9 @@ export function renew(s,coords,base,label){
      const reserved=quota-r.leases.filter(o=>o.limited).length
      if(protectedOnly?reserved<=0:n-r.leases.length<=reserved||r.ask>h.pay*.355)continue
      h.limited=protectedOnly;h.rent=protectedOnly?limitedRent(h,r.ask):r.ask
+     delete h.unit
      h.tenure=h.stress=0
-     r.leases.push(h);site.limit--;return true
+     r.leases.push(h);site.changed=true;site.limit--;return true
     }
    }
    return false
@@ -207,9 +233,10 @@ export function renew(s,coords,base,label){
    const applicants=3+ceil(addresses.length*.44+s.region.demand*.017)
    for(let j=0;j<applicants;j++)if(place(tenant(m,zoneFactor(id))))filled++
   }
+  for(const {r,n,changed} of vacancies)if(changed)assignUnits(r,n)
   d.arrivals+=filled
   if(d.left>departed)news(m,id,(d.left-departed)+' households left after eight periods without a new lease.')
-  if(pricedOut)news(m,id,pricedOut+' households priced out after three strained renewals.')
+  if(pricedOut)news(m,id,pricedOut+' households priced out after '+stressDays+' days above 39% of income.')
   if(d.returned>before)news(m,id,(d.returned-before)+' displaced households found new homes locally.')
   if(filled)news(m,id,filled+' new households moved in.')
   const a=totals(s,id)

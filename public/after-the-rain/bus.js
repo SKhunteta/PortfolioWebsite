@@ -1,14 +1,8 @@
+import {networkRoads} from './streetGrid.js'
 import {workZone} from './rail.js'
 // Distances in street metres. Map and vehicle playback share a single centreline.
 export const inks=['#ffc66b','#65dfc6','#ef8876','#acacff','#75c8f6','#dca0cb']
-export function roadsFor(id){
- const north=id?-103:-100,south=id?103:50
- const start=id===5?-63:id?-110:-56
- return [
-  ...(id?[0,156]:[0,51,103,155]).map(x=>[x,north,x,south]),
-  ...(id?[-21,57]:[-100,-50,0,50]).map(z=>[id===4&&z===57?-213:start,z,id?190:155,z])
- ]
-}
+export const roadsFor=(id,grid)=>networkRoads(id,grid?.[id])
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const dist=([x,y],[a,b])=>Math.hypot(x-a,y-b)
 const project=([x,z],[a,b,c,d])=>[clamp(x,Math.min(a,c),Math.max(a,c)),clamp(z,Math.min(b,d),Math.max(b,d))]
@@ -23,8 +17,8 @@ function simplify(path,p){
  path.push(p)
 }
 // Switch streets at their shared junction. Hysteresis filters hand tremor.
-export function sketch(id,stroke){
- const roads=roadsFor(id),path=[]
+export function sketch(id,stroke,grid){
+ const roads=roadsFor(id,grid),path=[]
  let current
  for(const pt of stroke){
   const score=r=>dist(pt,project(pt,r))-(r===current?3:0)
@@ -72,25 +66,25 @@ export function closest(path,p){
  return best
 }
 // Every vertex sits on a street and each leg follows a single street.
-export function onStreets(id,path){
- const roads=roadsFor(id)
+export function onStreets(id,path,grid){
+ const roads=roadsFor(id,grid)
  return Array.isArray(path)&&path.every((p,i)=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&roads.some(r=>on(p,r)&&(!i||on(path[i-1],r)))&&(!i||dist(p,path[i-1])>=1))
 }
-export function snapToStreet(id,pt){
- const best=roadsFor(id).map(r=>project(pt,r)).reduce((a,b)=>dist(pt,a)<=dist(pt,b)?a:b)
+export function snapToStreet(id,pt,grid){
+ const best=roadsFor(id,grid).map(r=>project(pt,r)).reduce((a,b)=>dist(pt,a)<=dist(pt,b)?a:b)
  return {at:best.map(Math.round),gap:dist(pt,best)}
 }
-export function valid(line){
+export function valid(line,grid){
  const {id,path,stops,slot}=line||{}
  if(![0,2,3,4,5].includes(id)||!Number.isInteger(slot)||!inks[slot]||!Array.isArray(path)||path.length<2||path.length>40)return false
- if(!onStreets(id,path))return false
+ if(!onStreets(id,path,grid))return false
  const n=lengthOf(path)
  return n>=20&&n<=1200&&Array.isArray(stops)&&stops.length>=2&&stops.length<=24&&stops[0]===0&&stops.at(-1)===n&&stops.every((v,i)=>Number.isInteger(v)&&(!i||v-stops[i-1]>=10))
 }
-export function restored(lines){
+export function restored(lines,grid){
  const out=[]
  if(Array.isArray(lines))for(const item of lines.slice(0,30)){
-  if(!valid(item)||out.some(l=>l.id===item.id&&l.slot===item.slot))continue
+  if(!valid(item,grid)||out.some(l=>l.id===item.id&&l.slot===item.slot))continue
   let {id,slot,path,stops}=item
   out.push({id,slot,path,stops,start:Number.isFinite(item.start)?item.start:0})
  }

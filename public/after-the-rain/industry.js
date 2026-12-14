@@ -11,7 +11,7 @@ export const projects={
  plant:['Commission unit 1',295],second:['Install unit 2',175],
  storage:['Build a battery bank',95],cable:['Lay the island cable',125]
 }
-export function restoreIndustry(old={}){
+export function restoreIndustry(old={},day=0){
  const s={charge:0,done:0,job:null}
  for(const k of Object.keys(projects))s[k]=old?.[k]===true
  if(!s.yard)s.shop=false
@@ -22,21 +22,33 @@ export function restoreIndustry(old={}){
  const j=old?.job
  if(s.yard&&(j?.type===0||j?.type===1&&s.shop)&&Number.isFinite(j.left)&&j.left>0&&j.left<=contracts[j.type].seconds)
   s.job={type:j.type,left:j.left}
+ // The booking belongs to the day it was taken, even if the lift runs
+ // past midnight. Legacy saves only have the vessel currently on the lift.
+ s.bookedOn=contracts.map((_,i)=>{
+  const date=old?.bookedOn?.[i]
+  if(Number.isSafeInteger(date)&&date>=0&&date<=day)return date
+  return s.job?.type===i?day:null
+ })
  return s
+}
+export function bookedToday(state,type){
+ return state.region.industry.bookedOn[type]===(state.day??0)
 }
 export function order(state,key){
  const s=state.region.industry
  const type=key==='trawler'?0:key==='tug'?1:-1
  if(type>=0){
-  if(s.job||!s.yard||type===1&&!s.shop)return
+  if(s.job||!s.yard||type===1&&!s.shop||bookedToday(state,type))return
  }else if(!Object.hasOwn(projects,key)||s[key]||
    key==='shop'&&!s.yard||['second','storage'].includes(key)&&!s.plant||
    key==='cable'&&!(s.yard&&s.plant))return
  const c=contracts[type],cost=c?c.fee:projects[key][1]
  if(state.cash<cost)return
  state.cash-=cost
- if(c)s.job={type,left:c.seconds}
- else s[key]=true
+ if(c){
+  s.bookedOn[type]=state.day??0
+  s.job={type,left:c.seconds}
+ }else s[key]=true
  return c?'Bellhaven · '+c.name+' started':{
   yard:'Bellhaven Shipyard opened',shop:'Bellhaven · Machine shop opened',
   plant:'Stillwater Hydro is online',second:'Stillwater · Second turbine online',

@@ -1,4 +1,5 @@
-import {disruption,railPhase,railDays,railColor,railProgress,restoreRail,railTotal,dailyDraw} from './rail.js'
+import {disruption,railPhase,railDays,railColor,railProgress,restoreRail,railTotal,drawFor,workDays,trafficRestricted} from './rail.js'
+import {corridors,emptyGrid,restoreGrid} from './streetGrid.js'
 import * as river from './millRiver.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
 import {cityStops} from './quay.js'
@@ -8,8 +9,8 @@ import {restoreIndustry} from './industry.js'
 import {ports,match,chartPanel,seaChart,restorePassage} from './passage.js'
 import {coverage,restored,routeName,busDelay} from './bus.js'
 import {newBikes,restoreBikes,bikeShift,network as bikeNetwork} from './bikes.js'
-import {restore,townStats} from './plots.js'
 import {settlement,stationAgeFromSeconds,riders} from './growth.js'
+import {conflict,detailLimit,detailUsage,preset,restore,townStats} from './plots.js'
 // Alderton regional planning model. Money in this module is in nominal game dollars.
 const inset=.45,quayAnchor=[408,457]
 const northAnchor=cityStops[1].map((v,i)=>quayAnchor[i]+inset*(v-cityStops[0][i]))
@@ -21,7 +22,7 @@ export const towns=[
  [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis. They call a good downpour city weather.'],
  [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens. The first shift meets for toast at the west café.']
 ]
-export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
@@ -44,13 +45,33 @@ export function normalizeRegion(s){
  a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
  a.railWork=restoreRail(a,r.railWork,r.railClock==='days')
  for(let i=0;i<6;i++)if(a.railWork[i]==null)a.railHold[i]=false
- a.lines=restored(r.lines)
- a.bikes=restoreBikes(r.bikes)
+ a.grid=restoreGrid(r.grid,a.plots)
+ a.lines=restored(r.lines,a.grid)
+ a.bikes=restoreBikes(r.bikes,a.grid)
  a.sea=restorePassage(r.sea)
- a.industry=restoreIndustry(r.industry)
+ a.industry=restoreIndustry(r.industry,s.day)
  s.region=a
 }
-// The deposit is paid now. Each midnight of construction draws dailyDraw().
+// Append after restoring street edits and before assigning leases. Keep existing
+// plot indices stable and honour removals, even when a preferred site opens up.
+export function seedWarehouses(s){
+ if(s.warehouses)return
+ s.warehouses=true
+ const {plots,grid}=s.region
+ for(const [id,x,sites] of [[4,132,[38,-2]],[5,94,[-40,-2,38]]]){
+  const list=plots[id],roads=corridors(id,grid[id])
+  const store={...preset(16),w:30,d:24,x,costco:true,customName:dayTrips[id]+' Costco'}
+  if(list.some(p=>p.costco)||detailUsage(list,store).projected>detailLimit)continue
+  for(const z of sites){
+   // Face the nearest cross street with clearance for the sidewalk.
+   const p={...store,z,r:z===-2?2:0}
+   if(conflict({...p,w:p.w+3,d:p.d+3},roads,list))continue
+   list.push(p)
+   break
+  }
+ }
+}
+// Pay the deposit now and one draw for each completed workday.
 export function fundRail(state,i,mode=0){
  const r=state.region
  if(!Number.isInteger(i)||!railDays[i])return 'No rail extension available.'
@@ -367,18 +388,21 @@ export function createMap(root,access,commit,leave){
  html+=row('Rail',work?'Under construction':!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
  if(work){
   html+=row(work.label,work.percent+'%')+'<progress aria-label="Rail construction" value="'+work.percent+'" max="100"></progress>'+
-   row('Construction',work.open?'Main Street kept open':'Full closure')+row('Daily draw','$'+work.draw+'k')+
+   row('Construction',work.open?'Main Street kept open':'Shoulder closure')+row('Daily draw','$'+work.draw+'k')+
    (work.held?'<p role="alert"><strong>Work paused.</strong> The treasury could not cover the $'+work.draw+'k draw at midnight. Work resumes after a midnight with enough funds.</p>':
    '<p>About '+work.time+' left. Close the map '+(access().speed===0?'and resume the city clock ':'')+'to continue work.</p>')
  }
  if(rural&&r.rail[i])html+=row('Daily riders',(r.life[i].riders||riders(r,i,pop+settlement(r,i).people)).toLocaleString())+row('Station quarter',settlement(r,i).units+' homes')
  if(rural&&!r.rail[i]){
   const penalty=disruption(r,i)
-  if(penalty){
+  if(penalty&&!trafficRestricted(r,i)){
+   html+=row('Satisfaction','−'+penalty+' points')+'<p>Works stay behind the curb. Cars and buses run at normal speed. A stop near a shop reduces lost sales to 5%.</p>'
+  }else if(penalty){
    const delayed=r.lines.filter(l=>l.id===i&&busDelay(l)).map(l=>routeName(l)+' +'+busDelay(l)+' s')
    html+=row('Satisfaction','−'+penalty+' points')+(delayed.length?'<p>Extra time per bus cycle · '+delayed.join(', ')+'</p>':'')+
     '<p>Main Street is slow. '+(r.life[i].filtered?'Willow Lane is protected from through traffic.':'Filter Willow Lane in Town projects to reduce the impact.')+' A bus stop near a shop limits lost sales. Restrictions end at testing.</p>'
-  }else if(railPhase(r,i)===3)html+='<p>Main Street has reopened at normal speed. Passenger service follows testing.</p>'
+  }else if(railPhase(r,i)===3)html+='<p>Main Street is clear. Passenger service follows testing.</p>'
+  else if(work?.open)html+='<p>Cars and buses keep their normal speeds during construction. Shops still lose some trade until testing.</p>'
   else html+='<p>During foundation and track work, expect slower buses and cars on Main Street, less trade near the station and a temporary dip in satisfaction.</p>'
  }
  html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
@@ -386,11 +410,11 @@ export function createMap(root,access,commit,leave){
  if(i===5&&!access().tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
  if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=spanSeconds?'Open':'Under construction')
  if(rural&&!r.rail[i]&&!work){
-  const draw=dailyDraw({railMode:[]},i),open=dailyDraw({railMode:[0,0,1,1,1,1]},i),days=railDays[i]
+  const draw=drawFor(i),open=drawFor(i,1),days=railDays[i]
   html+='<p>Rail to '+towns[i<=3?1:0][0]+' takes about '+days+' days. Pay a $'+cost+'k deposit now, then $'+draw+'k each midnight until testing ends. Work pauses whenever the treasury cannot cover a day.</p>'+
-   row('Full closure',dollars((cost+railTotal(i))*1000)+' · '+days+' days')+row('Keep Main Street open',dollars((cost+railTotal(i,1))*1000)+' · '+Math.round(days*1.35)+' days')+
-   '<p>Keeping Main Street open costs $'+open+'k a day and takes longer, but halves lost trade and the dip in satisfaction.</p>'+
-   '<button class="primary" data-map="rail">Fund rail · full closure</button><button class="action" data-map="railOpen">Fund rail · keep Main Street open</button>'
+   row('Shoulder closure',dollars((cost+railTotal(i))*1000)+' · '+days+' days')+row('Keep Main Street open',dollars((cost+railTotal(i,1))*1000)+' · '+workDays(i,1)+' days')+
+   '<p>Keeping Main Street open costs $'+open+'k a day. Cars and buses keep their normal speeds, shops lose less trade and the satisfaction penalty is halved.</p>'+
+   '<button class="primary" data-map="rail">Fund rail · shoulder closure</button><button class="action" data-map="railOpen">Fund rail · keep Main Street open</button>'
  }
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
  if(access().current>=6)html+='<button class="primary" data-map="passage">Plan a return by sea or air</button>'

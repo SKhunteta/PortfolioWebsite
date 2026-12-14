@@ -5,7 +5,7 @@ import {minutesPerSecond} from './calendar.js'
 export const railDays=[0,0,120,200,160,100]
 // Thousands of dollars drawn at each midnight while a line is being built.
 export const railDraw=[0,0,9,14,12,10]
-// Keeping Main Street open takes longer and costs more, but halves the impact.
+// Keeping Main Street open takes longer and costs more, but avoids traffic delays.
 export const keepOpen={time:1.35,draw:1.25}
 // Retained to migrate saves made when construction was timed in seconds.
 export const railMinutes=[0,0,12,20,16,10]
@@ -13,10 +13,12 @@ export const railPhases=['Survey & permits','Foundations & piers','Track & stati
 export const railColor='#ffb657'
 export const dayFraction=seconds=>seconds*minutesPerSecond/1440
 
-export const railDuration=(r,i)=>railDays[i]*(r.railMode?.[i]?keepOpen.time:1)
-export const dailyDraw=(r,i)=>Math.round(railDraw[i]*(r.railMode?.[i]?keepOpen.draw:1))
+export const workDays=(i,mode=0)=>Math.round(railDays[i]*(mode?keepOpen.time:1))
+export const railDuration=(r,i)=>workDays(i,r.railMode?.[i])
+export const drawFor=(i,mode=0)=>Math.round(railDraw[i]*(mode?keepOpen.draw:1))
+export const dailyDraw=(r,i)=>drawFor(i,r.railMode?.[i])
 // The full daily draws for a line, before the deposit, matching what midnight charges.
-export const railTotal=(i,mode=0)=>Math.round(railDraw[i]*(mode?keepOpen.draw:1))*Math.round(railDays[i]*(mode?keepOpen.time:1))
+export const railTotal=(i,mode=0)=>drawFor(i,mode)*workDays(i,mode)
 
 // Older saves stored elapsed simulation seconds. Keep the same share complete.
 export function restoreRail(r,elapsed,days=true){
@@ -37,6 +39,8 @@ export function railPhase(r,i){
 // Main Street alongside the station. Survey and final testing leave the road clear.
 export const workZone={north:-12,south:36}
 export const streetWorks=phase=>phase===1||phase===2
+// Both methods affect shops and satisfaction. Only shoulder works slow traffic.
+export const trafficRestricted=(r,i)=>streetWorks(railPhase(r,i))&&!r.railMode?.[i]
 export function disruption(r,i){
  const phase=railPhase(r,i)
  if(!streetWorks(phase))return 0

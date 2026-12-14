@@ -5,42 +5,10 @@ import {readFile} from 'node:fs/promises'
 import {roster} from '../public/after-the-rain/people.js'
 import {stock,districts} from '../public/after-the-rain/economy.js'
 import {tenantList} from '../public/after-the-rain/premises.js'
+import {loadGame,storage} from './headless-game.mjs'
 
-const assets=new URL('../public/after-the-rain/',import.meta.url)
-const read=name=>readFile(new URL(name,assets))
-
-// No canvas output or continuous animation in this test. Allow the one-shot
-// loading callbacks to run, and use the game's normal software fallback.
-const noop=()=>{}
-const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4)})
-const ctx=new Proxy({
- createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),
- createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop}),
- measureText:()=>({width:40})
-},{get:(obj,key)=>obj[key]??noop})
-const element=()=>({
- setAttribute:noop,append:noop,querySelector:element,dataset:{},querySelectorAll:()=>[element(),element()],
- style:{setProperty:noop},classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},
- addEventListener:noop,getContext:type=>type==='2d'?ctx:null
-})
-const storage=new Map()
-Object.assign(globalThis,{
- window:globalThis,onkeydown:null,onkeyup:null,onblur:null,onresize:null,innerWidth:960,innerHeight:540,devicePixelRatio:1,
- addEventListener:noop,ImageData:class {},
- document:{getElementById:element,createElement:element,querySelector:element,querySelectorAll:()=>[],addEventListener:noop,body:element()},
- localStorage:{
-  get length(){return storage.size},key:i=>[...storage.keys()][i],
-  getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)
- },
- requestAnimationFrame:fn=>{if(fn.name!=='loop')queueMicrotask(fn)},
- fetch:async name=>new Response(await read(name))
-})
-
-// Keep the public game free of test hooks. Resolve relative imports for the
-// in-memory module and expose the same functions the player uses.
-const source=(await read('game.js')).toString().replaceAll("from './","from '"+assets)
 const api='export {state,restoreCity,parseCity,validCity,simulate,advanceDays,history,save,saveKey,saveStatus}'
-const game=await import('data:text/javascript;base64,'+Buffer.from(source+'\n'+api+'\n//# sourceURL=game.js').toString('base64'))
+const game=await loadGame(api)
 const s=game.state
 const years=Number(process.argv[2]??10)
 assert.ok(Number.isSafeInteger(years)&&years>=10,'Pass a whole number of years (at least 10)')
@@ -62,6 +30,10 @@ assert.equal(s.cash,openingCash)
 assert.equal(s.housing.cycle,0)
 const {minute}=s
 
+// A full neighborhood can still have lost all its original households.
+const leaseIds=()=>s.housing.areas[0].sites.flatMap(r=>r.leases.map(h=>h.id))
+const original=new Set(leaseIds())
+assert.ok(original.size>0)
 const seen=new Set(),openings=new Map()
 let peak=s.cash,largest=0
 for(let day=1;day<=days;day++){
@@ -74,6 +46,13 @@ for(let day=1;day<=days;day++){
  assert.ok(s.trust>=0&&s.trust<=100)
  if(day===7305)assert.ok([...roster(s).values()].some(p=>p.status==='housed'&&p.part===3),'No third generation after 20 years')
  if(day===365)assert.ok(s.trust>=60,'Trust did not recover within the first year')
+ if(day===365||day===730){
+  const retained=leaseIds().filter(id=>original.has(id)).length
+  const minimum=day===365?.85:.75
+  assert.ok(retained>=original.size*minimum,'Excessive turnover on day '+day+': '+retained+'/'+original.size)
+  if(day===730)assert.ok(retained<original.size,'No original households moved in two years')
+  console.log('Day '+day+' · '+retained+'/'+original.size+' original Alderton households remain')
+ }
  // Observe each new UID, including branches. A relocation keeps its UID.
  for(const d of districts)for(const site of stock(s,d))for(const b of tenantList(site)){
   if(seen.has(b.uid))continue

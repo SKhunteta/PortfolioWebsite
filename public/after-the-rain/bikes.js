@@ -1,4 +1,4 @@
-import {onStreets,snapToStreet,lengthOf,locate,closest,sketch} from './bus.js'
+import {roadsFor,onStreets,snapToStreet,lengthOf,locate,closest,sketch} from './bus.js'
 // Painted bike lanes and docked bike share. Lanes follow the same street
 // centrelines as the bus planner and are drawn at the curb on both sides.
 // Money is in thousands, like the rest of the treasury.
@@ -9,37 +9,70 @@ export const laneInk='#5fd28a',dockInk='#f4c95d'
 export const newBikes=()=>({lanes:[],docks:[],rides:0})
 export {sketch}
 export const laneLength=l=>lengthOf(l.path)
-export const laneCost=l=>ceil(laneLength(l)*.08+6)
+// The path is still a continuous ride. For infrastructure accounting, merge
+// intervals along each street, regardless of direction, turns or retracing.
+function paintedMetres(lanes){
+ const streets=new Map()
+ for(const {id,path} of lanes)for(let i=1;i<path.length;i++){
+  const [x,z]=path[i-1],[u,v]=path[i]
+  const key=id+(x===u?'x'+x:'z'+z)
+  const a=x===u?z:x,b=x===u?v:u
+  if(!streets.has(key))streets.set(key,[])
+  streets.get(key).push([min(a,b),max(a,b)])
+ }
+ let metres=0
+ for(const spans of streets.values()){
+  let end=-Infinity
+  for(const [start,stop] of spans.sort((a,b)=>a[0]-b[0])){
+   metres+=max(0,stop-max(start,end))
+   end=max(end,stop)
+  }
+ }
+ return metres
+}
+const paintCost=metres=>metres?ceil(metres*.08+6):0
+export const laneCost=l=>paintCost(paintedMetres([l]))
+// Credit only the old lane's exclusive length when editing. Shared stretches
+// remain in use on the other routes and cannot pay for a second extension.
+export function laneQuote(b,lane,editing=null){
+ const other=lanesIn(b,lane.id).filter(l=>l!==editing)
+ const base=paintedMetres(other)
+ const metres=paintedMetres([...other,lane])-base
+ const old=editing?paintedMetres([...other,editing])-base:0
+ return {metres,cost:max(0,paintCost(metres)-paintCost(old))}
+}
 export const dockCost=14
-export function laneValid(l){
+export function laneValid(l,grid){
  if(!l||!towns.includes(l.id)||!Array.isArray(l.path)||l.path.length<2||l.path.length>40)return false
- if(!onStreets(l.id,l.path))return false
+ if(!onStreets(l.id,l.path,grid))return false
  const n=laneLength(l)
  return n>=20&&n<=1200
 }
-export function dockValid(d){
+export function dockValid(d,grid){
  if(!d||!towns.includes(d.id)||!Number.isInteger(d.x)||!Number.isInteger(d.z))return false
- const {at,gap}=snapToStreet(d.id,[d.x,d.z])
+ const {at,gap}=snapToStreet(d.id,[d.x,d.z],grid)
  return gap<.01&&at[0]===d.x&&at[1]===d.z
 }
 // Docks snap to the nearest street centreline and keep their distance apart.
-export function placeDock(bikes,id,pt){
- const {at,gap}=snapToStreet(id,pt)
+export function placeDock(bikes,id,pt,grid){
+ const {at,gap}=snapToStreet(id,pt,grid)
  if(gap>14)return {error:'Tap closer to a street.'}
  const [x,z]=at,here=bikes.docks.filter(d=>d.id===id)
  if(here.length>=limits.docks)return {error:'This town has the most docks it can maintain.'}
  if(here.some(d=>hypot(d.x-x,d.z-z)<limits.spacing))return {error:'Keep docks at least '+limits.spacing+' m apart.'}
  return {dock:{id,x,z}}
 }
-export function restoreBikes(b){
+export function restoreBikes(b,grid){
  const out=newBikes()
  if(!b||typeof b!=='object')return out
  if(Array.isArray(b.lanes))for(const l of b.lanes.slice(0,40)){
-  if(!laneValid(l)||out.lanes.filter(v=>v.id===l.id).length>=limits.lanes)continue
+  if(!laneValid(l,grid)||out.lanes.filter(v=>v.id===l.id).length>=limits.lanes)continue
+  // Older saves may contain the same street traced several times.
+  if(!laneQuote(out,l).metres)continue
   out.lanes.push({id:l.id,path:l.path.map(p=>[p[0],p[1]])})
  }
  if(Array.isArray(b.docks))for(const d of b.docks.slice(0,60)){
-  if(!dockValid(d))continue
+  if(!dockValid(d,grid))continue
   const here=out.docks.filter(v=>v.id===d.id)
   if(here.length>=limits.docks||here.some(v=>hypot(v.x-d.x,v.z-d.z)<limits.spacing))continue
   out.docks.push({id:d.id,x:d.x,z:d.z})
@@ -54,7 +87,7 @@ const docksIn=(b,id)=>b.docks.filter(d=>d.id===id)
 export const onLane=(b,d)=>lanesIn(b,d.id).some(l=>closest(l.path,[d.x,d.z]).gap<=1)
 export function network(b,id){
  const lanes=lanesIn(b,id),docks=docksIn(b,id)
- const metres=round(lanes.reduce((n,l)=>n+laneLength(l),0))
+ const metres=paintedMetres(lanes)
  const linked=docks.filter(d=>onLane(b,d)).length
  return {lanes:lanes.length,metres,docks:docks.length,linked}
 }
@@ -72,7 +105,7 @@ export function bikeAccess(b){
 }
 export function upkeep(b){
  if(!b)return 0
- const metres=b.lanes.reduce((n,l)=>n+laneLength(l),0)
+ const metres=paintedMetres(b.lanes)
  return round((metres/450+b.docks.length*.4)*10)/10
 }
 // Households within reach of a dock, using the same occupied-home points as the bus map.
@@ -123,10 +156,9 @@ export function paintSegments(lane,offsetFor){
  }
  return out
 }
-const northSouth=id=>id?[0,156]:[0,51,103,155]
 // Dock on the sidewalk beside its street point, parallel to the street.
-export function dockPose(d,curbFor){
- const ns=northSouth(d.id).includes(d.x)
+export function dockPose(d,curbFor,grid){
+ const ns=roadsFor(d.id,grid).some(([x,z,u,v])=>x===u&&x===d.x&&z<=d.z&&d.z<=v)
  const side=curbFor(ns?'ns':'ew')
  // Choose the side away from the edge of the map.
  const k=ns?(d.x>=150?-1:1):(d.z>=40?-1:1)

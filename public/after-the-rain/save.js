@@ -41,3 +41,19 @@ export function storageLow(storage,key,raw){
  }
  return units>=2*1024*1024
 }
+
+// Own the browser slot for the lifetime of this page. An exclusive Web Lock
+// closes the race between reading localStorage and making a synchronous write.
+// Older browsers still compare the last saved bytes on every write.
+export function claimCitySlot(key,view){
+ const fallback=()=>{}
+ return new Promise(resolve=>{
+  // Accessing the property can itself throw in a sandboxed document.
+  const locks=view?.navigator?.locks
+  if(!locks){resolve(fallback);return}
+  locks.request(key,{ifAvailable:true},lock=>{
+   if(!lock){resolve(null);return}
+   return new Promise(release=>resolve(release))
+  }).catch(()=>resolve(fallback))
+ }).catch(()=>fallback)
+}

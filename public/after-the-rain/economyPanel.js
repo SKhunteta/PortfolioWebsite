@@ -33,6 +33,10 @@ export function localPanel(s,d,c,view,offer,kit){
    row('Available units',m.free.length+' / '+m.units.length)+row('Sectors represented',m.counts.filter(Boolean).length)+
    row('Net per budget',cash(current.income+balance(s,d)))+row('Housing rent pressure','+'+m.pressure+'%')+
    line(m.policy[0]?'Vacant units accept applications every four budgets. Build a space and see who moves in.':'Automatic leasing is off. Choose operators under Opportunities.')
+  const stops=m.busy.filter(u=>u.excursionCustomers)
+  if(stops.length)h+=card('Cruise day · projected shop visits',
+   stops.map(u=>row(u.b.name,u.excursionCustomers+' visitors')).join('')+
+   line('Visitor purchases enter the daily business accounts. Only normal taxes reach the treasury.'))
   if(risk.length)h+=go('businesses',risk.length+' struggling · Review rent relief',true)
   if(options.length)h+=card('From '+options[0].p.name,line('“I’d like to start a '+sectors[options[0].k].type.toLowerCase()+'. Can we find a space I can afford?”')+go('opportunities-founder-'+options[0].p.id,'Review proposal',true))
   if(best)h+=card('Room for a '+best.q.type.toLowerCase(),line(at(best.spot.u)+' scores '+best.spot.score+'/100. '+best.spot.reasons.filter(r=>r.n>0).slice(0,3).map(r=>r.label).join(' · '))+go('opportunities-firm-'+best.q.k+'-0','Compare proposals'))
@@ -109,7 +113,7 @@ export function localPanel(s,d,c,view,offer,kit){
    h+=card(v.name,line(at(u)+' · '+label)+
     (owner?btn('ps-'+owner.id,'Founder · '+owner.name,'storyLink'):'')+
     (v.opening?'':row('Jobs · local hires',v.jobs+' · '+v.staff.length)+row('Sales / costs / tax',[v.revenue,v.cost,v.tax].map(money).join(' / '))+row('Operating result',cash(v.revenue-v.cost-v.tax))+
-     line([v.coop?'Worker cooperative':'',v.sponsor?'Market sponsor':'',v.local?'Local hiring':'',v.green?'Clean equipment':'',v.homes?'Housing allowance':'',v.relief?v.relief+' periods rent relief':'',v.holiday?v.holiday+' periods tax-free':'',v.loan?v.loan+' loan payments left':'',a.seasonal?'Low season':'',v.loss?'Rail works −'+v.loss+'%':'',q.input?'Uses '+q.input:'',q.output?'Supplies '+q.output:''].filter(Boolean).join(' · '))+
+     line([v.coop?'Worker cooperative':'',v.sponsor?'Market sponsor':'',v.local?'Local hiring':'',v.green?'Clean equipment':'',v.homes?'Housing allowance':'',v.relief?v.relief+' periods rent relief':'',v.holiday?v.holiday+' periods tax-free':'',v.loan?v.loan+' loan payments left':'',a.seasonal?'Low season':'',v.loss<0?'Station footfall +'+(-v.loss)+'%':v.loss?'Rail works −'+v.loss+'%':'',q.input?'Uses '+q.input:'',q.output?'Supplies '+q.output:''].filter(Boolean).join(' · '))+
      '<details><summary>Next budget & staff</summary>'+line('Payroll '+money(a.wages)+' · Rent '+money(a.rent)+' · Power '+money(a.energy)+' · Supplies '+money(a.supplies))+
      v.staff.map(id=>btn('ps-'+id,people.get(id)?.name||'Local resident','storyLink')).join('')+'</details>'+
      (v.bad&&!v.relief?go('relief-'+v.uid,'Six budgets of rent relief · $18k',false,s.cash<18):''))+

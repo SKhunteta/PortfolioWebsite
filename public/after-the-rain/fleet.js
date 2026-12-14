@@ -3,7 +3,8 @@ const {PI,sin,cos}=Math
 export function streetFleet({box,ball,pole,end,sign,facade}){
  const part=()=>end(0,0,0,0,false),dark=0x17252c,white=0xeeeadd,warm=0xffe1ad,glass=0x203645
  const buses=[],friends=[]
- for(const [i,colour] of inks.entries()){
+ let coach
+ for(const [i,colour] of [...inks,'#f4aa36'].entries()){
   const paint=parseInt(colour.slice(1),16)
   // A short, low-floor electric city bus.
   box(0,.99,0,2.42,1.18,8.58,white)
@@ -31,9 +32,11 @@ export function streetFleet({box,ball,pole,end,sign,facade}){
    box(-1.293,1.55,z+k*.287,.063,2.23,.58,dark)
    box(-1.329,1.64,z+k*.287,.03,1.83,.46,0x40575e)
   }
-  sign(0,2.49,4.318,2.14,.39,'B'+(i+1)+'   LOCAL','#122326',colour)
-  facade(0,0,PI,()=>sign(0,2.49,4.318,2.14,.39,'B'+(i+1)+'   LOCAL','#122326',colour))
+  const line=i===inks.length?'SHORE TOUR':'B'+(i+1)+'   LOCAL'
+  sign(0,2.49,4.318,2.14,.39,line,'#122326',colour)
+  facade(0,0,PI,()=>sign(0,2.49,4.318,2.14,.39,line,'#122326',colour))
   const bus=part()
+  if(i===inks.length){coach=bus;continue}
   pole(0,1.45,0,.09,2.91,dark)
   box(0,2.52,0,.53,.84,.117,paint,9)
   for(let a of [0,PI])facade(0,0,a,()=>{
@@ -87,7 +90,7 @@ export function streetFleet({box,ball,pole,end,sign,facade}){
    }
   }
  }
- return {buses,friends,interior:part()}
+ return {buses,coach,friends,interior:part()}
 }
 export function companion({friends},push,i,x,y,z,a,clock){
  const k=i%6,wheel=k%2===0,side=i%4===1?1:-1

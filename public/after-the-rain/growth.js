@@ -1,5 +1,5 @@
 import {retimeBus} from './bus.js'
-import {advanceRail,railPhase,streetWorks,worksLoss,dayFraction} from './rail.js'
+import {advanceRail,trafficRestricted,worksLoss,dayFraction,payRailWorks} from './rail.js'
 import {townStats} from './plots.js'
 // Town state is indexed by the same stop numbers as the regional map.
 // r.age counts civic days since the station opened.
@@ -40,13 +40,19 @@ export function riders(r,i,population,trains=0){
  const share=[.05,.07,.09,.11][stageAt(r.age[i])]+Math.min(.06,.02*feeders)+.015*trains
  return Math.round(population*share)
 }
+// Settle work and billing on the same civic tick. Adjusting the hour of
+// day cannot add unpaid construction time or generate extra installments.
+export function settleRailDay(state,notify){
+ const changes=payRailWorks(state)
+ grow(state.region,1,notify)
+ return changes
+}
 // notify receives -1 for a construction phase change, then the event index from opening onward.
-export function grow(r,dt,notify){
- const days=dayFraction(dt)
+export function grow(r,days,notify){
  for(let i=2;i<=5;i++){
- const wasActive=streetWorks(railPhase(r,i))
+ const wasActive=trafficRestricted(r,i)
  const operating=advanceRail(r,i,days,(id,event)=>{
-  const active=streetWorks(railPhase(r,id))
+  const active=trafficRestricted(r,id)
   if(active!==wasActive)for(const line of r.lines)if(line.id===id)retimeBus(line,r.serviceTime,active)
   notify(id,event)
  })
