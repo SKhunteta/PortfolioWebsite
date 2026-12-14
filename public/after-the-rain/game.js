@@ -2976,6 +2976,10 @@ const navigation=[['explore','walk','Explore'],['buildMenu','design','Build'],['
 $('nav').innerHTML=navigation.map(([act,key,title])=>btn(act,icon(key)+title,'','title="'+title+'"')).join('')
 $('#design').innerHTML=icon('camera')+'Views'
 $('#settings').innerHTML=icon('setup')
+if(!resumed){
+ const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? You can email feedback from ${icon('setup')} Settings.”</span>`
+ $('#letter').insertAdjacentHTML('beforeend',btn('office',hint,'pipFeedback'))
+}
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
 function status(){
  if(viewing)return
