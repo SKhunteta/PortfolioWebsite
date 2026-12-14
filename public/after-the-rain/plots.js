@@ -13,6 +13,17 @@ export function preset(style=7){
 export function limits(s){
  return s===15?[10,16,10,16]:s===16?[17,30,14,26]:s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7||s===8?[7,20,8,22]:[5,32,5,32]
 }
+// Fit the city facade kit inside a free-placement parcel.
+export function lotFrame(p){
+ const s=p.style,clamp=(n,a,b)=>min(b,max(a,n))
+ const high=s<4||s===8
+ const width=high?clamp(p.w-2,11,20):16,depth=high?clamp(p.d-5,10,18):14
+ const envelope=high?(p.cover?4:2.3):0
+ const center=high?envelope/2-.55:0
+ const scaleX=p.w/(high?max(18,width+3.2):18)
+ const scaleZ=p.d/(high?depth+envelope+1.4:17)
+ return {high,width,depth,center,scaleX,scaleZ}
+}
 export function footprint(p,pad=0){
  return [p.x,p.z,(p.r%2?p.d:p.w)*.5+pad,(p.r%2?p.w:p.d)*.5+pad]
 }

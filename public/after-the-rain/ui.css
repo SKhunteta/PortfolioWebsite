@@ -303,6 +303,14 @@ nav button{min-width:78px}
 .buildingName button{color:var(--gold)}
 #panel,#flat,#message{overflow-wrap:anywhere}
 #place{max-width:35vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#regionInfo #placeInfo{margin-top:20px}
+#regionInfo .tabs{margin:0 32px 16px 0}
+#regionInfo .layers button{white-space:nowrap}
+#region.maritime #regionInfo [data-map=passage]{width:100%}
+#region .scaleBar{white-space:nowrap}
+.mapKey{position:absolute;top:var(--pad);right:var(--pad);font-size:12px;pointer-events:none;z-index:1}
+.mapKey:before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:#69caff;border:1.5px solid white;vertical-align:-1px}
+@media(max-width:365px){.mapKey{font-size:10px}.mapHeading small{letter-spacing:.06em}}
 
 /* The sketch overlays the world. Leave the other half available for orbiting. */
 body:has(#architect[open]) #hud{visibility:hidden}

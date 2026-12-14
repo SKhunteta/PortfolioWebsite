@@ -1,6 +1,8 @@
 import {evaluate,suggestions,placeStops} from './demand.js'
+import {paintPlan,drawPlan,transit} from './cartography.js'
 import {roadsFor,sketch,locate,closest,lengthOf,inks,routeName,valid,cost,busAt,stopsOf,looped} from './bus.js'
-export function dispatch({state,id,data,petition,name,here,pos,blocks,commit,board,leave}){
+export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board,leave}){
+ const base=paintPlan(plan)
  const root=document.createElement('dialog')
  root.id='dispatch'
  root.setAttribute('aria-label','Bus route studio')
@@ -69,32 +71,23 @@ export function dispatch({state,id,data,petition,name,here,pos,blocks,commit,boa
    g.font='600 '+size+'px system-ui';g.textAlign='center';g.textBaseline='middle'
    g.strokeStyle='#17272e';g.lineWidth=3;g.strokeText(str,...xy(p));g.fillStyle=color;g.fillText(str,...xy(p))
   }
-  const rect=(x,z,a,b,col)=>{g.fillStyle=col;g.fillRect(...xy([x,z]),a*k,b*k)}
-  g.fillStyle=id?'#253a35':'#233238';g.fillRect(0,0,w,h)
+  g.fillStyle='#142b35';g.fillRect(0,0,w,h)
+  drawPlan(g,base,x0,z0,k)
   g.lineCap=g.lineJoin='round'
-  if(!id||id===5)rect(-1500,-1500,id?1428:1435,3000,'#133343')
-  if(id===4){rect(-180,-800,52,1600,'#133343');rect(32,-112,17,175,'#133343')}
-  if(id)for(let [x,z,a,b] of blocks)rect(x-a,z-b,2*a,2*b,'#43544e')
-  else for(let [x,z,a,b,park] of blocks)rect(x-a/2,z-b/2,a,b,park?'#416252':'#405259')
   for(let [a,b,d,e] of roads){
    line([[a,b],[d,e]],'#19262b',Math.max(11,k*11))
    line([[a,b],[d,e]],'#62767b',Math.max(8,k*9))
    g.setLineDash([4,6]);line([[a,b],[d,e]],'#b6c1b9',1);g.setLineDash([])
   }
-  if(state.region.rail[id]){
-   line([[-11,id?10:-100],[-11,id?109:50]],'#a0c4c8',2)
-   for(let z of id?[12]:[-65,12]){dot([-11,z],10,'#8fd7ce');label([-11,z],'R','#fff')}
-  }
-  if(!id){
-   label([-32,-74],'North Basin');label([26,25],'Quay');label([-34,24],'Salt Market')
-  }else{
-   label([45,-55],id===4?'Mill River':'Farmland')
-   label([-35,10],'Market');label([52,84],'Willow Lane')
-   if(id===4)label([-154,39],'West Fork')
-  }
-  if(id===4&&Number.isFinite(state.region.life[4].viaduct)){
-   line([[-212,46],[-107,46]],'#99cccc',2)
-   for(let x of [-202,-126]){dot([x,46],7,'#8fd7ce');label([x,46],'R','#fff',9)}
+  transit(g,base,state.region,state.seconds,xy,true,false)
+  const labels=[]
+  for(const m of base.marks){
+   if(!/Salt Market|Willow Lane|School gate|Ferry landing|West Fork Bridge|Red Bridge|Station green|Apple Lane|Packing Barn|Spruce Court|Grain Exchange|Market$/.test(m.name))continue
+   const pt=[m.x,m.z],[x,y]=xy(pt)
+   g.font='600 11px system-ui'
+   const half=g.measureText(m.name).width/2+3
+   if(x<half||x>w-half||labels.some(([u,v,a])=>Math.abs(v-y)<15&&Math.abs(u-x)<a+half))continue
+   labels.push([x,y,half]);label(pt,m.name)
   }
   const preview=draft()
   const report=evaluate(data,lines(),valid(preview)?preview:null,editing)
@@ -135,7 +128,7 @@ export function dispatch({state,id,data,petition,name,here,pos,blocks,commit,boa
   let r=c.getBoundingClientRect();w=r.width;h=r.height
   let ratio=Math.min(2,window.devicePixelRatio)
   c.width=w*ratio;c.height=h*ratio;g.setTransform(ratio,0,0,ratio,0,0)
-  const [left,top,right,bottom]=id?[id===4?-224:id===5?-83:-123,-113,201,113]:[-68,-110,163,60]
+  const [left,top,right,bottom]=base.bounds
   k=Math.min((w-18)/(right-left),(h-18)/(bottom-top))
   x0=(w-(right+left)*k)/2;z0=(h-(top+bottom)*k)/2;paint()
  })

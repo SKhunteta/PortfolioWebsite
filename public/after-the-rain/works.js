@@ -3,6 +3,7 @@ const clamp=x=>max(0,min(1,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 const iron=0x33494e,gold=0xf9ac32,orange=0xe35829,stone=0xb3b1a5
 export const spanSeconds=36
+export const forkTrack={from:-298,to:-106,z:46,stops:[-202,-119]}
 export function kitOfParts({box,pole,ball,end}){
  const part=()=>end(0,0,0,0,false)
  for(let k of [-1,1]){
@@ -120,10 +121,10 @@ export function erect(kit,mesh,push,progress,t){
 }
 export function westFork(kit,push,age,train,t,occupied){
  const u=clamp(age/spanSeconds),v=min(7,7*u/.83),i=Math.floor(v),f=v-i
- const edge=-190+12*i,front=edge-12+12*ease(f/.52),z=46
- for(let x=-298;x<=-106;x+=12){
+ const edge=-190+12*i,front=edge-12+12*ease(f/.52),z=forkTrack.z
+ for(let x=forkTrack.from;x<=forkTrack.to;x+=12){
   push(kit.pier,x,0,z)
-  if(x===-106)break
+  if(x===forkTrack.to)break
   if(x<edge)push(kit.slab,x+6,0,z)
   for(let n=0;n<4;n++){
    let a=x+1.5+n*3
@@ -137,7 +138,7 @@ export function westFork(kit,push,age,train,t,occupied){
   push(kit.slab,front+6,h,z)
   for(let a of [-1,1])for(let b of [-1,1])for(let j=0;j<6-h;j++)push(kit.cord,front+6+a*4,h+2.51+j,z+1.62*b)
  }else if(u<.96)push(kit.crane,-118-220*ease((u-.83)/.13),0,z)
- if(u>=.96)for(let x of [-202,-119])push(kit.platform,x,0,49.56)
+ if(u>=.96)for(let x of forkTrack.stops)push(kit.platform,x,0,49.56)
  if(u>=1&&!occupied){
   const phase=t%30,dir=phase<15?1:-1
   const v=ease((phase%15)/10)

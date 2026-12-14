@@ -6,6 +6,7 @@ import {stillwater} from './stillwater.js'
 import {portellis} from './portellis.js'
 export const routes=['','','Orchard Road','Upper Valley','Mill River','Coast Road']
 export const dayTrips=['','','Alder Flats','Foxglove','Stillwater','Port Ellis','Bellhaven','Spruce Narrows']
+export const valleyStop=[-11,12]
 export function valley(a){
  const {rail,stage,project,estates,id,age,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark}=a
  const {sin,cos,PI}=Math,cedar=0xb57847,green=0x264e48,grey=0x797975
@@ -32,7 +33,7 @@ export function valley(a){
  block(x,z,scale*4.53,scale*4.53);end()
  }
  function viaduct(z){
- box(-11,6.87,z,4.12,.72,24.03,0x918f88,0,concrete)
+ box(valleyStop[0],6.87,z,4.12,.72,24.03,0x918f88,0,concrete)
  for(let k of [-1,1]){
  box(-11+k*.84,7.34,z,.14,.16,24,steel)
  box(-11+1.99*k,7.43,z,.14,.51,24,0x637577)
@@ -123,7 +124,7 @@ export function valley(a){
  for(let j=0;j<5;j++)tree(-40,-7+j*13,8+rand()*6,j%3)
  for(let z of [-6,27,44])lamp(-19.5,z,4)
  if(rail){
- box(-15.05,7.4,12,4.45,.75,37,0xa09c93)
+ box(-15.05,7.4,valleyStop[1],4.45,.75,37,0xa09c93)
  flat(-13.36,7.79,12,.43,36.8,gold)
  box(-15.5,11.41,12,6.46,.24,26,green)
  for(let i=-12;i<=12;i+=4){

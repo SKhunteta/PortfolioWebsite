@@ -1,16 +1,23 @@
+import * as river from './millRiver.js'
+import {paintPlan,drawPlan,transit} from './cartography.js'
+import {cityStops} from './quay.js'
+import {valleyStop,dayTrips} from './valley.js'
+import {forkTrack,spanSeconds} from './works.js'
 import {restoreIndustry} from './industry.js'
 import {ports,match,chartPanel,seaChart,restorePassage} from './passage.js'
 import {coverage,restored} from './bus.js'
 import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
 // Alderton regional planning model. Money in this module is in nominal game dollars.
+const inset=.45,quayAnchor=[408,457]
+const northAnchor=cityStops[1].map((v,i)=>quayAnchor[i]+inset*(v-cityStops[0][i]))
 export const towns=[
- ['Alderton Quay',408,457,0,0,0,'The waterfront district and the southern terminus of the Sound Line.'],
- ['North Basin',417,343,0,0,0,'The northern transfer point for proposed valley trains.'],
- ['Alder Flats',621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2.'],
- ['Foxglove',863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass.'],
- ['Stillwater',815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
- ['Port Ellis',514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens.']
+ [ports[0].name,...quayAnchor,0,0,0,'The waterfront district and the southern terminus of the Sound Line.'],
+ ['North Basin',...northAnchor,0,0,0,'The northern transfer point for proposed valley trains.'],
+ [dayTrips[2],621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2.'],
+ [dayTrips[3],863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass.'],
+ [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
+ [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens.']
 ]
 export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
@@ -67,200 +74,273 @@ export function housingRows(m,r){
  let row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
  return '<hr><small>Housing · Alderton Quay</small>'+row('Homes on editable sites',m.homes)+row('Market rent estimate',dollars(a.lease)+(Number.isFinite(x)?'  '+(x>0?'+':x<0?'−':'±')+dollars(Math.abs(x)):''))+spark+row('Typical sale',dollars(a.value))+row('Mortgage per month',dollars(a.mortgage))+'<p>Simulated prices. Rent changes each budget period as households arrive and homes open. The loan assumes 20% down, 5% fixed for 30 years, before tax and insurance.</p>'
 }
-// Coordinates in a 1200 × 840 regional survey.
-const highways=[
- 'M693 -900 L504 -30 L486 128 Q479 161 461 199 L453 295 Q453 327 463 374 L475 432 Q487 513 460 542 L454 575 Q447 607 480 632 L521 658 Q552 694 555 720 L532 860 L497 1240',
- 'M448 315 Q510 289 535 254 L586 196 Q596 186 652 188 L768 200 Q792 202 821 232 L850 257 Q875 277 920 254 L1010 188 L1180 165 L1600 100',
- 'M475 439 Q550 406 587 431 L638 483 L751 513 Q770 523 790 569 Q801 599 841 601 L990 626 Q1020 632 1070 684 L1220 714 L1500 735',
- 'M516 659 Q588 632 662 631 L792 579 M863 263 Q888 354 848 393 Q824 412 815 469 L793 579'
-]
-const rails=[
- 'M408 457 L398 407 Q393 379 417 343',
- '',
- 'M417 343 L460 332 Q524 299 556 270 L621 202',
- 'M417 343 Q493 361 582 322 L745 278 Q796 266 863 284',
- 'M408 457 Q488 523 579 517 T719 549 L815 583',
- 'M408 457 L403 492 Q395 514 429 560 L438 605 Q443 638 514 673'
-]
-const water='M-10 -10H425 Q384 55 412 92 T432 177 L381 238 Q366 265 378 308 L397 328 Q345 376 378 406 L374 474 Q360 486 388 505 L424 558 Q400 593 433 646 Q480 652 503 672 Q483 702 418 713 L487 803 L453 856 H-10Z'
-const river='M1210 357 Q1123 320 1020 389 T863 459 Q794 514 763 479 T688 490 Q638 532 571 466 T385 489'
-const islands=['M-15 -15H147 Q181 113 123 212 Q70 273 96 304 Q124 405 35 432 L-15 485Z','M-15 527 Q57 498 111 558 Q155 615 239 610 Q276 676 226 733 L265 855H-15Z','M192 390 Q172 370 193 312 L228 258 Q257 288 241 317 Q211 337 222 377Z','M255 562 Q225 520 254 479 L280 460 Q310 513 288 548Z','M316 199 L309 133 Q338 85 363 124 L352 179Z']
-function seeded(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
-function baseMap(){
- const cv=document.createElement('canvas');cv.width=1800;cv.height=1260
- let g=cv.getContext('2d');g.scale(1.5,1.5)
- let random=seeded(5463)
- function line(p,c,w){g.strokeStyle=c;g.lineWidth=w;g.stroke(new Path2D(p))}
- function paint(p,c){g.fillStyle=c;g.fill(new Path2D(p))}
- g.fillStyle='#233a35';g.fillRect(0,0,1200,840)
- // Foothills, wooded ridgelines and a flatter agricultural valley
- for(let i=0;i<145;i++){
- let x=920+random()*400,y=random()*940-50,r=22+random()*114
- g.save();g.translate(x,y);g.rotate(.37);g.scale(.62,1)
- for(let j=0;j<7;j++){
- let d=r*(1-j/7)
- g.beginPath()
- for(let q=0;q<=50;q++){
- let a=q*Math.PI/25,m=d*(1+.18*Math.sin(5*a+i)+.11*Math.cos(3*a+i)+.065*Math.sin(11*a))
- g.lineTo(m*Math.cos(a),m*Math.sin(a))
- }
- g.fillStyle=j==0?'#20332fd1':'#889c7912';g.fill()
- g.lineWidth=.65;g.strokeStyle='#93ae8a26';g.stroke()
- }
- g.restore()
- }
- for(let i=2;i<6;i++){
- let [,x,y]=towns[i];g.save();g.translate(x,y);g.rotate([0,0,.27,-.28,.12,-.31][i])
- for(let j=-7;j<8;j++)for(let k=-6;k<=6;k++){
- if(j*j+k*k+random()*14>47)continue
- g.fillStyle=['#344c3f','#526044','#445941','#384f40','#475540','#305043','#56644d'][Math.floor(random()*7)]
- g.fillRect(25*j,16*k,24,15)
- if(random()<.5){g.fillStyle='#a3b48325';for(let t=1;t<24;t+=3)g.fillRect(25*j+t,16*k,1,15)}
- }
- g.restore()
- }
- for(let i=0;i<6;i++){
- let [,x,y]=towns[i];g.save();g.translate(x,y);g.rotate([-.12,.14,.27,-.28,.12,-.31][i])
- let range=i<2?13:i===5?5:4
- for(let j=-range;j<=range;j++)for(let k=-range;k<=range;k++){
- if(j*j+k*k>range*range*(random()*.66+.66))continue
- let a=j*10,b=k*8;g.fillStyle=i<2?'#626866':'#737867';g.fillRect(a,b,10,8)
- g.fillStyle=random()>.4?'#344343':'#405151';g.fillRect(a+.52,b+.5,8.92,7)
- g.fillStyle='#8291807d';g.fillRect(a+1,b+1,3+random()*3,2+random()*3)
- }
- g.restore()
- }
- paint(water,'#112836');line(water,'#83a5aa',1)
- for(let p of islands){paint(p,'#2f4843');line(p,'#638583',1)}
- const westFork='M789 489 Q773 520 792 548 Q799 566 786 591 T789 643'
- line(westFork,'#627e85',5);line(westFork,'#112836',3)
- line(river,'#627e85',9);line(river,'#112836',7)
- for(let i=0;i<63000;i++){
- let x=random()*1200,y=random()*840
- g.fillStyle=random()<.5?'#b5d0bb12':'#101e212c';g.fillRect(x,y,1+random()*3,1.2)
- }
- for(let path of highways)line(path,'#abb3a324',1.4)
- return cv
+// Districts have separate metre coordinate frames. The network only describes
+// connections. Each inset uses a uniform scale with its own scene origin.
+function onChart(id,[x,z]){
+ const [,u,v]=towns[id]||[null,...ports[id].at]
+ const [a,b]=id>=6?[0,0]:id?valleyStop:cityStops[0]
+ return [u+inset*(x-a),v+inset*(z-b)]
 }
+const stationAt=i=>towns[i].slice(1,3)
+const berthAt=i=>onChart(i,ports[i].berth)
+const routes=[[0,5],[0,2],[2,3],[0,4],[3,4],[4,5]]
 export function createMap(root,access,commit,leave){
  const q=s=>root.querySelector(s)
  const chartTowns=[...towns,...[6,7].map(i=>[ports[i].name,...ports[i].at])]
- let marine=false,from=0,to=6,frequency=1,source=null
+ const available=()=>access().tutorial?towns:chartTowns
+ let marine=false,local=true,corridor=false,from=0,to=6,frequency=1,source=null
  function pair(a,b){
   from=a;to=a===b?(a>=6?5:6):b
   frequency=access().region.sea.levels[match(from,to)]||1
  }
+ function fit(){zoom=1;dx=dy=0}
  function seaView(on,dest){
-  marine=on;zoom=1;dx=dy=0;source=null
+  marine=on;fit();source=null
   const id=ports[access().current]?access().current:0
   pair(id,dest??(id>=6?5:6))
   info();q('aside').scrollTop=0
  }
- let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],base
- root.innerHTML='<div class="mapStage"><canvas id="cartography" aria-label="Regional map"></canvas><div class="mapHeading"><small>Regional planning &nbsp; / &nbsp; <span id="mapYear"></span></small><h2>Alderton Sound</h2></div><div class="scaleBar">5 km</div><div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit region">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div><aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button><small>Map layers</small><div class="layers">'+['Highways','Sprawl','Rail'].map((l,i)=>'<button aria-pressed="true" data-map="layer'+i+'">'+l+'</button>').join('')+'</div><button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="buses">Draw bus routes</button><div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>'
- let c=q('canvas'),g=c.getContext('2d'),points=[],labels=[],w,h,s,ox,oy
+ let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],buses=true,places=true
+ root.innerHTML=`<div class="mapStage">
+ <canvas id="cartography" aria-label="Regional map"></canvas>
+ <div class="mapHeading"><small></small><h2></h2></div><div class="scaleBar"></div><div class="mapKey" hidden>You are here</div>
+ <div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit map">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div>
+ <aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button>
+ <div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>
+ <div class="layers"><button data-map="layer0"></button><button data-map="layer1"></button><button data-map="layer2">Rail</button></div>
+ <button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="buses">Draw bus routes</button>
+ <div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>`
+ const c=q('canvas'),g=c.getContext('2d'),plans=new Map()
+ function plan(i){
+  const id=i===1?0:i
+  if(!plans.has(id))plans.set(id,paintPlan(access().planFor(id)))
+  return plans.get(id)
+ }
+ let points=[],labels=[],insets=[],w,h,s,ox,oy
  const scaled=(x,y)=>[ox+x*s,oy+y*s]
- const line=(path,color,width,dash=[])=>{g.setLineDash(dash);g.lineWidth=width;g.strokeStyle=color;g.stroke(new Path2D(path));g.setLineDash([])}
+ function frame([left,top,right,bottom]){
+  const margin=w<540?12:24,head=h<480?55:90,foot=h<480?48:78
+  s=Math.min((w-margin*2)/(right-left),Math.max(50,h-head-foot)/(bottom-top))*zoom
+  const limit=(v,a)=>Math.max(-a,Math.min(a,v))
+  dx=limit(dx,(right-left)*s*.5);dy=limit(dy,(bottom-top)*s*.5)
+  ox=w/2-(left+right)*s/2+dx;oy=(h+head-foot)/2-(top+bottom)*s/2+dy
+ }
+ function dot(x,y,r,color){
+  g.fillStyle=color;g.strokeStyle='#10242f';g.lineWidth=2
+  g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke()
+ }
+ function detail(p){
+  const {region,current,pos,seconds}=access()
+  frame(p.bounds)
+  const xy=([x,z])=>scaled(x,z)
+  const [l,t,r,b]=p.bounds
+  g.save();g.beginPath();g.rect(...scaled(l,t),(r-l)*s,(b-t)*s);g.clip()
+  drawPlan(g,p,ox,oy,s)
+  transit(g,p,region,seconds,xy,layers[2],buses)
+  g.restore()
+  scaleBar()
+  const occupied=[],here=p.id===current
+  if(here)occupied.push([...xy([pos.x,pos.z]),11,11])
+  function label({name,x,z},priority=false,index){
+   const [u,v]=scaled(x,z)
+   if(u<0||v<0||u>w||v>h||occupied.some(([X,Y,W,H])=>Math.abs(u-X)<W+4&&Math.abs(v-Y)<H+4))return
+   g.font=(priority?'bold ':'')+(w<540?11:13)+'px Arial'
+   if(g.measureText(name).width>w-26){
+    const chars=Array.from(name).slice(0,80)
+    while(chars.length&&g.measureText(chars.join('')+'…').width>w-26)chars.pop()
+    name=chars.join('')+'…'
+   }
+   const half=g.measureText(name).width/2+6
+   for(const offset of [-19,20]){
+    const a=Math.max(half+5,Math.min(w-half-5,u)),b=v+offset
+    if(b<12||b>h-12||b<(w<540?60:96)&&a-half<245||b>h-65&&a+half>w-166)continue
+    if(occupied.some(([X,Y,W,H])=>Math.abs(a-X)<half+W+4&&Math.abs(b-Y)<H+12))continue
+    occupied.push([a,b,half,10],[u,v,4,4])
+    if(index!=null){labels[index]=[a,b,half];points[index]=[u,v]}
+    g.fillStyle='#0d2028e8';g.fillRect(a-half,b-10,half*2,20)
+    g.fillStyle=priority?'#ffdf9d':'#fff6dc';g.fillText(name,a,b+4)
+    if(index==null)dot(u,v,3,priority?'#ffdf9d':'#fff6dc')
+    return
+   }
+  }
+  if(!p.id)cityStops.forEach(([x,z],i)=>label({name:towns[i][0],x,z},true,i))
+  if(places){
+   const major=m=>m.custom||/station$|East road|Cedar walk|Coach stop|Regional|Ferry landing|West Fork Bridge|Hydro|Shipyard|Light$|Red Bridge|Supermarket|Grocery store/.test(m.name)
+   for(const m of p.marks.filter(major))label(m,true)
+   for(const m of p.marks.filter(m=>!major(m))){
+    if(!p.id&&zoom<1.55&&!['Salt Market','Ferry Green','Terminal Yard','Rainier Books','Montane','Old Exchange','Eastbank · 9'].includes(m.name))continue
+    label(m)
+   }
+  }
+  if(here){
+   const [x,y]=scaled(pos.x,pos.z)
+   dot(x,y,11,'#6cceff66');dot(x,y,6,'#69caff');g.strokeStyle='white';g.stroke()
+  }
+ }
+ function scaleBar(){
+  const metre=[1,2,5,10,20,50,100,200,500].filter(m=>m*s<=Math.min(110,w*.29)).at(-1)||1
+  q('.scaleBar').style.width=metre*s+'px';q('.scaleBar').textContent=metre+' m'
+ }
+ function riverView(){
+  // Chainage grows south from the Quay. The far district faces back
+  // along the same track, as in the game's streamed scenery.
+  const route=plan(-1),city=plan(0),still=plan(4)
+  const end=river.frame(0,0,river.length)[1]+valleyStop[1]
+  frame([-420,city.bounds[1],420,end-still.bounds[1]])
+  drawPlan(g,route,ox,oy,s)
+  drawPlan(g,city,ox,oy,s)
+  g.save();g.translate(...scaled(0,end));g.rotate(Math.PI);drawPlan(g,still,0,0,s);g.restore()
+  function path(fn,color,width,dash=[]){
+   g.beginPath()
+   for(let d=0;d<=river.length;d+=6)g.lineTo(...scaled(...river.frame(0,fn(d),d)))
+   g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.stroke();g.setLineDash([])
+  }
+  path(river.center,'#eaba74',Math.max(1.5,s*6))
+  const open=access().region.rail[4]
+  path(river.track,open?'#89e8d2':'#eee9ce',Math.max(1.5,s*3),open?[]:[4,4])
+  g.font=(w<540?'11':'13')+'px Arial'
+  let last=-100
+  for(const [d,name] of river.districts){
+   const stop=!d||name===towns[4][0],at=stop&&d?river.length:d
+   const [x,y]=scaled(...river.frame(0,stop?river.track(at):river.center(at),at))
+   if(y<16||y>h-18||!stop&&y-last<25)continue
+   const side=at>0&&at<river.length&&at<river.length*.5?-1:1
+   const half=g.measureText(name).width/2+6
+   const lx=Math.max(half+6,Math.min(w-half-6,x+side*(Math.min(w*.17,Math.max(20,100*s))+half)))
+   if(lx-half<215&&y<(w<540?57:94))continue
+   g.beginPath();g.moveTo(x,y);g.lineTo(lx,y);g.strokeStyle='#b8c4c7';g.lineWidth=1;g.stroke()
+   dot(x,y,stop?5:3,stop?'#ffdf9d':'#f4eedb')
+   g.fillStyle='#10212bf2';g.fillRect(lx-half,y-10,2*half,20)
+   g.fillStyle=stop?'#ffdf9d':'#ffffff';g.fillText(name,lx,y+4)
+   if(stop){const i=at?4:0;points[i]=[x,y];labels[i]=[lx,y,half]}
+   last=y
+  }
+  scaleBar()
+ }
+ function networkView(){
+  const {region:r,seconds}=access()
+  frame(marine?[105,255,645,760]:[100,105,985,765])
+  const paths=[]
+  function connect(a,b,color,width,dash=false){
+   const [x,y]=scaled(...a),[u,v]=scaled(...b)
+   g.beginPath();g.moveTo(x,y);g.lineTo(u,v)
+   g.strokeStyle='#101f26';g.lineWidth=width+3;g.setLineDash(dash?[5,5]:[]);g.stroke()
+   g.strokeStyle=color;g.lineWidth=width;g.stroke();g.setLineDash([])
+  }
+  if(!marine&&layers[0])for(const [a,b] of routes){
+   const number=roadBetween(a,b)
+   const start=onChart(a,[0,b===2?-100:57]),end=onChart(b,[0,-21])
+   connect(start,end,'#dca765',3)
+   paths.push([number,...scaled((start[0]+end[0])/2,(start[1]+end[1])/2)])
+  }
+  for(const i of available().keys()){
+   if(i===1||marine&&!ports[i])continue
+   const p=plan(i),[x,y]=scaled(...onChart(i,[0,0])),k=s*inset
+   const [l,t,r,b]=p.bounds
+   g.save();g.strokeStyle='#a0c6bd66';g.lineWidth=1
+   insets.push({i,left:x+l*k,top:y+t*k,right:x+r*k,bottom:y+b*k})
+   g.strokeRect(x+l*k,y+t*k,(r-l)*k,(b-t)*k)
+   drawPlan(g,p,x,y,k)
+   if(!marine&&layers[1]){
+    g.fillStyle='#ec975b'
+    for(const h of p.houses){
+     g.save();g.translate(x+h.x*k,y+h.z*k);g.rotate(-h.angle)
+     g.fillRect(-h.w*k/2,-h.d*k/2,h.w*k,h.d*k);g.restore()
+    }
+   }
+   g.restore()
+  }
+  if(!marine&&layers[2]){
+   for(let i=1;i<6;i++){
+    const built=r.rail[i]
+    connect(stationAt(i<=1||i>3?0:1),stationAt(i),built?'#89e8d2':'#badbd0',built?3:1.7,!built)
+   }
+   if(Number.isFinite(r.life[4].viaduct))connect(onChart(4,[forkTrack.to,forkTrack.z]),stationAt(5),'#89e8d2',3,seconds-r.life[4].viaduct<spanSeconds)
+  }
+  if(!access().tutorial){
+   g.save();g.translate(ox,oy);g.scale(s,s)
+   seaChart(g,s,r,marine?match(from,to):-1,berthAt);g.restore()
+  }
+  for(const [n,x,y] of paths){
+   dot(x,y,9,'#77532f');g.font='bold 11px Arial';g.fillStyle='#fff0d0';g.fillText(n,x,y+4)
+  }
+  for(const i of available().keys()){
+   if(marine&&!ports[i])continue
+   let [x,y]=scaled(...(marine||i>=6?berthAt(i):stationAt(i)))
+   points[i]=[x,y]
+   const active=marine?i===from||i===to:chosen===i
+   dot(x,y,active?7:5,active?'#ffdf9d':r.rail[i]?'#a9f4e6':'#f4f0db')
+   if(x<0||x>w||y<0||y>h)continue
+   g.font=(active?'bold ':'')+(w<540?12:15)+'px Arial'
+   const name=chartTowns[i][0],half=g.measureText(name).width/2+6
+   let lx=Math.min(w-half-5,Math.max(x,half+5)),ly=y+(i===0||i===4||i===5||i===7?21:-21)
+   if(i===7&&s<.8)lx=Math.max(half+6,lx-18)
+   if(i===0&&s<.7)lx=Math.min(w-half-5,lx+24)
+   labels[i]=[lx,ly,half]
+   g.fillStyle='#0e1b20ef';g.fillRect(lx-half,ly-11,half*2,22)
+   g.fillStyle=active?'#ffde9c':'#f6efe4';g.fillText(name,lx,ly+5)
+  }
+  q('.scaleBar').style.width='auto';q('.scaleBar').textContent='Schematic routes'
+ }
  function draw(){
- if(!root.open)return
- const {region:r,year}=access()
- q('#mapYear').textContent=year
- let dpr=Math.min(2,window.devicePixelRatio||1);w=c.clientWidth;h=c.clientHeight
- if(!w||!h)return
- if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
- g.setTransform(dpr,0,0,dpr,0,0)
- s=Math.min(w/(marine?490:1030),h/(marine?565:795))*zoom
- let limit=(v,a)=>Math.max(-a,Math.min(a,v))
- dx=limit(dx,480*s);dy=limit(dy,320*s)
- ox=w/2-(marine?327:562)*s+dx;oy=h/2-(marine?483:403)*s+dy
- g.fillStyle='#152a32';g.fillRect(0,0,w,h)
- g.save();g.translate(ox,oy);g.scale(s,s)
- if(!base)base=baseMap()
- // Continue the survey past the viewport edges at fitting zoom.
- g.drawImage(base,0,0,1800,4,0,-900,1200,900)
- g.drawImage(base,0,1256,1800,4,0,840,1200,900)
- g.drawImage(base,0,0,4,1260,-900,0,900,840)
- g.drawImage(base,1796,0,4,1260,1200,0,900,840)
- g.drawImage(base,0,0,1200,840)
- g.lineCap='round';g.lineJoin='round'
- g.save();g.clip(new Path2D("M0 0H1200V840H0Z "+water),"evenodd")
- if(!marine&&layers[1])towns.forEach(([,x,y],i)=>{
- let size=i<2?84+(r.roads-1)*13:37+r.estates[i]*13
- g.save();g.translate(x,y);g.rotate(i===2?.27:i==3?-.28:i===5?-.31:.12)
- let rand=seeded(501+i)
- for(let j=-15;j<16;j++)for(let k=-15;k<16;k++){
- let v=rand(),u=j*7,t=k*6
- if(Math.hypot(u,t)>size*(.77+.39*v)||i<2&&x+u<391)continue
- g.fillStyle=i<2?'#f8af7861':'#ef997c99';g.fillRect(u,t,6.2,5.2)
- if(i>=2){g.fillStyle='#fed4a595';g.fillRect(u+1,t+1,2,2);g.fillRect(u+4,t+2,1,2)}
- }
- g.restore()
- })
- g.restore()
- if(!marine&&layers[0])for(let path of highways){line(path,'#1c2929',7/s);line(path,'#eaba74',3.6/s);line(path,'#835d34',.68/s)}
- if(!marine&&layers[0]&&s>.55){
- g.textAlign='center';g.font='bold '+(10/s)+'px Arial'
- for(let [n,x,y] of [[1,464,199],[1,460,542],[2,729,197],[9,818,459],[9,640,632],[3,638,483]]){
- g.fillStyle='#152229';g.strokeStyle='#eaba74';g.lineWidth=1/s
- g.beginPath();g.arc(x,y,9/s,0,7);g.fill();g.stroke();g.fillStyle='#fce4c0';g.fillText(String(n),x,y+3.6/s)
- }
- }
- if(!marine&&layers[2])rails.forEach((p,i)=>{
- if(!p)return
- let built=i==0||r.rail[i]
- if(built){line(p,'#142629',7/s);line(p,'#89e8d2',3.6/s)}
- else line(p,i===chosen?'#f5fff6':'#badbd0bc',(i===chosen?2.8:1.5)/s,[5/s,5/s])
- })
- if(!marine&&layers[2]&&Number.isFinite(r.life[4].viaduct))line('M815 583 Q683 626 514 673','#89e8d2',3/s,access().seconds-r.life[4].viaduct>=36?[]:[4/s,4/s])
- if(!access().tutorial)seaChart(g,s,r,marine?match(from,to):-1)
- g.restore()
- g.textAlign='center';g.font='italic '+Math.max(14,Math.min(24,24*s))+'px Georgia'
- g.fillStyle='#a5c9d0b0';if(!marine)g.fillText('Alderton Sound',...scaled(w<540?183:220,422))
- points=(access().tutorial?towns:chartTowns).map(([,x,y],i)=>marine&&!ports[i]?[-1e4,-1e4]:scaled(...(marine?ports[i].at:[x,y])))
- labels=[]
- points.forEach(([x,y],i)=>{
- if(marine&&!ports[i])return
- const active=marine?i===from||i===to:chosen===i
- if(active){g.fillStyle='#ffe7b434';g.beginPath();g.arc(x,y,18,0,7);g.fill()}
- g.fillStyle=active?'#ffdf9d':r.rail[i]?'#a9f4e6':'#f4f0db';g.strokeStyle='#0f2024';g.lineWidth=2.5
- g.beginPath();g.arc(x,y,active?7:5,0,7);g.fill();g.stroke()
- if(i===5){
- g.save();g.translate(x-22,y-6);g.rotate(.4)
- g.fillStyle='#ffde9c';g.beginPath()
- for(const [u,v] of [[0,-10],[1,-9],[2,-3],[9,2],[9,4],[1,1],[1,6],[4,8],[4,9],[0,8],[-4,9],[-4,8],[-1,6],[-1,1],[-9,4],[-9,2],[-2,-3],[-1,-9]])g.lineTo(u,v)
- g.closePath();g.stroke();g.fill();g.restore()
- }
- let small=w<540
- g.font=(active?'bold ':'')+(small?'12':'15')+'px Arial'
- let length=g.measureText(chartTowns[i][0]).width
- let lx=Math.min(w-length/2-7,Math.max(x,length/2+7)),ly=y+(i===0||i===4||i===5?25:-15)
- if(i===7&&s<1.05){lx=Math.max(length/2+8,x-length*.39);ly=y+24}
- if(i===0&&s<1.05)lx=Math.min(w-length/2-7,x+length*.31)
- if(x<0||x>w)return
- labels[i]=[lx,ly-5,length/2+7]
- g.fillStyle='#0e1b20df';g.fillRect(lx-length/2-5,ly-15,length+10,21)
- g.fillStyle=active?'#ffde9c':'#f6efe4';g.fillText(chartTowns[i][0],lx,ly)
- })
- q('.scaleBar').style.width=80*s+'px'
+  if(!root.open)return
+  const dpr=Math.min(2,window.devicePixelRatio||1);w=c.clientWidth;h=c.clientHeight
+  if(!w||!h)return
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+  g.setTransform(dpr,0,0,dpr,0,0)
+  g.fillStyle='#142b35';g.fillRect(0,0,w,h)
+  g.fillStyle='#91bcbd27'
+  for(let x=0;x<w;x+=22)for(let y=0;y<h;y+=22)g.fillRect(x,y,1.2,1.2)
+  g.lineCap=g.lineJoin='round';g.textAlign='center'
+  points=[];labels=[];insets=[]
+  if(corridor&&!marine)riverView()
+  else if(local&&!marine)detail(plan(chosen))
+  else networkView()
  }
  function info(){
  root.classList.toggle('maritime',marine)
- q('.mapHeading h2').textContent=marine?(source===null?'Inside Passage':'Choose destination'):'Alderton Sound'
- q('[data-map=passage]').textContent=marine?'Return to regional map':'Inside Passage · Ferries'
+ const title=marine?(source===null?'Inside Passage':'Choose destination'):corridor?'Mill River':local?chosen<2?'Alderton':chartTowns[chosen][0]:'Alderton Sound'
+ q('.mapHeading small').textContent=(corridor&&!marine?'Quay – Stillwater  /  2.4 km':local&&!marine?'Local map  /  ↑ North':'Regional network')+'  /  '+access().year
+ q('.mapHeading h2').textContent=title
+ q('.mapKey').hidden=marine||!local||(chosen===1?0:chosen)!==access().current
+ c.setAttribute('aria-label',title+(local&&!marine?' street map':' route map'))
+ q('[data-map=river]').style.display=access().tutorial?'none':''
+ for(const id of ['local','network','river']){
+  const a=q('[data-map='+id+']'),on=!marine&&id===(corridor?'river':local?'local':'network')
+  a.classList.toggle('active',on);a.setAttribute('aria-pressed',on)
+ }
+ const names=local?['Buses','Places','Rail']:['Highways','Sprawl','Rail']
+ names.forEach((name,i)=>{
+  const button=q('[data-map=layer'+i+']')
+  button.textContent=name;button.setAttribute('aria-pressed',local&&i<2?(i?places:buses):layers[i])
+ })
+ q('[data-map=passage]').textContent=marine?'Return to map':'Inside Passage · Ferries'
  q('[data-map=passage]').style.display=access().tutorial?'none':''
- for(const sel of ['[data-map=buses]','.layers','#regionInfo > small','#policies'])q(sel).style.display=marine?'none':''
+ q('[data-map=buses]').style.display=marine||corridor||chosen>=6||access().tutorial?'none':''
+ q('.layers').style.display=marine||corridor?'none':''
+ for(const i of [0,2])q('[data-map=layer'+i+']').style.display=local&&chosen>=6?'none':''
+ q('#policies').style.display=marine||chosen>=6?'none':''
  if(marine){q('#placeInfo').innerHTML=chartPanel(access(),from,to,frequency);draw();return}
- const {region:r,cash,metrics:m}=access(),[name,x,y,pop,share,cost,desc]=towns[chosen],i=chosen
+ if(corridor){
+  q('#policies').style.display='none'
+  q('#placeInfo').innerHTML='<small>Route 3 · Mill River</small><h2>Alderton Quay to Stillwater</h2><p>This map follows the route south from Alderton. Stillwater is rotated 180° from its local map.</p><p>Gold marks the road. '+(access().region.rail[4]?'Teal marks the open rail line.':'The dotted line shows proposed rail.')+'</p><button class="action" data-map="quay">Alderton Quay map</button><button class="action" data-map="still">Stillwater map</button>'
+  draw();return
+ }
+ const {region:r,cash,metrics:m}=access(),[name,x,y,pop,share,cost,desc]=chartTowns[chosen],i=chosen
  const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
  let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
- let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+towns.map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+desc+'</p>'
+ let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+available().map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+(desc||ports[i].detail)+'</p>'
+ if(chosen>=6){
+  q('#placeInfo').innerHTML=html+row('Village population',(ports[i].pop+settlement(r,i).people).toLocaleString())+row('Local projects',r.plots[i].length)
+  draw();return
+ }
  html+=row(rural?'Town population':'District population',(rural?pop+settlement(r,i).people-Math.round((m.vacancies?.[i]||0)*2.3):m.population).toLocaleString())+row('Trips by car',car+'%')
  if(rural&&r.plots[i].length)html+=row('Local projects',r.plots[i].length)+row('Homes added locally',townStats(r.plots[i]).homes)
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  html+=row('Rail',!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
  html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
  if(i===5&&!access().tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
- if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=36?'Open':'Under construction')
+ if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=spanSeconds?'Open':'Under construction')
  if(rural&&!r.rail[i])html+='<button class="primary" data-map="rail">Extend rail · $'+cost+'k</button>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
  if(access().current>=6)html+='<button class="primary" data-map="passage">Plan a return by sea or air</button>'
@@ -272,6 +352,7 @@ export function createMap(root,access,commit,leave){
  }
  function change(id,value){
  let result=commit(id,value)
+ if(id==='rail'||id==='estate'){plans.delete(value);if(value===4)plans.delete(-1)}
  info();q('#mapStatus').textContent=result
  }
  root.onchange=e=>{
@@ -283,14 +364,16 @@ export function createMap(root,access,commit,leave){
   if(id==='frequency')frequency=v
   info();return
  }
- if(id==='town'){chosen=v;dx=dy=0;zoom=1;info()}
+ if(id==='town'){chosen=v;fit();info()}
  else if(['roads','auto'].includes(id))change(id,v)
  }
- const magnify=k=>{let before=zoom;zoom=Math.min(4,Math.max(1,zoom*k));dx*=zoom/before;dy*=zoom/before;draw()}
+ const magnify=k=>{let before=zoom;zoom=Math.min(corridor?12:5,Math.max(1,zoom*k));dx*=zoom/before;dy*=zoom/before;draw()}
  root.onclick=e=>{
  let b=e.target.closest('[data-map]');if(!b)return
  let id=b.dataset.map
- if(id==='passage')return seaView(!marine)
+ if(id==='quay'||id==='still'){chosen=id==='still'?4:0;id='local'}
+ if(['local','network','river'].includes(id)){local=id==='local';corridor=id==='river';return seaView(false)}
+ if(id==='passage')return seaView(!marine,chosen>=6?chosen:undefined)
  if(id==='homePort')return seaView(true)
  if(id==='service'||id==='retire'){
   change('marine',{from,to,level:id==='retire'?0:frequency})
@@ -302,7 +385,13 @@ export function createMap(root,access,commit,leave){
  if(id==='airport'){root.close();leave(-4);return}
  if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
  if(id==='exit'||id==='visit'){root.close();leave(id==='visit'?chosen:-1);return}
- if(id.startsWith('layer')){let l=+id.slice(-1);b.setAttribute('aria-pressed',layers[l]=!layers[l]);draw()}
+ if(id.startsWith('layer')){
+  const l=+id.slice(-1)
+  if(local&&l===0)buses=!buses
+  else if(local&&l===1)places=!places
+  else layers[l]=!layers[l]
+  info()
+ }
  if(id==='fit'){zoom=1;dx=dy=0;draw()}
  if(id==='plus'||id==='minus')magnify(id==='plus'?1.35:1/1.35)
  if(id==='rail'||id==='estate')change(id,chosen)
@@ -320,20 +409,21 @@ export function createMap(root,access,commit,leave){
  let v=pan.get(e.pointerId);pan.delete(e.pointerId)
  if(v&&v.travel<9){
  let box=c.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top
- let i=points.findIndex(([a,b])=>Math.hypot(a-x,b-y)<15)
+ let i=points.findIndex(p=>p&&Math.hypot(p[0]-x,p[1]-y)<12)
  if(i<0)i=labels.findIndex(label=>label&&Math.abs(label[0]-x)<label[2]&&Math.abs(label[1]-y)<13)
+ if(i<0)i=insets.find(p=>x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom)?.i??-1
  if(i>=0){
   if(marine){
    if(source===null){source=i;pair(i,i===to?from:to)}
    else{pair(source,i);source=null}
-  }else if(i>=6)return seaView(true,i)
-  else chosen=i
+  }else {chosen=i;if(!local){local=true;corridor=false;fit()}}
   info();q('aside').scrollTop=0
  }
  }
  }
  c.onlostpointercapture=c.onpointercancel=e=>pan.delete(e.pointerId)
  root.oncancel=e=>{e.preventDefault();root.close();leave(-1)}
+ root.onclose=()=>{if(!root.open)plans.clear()}
  new ResizeObserver(draw).observe(c)
- return (i,sea=false)=>{chosen=i>=6?0:i;root.showModal();seaView(sea)}
+ return (i,sea=false)=>{plans.clear();chosen=i;local=true;corridor=false;root.showModal();seaView(sea)}
 }

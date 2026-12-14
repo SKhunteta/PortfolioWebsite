@@ -66,7 +66,10 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 ## Regional planning and practice
 
 - Start the seven-step practice walk from the opening letter, Pip's journal, or Controls and saves. Practice uses an isolated city in memory. Leaving practice or reloading restores the normal city.
-- Map opens the regional plan, suspending the city clock while you review policies. Drag, pinch, use the wheel or the zoom controls. Select towns on the map or in the town list. Toggle highways, sprawl and rail separately. Dotted rail lines are unfunded. The four regional extensions affect the economy and travel shares. The two city stops and four surrounding towns are playable at street level.
+- **Map** pauses the city clock and opens a north-up local plan. The blue dot marks your position. Use the town list to inspect other districts. Alderton Quay and North Basin share a district. Drag to pan and pinch, scroll or use the zoom buttons for more detail. The scale bar measures street metres.
+- **Region** shows all districts and their transport connections. Select a district to open its local map. Highways, detached housing and rail have separate layers. Dotted rail lines are unfunded. Routes between the insets are schematic because the game loads most districts separately.
+- **Mill River** follows the continuous 2.4 km route from the Quay to Stillwater. This view uses the Quay's coordinates, so Stillwater is rotated 180° relative to its local plan.
+- Local maps and bus planning use the same scene builders as the game. Run `node after-the-rain/check-map.mjs` to check geography, project updates and route alignment.
 - The Regional transport controls affect car traffic volume, driver mix, congestion and walking conditions. Autonomous cars carry a roof sensor and start sooner at a green light. Vehicle motion is scripted. The simulation does not plan individual trips.
 - Choose Single-family home under Design to build a detached house. On the regional map you can also open subdivisions of 42 homes. These occupy farmland and affect the regional housing supply. Closer connections give remote supply a larger effect on the Quay.
 - Open the treasury to see typical housing and borrowing costs. The trend line covers up to 20 budget periods. Estimates are fictional game mechanics. Beauty attracts demand while added supply lowers prices, all else held equal. The editor shows immediate effects based on current demand.
@@ -88,7 +91,7 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 Press **M** or open **Explore → Book a car or train**. In Alderton choose Stillwater. For the reverse journey choose Alderton Quay. Fast travel is available from the first trip and leaves the city clock unchanged. Reach the bridge on a scenic ride or walk to collect the **Raven Crossing** postcard.
 
-- **Scenic train** takes about 90 seconds. Fund Stillwater rail in Map first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
+- **Scenic train** takes about 90 seconds. Fund Stillwater rail on the map first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
 - **Scenic car** takes about 2½ minutes and uses the same valley. Both rides offer 3× speed. Tap the view or press P for photo mode. Use **Arrive now** whenever you want to finish a trip.
 - **Walk the whole route** takes about 22 minutes at normal speed. Follow the paved path with WASD or the touch stick. Hold Shift to run, or select **Auto-walk**. Stop, look around or turn back anywhere. You can also join the path from the south end of the west sidewalk in Alderton or the east sidewalk in Stillwater. The scenery off the path is outside the build area. Reloading during a journey resumes in the last district reached.
 
