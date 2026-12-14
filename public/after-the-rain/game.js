@@ -9,6 +9,8 @@ import {initPeople,syncPeople,roster,pid,former,placeName,meet,clock} from './pe
 import {activity,milestones as residentMilestones} from './routines.js'
 import {peoplePanel,badge,impact} from './peoplePanel.js'
 import {walkGrid,pose} from './residentPaths.js'
+import {sculpt,validPlan,floorArea,N} from './architecture.js'
+import {openDesk} from './architectDesk.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
 import {groceryScene} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
@@ -318,6 +320,7 @@ function bench(x,z){
 const siteNames=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
 const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
 const styles=['Brick lofts','Cedar frame','Stone terraces','Glass tower','Public park','Civic plaza','Surface lot','Single-family home',...formats.map(f=>f.name)],mats=['Kiln brick','Red cedar','Limestone','Blue steel'],fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market','Bar']
+const designName=(p,regional=false)=>p.plan?'Custom architecture':(regional?designs:styles)[p.style]
 const defaults=[
  [19,-15,0,4],[19,-35,1,6],[19,15,6,0],[19,35,2,7],[19,-65,3,20],[19,-85,2,10],
  [-26,-15,1,4],[-26,-35,0,5],[-26,15,5,0],[-26,35,2,6],[-46,15,4,0],[-46,-15,1,3],
@@ -339,7 +342,7 @@ function parseCity(raw){
 }
 // Shared by startup and file import. A save that fails these checks is never loaded.
 function validCity(s){
- const valid=p=>p&&(p.customName===undefined||typeof p.customName==='string')&&[['style',0,9],['mat',0,3],['shop',0,6],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
+ const valid=p=>p&&(p.plan===undefined||p.style<4&&validPlan(p.plan,p.h))&&(p.customName===undefined||typeof p.customName==='string')&&[['style',0,9],['mat',0,3],['shop',0,6],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
  return !!s&&typeof s=='object'&&!/[<>]/.test(JSON.stringify(s))&&Array.isArray(s.lots)&&[24,defaults.length].includes(s.lots.length)&&s.lots.every(valid)&&Array.isArray(s.gifts)&&s.gifts.every(g=>g&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))&&[s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)&&[0,1,5,60].includes(s.speed)&&[0,1,2,3,4].includes(s.weather)&&[4,5,6].includes(s.street)&&!!s.taste&&typeof s.taste=='object'&&Array.isArray(s.taste.built)&&s.taste.built.every(valid)&&!!s.taste.kept&&!!s.taste.visits&&!!s.taste.photos&&Array.isArray(s.awards)&&Array.isArray(s.log)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&Number.isInteger(j.i)&&s.lots[j.i]&&valid(j.p))&&(!s.previous||valid(s.previous.p))
 }
 let tutorial=null,atlas=null;let state=init(),resumed=false,unreadableSave=false
@@ -481,6 +484,10 @@ function site(i,p,local=false){
  }
  }else{
  let wallCol=[0xf8d9c7,0xffedce,0xd1d2cf,0x4c6575][mat],trim=[0x755444,0xb97747,0xb9b3a7,0x374957][style]
+ if(p.plan){
+  trim=parseInt(p.plan.trim.slice(1),16)
+  sculpt(p,{wall,box,flat,tree,win,materials,turn:k=>rot=a+k*PI/2})
+ }else{
  box(0,ht+.15,0,w+.36,.33,d+.36,trim)
  box(0,ht+.34,0,w-.2,.14,d-.2,steel)
  box(-w*.22,ht+1.39,-2,4,2.1,4.5,0x849092,0,concrete)
@@ -489,6 +496,7 @@ function site(i,p,local=false){
  box(-w*.39+j*w*.19,ht+.68,front-2,2.05,.59,2,0xaca693)
  tree(-w*.39+j*w*.19,front-2,3+rand()*3,j%3,ht+.97)
  }
+ }
  if(enter)interior(w,d,shop,tenantFirm(p,0)?.name.toUpperCase())
  else box(0,1.95,0,w-.2,4,d-.2,0xb08a62,9,wood)
  for(let k=0;k<4;k++){
@@ -496,6 +504,7 @@ function site(i,p,local=false){
  let W=k%2?d:w,F=(k%2?w:d)/2
  if(k||!enter)wall(0,2,F,W,4,0xbab5ac,0,materials[mat],W/4,1)
  let count=k%2?max(3,bays-1):bays,bay=W/count
+ if(!p.plan){
  wall(0,(ht+4)/2,F,W,ht-4,wallCol,0,materials[mat],W/4,(ht-4)/4)
  if(style==3){
  wall(0,(ht+4.2)/2,F+.04,W,ht-4.2,white,2,win[1],count/8,h/8,i/8,k/8)
@@ -517,6 +526,7 @@ function site(i,p,local=false){
  }}
  }
  for(let j=0;j<=h;j++)if(style>0||j%3==0)box(0,4.14+j*3.18,F+.12,W+.23,style==2?.32:.145,.31,trim)
+ }
  if(k){
  for(let j=0;j<count;j++)wall(-W/2+bay*(j+.5),1.95,F+.04,bay*.74,2.65,white,2,win[1],.124,.124,j/8,i/8)
  continue
@@ -855,7 +865,7 @@ function issue(){
  if(sum(parcels,(q,i)=>i===index?0:weight(q))+weight(p)>detailLimit)return 'Detail limit · reduce floors or remove a project'
  return conflict(p,land,parcels,index)
 }
-function sameDesign(p,old){return !!old&&Object.keys(p).every(k=>k==='customName'||p[k]===old[k])}
+function sameDesign(p,old){return !!old&&JSON.stringify(p.plan)===JSON.stringify(old.plan)&&Object.keys(p).every(k=>k==='customName'||k==='plan'||p[k]===old[k])}
 function plotStatus(){
  if(!drawing||drawing.list||!$('#siteReadout'))return
  const {p,index}=drawing,old=parcels[index],cost=costOf(p,old)+grant(p,old,town),blockedBy=issue()
@@ -883,10 +893,10 @@ function plotPanel(){
  let html='<small>'+dayTrips[town]+' &nbsp; / &nbsp; '+(list?'My projects':index<0?'New project':'Edit project '+(index+1))+'</small>'
  if(list){
  html+=btn('lot-next','New project','primary')
- parcels.forEach((q,i)=>html+=btn('lot-edit'+i,(i+1)+' · '+(q.customName?q.customName+' · ':'')+designs[q.style]+' &nbsp; / &nbsp; '+q.w+' × '+q.d+' m','action'))
+ parcels.forEach((q,i)=>html+=btn('lot-edit'+i,(i+1)+' · '+(q.customName?q.customName+' · ':'')+designName(q,true)+' &nbsp; / &nbsp; '+q.w+' × '+q.d+' m','action'))
  return html
  }
- html+='<div class="lotTop">'+select('style','Build',designs,s)+nameField(designs[s],index>=0)+
+ html+='<div class="lotTop">'+select('style','Build',p.plan?[...designs,'Custom architecture']:designs,p.plan?designs.length:s)+nameField(designName(p,true),index>=0)+
  '<div class="buttons">'+btn('lot-turn','Rotate 90°')+btn('lot-find','Find space')+btn('lot-center','Center')+'</div>'+
  '<div role="status" id="siteReadout"></div>'+btn('lot-apply','Build','primary')+'</div>'
  html+='<p class="directions">Tap land or drag the outline to move. Drag elsewhere to pan. Pinch or scroll to zoom. The thick edge marks the front.</p>'
@@ -894,10 +904,10 @@ function plotPanel(){
  if(index>=0)html+='<div class="buttons">'+btn('lot-copy','Copy')+btn('lot-walk','Visit')+btn('lot-remove','Remove')+'</div>'
  html+='<div class="buttons">'+btn('lot-list','My projects · '+parcels.length)+(undoLot?btn('lot-undo','Undo last'):'' )+'</div>'
  if(foodType(p,town))html+=foodSummary(p)+'<div id="foodMap"></div>'
- html+=homeControls(p)
+ html+=sketchLink(p)+homeControls(p)
  if(b)html+='<hr><small>Dimensions</small>'+slider('w','Width · m',b[0],b[1])+slider('d','Depth · m',b[2],b[3])
- if(s<4)html+=slider('h','Upper floors',1,24)
- if(s<4||s===7||s===8)html+=select('mat','Cladding',mats,p.mat)
+ if(s<4&&!p.plan)html+=slider('h','Upper floors',1,24)
+ if(!p.plan&&(s<4||s===7||s===8))html+=select('mat','Cladding',mats,p.mat)
  if(s<4||s===8)html+=select('shop','Storefront',fronts,p.shop)+flag('cover','Covered walk')+flag('roof','Roof garden')
  if(s<9){
  html+=slider('trees','Trees',0,6)+flag('light','Lamps')+flag('art','Sculpture')+flag('fountain','Fountain')
@@ -908,6 +918,7 @@ function plotPanel(){
 function plotInput(id,value){
  const {p}=drawing;drawing.confirm=false
  if(id==='style'){
+ if(value===designs.length)return
  drawing.p={...preset(value),r:p.r,x:p.x,z:p.z}
  if(p.customName)drawing.p.customName=p.customName
  show();$('#panel').scrollTop=0
@@ -989,7 +1000,7 @@ function plotAction(id){
  else next.push({...p})
  undoLot={items:parcels,cost,before,at:remove?old:p,index:at,op:remove?'insert':old?'edit':'remove'}
  lastDesign={...p}
- const target=remove?old:p,label=target.customName||designs[target.style]
+ const target=remove?old:p,label=target.customName||designName(target,true)
  const life=state.region.life[town]
  if(!remove&&p.style<4)Object.assign(life,{worksX:p.x,worksZ:p.z,worksStart:state.seconds})
  else if(life.worksX===p.x&&life.worksZ===p.z)delete life.worksStart
@@ -1058,7 +1069,7 @@ function buildVillage(){
  dirty=false
 }
 function localName(){
- for(let i=0;i<parcels.length;i++)if(hypot(parcels[i].x-pos.x,parcels[i].z-pos.z)<7)return dayTrips[town]+' · '+(parcels[i].customName||designs[parcels[i].style])
+ for(let i=0;i<parcels.length;i++)if(hypot(parcels[i].x-pos.x,parcels[i].z-pos.z)<7)return dayTrips[town]+' · '+(parcels[i].customName||designName(parcels[i],true))
  let m=marks.find(q=>hypot(pos.x-q.x,pos.z-q.z)<11)
  return dayTrips[town]+(platform?' · Platform':m?' · '+m.name:'')
 }
@@ -1315,7 +1326,7 @@ function assembleDistrict(){
  if(viewing&&i===selected)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
- let hash=[!!job,p.business,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain].join('/')
+ let hash=[!!job,p.business,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
  rebuildChunk(i,hash,()=>{
   site(i,p)
   if(job)stage(world.at(-1),mem,coords[i].x-sin(coords[i].angle)*p.set,coords[i].z,p.d,p.w)
@@ -2174,7 +2185,7 @@ function survey(list=state.lots){
  let high=p.style<4,park=p.style===4||p.style===5,idle=p.style===6
  let fit=sum(near,v=>v.style>=4||!high?8:max(-9,12-abs(v.h-p.h)*1.76))/n
  let mix=sum(near,v=>v.mat==p.mat&&v.style!=p.style?9:v.style==p.style?1:5)/n
- let width=p.w/p.bays
+ let width=p.w/(p.plan?N:p.bays)
  let design=(idle?5:high?39:44)+fit+mix+(high?max(-8,9-abs(width-3)*5):0)+min(13,p.trees*3.6)+p.light*6+p.art*4+p.roof*4+p.fountain*3+p.cover*4
  beauty+=design
  homes+=capacity(p,0)
@@ -2223,7 +2234,7 @@ function award(){
 const credits=['Disclose automation','Joint studio credit','Withhold authorship','Attribute to Vale Studio','Invent a studio history']
 function price(){
  let p=draft,o=state.lots[selected]
- let cost=(p.style==7?108+p.w*p.d*.31:p.style==6?58:p.style>=4?99:90+p.w*p.d*p.h*.145)+p.trees*9+37*p.art+28*p.cover+39*p.roof+33*p.fountain+13*p.light
+ let cost=(p.style==7?108+p.w*p.d*.31:p.style==6?58:p.style>=4?99:90+floorArea(p)*.145)+p.trees*9+37*p.art+28*p.cover+39*p.roof+33*p.fountain+13*p.light
  if(o.style==p.style&&p.style<4)cost*=.54
  if(foodType(p,0))cost=foodPrice(p,0)
  let auto=['Pip','Robotics'].includes(preferred)
@@ -2250,6 +2261,7 @@ function propose(source){
  if(p.style==6&&source=='Pip'&&!ref&&!proposed)style=4
  if(source=='Artist'){p.art=true;p.fountain=p.style>=4;p.light=true;if(p.style==6)p.style=5}
  else Object.assign(p,{style,h:clamp(round((typical+(ref?.h||5))*.5),3,17),mat:ref?frequent('mat'):near[0]?.mat??1,bays:ref?.bays||6,roof:style<4&&(ref?.roof??true),trees:clamp(round(sum(built,v=>v.trees)/max(built.length,1))||4,2,6),art:style>=4,cover:style<4&&(ref?frequent('cover'):true),fountain:style>=4,light:true})
+ if(source!=='Artist')delete p.plan
  if(foodType(p,0))storeDefaults(p)
  preferred=source;credit=0;proposed=designSignature(p);state.lastPip=state.seconds;focusSite();build();show()
 }
@@ -2261,7 +2273,7 @@ function submit(){
  if(tutorial&&cost>state.cash-410)return note('Keep $410k for rail. Try a smaller design.')
  if(cost>state.cash)return note('Insufficient funds. Income arrives every 22 seconds.')
  if(bot>available())return note('All robotics crews are in use.')
- if(['reserve','w','h','d','bays','style','mat','shop','set','roof','cover','trees','light','art','fountain'].every(k=>p[k]===o[k]))return note('Change the proposal before commissioning work.')
+ if(JSON.stringify(p.plan)===JSON.stringify(o.plan)&&['reserve','w','h','d','bays','style','mat','shop','set','roof','cover','trees','light','art','fountain'].every(k=>p[k]===o[k]))return note('Change the proposal before commissioning work.')
  if(publicReview(p,"submit"))return
  if(proposed)state.taste[designSignature(p)==proposed?'accepted':'edited']++
  state.taste.built.push({...p});state.taste.built=state.taste.built.slice(-20)
@@ -2281,7 +2293,7 @@ function finishJob(j){
  if(j.bot&&!p.risk)state.trust=min(100,state.trust+1)
  if(o.age>=20&&o.value>=8&&p.style!=o.style){state.trust=max(0,state.trust-5);history('A petition to keep the old '+name+' arrived on the last morning.')}
  if(p.risk==4)history('Atelier of the Sound recalls six winters spent drawing the light at '+name+' from the same borrowed room. The sketches have been promised to the municipal archive.')
- history(name+' · '+styles[p.style]+' / '+p.author)
+ history(name+' · '+designName(p)+' / '+p.author)
  note((nameText(p.customName)||foodType(p,0)?.brand||name)+' completed · '+p.author)
  metrics=survey();build();award();save()
  if(tutorial){walkAt(8.96,17.25,1.365,.13);lesson(state.region.rail[2]?6:5)}
@@ -2572,6 +2584,7 @@ const owners=['Patel','Chen','Campos','Vega','James','Kim','Hansen','Fischer','N
 const family=h=>(roster(state)?.get(pid(h))?.name||owners[h.id%owners.length])+' · '+String(h.id).padStart(3,'0')
 function homeCount(n){return n+(abs(n)===1?' home':' homes')}
 function storeDefaults(p){
+ delete p.plan
  const large=p.style===9
  Object.assign(p,{w:large?18:12,d:large?(coords[selected].x===19?17:14):11,set:0,
   art:false,trees:0,light:true,cover:false,fountain:false,roof:false})
@@ -2624,13 +2637,65 @@ function groceryAction(id){
   panel='foodSites'
   const el=$('#panel')
   el.innerHTML=btn('close','×','dismiss','aria-label="Close panel"')+'<small>'+formats[k].name+'</small><h2>Choose a parcel</h2><p>There are no free parking lots. Pick a site to preview replacing it. Occupied homes can trigger a public hearing.</p>'+
-   state.lots.map((p,j)=>free(j)?btn('food-replace'+j+'-'+k,cityName(j)+' · '+styles[p.style],'action'):'').join('')+btn('groceries','Back to groceries','action')
+   state.lots.map((p,j)=>free(j)?btn('food-replace'+j+'-'+k,cityName(j)+' · '+designName(p),'action'):'').join('')+btn('groceries','Back to groceries','action')
   el.scrollTop=0
   return
  }
  editor(i)
  draft.style=8+k;storeDefaults(draft)
  focusSite();build();show();$('#panel').scrollTop=0
+}
+let sketching=false
+function sketchLink(p){
+ return btn('sketch',p.plan?'Edit architecture · '+p.h+' floors':'Draw custom architecture','action sketchLink')
+}
+function sketch(){
+ const original=scheme()
+ if(!original||original.protected||review||sketching)return
+ const p=original.style<4?original:drawing?
+  {...preset(1),business:original.business,customName:original.customName,x:original.x,z:original.z,r:original.r}:
+  {...original,style:1,mat:1,h:4,light:true}
+ sketching=true;keys={};stick.onpointercancel()
+ function replace(q){
+  if(drawing){drawing.p=q;makeSample()}
+  else{draft=q;build()}
+ }
+ function sketchRadius(q){
+  const tall=innerWidth<=680&&innerHeight>innerWidth
+  const scale=tall?max(1.92,.87*innerHeight/innerWidth):max(1,1.44*innerHeight/innerWidth)
+  return clamp((Math.max(q.w,q.d)*1.1+(4.2+q.h*3.18)*.91)*scale,24,205)
+ }
+ function frame(q){
+  const c=drawing?q:coords[selected],a=drawing?q.r*PI/2:c.angle
+  const height=4.2+q.h*3.18
+  aim.set(c.x,Math.min(37,height*.44),c.z)
+  tilt=.59;azimuth=-a+.63
+  radius=sketchRadius(q)
+ }
+ let lastHeight=p.h
+ openDesk(p,{
+  frame,orbit:(dx,dy)=>{azimuth+=dx*.008;tilt=clamp(tilt+dy*.006,.07,1.51)},
+  zoom:k=>radius=clamp(radius*k,8,230),
+  preview(q){
+   replace(q)
+   if(q.h!==lastHeight){
+    aim.y=Math.min(37,(4.2+q.h*3.18)*.44)
+    radius=sketchRadius(q)
+    lastHeight=q.h
+   }
+   if(!q.h)return 'Draw at least one bay above the shop.'
+   const old=drawing?parcels[drawing.index]:null
+   const cost=drawing?costOf(q,old)+grant(q,old,town):price().cost
+   return round(floorArea(q))+' m² upstairs · '+homeCount(capacity(q,town))+' · '+money(cost)
+  },
+  finish(q){
+   sketching=false
+   replace(q||original)
+   if(drawing){drawing.confirm=false;centerLot(true)}
+   else{focusSite();if(q&&tutorial)lesson(3)}
+   show();$('#panel').scrollTop=0
+  }
+ })
 }
 function homeControls(p){
  if(!capacity(p,town))return ''
@@ -2828,7 +2893,7 @@ function pipPanel(){
  if(last)html+='<p class="quote">“I kept your '+mats[last.mat].toLowerCase()+' sample.”</p>'
  if(town)html+=row('Visits',state.region.life[town].visits||1)+row('Saved viewpoints',state.region.life[town].memories?.length||0)
  html+=row('Most visited',fav!=null?cityName(+fav):'—')+row('Shared designs',v.accepted+v.edited)+row('Photographs',sum(Object.values(v.photos),n=>n))
- if(previous&&!town)html+='<hr><p>'+cityName(previous.i)+' used to be '+styles[previous.p.style].toLowerCase()+'.</p>'+btn('previous','Preview the former design','action')
+ if(previous&&!town)html+='<hr><p>'+cityName(previous.i)+' used to be '+designName(previous.p).toLowerCase()+'.</p>'+btn('previous','Preview the former design','action')
  for(let a of state.gifts)html+='<hr><small>'+a.site+' · '+a.date+'</small><img alt="A photograph from Pip" src="'+a.img+'">'
  return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')
 }
@@ -2859,13 +2924,27 @@ function show(){
  let p=draft,{cost,seconds}=price(),busy=state.jobs.find(j=>j.i==selected)
  html+='<small>Architect’s desk &nbsp; / &nbsp; '+String(selected+1).padStart(2,'0')+'</small>'+choose('parcel',state.lots.map((_,i)=>cityName(i)),selected,'full')+nameField(siteNames[selected],true)
  if(busy)html+='<p>Construction underway. The site will reopen shortly.</p>'+btn('economy','View works','action')
- else if(p.protected)html+=(p.style<4?btn('walkFlat','Walk through apartment','action'):'')+'<p>Protected address · '+styles[p.style]+'</p>'+btn('protect','Release protection','action')
+ else if(p.protected)html+=(p.style<4?btn('walkFlat','Walk through apartment','action'):'')+'<p>Protected address · '+designName(p)+'</p>'+btn('protect','Release protection','action')
  else{
  if(selected>=24&&p.style===6&&!p.newWork)html+='<p>Open land in Eastbank. Choose a design for this site.</p>'
  if(tenantFirm(state.lots[selected],0))html+='<p>'+tenantFirm(state.lots[selected],0).name+' leases this storefront. Changing its use ends the lease.</p>'
  html+='<div class="tabs">'+['Building','Grounds','Studio'].map((s,i)=>btn('page'+i,s,page==i?'active':'')).join('')+'</div>'
+ if(page===0)html+=sketchLink(p)
  if(page===0&&foodType(p,0))html+=field('Design',choose('style',styles,p.style))+foodSummary(p)+'<div class="buttons">'+btn('protect','Preserve original')+btn('demo','Demolish')+'</div>'
- else if(page==0)html+=field('Design',choose('style',styles,p.style))+homeControls(p)+(p.style<4?field('Cladding',choose('mat',mats,p.mat))+field('Storefront',choose('shop',fronts,p.shop))+range('h','Upper floors',1,24)+range('w','Width · m',11,18)+range('d','Depth · m',10,coords[selected].x==19?17:14)+range('set','Setback · m',0,1)+range('bays','Window bays',3,9)+check('roof','Roof garden')+check('cover','Covered walk'):p.style==7?field('Cladding',choose('mat',mats,p.mat))+range('w','Lot frontage · m',11,18)+range('d','Lot depth · m',10,coords[selected].x==19?17:14)+'<p>One detached home with a covered porch and driveway.</p>':'<p>Adjust landscaping and amenities under Grounds.</p>')+'<div class="buttons">'+btn('protect','Preserve original')+btn('demo','Demolish')+'</div>'
+ else if(page===0){
+  const choices=p.plan?[...styles,'Custom architecture']:styles
+  html+=field('Design',choose('style',choices,p.plan?styles.length:p.style))+homeControls(p)
+  const maxDepth=coords[selected].x===19?17:14
+  if(!p.plan&&(p.style<4||p.style===7))html+=field('Cladding',choose('mat',mats,p.mat))
+  if(p.style<4){
+   html+=field('Storefront',choose('shop',fronts,p.shop))
+   if(!p.plan)html+=range('h','Upper floors',1,24)
+   html+=range('w','Width · m',11,18)+range('d','Depth · m',10,maxDepth)+range('set','Setback · m',0,1)+
+    range('bays',p.plan?'Shop side bays':'Window bays',3,9)+check('roof','Roof garden')+check('cover','Covered walk')
+  }else if(p.style===7)html+=range('w','Lot frontage · m',11,18)+range('d','Lot depth · m',10,maxDepth)+'<p>One detached home with a covered porch and driveway.</p>'
+  else html+='<p>Adjust landscaping and amenities under Grounds.</p>'
+  html+='<div class="buttons">'+btn('protect','Preserve original')+btn('demo','Demolish')+'</div>'
+ }
  if(page===1&&foodType(p,0))html+='<p>The entry, covered frontage and lights are included in this design.</p>'
  else if(page==1)html+=range('trees','Trees',0,6)+check('light','Lanterns')+check('art','Bronze sculpture')+check('fountain','Fountain')+'<hr><small>District streets</small>'+range('street','Road half-width',4,6,streetWidth)+'<p>Widening the sidewalk reduces the carriageway. Applies across the district.</p>'+btn('road','Apply street works · $90k','action')
  if(page==2){
@@ -3076,7 +3155,7 @@ function camera(dt){
  aim.y=clamp(aim.y+k*dt*15,0,94)
  }
  let desired=aim.clone().add(new V(-sin(azimuth)*radius*cos(tilt),radius*sin(tilt),cos(azimuth)*radius*cos(tilt)))
- if(drawing){
+ if(drawing&&!sketching){
  const phone=innerWidth<=680&&innerHeight>innerWidth
  const side=phone?0:Math.min(innerWidth*.25,185)*W/innerWidth*radius/f
  const lift=phone?H*(drawing.p.h>4?.16:.196)*radius/f:0
@@ -3087,8 +3166,8 @@ function camera(dt){
  desired.y=max(1.7,desired.y)
  let ease=1-Math.exp(-dt*6.2)
  pos.lerp(desired,ease)
- let offset=(panel=='design'||hallDraft)&&innerWidth>680?min(.39,191/innerWidth*W/f):0
- yaw+=angleDelta(azimuth+offset,yaw)*ease;pitch+=(-tilt-((panel=="design"||hallDraft)&&innerWidth<680&&innerHeight>innerWidth?.35:0)-pitch)*ease
+ let offset=(panel=='design'||hallDraft||sketching)&&innerWidth>680?min(.39,191/innerWidth*W/f):0
+ yaw+=angleDelta(azimuth+offset,yaw)*ease;pitch+=(-tilt-((panel=="design"||hallDraft||sketching)&&innerWidth<=680&&innerHeight>innerWidth?.35:0)-pitch)*ease
  turnGoal=yaw;lookGoal=pitch
  }
 }
@@ -3792,6 +3871,7 @@ function guideAction(id){
  if(id=='guidesite'){if(tutorial.step>=4)return lesson(tutorial.step);editor(2);lesson(2);return}
  if(id=='guidecedar'){
  if(!draft||selected!==2)editor(2)
+ delete draft.plan
  Object.assign(draft,{style:1,mat:1,h:5,cover:true,trees:3,light:true});page=0;focusSite();build();show();lesson(3)
  }
  if(id=='guidebuild'){
@@ -3949,6 +4029,7 @@ function action(id){
  if(id.startsWith('hPage')){tenantSite=-1;housingPage=+id.slice(5);show();$('#panel').scrollTop=0;return}
  if(id.startsWith('hSite')){const i=+id.slice(5);closePanel();town?startLot(null,i):editor(i);$('#panel').scrollTop=0;return}
  if(id.startsWith('hBus')){const i=+id.slice(4);return planner(town,town?parcels[i]:coords[i])}
+ if(id==='sketch')return sketch()
  if(id==='walkFlat')return enterFlat()
 
  if(id==='hAccept'){scheme().reserve=shares.indexOf(20);show();$('#panel').scrollTop=0;return}
@@ -4028,13 +4109,13 @@ function action(id){
  if(id=='dusk'){state.minute=1067;state.weather=0;metrics=survey();show();return}
  if(id.startsWith('pipsite'))return editor(+id.slice(7),true)
  if(id=='previous'&&tutorial)return note('Exit practice to see your city history.')
- if(id=='previous'){let o=previous;editor(o.i);if(!draft.protected)Object.assign(draft,o.p,{protected:false,customName:draft.customName});focusSite();build();show();return}
+ if(id=='previous'){let o=previous;editor(o.i);if(!draft.protected)draft={...o.p,protected:false,customName:draft.customName};focusSite();build();show();return}
  if(id.startsWith('page')){page=+id.slice(4);show();return}
  if(id=='suggest'||id=='proposal')return propose(id=='suggest'?'Pip':preferred)
  if(id=='resetDraft')return editor(selected)
  if(id==='rename')return renameBuilding()
  if(id=='submit')return submit()
- if(id=='demo'){Object.assign(draft,{style:6,trees:0,roof:false,art:false,fountain:false,cover:false,light:false});focusSite();build();show();return}
+ if(id=='demo'){delete draft.plan;Object.assign(draft,{style:6,trees:0,roof:false,art:false,fountain:false,cover:false,light:false});focusSite();build();show();return}
  if(id=='protect'){
  let o=state.lots[selected];o.protected=!o.protected;state.taste.kept[selected]=o.protected
  history(cityName(selected)+(o.protected?' entered the preservation register.':' was released from protection.'));closePanel()
@@ -4097,10 +4178,11 @@ document.addEventListener('input',e=>{
  if(id=='speed'){state.speed=[0,1,5,60][n];save();return}
  if(id=='file')return
  if(!draft)return
+ if(id==='style'&&n===styles.length)return
  if(id=='street')streetWidth=n
  else if(Object.hasOwn(draft,id)){
  draft[id]=a.type=='checkbox'?a.checked:n
- if(id=='style'){draft.mat=n%4;if(foodType(draft,0))storeDefaults(draft);if(n==7)Object.assign(draft,{mat:1,w:16,d:14,set:0,trees:2,art:false,fountain:false});if(n==6)Object.assign(draft,{art:false,fountain:false,trees:0,light:false});if(n>=4){draft.cover=false;draft.roof=false}if(n!=6)draft.light=true;if(tutorial)lesson(n<4||n==7?3:2)}
+ if(id=='style'){delete draft.plan;draft.mat=n%4;if(foodType(draft,0))storeDefaults(draft);if(n==7)Object.assign(draft,{mat:1,w:16,d:14,set:0,trees:2,art:false,fountain:false});if(n==6)Object.assign(draft,{art:false,fountain:false,trees:0,light:false});if(n>=4){draft.cover=false;draft.roof=false}if(n!=6)draft.light=true;if(tutorial)lesson(n<4||n==7?3:2)}
  }
  if(!rebuildPending){rebuildPending=true;requestAnimationFrame(()=>{rebuildPending=false;build()})}
  if(id=="style"||id=="h")focusSite();if(id=="style")show()
@@ -4208,7 +4290,7 @@ function loop(now){
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
  if(t>35&&t-dt<=35)dismiss()
- if(!viewing&&!review&&panel!=='people')simulate(dt)
+ if(!viewing&&!review&&!sketching&&panel!=='people')simulate(dt)
  if(snowCover!==(state.weather===4))build()
  wet=[.86,.17,0,1,.12][state.weather]
  light=.13+.87*clamp(.65+.82*cos((state.minute-770)*PI/720))

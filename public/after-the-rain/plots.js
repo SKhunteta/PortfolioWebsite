@@ -1,3 +1,4 @@
+import {floorArea,validPlan} from './architecture.js'
 import {formats,foodPrice} from './groceries.js'
 // Distances in metres. Rotation counts clockwise quarter turns on the ground.
 export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Evergreen','Street lamp','Bench','Sculpture','Fountain',...formats.map(f=>f.name)]
@@ -29,7 +30,7 @@ export function footprint(p,pad=0){
 export const overlap=([x,z,w,d],[a,b,u,v])=>abs(x-a)<w+u-.001&&abs(z-b)<d+v-.001
 export const contains=(rect,x,z)=>overlap(rect,[x,z,.01,.01])
 export function units(p){
- return p.style===7?1:p.style<4?max(1,round(p.w*p.d*p.h/93)):0
+ return p.style===7?1:p.style<4?max(1,round(floorArea(p)/93)):0
 }
 export function townStats(list=[]){
  let homes=0,houses=0,income=0,travel=0
@@ -46,13 +47,13 @@ export function townStats(list=[]){
 export function priceOf(p){
  const s=p.style
  if(s>=15)return foodPrice(p,1)
- const base=s<4?57+p.w*p.d*(1+p.h)*.082:s<9?[.18,.23,.12,.47,.52][s-4]*p.w*p.d:s===9?1+p.w*p.d*.09:[2,4,2,18,24][s-10]
+ const base=s<4?57+(p.w*p.d+floorArea(p))*.082:s<9?[.18,.23,.12,.47,.52][s-4]*p.w*p.d:s===9?1+p.w*p.d*.09:[2,4,2,18,24][s-10]
  return round(base+3*p.trees+6*p.light+11*p.cover+14*p.roof+18*p.art+19*p.fountain)
 }
 export const costOf=(p,old)=>!old?priceOf(p):max(1,round(.1*priceOf(old))+priceOf(p)-priceOf(old))
 // A geometry allowance leaves room for a full station, the market and a preview on mobile.
 export const detailLimit=440
-export const weight=p=>p.style>=15?(p.style===15?22:35):p.style<4?5+p.h*(p.style===3?.4:1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
+export const weight=p=>p.style>=15?(p.style===15?22:35):p.style<4?5+p.h*(p.style===3&&!p.plan ? .4 : 1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
 export function restore(list){
  const out=[]
  if(!Array.isArray(list))return out
@@ -69,6 +70,10 @@ export function restore(list){
   if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
   if(Number.isInteger(p.business)&&p.business>0&&p.business<=6)q.business=p.business
   if(typeof p.customName==='string'&&p.customName)q.customName=p.customName
+  if(p.plan!==undefined){
+   if(p.style>=4||!validPlan(p.plan,p.h))continue
+   q.plan=p.plan
+  }
   const rect=footprint(q)
   if(q.x-rect[2]< -120||q.x+rect[2]>196||abs(q.z)+rect[3]>112||out.some(o=>overlap(rect,footprint(o))))continue
   if(used+weight(q)>detailLimit)continue
