@@ -1,3 +1,6 @@
+import {seedOffices,office,officeWalls,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
+import {officeRoom} from './officeScene.js'
+import {workerKit,working} from './workerScene.js'
 import {streetPlanner} from './streetPlanner.js'
 import {streetScene,corridors} from './streetGrid.js'
 import {advanceCalendar,skipLength,civicDate,minutesPerSecond} from './calendar.js'
@@ -350,7 +353,7 @@ function bench(x,z){
  for(let j=0;j<3;j++)box(x,.65+j*.122,z,2,.1,.06,0xa66439)
 }
 let bookRooms=[],shoreWalks=null,coachOffset=0
-const walkInSites=[0,1,6,11]
+const walkInSites=shopDoors
 const siteNames=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
 const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
 const styles=['Brick lofts','Cedar frame','Stone terraces','Glass tower','Public park','Civic plaza','Surface lot','Single-family home',...formats.map(f=>f.name)],mats=['Kiln brick','Red cedar','Limestone','Blue steel'],fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market','Bar']
@@ -427,6 +430,7 @@ function restoreCity(s){
  restoreForest(s)
  const sites=gardenSites(s,coords)
  s.gardens=restorePlots(s.gardens).filter(p=>plant(p)&&!gardenConflict(p,sites,[]))
+ seedOffices(s,coords)
  const n=s.lots.reduce((a,p)=>a+capacity(p,0),0)
  initHousing(s,coords,market(s.region,n,62,network(s.region)).lease)
  initFound(s);restoreGuide(s)
@@ -530,7 +534,9 @@ function site(i,p,local=false,seats=[]){
  }
  let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=walkInSites.includes(i)||!local&&p.tenants?.[0]?.k===6
  const labels=shopSigns(p),seller=bookseller(p,local?town:0),operator=p.tenants?.[0]
- if(seller){shop=1;enter=true}
+ const desk=!local&&office(p),floors=!local&&!p.plan?upper(p):0
+ if(desk)enter=true
+ else if(seller){shop=1;enter=true}
  else{
   if(operator)shop=sectors[operator.k].shop
   if(shop===1||labels.length&&(!operator||operator.opening))enter=false
@@ -586,7 +592,9 @@ function site(i,p,local=false,seats=[]){
  tree(-w*.39+j*w*.19,front-2,3+rand()*3,j%3,ht+.97)
  }
  }
- if(enter)interior(w,d,shop,seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6)
+ for(let level=1;level<=floors;level++)officeRoom(w,d,{box,flat,wood},level)
+ if(desk)officeRoom(w,d,{box,flat,wood})
+ else if(enter)interior(w,d,shop,seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6)
  else box(0,1.95,0,w-.2,4,d-.2,0xb08a62,9,wood)
  for(let k=0;k<4;k++){
  rot=a+k*PI/2
@@ -594,15 +602,16 @@ function site(i,p,local=false,seats=[]){
  if(k||!enter)wall(0,2,F,W,4,0xbab5ac,0,materials[mat],W/4,1)
  let count=k%2?max(3,bays-1):bays,bay=W/count
  if(!p.plan){
- wall(0,(ht+4)/2,F,W,ht-4,wallCol,0,materials[mat],W/4,(ht-4)/4)
+ const first=k?0:floors,baseY=first?4.2+first*3.18:4
+ wall(0,(ht+baseY)/2,F,W,ht-baseY,wallCol,0,materials[mat],W/4,(ht-baseY)/4)
  if(style==3){
- wall(0,(ht+4.2)/2,F+.04,W,ht-4.2,white,2,win[1],count/8,h/8,i/8,k/8)
+ wall(0,(ht+4.2+first*3.18)/2,F+.04,W,ht-4.2-first*3.18,white,2,win[1],count/8,(h-first)/8,i/8,k/8)
  for(let j=0;j<=count*2;j++)box(-W/2+j*bay/2,ht/2+2,F+.11,.083,ht-4,.19,trim)
  }else{
  for(let j=0;j<count;j++){
  let u=-W/2+(j+.5)*bay,wide=bay*[.63,.84,.77][style]
  if(style==1)box(u-bay/2,ht/2+2,F+.24,.26,ht-4,.52,0xcd8846,0,wood)
- for(let l=0;l<h;l++){
+ for(let l=first;l<h;l++){
  let y=5.78+l*3.18
  wall(u,y,F+.025,wide+.22,2.53,black)
  const cat=j===count-2&&l>=upper(p)?catAt(local?p:coords[i],l+1,k,town):null
@@ -644,17 +653,17 @@ function site(i,p,local=false,seats=[]){
     for(let n=0;n<2;n++)box(x+span*.32,.31+n*.61,F+.58,.9,.6,.82,0xaa7952,0,wood)
    }
   })
-  for(const [j,b] of (p.tenants||[]).entries())if(b&&j>=labels.length)sign(0,5.86+3.18*(j-labels.length),F+.45,W*.55,.78,b.name,'#183438','#dfefef')
+  for(const [j,b] of (p.tenants||[]).entries())if(b&&j>=labels.length)sign(0,(floors?4.42:5.86)+3.18*(j-labels.length),F+.45,W*.55,floors?.46:.78,b.name,'#183438','#dfefef')
  }else sign(0,3.79,F+.397,min(8,W*.77),.78,tenantFirm(p,local?town:0)?.name.toUpperCase()||shops[shop],'#1c2424','#ffe0ac',true)
  for(let j=-4;j<=4;j++){
  let u=j*W/9
  // Three open bays give even the smallest scaled shop a usable doorway.
- if(seller&&abs(j)<=1)continue
+ if((seller||desk)&&abs(j)<=1)continue
  for(let l of [-1,1])box(u+l*W/18,1.64,F+.07,.085,3.28,.17,black)
  box(u,2.72,F+.09,W/9,.088,.18,black)
  if(j||!enter){
  if(!enter)wall(u,1.71,F+.026,W/9-.115,3.02,0xffda9c,2,win[1],.12,.12,(j+4)/8,i/8)
- else wall(u,1.71,F+.025,W/9-.115,3.02,0x976038,4)
+ else if(local)wall(u,1.71,F+.025,W/9-.115,3.02,0x976038,4)
  box(u,.21,F+.12,W/9,.42,.28,steel)
  }
  }
@@ -663,7 +672,7 @@ function site(i,p,local=false,seats=[]){
  for(let j=-1;j<=1;j++)pole(j*(w*.47),1.6,F+3.42,.12,3.2,steel)
  for(let j=0;j<18;j++)box((j-8.5)*w/18,3.1,F+1.8,.05,.14,3.6,black)
  }
- if(enter&&(seller||!labels.length||operator&&!operator.opening)){table(-w*.3,F+1.47);table(w*.31,F+1.47)
+ if(enter&&!desk&&(seller||!labels.length||operator&&!operator.opening)){table(-w*.3,F+1.47);table(w*.31,F+1.47)
  box(-2,.6,F+1.22,.86,1.2,.11,0x775338)
  sign(-2,.82,F+1.29,.8,.225,!seller&&operator?.k===6?'FRESH BREAD':shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N')
  sign(-2,.51,F+1.29,.8,.15,!seller&&operator?.k===6?'06   –   16':shop==6?'16   –   01':'08   –   22')
@@ -689,7 +698,8 @@ function site(i,p,local=false,seats=[]){
  if(local)return
  if(i===2&&style===5&&p.cover)walls.push([cx+3,z,.5,2.5])
  if(style==7)walls.push([cx,z,4.25*d/16,4.64*w/16])
- if(high&&!seller){
+ if(desk)walls.push(...officeWalls(bookRoom(p,coords[i])))
+ else if(high&&!seller){
  let edge=cx+side*front
  if(enter){
  walls.push([cx-side*front,z,.4,w/2],[cx,z-w/2,front,.38],[cx,z+w/2,front,.38])
@@ -1287,6 +1297,7 @@ function buildVillage(){
  land=town>=6?islandLand(walls):protectedLand(town,walls,state.region.estates[town])
  land.push(...corridors(town,state.region.grid[town]))
  drawStreets()
+ if(town===5)land.push([ellisOffice.x,ellisOffice.z,ellisOffice.d/2,ellisOffice.w/2,ellisOffice.name])
  if(town===7)land.push([spruce.x,spruce.z,spruce.d/2,spruce.w/2,'Spruce Books'])
  if(town===4)land.push([20,12,12,1.84,'Bridge walk'],[30.1,-24.5,1.75,87.5,'River walk'],[50.9,-24.5,1.75,87.5,'River walk'])
  if(town===4&&forkAge()>=0)land.push([-116,47,11,5,'West Fork rail approach'])
@@ -1510,6 +1521,7 @@ actors.plane=planeKit({box,quad,tri,end})
 actors.hockey=quietKit({box,pole,quad,end})
 actors.ellis=airportModels({box,quad,tri,pole,ball,end})
 actors.book=openBook({quad,end})
+actors.work=workerKit(actors,{walker:kit.walker,box,quad,tri,wall,end})
 Object.assign(actors,errands({box,ball,pole,end}))
 actors.industry=movingKit({box,pole,end})
 // Morning grocery deliveries and a folding awning for sponsored markets.
@@ -2288,13 +2300,7 @@ function endEscort(back){
  if(back)journalAction(String(old.id))
 }
 function residentPose(p,a){
- if(!town&&a.how==='stay'&&a.to){
-  const i=state.lots.findIndex(v=>v.tenants?.[0]?.owner===p.id&&v.tenants[0].k===6&&!v.tenants[0].opening)
-  if(i>=0&&a.to.label===state.lots[i].tenants[0].name){
-   const c=coords[i]
-   return {x:siteX(c,state.lots[i])-2.2*sin(c.angle),z:c.z,a:c.angle,walk:0}
-  }
- }
+ if(a.seat&&!closedForWork(a.site))return a.seat
  if(!footways)footways=walkGrid(blocked,state.region.grid[town])
  return pose(a,p,footways)
 }
@@ -2305,6 +2311,14 @@ function residentCamera(dt){
  const q=residentPose(p,a)
  if(!q){endEscort(true);return note('No accessible viewpoint here.')}
  const vehicle=q.boat||q.shuttle
+ if(q.desk||q.counter){
+  const view=q.camera||{x:q.x+sin(q.a+.27)*3.6,z:q.z+cos(q.a+.27)*3.6}
+  const target=new V(view.x,q.y+1.69,view.z)
+  pos.copy(target);yaw=turnGoal=Math.atan2(q.x-pos.x,pos.z-q.z)
+  pitch=lookGoal=q.desk?-.22:-.09
+  escort.current=a;escort.snap=false
+  return
+ }
  const distance=q.boat?43:q.shuttle?15:4.15
  let dx,dz
  for(const offset of [0,1,-1,2,-2,PI]){
@@ -2326,6 +2340,28 @@ function residentHud(){
  btn('ps-skip',a.next?'Jump '+clock(a.next.t):'Morning')+
  (a.how!=='private'?btn('ps-snap','Photo'):'')+btn('ps-back','Journal')+btn('ps-stop','Exit')+'</div>'
 }
+function closedForWork(i){
+ if(i==null)return false
+ if(!town)return draft&&selected===i||state.jobs.some(j=>j.i===i)
+ const p=parcels[i],life=state.region.life[town]
+ return p&&p.x===life.worksX&&p.z===life.worksZ&&life.worksStart!=null&&state.seconds<life.worksStart+16
+}
+function workplaceGlass(push){
+ if(roadTrip||viewing||drawing)return
+ function panes(r,key,level=0){
+  const f=point(r,0,r.d/2+.026)
+  push(actors.work.panes.get(key+r.w),f.x,level?4.2+3.18*(level-1):0,f.z,r.angle)
+ }
+ if(town===5)panes(ellisOffice,'wide')
+ if(town)return
+ state.lots.forEach((p,i)=>{
+  if(p.style>=4||closedForWork(i))return
+  const r=bookRoom(p,coords[i])
+  if(office(p)||bookseller(p,0))panes(r,'wide')
+  else if(openShop(p,i))panes(r,'shop')
+  if(!p.plan)for(let level=1;level<=upper(p);level++)panes(r,'floor',level)
+ })
+}
 function peopleActors(push){
  neighbors=[]
  if(drawing||viewing||roadTrip||excursion||tutorial)return
@@ -2340,25 +2376,55 @@ function peopleActors(push){
   if(p.d===town&&p.status==='housed'&&p.id%11===floor(state.minute/60)%11)ids.add(p.id)
  }
  for(const id of Object.keys(state.people.pages))if(state.people.pages[id].star&&ids.size<40)ids.add(+id)
- if(escort)ids.add(escort.id)
- const boats=new Set()
- for(const id of ids){
+ // Keep the same staff in view through their shifts and breaks, even
+ // when the ambient street sample changes at the top of the hour.
+ const stock=town?parcels:state.lots
+ stock.forEach((p,i)=>{
+  if(!p.tenants||closedForWork(i))return
+  const c=town?p:coords[i]
+  if(hypot(c.x-pos.x,c.z-pos.z)>48&&!(state.minute>=680&&state.minute<830))return
+  for(const b of tenantList(p)){
+   const count=office(p)||upper(p)?6:2
+   for(const id of b.staff.slice(0,count))ids.add(id)
+  }
+ })
+ // Larger firms share a finite set of public-facing desks. When
+ // following a back-office employee, show them in a free camera slot.
+ const focus=escort&&activity(state,all.get(escort.id),coords)?.seat
+ // Reserve the followed resident's spot first when eating together.
+ if(escort)ids.delete(escort.id)
+ const boats=new Set(),lunchSpots=[]
+ for(const id of escort?[escort.id,...ids]:ids){
   const p=all.get(id),a=activity(state,p,coords)
-  if(!a||a.d!==town||a.how==='private')continue
+  if(!a||a.d!==town||a.how==='private'||closedForWork(a.site))continue
+  if(a.seat?.desk&&id!==escort?.id&&(a.seat.reserve||
+   focus?.desk&&focus.x===a.seat.x&&focus.z===a.seat.z&&focus.y===a.seat.y))continue
   const q=residentPose(p,a)
   if(!q)continue
+  if(a.task==='lunch'){
+   const taken=(x,z)=>lunchSpots.some(v=>hypot(x-v.x,z-v.z)<1.08)
+   for(let k=1;k<=16&&taken(q.x,q.z);k++){
+    const x=q.x+cos(k*2.4)*1.35,z=q.z+sin(k*2.4)*1.35
+    if(!blocked(x,z))Object.assign(q,{x,z})
+   }
+   lunchSpots.push(q)
+  }
   const {x,z,a:angle}=q,dist=hypot(x-pos.x,z-pos.z)
   if(q.boat){
    if(!boats.has(x)){push(actors.ferry,x,-1.45,z,angle);boats.add(x)}
    continue
   }
   if(q.shuttle){push(actors.fleet.buses[0].bus,x,.088,z,angle);continue}
-  if(dist>82)continue
+  if(dist>82||a.seat&&dist>39)continue
   // Give a photographer a little room when a regular stops at the same marker.
   if(!escort&&dist<3.9&&nearby(town,pos.x,pos.z)&&
     (dist<1.36||abs((x-pos.x)*cos(yaw)+(z-pos.z)*sin(yaw))<.52))continue
   const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
-  neighbors.push({id,x,z,dist})
+  neighbors.push({id,x,z,dist,y:q.y||0,desk:q.desk,room:q.room})
+  if(a.task&&p.age>=18&&(close||a.seat)){
+   working(actors,m,p,q,a.task,t,push)
+   continue
+  }
   if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
   else{
    dressWalker(m,j,state.minute,wet>.32,close,push,x,.075,z,angle)
@@ -2372,7 +2438,21 @@ function residentHit(ray){
  let hit,nearest=40
  for(const q of neighbors){
   if(q.dist>=nearest)continue
-  if(![.45,1,1.48].some(y=>ray.distanceToPoint(new V(q.x,y,q.z))<.34+q.dist*.013))continue
+  if(![.45,1,1.48].some(y=>ray.distanceToPoint(new V(q.x,q.y+y,q.z))<.34+q.dist*.013))continue
+  // The panes and desks stop walkers but let a player select a worker.
+  if(q.desk){
+   const r=q.room,dx=pos.x-r.x,dz=pos.z-r.z
+   const front=dx*sin(r.angle)+dz*cos(r.angle)
+   if(front<r.d/2&&!inBookRoom(r,pos))continue
+   if(front>=r.d/2){
+    const side=dx*cos(r.angle)-dz*sin(r.angle)
+    const along=(q.x-r.x)*sin(r.angle)+(q.z-r.z)*cos(r.angle)
+    const across=(q.x-r.x)*cos(r.angle)-(q.z-r.z)*sin(r.angle)
+    const u=(front-r.d/2)/(front-along),y=pos.y+u*(q.y+1.19-pos.y)
+    if(abs(side+u*(across-side))>r.w/2||y<q.y+.35||y>q.y+3.1)continue
+   }
+   hit=q.id;nearest=q.dist;continue
+  }
   let clear=true
   for(let i=.6;i<q.dist-.35;i+=.45)if(blocked(pos.x+(q.x-pos.x)*i/q.dist,pos.z+(q.z-pos.z)*i/q.dist)){clear=false;break}
   if(clear){hit=q.id;nearest=q.dist}
@@ -2561,6 +2641,7 @@ function moveActors(dt){
   const x=-10.24,z=trainZ+2.5
   for(let o of [pip,eyes[mood]])push(o,x,9.12+.044*sin(t*3),z,-2.57)
  }
+ workplaceGlass(push)
  if(ride){pos.set(-11,9.33,trainZ+1.3);pitch=clamp(pitch,-.75,.68)}
 }
 function randStable(i){return cycle(sin(i*38.2)*982,1)}
@@ -2613,6 +2694,7 @@ function render(){
  fill(ctx,g,x-radius,y-radius,radius*2,radius*2)
  }
  let indoors=roadTrip&&!roadTrip.boarding||town?(roadTrip&&!roadTrip.boarding||state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18||pos.y<4&&((town===2&&pos.x>10&&pos.x<25&&abs(pos.z-9)<7.5)||(town===3&&pos.x>15&&pos.x<29&&abs(pos.z-9)<7.5)||(town===4&&pos.x>52&&pos.x<68&&pos.z>-11&&pos.z<10)||(pos.x>-39&&pos.x<-31&&pos.z>42&&pos.z<49))):state.lots.some((p,i)=>walkInSites.includes(i)&&p.style<4&&abs(pos.x-siteX(coords[i],p))<p.d/2&&abs(pos.z-coords[i].z)<p.w/2&&pos.y<4)
+ if(escort?.current?.seat||pos.y<4&&(town===5&&inBookRoom(ellisOffice,pos)||!town&&state.lots.some((p,i)=>office(p)&&inBookRoom(bookRoom(p,coords[i]),pos))))indoors=true
  if(pos.y<4&&bookRooms.some(({room})=>inBookRoom(room,pos)))indoors=true
  if(town===7&&abs(pos.x-spruce.x)<spruce.d/2&&abs(pos.z-spruce.z)<spruce.w/2&&pos.y<3.12)indoors=true
  if(viewing||insideStore()||town===5&&(covered(pos)||excursion?.kind==='airliner'&&excursion.seat))indoors=true
@@ -3077,7 +3159,7 @@ function status(){
  if(trailhead&&!panel&&!mode&&!platform&&!ride&&!tutorial&&!excursion&&!roadTrip)
   near=btn('trailhead','Walk to '+(town?'Alderton Quay':'Stillwater'))
  if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
-  const who=neighbors.find(n=>n.dist<4.5)
+  const who=neighbors.find(n=>n.dist<4.5&&abs(n.y-pos.y)<2)
   if(who)near=btn('ps-'+who.id,'Meet '+roster(state).get(who.id).name)
  }
  if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing&&!viewing&&!drawing&&!following){
@@ -3494,6 +3576,7 @@ function hubPanel(){
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
  if(panel==='views')return head('Camera')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+btn('walk',mode?'Walk here':'Back to the street','primary')+
+  (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(panel==='buildMenu')return head('Build')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
@@ -4799,6 +4882,12 @@ function action(id){
   const i=free(selected)?selected:state.lots.findIndex((_,i)=>free(i))
   if(i<0)return action('design')
   editor(i);return action('walkFlat')
+ }
+ if(id.startsWith('desks-')){
+  const i=+id.slice(6),r=town===5?ellisOffice:bookRoom(state.lots[i],coords[i])
+  const {x,z}=point(r,0,r.d/2+4.7)
+  tour.stop();dismiss();following=false
+  return walkAt(x,z,-r.angle,.036)
  }
  if(id==='east'){
   if(town)return startLot({x:town>=6?146:174,z:12})
