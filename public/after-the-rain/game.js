@@ -2300,7 +2300,13 @@ function endEscort(back){
  if(back)journalAction(String(old.id))
 }
 function residentPose(p,a){
- if(a.seat&&!closedForWork(a.site))return a.seat
+ if(a.seat&&!closedForWork(a.site)){
+  // The worker and follow camera share this transform. Reject invalid
+  // coordinates before either reaches the renderer.
+  const {x,y,z,a:angle,camera}=a.seat
+  if(![x,y,z,angle].every(Number.isFinite)||camera&&![camera.x,camera.z].every(Number.isFinite))return null
+  return a.seat
+ }
  if(!footways)footways=walkGrid(blocked,state.region.grid[town])
  return pose(a,p,footways)
 }

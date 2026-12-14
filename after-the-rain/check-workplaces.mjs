@@ -3,11 +3,11 @@ import {loadGame} from './headless-game.mjs'
 import {office,ellisOffice,seedOffices,point,officeWalls,desks,deskSeat} from '../public/after-the-rain/workplaces.js'
 import {roster} from '../public/after-the-rain/people.js'
 import {itinerary,activity} from '../public/after-the-rain/routines.js'
-import {bookRoom,inBookRoom} from '../public/after-the-rain/bookshop.js'
+import {bookRoom,inBookRoom,spruce} from '../public/after-the-rain/bookshop.js'
 import {refresh} from '../public/after-the-rain/economy.js'
 
 const game=await loadGame(`
- export {state,coords,init,restoreCity,validCity,blocked}
+ export {state,coords,init,restoreCity,validCity,blocked,residentPose}
  export function visit(d){town=d;build()}
  export function frame(id,minute,time=1){
   state.minute=minute;t=time
@@ -19,7 +19,8 @@ const game=await loadGame(`
   return {near:neighbors,desks:items('seated'),lunch:items('lunch'),smoke:items('smoke'),
    panes:moving.findIndex(([mesh])=>mesh===actors.work.panes.get('wide17')),
    worker:moving.findIndex(([mesh])=>mesh===actors.work.seated),
-   camera:pos.clone(),finite:moving.every(([mesh,...q])=>mesh?.n&&q.every(Number.isFinite))}
+   camera:pos.clone(),finite:[pos.x,pos.y,pos.z,yaw,pitch].every(Number.isFinite)&&
+    moving.every(([mesh,...q])=>mesh?.n&&q.every(Number.isFinite))}
  }
 `)
 const {state:s,coords}=game
@@ -92,6 +93,19 @@ for(const i of [24,25,27,28])assert.equal(old.lots[i].style,6)
 old.lots[old.lots.findIndex(office)].style=6
 seedOffices(old,coords)
 assert.equal(old.lots.filter(office).length,1)
+
+// Follow Nell on both sides of her lunch break in the fixed island bookshop.
+const nell=roster(s).get(s.people.cast[2])
+for(const minute of [500,773]){
+ const stop=activity(s,nell,coords,minute)
+ assert(stop.seat?.counter&&inBookRoom(spruce,stop.seat))
+ const frame=game.frame(nell.id,minute+.01)
+ assert(frame.finite&&inBookRoom(spruce,frame.camera))
+ assert(frame.near.some(p=>p.id===nell.id&&inBookRoom(spruce,p)))
+ for(const invalid of [{x:NaN},{camera:{x:0,z:Infinity}}]){
+  assert.equal(game.residentPose(nell,{...stop,seat:{...stop.seat,...invalid}}),null)
+ }
+}
 
 game.visit(5)
 const clerk=[...roster(s).values()].find(p=>p.job==='Grain clerk')
