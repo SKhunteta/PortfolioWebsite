@@ -578,3 +578,9 @@ body:has(#architect[open]) #hud{visibility:hidden}
 .modeLegend i{height:8px;width:8px;border-radius:50%}
 .modeLegend b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:500}
 .transportPoll{width:100%;accent-color:#9fd9c7;height:8px}
+
+.cuisineGroups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#panel .cuisineGroups button{min-height:46px;white-space:normal;margin:0;padding:8px;color:var(--gold);background:#efd8ac0a}
+#panel:has([data-act*="-dining"]) .action{white-space:normal;overflow-wrap:anywhere}
+#panel .diningDay .storyLink{display:block;width:100%;border-bottom:var(--line);white-space:normal}
+#panel .diningDay small{display:block;margin-top:14px}

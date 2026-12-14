@@ -1,3 +1,4 @@
+import {menuFor,restaurants} from './restaurants.js'
 // Indices are persistent save IDs. Layout zero also accepts the original grants.
 export const layouts=['Flexible shop','Two retail units','Commercial kitchen','Public market · 4 stalls','Offices','Business incubator · 3 desks','Medical suite','Workshop','Warehouse','Hotel','Manufacturing','Food hall · 3 kitchens']
 export const fitting=[0,24,32,95,38,78,56,48,42,90,112,86]
@@ -72,15 +73,20 @@ export const sectors=[
  ['Basin Ropeworks','Net works',[0,6],plant,64,18,57,'Mechanic Carpenter','timber','parts',1,5],
  ['The Undertow','Music venue',[0],[0,7],64,13,52,'Bar manager Sound technician','provisions',null,1,6]
 ].map(([name,type,towns,uses,min,jobs,pay,skills,input,output,mw=0,shop],k)=>({k,name:name||grantBySector.get(k).name,type,towns,uses,min,jobs,pay,skills,input,output,mw,shop:shop??grantBySector.get(k).shop,radius:grantBySector.get(k)?.radius||66}))
+// Specialize the restaurant lease without renumbering saved sectors or
+// adding a new automatic bidder for every menu.
+const kitchens=new Map(restaurants.map(r=>[r.id,{...sectors[2],...r}]))
+export const businessFor=b=>b.k===2&&kitchens.get(b.cuisine)||sectors[b.k]
 const bounded=(n,limit=1e9)=>Number.isSafeInteger(n)&&n>=0&&n<=limit?n:0
 export function readSpace(p,q,d){
  if(!frontage(q,d))return
  if(layoutOf(p))q.layout=p.layout
  if(upper(p))q.offices=upper(p)
  for(const {j,layout,area} of spaces(q)){
-  const b=p.tenants?.[j],f=Number.isInteger(b?.k)&&sectors[b.k]
+  const b=p.tenants?.[j],f=Number.isInteger(b?.k)&&businessFor(b)
   if(!f||area<f.min||!f.uses.includes(layout)||!bounded(b.uid)||typeof b.name!=='string'||!b.name.trim()||/[<>]/.test(b.name))continue
   const v={k:b.k,uid:b.uid,name:b.name.slice(0,72)}
+  if(menuFor(b)){v.cuisine=b.cuisine;v.name=f.name}
   for(const key of ['owner','age','bad','good','opening','relief','loan','holiday','jobs','tax','rent','customers','revenue','cost','sponsor'])v[key]=bounded(b[key])
   // Station bonuses are signed reductions in lost sales and tax.
   v.loss=Number.isSafeInteger(b.loss)&&b.loss>=-12&&b.loss<=100?b.loss:0
@@ -110,7 +116,7 @@ export function reconcile(p,old,d){
  else delete p.business
  for(const {j,layout,area} of spaces(p)){
   const b=old.tenants?.[j]
-  if(b&&sectors[b.k].uses.includes(layout)&&area>=sectors[b.k].min)(p.tenants??=[])[j]=b
+  if(b&&businessFor(b).uses.includes(layout)&&area>=businessFor(b).min)(p.tenants??=[])[j]=b
  }
 }
 export const active=b=>b&&!b.opening
