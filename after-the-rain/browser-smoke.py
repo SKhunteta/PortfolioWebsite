@@ -146,6 +146,57 @@ def test_game(browser, url):
         assert json.loads(download.value.path().read_bytes())['day'] == 7
         print('Session-only import protected the prior save and could be exported')
 
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 360, 'height': 740}) as context:
+        page = load(context)
+        act(page, 'explore')
+        act(page, 'books')
+        reader = page.locator('#bookReader')
+        assert reader.locator('.bookTile').count() == 20
+        count = page.evaluate("""async () => {
+            const node = s => document.querySelector('#bookReader '+s)
+            const press = key => node('[data-read="'+key+'"]').click()
+            const {parseBook} = await import('./editions.js')
+            let total = 0
+            for(let id=1;id<=20;id++){
+                const file = './books/'+String(id).padStart(2,'0')+'.md'
+                const book = parseBook(await (await fetch(file)).text())
+                press('book-'+id)
+                for(let k=0;k<150 && !node('.bookPage');k++)await new Promise(resolve=>setTimeout(resolve,20))
+                for(const [n,section] of book.entries()){
+                    const page=node('.bookPage')
+                    const text=Array.from(page.querySelectorAll('p:not(.blurb)'),p=>p.textContent)
+                    if(page.querySelector('h3').textContent!==section.name ||
+                        JSON.stringify(text)!==JSON.stringify(section.paragraphs))
+                        throw Error('Missing text in '+id+' section '+n)
+                    if(page.scrollWidth>page.clientWidth+1)throw Error('Overflow in '+id+' section '+n)
+                    for(const img of page.querySelectorAll('img'))await img.decode()
+                    total++
+                    press(n===book.length-1?'finish':'next')
+                }
+            }
+            return total
+        }""")
+        print(f'All 20 books rendered in full across {count} sections on mobile')
+        reader.locator('[data-read=mine]').tap()
+        assert reader.locator('.bookTile').count() == 20
+        reader.locator('.bookTile[data-read=book-1]').tap()
+        reader.locator('#contents').select_option('2')
+        reader.locator('[data-read=larger]').tap()
+        reader.locator('[data-read=night]').tap()
+        reader.locator('.readingScroll').evaluate('el=>el.scrollTop=330')
+        reader.locator('[data-read=close]').tap()
+        page.wait_for_function("!document.querySelector('#bookReader').children.length")
+        page.reload()
+        page.wait_for_selector('#loading.gone', state='attached')
+        page.keyboard.press('r')
+        reader.locator('.bookTile[data-read=book-1]').tap()
+        assert reader.locator('#contents').input_value() == '2'
+        assert reader.locator('.readingScroll').evaluate('el=>el.scrollTop') > 300
+        assert reader.evaluate("el=>el.classList.contains('night')")
+        page.keyboard.press('Escape')
+        reader.wait_for(state='hidden')
+        print('Reader bookmarks, night mode, reloading and Escape passed')
+
     assert not errors, errors
 
 

@@ -27,6 +27,17 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Keep one tab open for the city. If you see **Saving off**, export any changes you want to keep in this tab. Close the other game tab, then choose **Controls and saves → Reload saved city** to resume the saved copy.
 - If browser storage is full or blocked, **Import city** offers to open a valid file for this session only. Cancel to keep your current game. Continuing leaves your browser save untouched and disables saving in this tab. **Export city** before closing or reloading. Once storage is available, reload and import your latest file to resume saving.
 
+## Books of the Sound
+
+Open **Explore → Books of the Sound** or press **R**. Choose **All 20** for the full Central Library catalogue. Each book is free to read from the beginning through its last section. The city and journeys pause while you read. Scroll through a section, change sections with the arrows or contents menu, and use **Escape** or × to return to the same spot.
+
+- Walk into a bookshop for its own shelf. Find secondhand inscriptions at The Rain Check and the Willow Lane book box. Try the Read control in a flat, on a train or on a ferry. In Longwater, **Read guide** opens the illustrated field guide.
+- **My shelf** includes your reading history and collected copies. The browser stores the chapter, relative scroll position, finished status, signatures and type preferences separately from exported cities. Manuscripts and images load only when opened.
+- Residents recommend books from their profiles. The nine local contributors also link back from their books. Every third city day, look for a reading at Spruce Books or Alderton Central Library. Read along anywhere or visit the venue that day for a signature when the author is available.
+- The city planning book, field guide and glacier archive have local supplements. The historical plates use the game's Stillwater scene with reconstructed earlier ice positions. The contemporary ice survey uses the save's annual retreat.
+
+The numbered manuscripts in `public/after-the-rain/books/` use one `# Heading` per section. Blank lines separate paragraphs and single line breaks preserve verse. Keep the numbers stable for existing bookmarks. Run `node after-the-rain/check-books.mjs` to check catalogue coverage and the optional browser smoke test to compare every displayed section with its manuscript.
+
 ## Feedback and playtesting
 
 Open **Settings → Send feedback** to reach the [public feedback form](https://after-the-rain-feedback.coatedcycle1.chatgpt.site/) in a new tab. Select a topic and enter a message. Location is optional. Reports are private and the game sends no save, screenshot or contact details.

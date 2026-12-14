@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#111a1e">
 <title>After the Rain · Alderton Quay</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="longwater.css"><link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="rainLife.css">
-</head><body>
+<link rel="stylesheet" href="bookReader.css"></head><body>
 <canvas id="game" aria-label="Three-dimensional view of Alderton Quay"></canvas>
 <div id="hud">
 <div id="watchFade"></div>
@@ -20,6 +20,7 @@
 <button id="landTool" class="glass" hidden data-act="newLot">＋ Build</button><nav class="glass"></nav><button id="design" data-act="views" title="Camera views"></button>
 <section class="glass" id="flat"></section><section class="glass" id="guide" hidden></section><section class="glass" id="tip" hidden aria-live="polite" aria-label="Hint from Pip"></section><aside id="panel" class="glass"></aside>
 </div>
+<dialog id="bookReader" aria-label="Books of the Sound"></dialog>
 <dialog class="glass" id="calendarDialog" aria-labelledby="advanceTitle">
 <small>City clock</small><h2 id="advanceTitle"></h2>
 <p id="advanceDetail" aria-live="polite"></p><progress hidden id="advanceBar" aria-label="Days advanced"></progress>
