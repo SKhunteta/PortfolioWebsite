@@ -1,3 +1,4 @@
+import {platformScene,streetSign} from './stationScene.js'
 import {streetWorks,workZone} from './rail.js'
 import {trim} from './plots.js'
 import {ice} from './ice.js'
@@ -142,7 +143,7 @@ export function valley(a){
  ice(a)
  a.quietScene({...a,house,field})
  // Council green, street market and the rail stop
- landmark(rail?name+' station':'Coach stop',-6.7,12)
+ landmark(rail?a.station?.name||name+' station':'Coach stop',-6.7,12,{station:true})
  landmark('Station green',-31,30)
  flat(-25,-.012,15,33,62,0x90a15a,0,concrete,8,17)
  flat(-16,.039,12,17,8.7,white,5,paving,4,2)
@@ -179,32 +180,13 @@ export function valley(a){
   facade(-13.6,17,PI/2,()=>sign(0,1.75,0,4,.7,['SURVEY','PIER WORK','TRACK WORK','TESTING'][phase],'#91421d'))
   box(-13.6,.76,17,.11,1.5,.11,steel)
  }
- if(rail||phase>=2){
- box(-15.05,7.4,valleyStop[1],4.45,.75,37,0xa09c93)
- flat(-13.36,7.79,12,.43,36.8,gold)
- box(-15.5,11.41,12,6.46,.24,26,green)
- for(let i=-12;i<=12;i+=4){
- box(-16.95,5.66,12+i,.3,11.3,.32,cedar)
- box(-15.45,11.12,12+i,6,.32,.24,cedar)
- box(-15.45,10.89,12+i,3,.09,.14,warm,1)
- box(-17.22,8.72,12+i,.11,.12,4.1,steel)
- }
- for(let z of [4,20])facade(-16.66,z,PI/2,()=>sign(0,9.76,0,5.58,.84,name.toUpperCase(),'#193b37'))
- box(-15.62,3.5,8,2.48,7,2.65,steel)
- block(-15.62,8,1.24,1.33)
- if(rail)facade(-14.34,8,PI/2,()=>{wall(0,1.34,0,1.86,2.68,0x8a9997);sign(0,2.96,.03,2.51,.45,'L I F T   /   0 1')})
- for(let k of [-1,1])box(-11+1.08*k,7.87,-10,.24,1.5,.44,0xb04532)
- }
+ if(rail||phase>=2)platformScene(a,name,a.station)
  if(!rail){
  box(-9.44,2.98,11,3.5,.16,9.2,green)
  for(let k of [-1,1])box(-10.5,1.49,11+k*4,.18,3,.18,cedar)
  facade(-10.35,11,PI/2,()=>{bench(0,.22);sign(0,2.2,0,5,.7,name.toUpperCase(),'#193b37')})
  }
- facade(-8,21,PI/2,()=>{
- for(let x of [-2.2,2.2])box(x,1.49,0,.15,3,.15,cedar)
- sign(0,2.39,.1,5.75,1.03,name.toUpperCase(),'#244942','#fbe2b1',true)
- sign(0,1.56,.1,4.5,.51,rail?'S O U N D   L I N E':'R O U T E    /    0 2')
- })
+ streetSign(a,name,rail?a.station:undefined)
  end()
  a.paths(a)
  if(project===1){

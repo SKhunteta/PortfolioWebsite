@@ -1,3 +1,4 @@
+import {nameText} from './stationDesign.js'
 // Pip's long way home. Keep the original vantage points, even when a street changes.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&typeof p.name==='string'
@@ -14,7 +15,7 @@ function remember({life,pos,mode,landmarks}){
 
 function itinerary({pos,landmarks,life,garden}){
  // Visit up to two distinct recent views and a local landmark before the ride home.
- const home=landmarks.find(p=>/ station$|^Coach stop$/i.test(p.name))
+ const home=landmarks.find(p=>p.station||/ station$|^Coach stop$/i.test(p.name))
  const stops=[],distinct=p=>(!home||distance(p,home)>8)&&stops.every(q=>distance(p,q)>12)
  for(const p of memories(life)){
   if(distance(p,pos)>8&&distinct(p))stops.push({...p,view:true})
@@ -76,14 +77,14 @@ export function scenic(){
   let p=route[index]
   if(distance(a.pos,p)<(p.view?3:5)){
    a.react('pleased',1.4)
-   if(++index>=route.length){stop();a.note('Pip · Back at '+p.name+'.');return}
+   if(++index>=route.length){stop();a.note('Pip · Back at '+nameText(p.name)+'.');return}
    if(p.view)a.note('Pip · This is where you took that photograph.')
    if(p.garden)a.note('Pip · I saved us a seat under your trees.')
    p=route[index]
   }
   if(root.hidden)root.hidden=false
   if(shown!==p){
-   shown=p;title.textContent=p.name
+   shown=p;title.textContent=nameText(p.name)
    count.textContent='Pip · '+(p.view?'Photo':'Walk')+'  '+(index+1)+' / '+route.length
    skip.hidden=index===route.length-1
    skip.style.display=skip.hidden?'none':''

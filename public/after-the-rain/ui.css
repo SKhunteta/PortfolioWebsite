@@ -584,3 +584,63 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #panel:has([data-act*="-dining"]) .action{white-space:normal;overflow-wrap:anywhere}
 #panel .diningDay .storyLink{display:block;width:100%;border-bottom:var(--line);white-space:normal}
 #panel .diningDay small{display:block;margin-top:14px}
+
+/* Regional rail station designer */
+.stationCard{width:100%;min-height:67px;padding:11px 12px;justify-content:space-between;text-align:left;border:1px solid #82d1b558;border-radius:5px;background:#1b3535;margin:5px 0 10px}
+.stationCard small{color:#9edac7;letter-spacing:.08em;font-size:10px}
+.stationCard b{display:block;font:18px Georgia;margin-top:3px;overflow-wrap:anywhere}
+.stationCard span+span{color:var(--gold);font-weight:600;flex-shrink:0;font-size:13px}
+#stationStudio{padding:0;width:min(1020px,96vw);height:min(740px,95dvh);max-width:100%;max-height:100dvh;background:#111e24;color:#f9f2df;border:var(--line);border-radius:10px;overflow:hidden}
+#stationStudio::backdrop{background:#051118cd}
+#stationStudio[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,36%);grid-template-rows:auto minmax(0,1fr) auto}
+.studioTitle,.studioActions{display:flex;align-items:center;gap:10px;padding:12px 22px;grid-column:1/-1}
+.studioTitle{justify-content:space-between;border-bottom:var(--line)}
+.studioTitle h2{margin:2px 0}
+.studioTitle button{font:26px Arial;width:44px;height:44px}
+.studioActions{border-top:var(--line)}
+.studioActions button{min-height:44px;padding:9px 15px}
+.studioActions [data-reset]{margin-right:auto;color:#bfd1d0}
+.studioActions .primary{width:auto;margin:0;flex:none}
+.stationPreview{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;min-width:0;background:#182b32;overflow:hidden}
+.stationPreview canvas{width:100%;height:auto;min-height:0;object-fit:contain}
+.stationViews{display:flex;align-items:center;justify-content:center;gap:3px}
+.stationViews button{font-size:13px;padding:8px 11px;min-height:40px;border-radius:4px}
+.stationViews button[aria-pressed=true]{background:#b7e8d6;color:#132b2c}
+.stationViews [data-night]{border:var(--line);margin-left:6px}
+.sampleBoard{border:3px solid;text-align:center;max-width:96%;min-width:52%;border-radius:4px;box-shadow:0 5px 14px #0003;overflow-wrap:anywhere}
+.sampleBoard b{display:block;font-size:clamp(17px,2vw,26px);padding:5px 12px}
+.sampleBoard span{display:block;font:600 12px Arial;padding:5px;letter-spacing:.1em}
+.stationFields{padding:20px 22px 30px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+.stationFields label{margin:8px 0}
+.stationFields select,.stationFields input{width:58%;min-width:0;min-height:40px;background:#203138;border:var(--line);padding:6px;border-radius:4px}
+.stationFields input:not([type=color]){font-size:16px;user-select:text;cursor:text}
+.stationFields input::placeholder{color:#b0bfc2}
+.stationFields p{color:#b5c7ca}
+.stationPaint{display:flex;gap:9px}
+.stationPaint label{flex:1;flex-direction:column;gap:4px;align-items:stretch}
+.stationPaint input{width:100%;padding:1px 3px}
+@media(max-width:760px) and (orientation:portrait){
+ #stationStudio[open]{width:100%;height:100dvh;grid-template-columns:100%;grid-template-rows:auto auto minmax(0,1fr) auto;border-radius:0}
+ .stationPreview{gap:0}
+ .stationPreview canvas{height:min(56.25vw,29dvh)}
+ .sampleBoard{display:none}
+ .stationFields{padding:14px 16px}
+}
+@media(max-width:900px),(max-height:590px){
+ .studioTitle,.studioActions{padding:5px 12px}
+ .studioTitle h2{font-size:20px}
+ .studioActions button{padding:8px 10px}
+ .stationViews{gap:0}
+ .stationViews button{font-size:12px;padding:6px}
+ .stationFields select{font-size:16px}
+ .stationFields label{font-size:13px}
+}
+@media(orientation:landscape) and (max-width:760px),(max-height:590px) and (orientation:landscape){
+ #stationStudio[open]{grid-template-columns:1fr 49%;width:100vw;height:100dvh}
+ .stationPreview{gap:0}
+ .stationFields{padding:12px}
+ .sampleBoard{display:none}
+ .stationViews{flex-wrap:wrap}
+ .stationViews button{padding:4px;font-size:11px;min-height:32px}
+}
+#stationStudio .primary:hover{color:#1a2125}

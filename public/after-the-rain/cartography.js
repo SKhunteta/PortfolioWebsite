@@ -1,3 +1,4 @@
+import {nameText} from './stationDesign.js'
 import {corridors,streetScene} from './streetGrid.js'
 import {localWalks} from './sound.js'
 import {plant} from './nursery.js'
@@ -32,7 +33,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
  const edits=region.grid?.[id]||[]
  const cleared=plots.map(p=>footprint(p,.22)).concat(corridors(id,edits))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
- const landmark=(name,x,z)=>marks.push({name,x,z})
+ const landmark=(name,x,z,extra)=>marks.push({name:nameText(name),x,z,...extra})
  let seed=sceneSeed(id),ox=0,oz=0,angle=0
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const point=(x,z)=>[ox+x*cos(angle)+z*sin(angle),oz+z*cos(angle)-x*sin(angle)]
@@ -83,7 +84,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   rect(0,6,0,9.32*sx,8.49*sz,roof,'house')
   houses.push({x:ox,z:oz,w:9.32*sx,d:8.49*sz,angle})
  }
- const api={...context,id,box,flat,tree,facade,stampMesh,clears,cleared,landmark,rand,
+ const api={station:region.stations?.[id]||undefined,...context,id,box,flat,tree,facade,stampMesh,clears,cleared,landmark,rand,
   reset:n=>seed=n,pick:list=>list[Math.floor(rand()*list.length)],end:()=>({}),
   wall:noop,pole:noop,ball:noop,block:noop,sign:noop,bench:noop,table:noop,lamp:noop,win:[0,0],leaves:[6,7,8],
   white:0xffffff,steel:0x526062,wood:1,paving:2,concrete:3,asphalt:4,brick:5,

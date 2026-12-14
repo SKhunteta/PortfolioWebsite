@@ -1,3 +1,5 @@
+import {stationDesign} from './stationDesign.js'
+import {editStation} from './stationEditor.js'
 import {alignmentPicker,footprintSummary} from './forestPolicy.js'
 import {regionalQuote,routePoints} from './forestIndustry.js'
 import {restoreParking,parkingEffects} from './parking.js'
@@ -30,13 +32,14 @@ export const towns=[
  [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis. They call a good downpour city weather.'],
  [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens. The first shift meets for toast at the west café.']
 ]
-export const newRegion=()=>({parking:restoreParking(),interchanges:roads.map(()=>null),retired:roads.map(()=>false),reclaimed:Array(6).fill(0),humanEV:restoreFleet(),highways:restoreHighways(),grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({stations:Array(6).fill(null),parking:restoreParking(),interchanges:roads.map(()=>null),retired:roads.map(()=>false),reclaimed:Array(6).fill(0),humanEV:restoreFleet(),highways:restoreHighways(),grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
  for(let i=2;i<8;i++){
  a.plots[i]=restore(r.plots?.[i])
  if(i>=6)for(const p of a.plots[i]){setUse(p,0);delete p.garage}
+ if(i<6&&r.stations?.[i]&&typeof r.stations[i]==='object')a.stations[i]=stationDesign(r.stations[i])
  if(i<6)a.rail[i]=r.rail?.[i]===true
  if(a.rail[i]&&Number.isFinite(r.age?.[i]))a.age[i]=Math.min(1e6,Math.max(0,r.railClock==='days'?r.age[i]:stationAgeFromSeconds(r.age[i])))
  if(i<6&&r.railMode?.[i]===1)a.railMode[i]=1
@@ -227,7 +230,7 @@ export function createMap(root,access,commit,leave){
   }
   if(!p.id)cityStops.forEach(([x,z],i)=>label({name:towns[i][0],x,z},true,i))
   if(places){
-   const major=m=>m.custom||/station$|East road|Cedar walk|Coach stop|Regional|Ferry landing|West Fork Bridge|Hydro|Shipyard|Light$|Red Bridge|Supermarket|Grocery store/.test(m.name)
+   const major=m=>m.custom||m.station||/station$|East road|Cedar walk|Coach stop|Regional|Ferry landing|West Fork Bridge|Hydro|Shipyard|Light$|Red Bridge|Supermarket|Grocery store/.test(m.name)
    for(const m of p.marks.filter(major))label(m,true)
    for(const m of p.marks.filter(m=>!major(m))){
     if(!p.id&&zoom<1.55&&!['Salt Market','Ferry Green','Terminal Yard','Rainier Books','Montane','Old Exchange','Eastbank · 9'].includes(m.name))continue
@@ -434,6 +437,11 @@ export function createMap(root,access,commit,leave){
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  const work=railProgress(r,i)
  html+=row('Rail',work?'Under construction':!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
+ if(rural){
+  const design=r.stations[i]
+  html+='<button class="stationCard" data-map="designStation"><span><small>Sound Line · '+(work?'Building':r.rail[i]?'Open':'Proposed')+'</small><b>'+
+   (design?.name||name+' station')+'</b></span><span>'+(design||work||r.rail[i]?'Edit':'Design')+' station ›</span></button>'
+ }
  if(work){
   html+=row(work.label,work.percent+'%')+'<progress aria-label="Rail construction" value="'+work.percent+'" max="100"></progress>'+
    row('Construction',work.open?'Main Street kept open':'Shoulder closure')+row('Daily draw','$'+work.draw+'k')+
@@ -501,6 +509,16 @@ export function createMap(root,access,commit,leave){
  root.onclick=e=>{
  let b=e.target.closest('[data-map]');if(!b)return
  let id=b.dataset.map
+ if(id==='designStation'){
+  const i=chosen,{region,previewStation}=access()
+  editStation(towns,i,region.stations,previewStation,design=>{
+   const status=commit('stationDesign',i,design)
+   plans.delete(i);info()
+   q('#mapStatus').textContent=status
+   q('[data-map=designStation]').focus({preventScroll:true})
+  })
+  return
+ }
  if(id==='highways'&&!planning&&!access().tutorial){
   fit();return selectRoad(defaultRoute(chosen))
  }

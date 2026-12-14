@@ -1,5 +1,7 @@
 import {diningDay} from './dining.js'
 import {menusAt,menuFor,restaurant,service as restaurantService} from './restaurants.js'
+import {nameHTML,nameText,stationDesign,halfSpan,standard} from './stationDesign.js'
+import {stationModel} from './stationScene.js'
 import {buildTravel,travelPlan} from './travelChoices.js'
 import {drivingPose} from './roadRoutes.js'
 import {vehicleMeshes} from './carModels.js'
@@ -255,6 +257,10 @@ const win=[windows(0),windows(1)]
 // Repaint only an unused slot. Actor textures are shared for the entire game.
 const signs=new Map(),liveSigns=new Set()
 let chunkSigns=null
+function paintSign(c,w,h,str,bg,fg,serif){
+ fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial')
+ c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)
+}
 function label(str,bg='#172427',fg='#ffe3b2',serif=false){
  const key=JSON.stringify([str,bg,fg,serif])
  let id=signs.get(key)
@@ -267,7 +273,7 @@ function label(str,bg='#172427',fg='#ffe3b2',serif=false){
    // A single overfull scene must never display someone else's business.
    if(id===undefined)return 0
   }
-  id=tex(512,64,(c,w,h)=>{fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial');c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)},5,id)
+  id=tex(512,64,(c,w,h)=>paintSign(c,w,h,str,bg,fg,serif),5,id)
   signs.set(key,id)
  }
  liveSigns.add(id)
@@ -1084,7 +1090,7 @@ function loadText(title,desc,progress){
 function painted(){return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))}
 function context(id=town){
  const r=state.region
- return {id,parkingCurb:r.parking?.[id]?.curb,life:r.life[id],rail:r.rail[id],railPhase:railPhase(r,id),keepOpen:!!r.railMode[id],age:r.age[id],project:r.works[id],estates:r.estates[id],stage:settlement(r,id).stage,
+ return {id,station:r.stations[id]||undefined,parkingCurb:r.parking?.[id]?.curb,life:r.life[id],rail:r.rail[id],railPhase:railPhase(r,id),keepOpen:!!r.railMode[id],age:r.age[id],project:r.works[id],estates:r.estates[id],stage:settlement(r,id).stage,
  seconds:state.seconds,minute:state.minute,day:state.day,snow:state.weather===4,wet:[.86,.17,0,1,.12][state.weather],transit:state.transit,t:typeof t==='number'?t:0}
 }
 let parcels=[],land=[],drawing=null,sample=null,sampleBase=0,lastDesign=preset(),undoLot=null
@@ -1548,7 +1554,7 @@ function buildVillage(){
  sample=null
  parcels=state.region.plots[town]
  world=[];ptr=base;walls=[];lights=[];lots=[];marks=[];seed=sceneSeed(town);ox=oz=rot=0
- const landmark=(name,x,z)=>marks.push({name,x,z}),block=(...b)=>walls.push(b)
+ const landmark=(name,x,z,extra)=>marks.push({name,x,z,...extra}),block=(...b)=>walls.push(b)
  const cleared=parcels.map(p=>footprint(p,.22)).concat(corridors(town,state.region.grid[town]))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
@@ -1593,7 +1599,7 @@ function buildVillage(){
 function localName(){
  for(let i=0;i<parcels.length;i++)if(hypot(parcels[i].x-pos.x,parcels[i].z-pos.z)<7)return dayTrips[town]+' · '+(parcels[i].customName||designName(parcels[i],true))
  let m=marks.find(q=>hypot(pos.x-q.x,pos.z-q.z)<11)
- return dayTrips[town]+(platform?' · Platform':m?' · '+m.name:'')
+ return dayTrips[town]+(platform?' · '+(state.region.stations[town]?.name||'Platform'):m?' · '+m.name:'')
 }
 function reportRailProgress(i,j){
  const event=j<0?railProgress(state.region,i).label:j===4?'Station quarter grows to '+stationHomes(state.region.age[i])+' homes':events[j]
@@ -1747,6 +1753,19 @@ function townActors(push){
  if(time<22&&arrivalRail)trainZ=12+max(0,time-7)**2*1.65
  trainStop=trainZ<13
  if(trainZ<225&&escort?.current?.how!=='train')push(actors.train,-11,0,trainZ,phase<35?0:PI)
+ if(a.station?.seat&&state.minute>=340&&state.minute<1320&&!(time<22&&arrivalRail)){
+  // From the lift to a bench, then across the deck to the arriving train.
+  for(const z of [4,20]){
+   const wait=phase-(z===4?0:1.6),id=z===4?12:14
+   if(wait<0||wait>=30)person(id,-16.63,z,PI/2,false,0,8.32,true)
+   else if(wait<2.9)person(id,-16.5+wait*1.32,z,PI/2,true,1,7.81)
+   else{
+    const dir=Math.sign(z-8),remaining=1.45*(30-wait)
+    if(remaining<1.6)person(id,-16.63+remaining,z,-PI/2,true,1,7.81)
+    else if(remaining<1.6+abs(z-8))person(id,-15.03,z-dir*(remaining-1.6),dir>0?0:PI,true,1,7.81)
+   }
+  }
+ }
  }
  }
  if(town===5&&!roadTrip)portFreight(state.longwater,actors.freight,push,airClock(),ports[5].water+tideOffset(state,town),trainZ<225)
@@ -1759,7 +1778,7 @@ function townActors(push){
  if(seated){push(actors.seated,x,y,z,angle);return}
  if(i>=33)return childAt(actors.residents,push,i,x,y,z,angle,u,walking?cos(t*5.1*speed+i):0)
  const inside=indoorProgress(x,z,y)
- dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(a.life.dry&&sheltered(x,z)),!far,push,x,y+.028*abs(u),z,angle,walking?inside:!!inside)
+ dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(a.life.dry&&sheltered(x,z))&&!(y>7.7&&abs(z-12)<=halfSpan(a.station||standard)),!far,push,x,y+.028*abs(u),z,angle,walking?inside:!!inside)
  if(i%3===0&&d<44&&walking)companion(actors.fleet,push,Math.floor(i/3),x,y,z,angle,t)
  walkLegs(p,!far,push,x,y,z,angle,t*5.1*speed+i,walking)
  }
@@ -2319,6 +2338,41 @@ function islandActors(push){
  }
 }
 
+// While the map pauses the clock, borrow the software rasterizer for one
+// frame. Scratch meshes and labels never enter the live world's sign atlas.
+function previewStation(canvas,townName,design,view,night){
+ const start=ptr,previous=data,transform=[ox,oz,rot],snow=snowCover
+ const {width:w,height:h}=canvas
+ const image=document.createElement('canvas')
+ image.width=512;image.height=64
+ const ink=image.getContext('2d',{willReadFrequently:true})
+ let slot=200 // live slots end at 191, raster.c reserves 512
+ function previewSign(x,y,z,width,height,text,bg,fg,serif){
+  paintSign(ink,512,64,text,bg,fg,serif)
+  const address=allocate(512*64*4)
+  new Uint8Array(mem,address,512*64*4).set(ink.getImageData(0,0,512,64).data)
+  r.texture(slot,address,512,64,0)
+  wall(x,y,z,width,height,white,9,slot++)
+ }
+ try{
+  data=[];ox=oz=rot=0;snowCover=false
+  stationModel({box,flat,quad,tri,ball,facade,tree,concrete,paving,steel,wall,sign:previewSign,block:()=>{},rail:true},townName,design)
+  const address=allocate(data.length*4)
+  new Float32Array(mem,address,data.length).set(data)
+  // Eye, look-at and focal length for each view. Offset the model beyond
+  // the live district's shadow map so its buildings don't shade the preview.
+  const [x,y,z,u,v,b,scale]=[
+   [11,17,38,-14,6.4,14,.78],[-13.65,9.4,25,-16.9,9.47,17,.57],
+   [3,1.66,24,-8,3.7,17,.62],[-12,13.8,39,-15.5,11.4,25,.94]
+  ][view]
+  const angle=Math.atan2(u-x,z-b),tilt=Math.atan2(v-y,hypot(u-x,b-z)),lens=w*scale
+  r.setup(w,h,lens,x+600,y,z,sin(angle),cos(angle),sin(tilt),cos(tilt),night?.24:.95,.23,.007,0,.4)
+  r.motion(1);r.begin(0,lens);r.draw(address,data.length/20,600,0,0,0,1);r.shade()
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(mem,r.frame(),w*h*4),w,h),0,0)
+ }finally{
+  ptr=start;data=previous;[ox,oz,rot]=transform;snowCover=snow;cacheKey='';r.motion(0)
+ }
+}
 function planFor(id){
  return districtPlan(id,state,coords,context(id===-1?4:id),(p,i)=>nameText(p.customName)||(!id&&siteNames[i]))
 }
@@ -3258,6 +3312,7 @@ function render(){
  }
  let indoors=roadTrip&&!roadTrip.boarding||escort?.current?.seat||indoorProgress(pos.x,pos.z,pos.y)>0||
   town&&state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18
+ if(platform&&town>=2&&town<=5&&abs(pos.z-12)<=halfSpan(state.region.stations[town]||standard))indoors=true
  if(viewing||insideStore()||town===5&&(covered(pos)||excursion?.kind==='airliner'&&excursion.seat))indoors=true
  if(roadTrip?.walk)indoors=false
  if(state.weather===4&&!ride&&!indoors&&!excursion?.line&&excursion?.kind!=='shuttle'){
@@ -3970,10 +4025,6 @@ const address=(id,i)=>id?state.region.plots[id][i]?.customName||dayTrips[id]+' �
 const currentSite=()=>drawing?drawing.index:selected
 const localBook=()=>state.housing.areas[town]
 const scheme=()=>drawing?drawing.p:draft
-// City files reject literal angle brackets. Encode once for the same text in
-// panels, journal entries and housing news. Only decode for plain-text sinks.
-const nameHTML=value=>value.trim().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const nameText=value=>(value||'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
 function nameField(fallback,existing){
  const input='<input id="buildingName" type="text" aria-label="Building name" autocomplete="off" enterkeyhint="done" placeholder="'+fallback+'">'
  return '<label class="nameLabel" for="buildingName">Building name'+(existing?'':' (optional)')+'</label><div class="buildingName">'+input+(existing?btn('rename','Rename','','disabled'):'')+'</div>'
@@ -5520,8 +5571,9 @@ function timetable(){
  return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Alderton')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
  btn('fastTravel','Fast travel to '+stopName(travelTo),'primary')+
  (scenic?'<hr><small>Mill River · 2.4 km</small><p>Cross the rainforest and the Mill River valley. Tap for photo mode or choose Arrive now at any time.</p>':'')+
+ (gap===undefined&&state.region.stations[travelTo]?.name?row('Arrive at',state.region.stations[travelTo].name):'')+
  (gap===undefined?btn('regionalRail',scenic?'Scenic train · '+(travelFactor(state,town,travelTo,true)===1?'1 min 30 s':round(90*travelFactor(state,town,travelTo,true))+' s'):'Board train to '+stopName(travelTo),'action'):
-  status?'<p id="railStatus" data-stop="'+gap+'">'+status+'</p>'+btn('fund','View rail construction on Map','action'):btn('fund','Open Map to extend rail','action'))+
+  status?'<p id="railStatus" data-stop="'+gap+'">'+status+'</p>'+btn('fund','View rail construction on Map','action'):btn('fund','Design station & extend rail','action'))+
  (slow.length?'<p>Rail works · Slow traffic near '+slow.map(stopName).join(' and ')+'. Fast travel is unaffected.</p>':'')+
  (road?'<p>Highway '+road.number+' · '+(road.open?'Car time down '+road.saving+'%':road.saving?'Roadworks · allow 15% longer':'Bypass under construction')+'.</p>':'')+
  (delay>1?row('Weather delay','+'+round(100*(delay-1))+'%'):'')+row('Pip’s electric car',plate(pipCar.id))+
@@ -5622,8 +5674,16 @@ function exitTrain(){react('curious',2);let z=trainZ<-26?-65:12;walkAt(-8.32,z+2
 function spend(cost){if(cost>state.cash){note('Insufficient municipal funds');return false}state.cash-=cost;return true}
 // Regional decisions share the live ledger. Freeze time while surveying the map.
 const alderFunded=()=>state.region.rail[2]||state.region.railWork[2]!=null
-function regionChange(id,v,alignment=0){
+function regionChange(id,v,option=0){
  let r=state.region,change
+ if(id==='stationDesign'){
+  if(!Number.isInteger(v)||v<2||v>5)return 'No regional station here.'
+  r.stations[v]=stationDesign(option)
+  if(roadTrip?.staged?.town===v)roadTrip.staged=null
+  if(town===v&&(r.rail[v]||railPhase(r,v)>=2))build()
+  return save()?'Station design applied.':saveMessages[saveStatus]
+ }
+ const alignment=option
  if(id==='marine'){
   const {from,to,level}=v,i=match(from,to)
   if(tutorial||i==null)return 'Unavailable.'
@@ -5716,7 +5776,7 @@ function forestVisit(mode='explore'){
 const regionWindow=$('#region')
 function openMap(target,marine=false,highways=false,survey=null){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
- if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district)=>{
+ if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,previewStation,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district)=>{
  last=performance.now()
  if(i===-5)return forestVisit(district||'explore')
  if(i===-4)return airportAction('airport')
@@ -6197,7 +6257,13 @@ function action(id){
  if(id==='newLot'||id==='lots')return startLot(null,-1,id==='lots')
  if(id.startsWith('lot-'))return plotAction(id.slice(4))
  if(id==='station'){travelTo=town<4?1:0;return openPanel('ride')}
- if((id==='townlift'||id==='pierlift')&&state.region.rail[town]){closePanel();mode=0;platform=12;landing=null;pos.set(-15.1,9.43,id==='pierlift'?-4:8);yaw=turnGoal=1.55;pitch=lookGoal=.02;updateNav();return}
+ if((id==='townlift'||id==='pierlift')&&state.region.rail[town]){
+  closePanel();mode=0;platform=12;landing=null
+  pos.set(-15.1,9.43,id==='pierlift'?-4:8)
+  // Look along a custom platform, even with a train right beside the lift.
+  yaw=turnGoal=state.region.stations[town]?PI+.23:1.55
+  pitch=lookGoal=.02;updateNav();return
+ }
  if(id==='down')return walkAt(-12.77,9,1.56)
  if(id==='scenic'||/^(flight|backPier|pierWalk|watchMoose|glacier|work|mark|vtab|atTime|local-)/.test(id))return townAction(id)
  }
