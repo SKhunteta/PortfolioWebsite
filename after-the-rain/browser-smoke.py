@@ -49,6 +49,27 @@ def test_game(browser, url):
         page.wait_for_selector('#guide:not([hidden])')
         print('Welcome choices visible and practice accessible')
 
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 360, 'height': 740}) as context:
+        page = load(context)
+        act(page, 'views')
+        act(page, 'walkLoops')
+        act(page, 'loop-0')
+        assert page.locator('#watchBar').is_visible()
+        assert page.locator('#design').is_hidden()
+        page.locator('#watchPace').tap()
+        page.wait_for_function("document.querySelector('#watchPace').textContent === 'Pace 2×'")
+        page.touchscreen.tap(150, 200)
+        assert page.locator('#panel').inner_html() == ''
+        act(page, 'explore')
+        act(page, 'screensaver')
+        act(page, 'watchNext')
+        page.wait_for_selector('#watchBar.quiet', state='attached')
+        page.touchscreen.tap(120, 230)
+        assert page.locator('#watchBar').is_hidden()
+        assert page.locator('#design').is_visible()
+        assert page.locator('#panel').inner_html() == ''
+        print('Auto-walk pace, screensaver fade and tap to exit passed')
+
     with browser.new_context() as context:
         page = load(context)
         for stop in ('Opening the bookshop', 'Sorting new arrivals'):

@@ -15,7 +15,7 @@ const ctx=new Proxy({
 },{get:(obj,key)=>obj[key]??noop})
 const element=()=>({
  insertAdjacentHTML:noop,setAttribute:noop,append:noop,querySelector:element,dataset:{},querySelectorAll:()=>[element(),element()],
- style:{setProperty:noop},classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},
+ firstChild:{style:{}},style:{setProperty:noop},classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},
  addEventListener:noop,getContext:type=>type==='2d'?ctx:null
 })
 export const storage=new Map()
