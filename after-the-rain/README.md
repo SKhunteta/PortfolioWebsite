@@ -278,3 +278,16 @@ Open **Pip → People of the Sound**, press **U**, or tap a named regular on the
 The [roster and archive](../public/after-the-rain/people.js), [itineraries](../public/after-the-rain/routines.js), [walking paths](../public/after-the-rain/residentPaths.js) and [journal panel](../public/after-the-rain/peoplePanel.js) are separate modules. The active district draws regulars and a sample of other residents. Only nearby walkers need detailed geometry. Rebuild the walking grid whenever the district collision geometry changes.
 
 Run `node after-the-rain/check-people.mjs` alongside the housing, transport, regional and postcard checks.
+
+## Longwater Rainforest
+
+Open **Explore → Longwater Rainforest**, **Map → Longwater Rainforest** or **Build → Longwater · Land use**. The atlas pauses the city clock. A forest outing returns to the original district. The seven town approaches are forest trailheads outside the existing district scenes.
+
+- Pick a trailhead or tap the map. Pinch or scroll to zoom and drag to pan. **Zoom here** shows local contours. E and S are distances from the northwest corner in kilometres.
+- **Walk here** uses WASD or the touch stick. Drag to look, Shift to run, or choose automatic movement. A kayak takes over on water. **Fly** and **Land** switch views. M or Escape returns to the atlas. F downloads the view. **Return** closes the outing. Resume the last position from Explore.
+- Visit all eight trailheads on foot to fill Pip’s field notes. Save up to 48 named pins. Season starts with the civic calendar or its selected festival. Local season, sky and time previews last for this visit.
+- The 510 km north–south survey covers 58,000 km² of land counted by one-kilometre cell centres. 45% is wilderness and 25% is watershed. Managed forest (20%) allows cabins, cooperatives and lodges. Settlement land (10%) also permits housing and village centres. Water, steep slopes, boundaries and clearance can prevent construction. **Find nearby suitable land** searches cell centres. Tap for more precise siting.
+- Named projects use city funds and contribute to the municipal ledger each budget period. They are aggregate developments, separate from town leases and resident rosters. Up to 200 can be saved. Removing one restores its trees without a refund.
+- WebGL 2 streams terrain and scenery in tiles. The simplified canvas fallback shows terrain and location markers. The atlas, projects and field notes work with either renderer.
+
+Run `node after-the-rain/check-longwater.mjs` to verify the land survey and save migration.

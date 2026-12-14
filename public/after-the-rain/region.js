@@ -122,7 +122,7 @@ export function createMap(root,access,commit,leave){
  <aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button>
  <div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>
  <div class="layers"><button data-map="layer0"></button><button data-map="layer1"></button><button data-map="layer2">Rail</button></div>
- <button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="buses">Draw bus routes</button>
+ <button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="longwater">Longwater Rainforest</button><button class="action" data-map="buses">Draw bus routes</button>
  <div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>`
  const c=q('canvas'),g=c.getContext('2d'),plans=new Map()
  function plan(i){
@@ -321,6 +321,7 @@ export function createMap(root,access,commit,leave){
  q('.mapHeading h2').textContent=title
  q('.mapKey').hidden=marine||!local||(chosen===1?0:chosen)!==access().current
  c.setAttribute('aria-label',title+(local&&!marine?' street map':' route map'))
+ q('[data-map=longwater]').style.display=access().tutorial?'none':''
  q('[data-map=river]').style.display=access().tutorial?'none':''
  for(const id of ['local','network','river']){
   const a=q('[data-map='+id+']'),on=!marine&&id===(corridor?'river':local?'local':'network')
@@ -413,6 +414,7 @@ export function createMap(root,access,commit,leave){
  if(['sail','air','airHome','wharf','pier'].includes(id)){
   root.close();leave(-3,{op:id,from,to:id==='airHome'?5:to});return
  }
+ if(id==='longwater'){root.close();leave(-5);return}
  if(id==='airport'){root.close();leave(-4);return}
  if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
  if(id==='exit'||id==='visit'){root.close();leave(id==='visit'?chosen:-1);return}

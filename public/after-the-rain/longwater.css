@@ -1,0 +1,51 @@
+#longwater{padding:0;border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#102429;color:#f8f3e8;--border:1px solid #cadbd82b}
+#longwater[open]{display:grid;grid-template-columns:1fr min(360px,40%);grid-template-rows:100%}
+#longwater [hidden]{display:none!important}
+#longwater button{min-height:40px;border-radius:5px}
+#longwater h2{font-size:30px;line-height:1.08;margin-bottom:10px}
+#longwater p{font-size:14px;color:#bececd;line-height:1.48}
+#longwater canvas{display:block;width:100%;height:100%;touch-action:none;position:absolute;inset:0}
+#longwater aside{overflow-y:auto;overscroll-behavior:contain;padding:20px;background:#112126;border-left:var(--border);scrollbar-width:thin}
+#longwater input,#longwater select{padding:9px;background:#263639;border:var(--border);border-radius:4px;width:100%;max-width:none;user-select:text;touch-action:auto}
+#longwater select{margin-top:8px}
+#longwater .lwbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#longwater .lwbar button{border:var(--border);padding:6px 10px;font-size:13px;flex:1}
+#longwater .lwbar .current{background:#355452;color:#ffe3ac;border-color:#fbd99f80}
+#longwater .lwloc{display:flex;justify-content:space-between;text-align:left;gap:6px;width:100%;padding:10px 0;border-bottom:var(--border)}
+#longwater .lwloc span{font:17px Georgia}
+#longwater .lwloc em{font:12px system-ui;color:#a3bfb9;display:block;margin-top:4px}
+#longwater .lwloc b{color:#ebcd99}
+#longwater .lwloc.selected{color:var(--gold)}
+#longwater .lwcard{padding:14px;background:#1e3235;border-radius:5px;margin:12px 0}
+#longwater .lwcard p{margin:6px 0}
+#longwater .lwcard h3{margin:4px 0}
+#longwater .lwkey{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px;margin:12px 0}
+#longwater .lwkey i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+#longwater .lwmap{position:relative;overflow:hidden}
+#longwater .lwtools{position:absolute;left:12px;top:12px;background:#122529ee;border-radius:6px;display:flex;gap:2px}
+#longwater .lwtools button{padding:7px 13px}
+#longwater .lwtools button+button{border-left:var(--border)}
+#longwater .lwclose{position:absolute;top:12px;right:12px;padding:9px 14px;background:#122529ee}
+#longwater .lwnorth{position:absolute;right:18px;bottom:16px;text-align:center;pointer-events:none}
+#longwater .lwfield{position:absolute;inset:0;overflow:hidden}
+#longwater .lwhud{position:absolute;top:14px;left:14px;padding:12px 15px;max-width:calc(100% - 138px);background:#0c1e23dc;border-radius:5px;pointer-events:none}
+#longwater .lwhud h3{margin:2px 0}
+#longwater .lwhud div{font-size:12px;color:#dae5e0}
+#longwater .lwstrip{background:#0b2026ed;padding:5px;border-radius:6px;position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;display:flex;flex-wrap:wrap;justify-content:center}
+#longwater .lwstrip button{padding:6px 12px;min-width:52px;font-size:13px}
+#longwater .lwstrip button:first-child{color:var(--gold)}
+#longwater .lwstick{position:absolute;left:22px;bottom:104px;width:104px;height:104px;border-radius:50%;border:1px solid #fffe;background:#0e262c66;touch-action:none;display:grid;place-items:center}
+#longwater .lwstick i{display:block;width:34px;height:34px;background:#fff9;border-radius:50%}
+#longwater .lwtip{position:absolute;bottom:88px;right:18px;width:min(330px,57%);padding:12px 16px;background:#0e2026e6;border-left:2px solid var(--gold);pointer-events:none}
+#longwater .lwalert{color:#f9daa8}
+@media(max-width:720px) and (orientation:portrait){
+ #longwater[open]{grid-template-columns:100%;grid-template-rows:49% 51%}
+ #longwater aside{padding:14px 18px 36px;border-top:var(--border)}
+ #longwater h2{font-size:25px}
+ #longwater .lwtools button{padding:5px 10px}
+ #longwater .lwstrip button{padding:5px 8px}
+ #longwater .lwtip{bottom:134px}
+ #longwater .lwstick{bottom:136px}
+}
+@media(max-height:550px){#longwater .lwstick{bottom:68px;width:88px;height:88px}#longwater .lwtip{bottom:70px;font-size:12px}}
+#longwater .primary:hover{color:#18272b}

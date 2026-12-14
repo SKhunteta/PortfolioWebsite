@@ -4,6 +4,8 @@ import {fieldBook,nearby} from './fieldBook.js'
 import {byWalk,localWalks,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
 import {restoreSeason,firstDry,season,seasons,calls} from './seasons.js'
+import {restoreForest,income as forestIncome} from './longwater.js'
+import {openForest} from './longwaterView.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
 import {gardenSites,gardenAt,gardenConflict,gardenSpace} from './gardenSites.js'
 import {plantMesh} from './nurseryScene.js'
@@ -373,6 +375,7 @@ function restoreCity(s){
  restoreSeason(s)
  s.cityName='Alderton'
  normalizeRegion(s)
+ restoreForest(s)
  const sites=gardenSites(s,coords)
  s.gardens=restorePlots(s.gardens).filter(p=>plant(p)&&!gardenConflict(p,sites,[]))
  const n=s.lots.reduce((a,p)=>a+capacity(p,0),0)
@@ -2438,7 +2441,7 @@ function survey(list=state.lots){
  const foodBonus=round(6*sum(districts,d=>d.served)/max(1,sum(districts,d=>d.homes)))
  let joy=clamp(round(foodBonus+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
- let income=shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
+ let income=forestIncome(state.longwater)+shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
  return {railPenalty,lostTax,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income,driving,homes,housing,jam}
 
 }
@@ -3142,10 +3145,10 @@ function hubPanel(){
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
  if(panel==='views')return head('Camera')+['Walk','Inspect','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+btn('walk',mode?'Walk here':'Back to the street','primary')+
-  link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
+  link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(panel==='buildMenu')return head('Build')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
-  link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
+  link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
   link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
@@ -3241,7 +3244,7 @@ function show(){
  html+='<hr><div id="forecast">'+forecast(next)+'</div><div class="buttons">'+btn('suggest','Ask Pip')+btn('resetDraft','Revert preview')+'</div>'+btn('submit','Commission · '+money(cost)+' / '+seconds+' s','primary')
  }
  }else if(panel=='economy'){
- html+=head('Municipal ledger','Alderton district')+row('Treasury',money(state.cash))+row('Revenue per 22 seconds','+'+money(metrics.income))+row('Residents',metrics.population.toLocaleString())+'<hr>'
+ html+=head('Municipal ledger','Alderton district')+row('Treasury',money(state.cash))+row('Revenue per 22 seconds','+'+money(metrics.income))+row('Included · Longwater','+'+money(forestIncome(state.longwater)))+row('Residents',metrics.population.toLocaleString())+'<hr>'
  if(metrics.railPenalty){
   html+='<small>Rail works · temporary effects</small>'+row('Satisfaction','−'+metrics.railPenalty+' points')
   if(metrics.lostTax)html+=row('Shop tax lost per budget','−'+money(metrics.lostTax))
@@ -4133,11 +4136,27 @@ function regionChange(id,v){
  history(change);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
  return change
 }
+const forestWindow=$('#longwater')
+function forestVisit(mode='explore'){
+ if(tutorial||roadTrip||escort||excursion||ride||changing||viewing)return note('Finish the current journey or practice first.')
+ closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
+ if(audio&&!muted)audio.suspend()
+ openForest(forestWindow,state,town,mode,{
+  save,record:history,
+  snap:c=>download(c.toDataURL('image/jpeg',.95),'Longwater-'+Date.now()+'.jpg'),
+  close:()=>{
+   last=performance.now();metrics=survey();keys={}
+   if(audio&&!muted)audio.resume()
+   if(!save())note('Storage full. Export the city before leaving.')
+  }
+ })
+}
 const regionWindow=$('#region')
 function openMap(target,marine=false){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district)=>{
  last=performance.now()
+ if(i===-5)return forestVisit()
  if(i===-4)return airportAction('airport')
  if(i===-3)return marineAction(district)
  if(i===-2)return planner(district)
@@ -4348,6 +4367,7 @@ function action(id){
   focusSite();build();show();$('#panel').scrollTop=0
   return
  }
+ if(id==='longwater'||id==='forestLand')return forestVisit(id==='forestLand'?'build':'explore')
  if(hubs.includes(id)||id.startsWith('voice-')){
   if(tutorial&&id==='buildMenu')return action('design')
   if(tutorial&&id!=='views')return note('Exit practice to explore your own city.')
@@ -4679,7 +4699,7 @@ function adapt(now,dt,active){
 }
 let lastFrameDuration=0,last=0,fps=0,frameCount=0,timer=0,departed=false,first=true
 function loop(now){
- if(changing||regionWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
+ if(changing||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
@@ -4711,5 +4731,5 @@ else if(town===5&&state.region.life[5].airport)airportVisit('entry')
 else if(town){pos.set(6.56,1.67,20);turnGoal=yaw=.67;pitch=lookGoal=.058}
 if(resumed)dismiss()
 if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio?.suspend()}else if(!muted)audio?.resume()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio?.suspend()}else if(!muted&&!forestWindow.open)audio?.resume()})
 resize();updateNav();requestAnimationFrame(loop)
