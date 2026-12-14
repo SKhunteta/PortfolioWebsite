@@ -128,6 +128,9 @@ const ruralSave=JSON.parse(JSON.stringify(oldCity))
 normalizeRegion(ruralSave)
 assert.deepEqual(ruralSave,oldCity)
 const home={...preset(7),x:45,z:80}
+const namedHome={...home,customName:'Meridian &amp; 雨'}
+assert.deepEqual(restore(JSON.parse(JSON.stringify([namedHome]))),[namedHome])
+assert.deepEqual(restore([{...home,customName:42}]),[home])
 assert.deepEqual(footprint({...home,r:1}),[45,80,6.5,5.5])
 assert.deepEqual(restore([null,home,{...home,w:99},{...home,x:999},home]),[home])
 assert.deepEqual(trim(0,20,[[2,7],[4,9],[14,18]]),[[0,2],[9,14],[18,20]])
