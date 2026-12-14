@@ -1,0 +1,290 @@
+import {surveyForest,classes,colors,seasons,key,region,regions,clamp,width,length,uses,commission,checkSite,income,centre} from './longwater.js'
+import {season as citySeason} from './seasons.js'
+import {atlas} from './longwaterAtlas.js'
+import {createView} from './longwaterScene.js'
+const {sin,cos,PI,hypot,min,max,round}=Math
+const btn=(id,label,style='action')=>'<button type="button" data-lw="'+id+'" class="'+style+'">'+label+'</button>'
+const bar=(...buttons)=>'<div class="lwbar">'+buttons.join('')+'</div>'
+const money=n=>'$'+n.toLocaleString('en-US')+'k'
+const distance=(p,q)=>hypot(p.x-q.x,p.z-q.z)
+const coords=p=>(p.x/1000).toFixed(2)+' E · '+(p.z/1000).toFixed(2)+' S'
+const dot=p=>({x:p.x,z:p.z})
+// When WebGL 2 is unavailable, sample the same heightfield front to back.
+// The atlas and all trip and development controls work in both modes.
+function fallback(canvas,f,season){
+ const {height}=surveyForest()
+ const g=canvas.getContext('2d')
+ canvas.width=480;canvas.height=280
+ return {dispose(){},draw(p,yaw,pitch,flight){
+  const y=height(p.x,p.z),camera=max(y,0)+(flight?1500:2)
+  g.fillStyle='#b6d2d9';g.fillRect(0,0,480,280)
+  const horizon=140+pitch*290
+  const points=[...f.projects,...surveyForest().sites]
+  for(let i=0;i<480;i+=2){
+   const a=(i-240)/310,dx=sin(yaw)+a*cos(yaw),dz=-cos(yaw)+a*sin(yaw)
+   let bottom=280
+   for(let d=flight?150:.8;d<20000&&bottom>0;d*=1.084){
+    const x=p.x+dx*d,z=p.z+dz*d,h=height(x,z)
+    const top=round(horizon+(camera-max(h,0))*310/d)
+    if(top<bottom){
+     g.fillStyle=h<0?'#2c6375':h>1300||season===3?'#e2ebeb':h>950?'#818b88':d>1600?'#507268':d>220?'#33554c':'#476349'
+     g.fillRect(i,top,2,bottom-top);bottom=top
+    }
+   }
+  }
+  for(const q of points){
+   const u=q.x-p.x,v=q.z-p.z,d=u*sin(yaw)-v*cos(yaw)
+   if(d<=1||d>600)continue
+   const left=240+310*(u*cos(yaw)+v*sin(yaw))/d,b=horizon+(camera-height(q.x,q.z))*310/d
+   g.fillStyle='#965c3e';g.fillRect(left-600/d,b-1200/d,1200/d,1200/d)
+  }
+  return y
+ }}
+}
+export function openForest(root,s,town,mode,{save,close,record,snap}){
+ const {sites,zone,height,gates,land}=surveyForest(),f=s.longwater
+ const month=citySeason(s).month,civic=month<3||month===12?3:month<6?0:month<9?1:2
+ let season=civic
+ const q=sel=>root.querySelector(sel)
+ root.innerHTML='<div class="lwmap"><canvas aria-label="Longwater survey map"></canvas><div class="lwtools">'+btn('plus','＋','')+btn('minus','−','')+btn('fit','Fit','')+btn('land','Land use','')+'</div>'+btn('exit','Return','lwclose')+'<small class="lwnorth">▲<br>N</small></div><aside></aside><div class="lwfield" hidden><canvas aria-label="Explore Longwater in 3D"></canvas><div class="lwhud"></div>'+btn('exit','Return','lwclose')+'<div class="lwstick"><i></i></div><div class="lwtip"></div><div class="lwstrip"></div></div>'
+ const aside=q('aside'),field=q('.lwfield'),canvas=q('.lwfield canvas'),stick=q('.lwstick'),tip=q('.lwtip')
+ let page=mode,selection=sites[0],use=0,overlay=mode==='build',alert='',view=null,flight=false,auto=false
+ let yaw=0,pitch=0,pos,last,frame,keys={},drag=null,axis=[0,0],timer=0,weather=s.weather,hour=s.minute,started=0
+ let travel=0,nextSave=0
+ const precipitation=document.createElement('canvas')
+ precipitation.style.pointerEvents='none'
+ canvas.after(precipitation)
+ const drops=precipitation.getContext('2d')
+ function stopRain(){drops.clearRect(0,0,precipitation.width,precipitation.height)}
+ function rain(t){
+  if(weather!==0&&weather!==3&&weather!==4){stopRain();return}
+  if(precipitation.width!==canvas.width||precipitation.height!==canvas.height){
+   precipitation.width=canvas.width;precipitation.height=canvas.height
+  }
+  stopRain()
+  const w=canvas.width,h=canvas.height,snow=weather===4
+  drops.strokeStyle=snow?'#f4fcffc0':'#c6dfec55';drops.lineWidth=snow?2.3:1
+  drops.beginPath()
+  for(let i=0;i<(weather===3?520:240);i++){
+   const q=(i%17)/17
+   const x=((i*.617+t*(snow?.013:.1)+sin(t+i)*.004)%1)*w
+   const y=((i*.3471+t*(.52+q)*(snow?.145:1.4))%1)*h
+   drops.moveTo(x,y);drops.lineTo(x+(snow?0:1.3),y+(snow?2:12)*q+1)
+  }
+  drops.stroke()
+ }
+ const map=atlas(q('.lwmap canvas'),f,p=>choose(p))
+ const location=()=>region(selection.x,selection.z)
+ function choose(p,zoom=0){
+  alert='';selection=p
+  if(page!=='build')page='explore'
+  if(zoom===1)map.fit(selection)
+  else if(zoom)map.focus(selection,zoom)
+  panel()
+ }
+ function panel(){
+  const p=selection,r=location(),c=zone[key(p.x,p.z)],project=f.projects.indexOf(p),pin=f.pins.indexOf(p)
+  const terrain=height(p.x,p.z)<0?'Open water':classes[c]||'Coastal margin'
+  const label=p.label||p.name||regions[r][0]
+  const list=(array,id,render)=>array.map((a,i)=>a?btn(id+i,'<span>'+render(a,i)+'</span><b>'+(id==='site'&&f.seen.includes(i)?'✓':'→')+'</b>','lwloc'+(a===selection?' selected':'')):'').join('')
+  let h='<small>After the Rain &nbsp; / &nbsp; Forest atlas</small><h2>Longwater</h2>'+
+   bar(...['explore','build','journal'].map((id,i)=>btn(id,['Explore','Land use','Field notes'][i],page===id?'current':'')))
+  if(page==='journal'){
+   h+='<h3>Field notes · '+f.seen.length+' / 8</h3><p>Visit each trailhead to record Pip’s observation.</p>'+
+    f.seen.map(i=>'<div class="lwcard"><small>'+sites[i].name+'</small><p>'+sites[i].tip+'</p>'+btn('site'+i,sites[i].label)+'</div>').join('')+
+    '<h3>Saved places</h3>'+list(f.pins,'pin',p=>p.name+'<em>'+coords(p)+'</em>')+
+    '<h3>Projects · +'+money(income(f))+' per budget</h3>'+list(f.projects,'project',p=>p.name+'<em>'+uses[p.use][0]+'</em>')
+  }else{
+   if(page==='build')h+='<p>70% protected · 17,400 km² open to proposals. Tap the map to place a project.</p><div class="lwkey">'+classes.map((v,i)=>'<div><i style="background:'+colors[i]+'"></i> '+[45,25,20,10][i]+'% '+v+'</div>').join('')+'</div>'
+   h+='<div class="lwcard"><small>'+terrain+'</small><h3>'+label+'</h3><p>'+coords(p)+' km · '+max(0,round(height(p.x,p.z)))+' m</p>'
+   if(page==='explore'){
+    if(p.tip)h+='<p>'+p.tip+'</p>'
+    if(gates.includes(p))h+='<p>Forest approach outside '+p.name+'. Return takes you back to '+gates[town].name+'.</p>'
+    h+=bar(btn('walk',height(p.x,p.z)<0?'Paddle here':'Walk here','primary'),btn('flight','Fly over','action'))+
+     bar(btn('zoom','Zoom here',''),btn('mark',pin>=0?'Remove pin':'Save pin',''))+
+     (project>=0?btn('build','Manage project'):'')
+   }else if(project>=0){
+    h+='<p>'+uses[p.use][0]+' · +'+money(uses[p.use][2])+' per budget</p>'+btn('walk','Visit project','primary')+btn('remove','Remove and restore forest')
+   }else{
+    const error=checkSite(f,p,use)
+    h+='<select aria-label="Project type" id="lwuse">'+uses.map(([name,cost],i)=>'<option value="'+i+'" '+(use===i?'selected':'')+'>'+name+' · '+money(cost)+'</option>').join('')+'</select><p>'+uses[use][4]+' +'+money(uses[use][2])+' per budget.</p>'
+    h+=error?'<p class="lwalert">'+error+'</p>':'<input maxlength="36" aria-label="Forest project name" placeholder="Name this project">'+btn('place','Build · '+money(uses[use][1]),'primary')
+    h+=btn('near','Find nearby suitable land')+btn('zoom','Inspect on map')
+   }
+   h+='</div><div role="status" class="lwalert">'+alert+'</div>'
+   if(page==='explore'){
+    h+=bar(btn('season',seasons[season]+(season===civic?' · City':' · Preview')+' ↻',''),btn('gate'+town,gates[town].name+' trail',''))
+    if(f.last)h+=btn('resume','Resume last outing')
+    h+='<h3>Trailheads · '+f.seen.length+' / 8</h3>'+list(sites,'site',p=>p.name+'<em>'+p.label+'</em>')+
+     '<h3>Town approaches</h3>'+list(gates,'gate',p=>p.name)+'<p>58,000 km² · 510 km north to south. Drag to pan, pinch or scroll to zoom. Tap anywhere for an outing.</p>'
+   }else h+='<p>Treasury '+money(s.cash)+' · Longwater +'+money(income(f))+' per budget. The city clock pauses on outings.</p>'+list(f.projects,'project',p=>p.name)
+  }
+  aside.innerHTML=h
+  aside.scrollTop=0
+  q('[data-lw=land]').textContent=overlay?'Relief':'Land use'
+  map.draw(p,overlay)
+ }
+ function keep(){
+  if(!save())alert='Storage full. Export the city from Controls before leaving.'
+ }
+ function reset(){keys={};auto=false;drag=null;axis=[0,0];stick.firstChild.style.transform=''}
+ function end(){
+  if(!view)return
+  cancelAnimationFrame(frame)
+  f.last=dot(pos);keep();view.dispose();view=null;stopRain()
+  reset();field.hidden=true
+  q('.lwmap').hidden=aside.hidden=false
+  choose(f.last,12)
+ }
+ function exit(){
+  end();keep();root.close();observer.disconnect()
+  window.removeEventListener('blur',reset);root.replaceChildren();root.onclick=root.onkeydown=root.onkeyup=root.onchange=root.oncancel=null
+  close()
+ }
+ function toggleFly(){
+  flight=!flight;pitch=flight?-.55:0
+  if(!flight)observe()
+  controls()
+ }
+ function controls(){
+  q('.lwstrip').innerHTML=btn('back','Atlas','')+btn('flying',flight?'Land':'Fly','')+btn('auto',auto?'Stop':flight?'Auto-fly':height(pos.x,pos.z)<0?'Auto-paddle':'Auto-walk','')+btn('weather',['Rain','Cloud','Clear','Storm','Snow'][weather],'')+btn('time',['Dawn','Noon','Dusk','Night'][hour<540?0:hour<990?1:hour<1230?2:3],'')+btn('picture','Photo','')
+ }
+ function say(message){
+  tip.textContent='Pip  /  '+message;tip.hidden=false;timer=performance.now()+7500
+ }
+ function observe(){
+  sites.forEach((q,i)=>{
+   if(!f.seen.includes(i)&&distance(q,pos)<50){
+    f.seen.push(i);say(q.tip);keep()
+   }
+  })
+ }
+ function enter(air){
+  flight=air;pos=dot(selection);yaw=selection.r===2?-PI/2:.03;pitch=flight?-.72:-.07
+  if(!air&&selection.r!=null&&selection.r!==2){
+   pos.z+=[3,5,0,5,7,2,6,5][selection.r]+.6
+   pitch=[-.05,.23,0,.09,.48,-.25,.47,.13][selection.r]
+  }
+  if(!air&&selection.use!=null)pos.z+=12.4
+  q('.lwmap').hidden=aside.hidden=true;field.hidden=false;reset()
+  travel=0;started=last=performance.now();nextSave=0
+  view=createView(canvas,f,season)||fallback(canvas,f,season)
+  controls();say('Drag to look. Use the stick or WASD to move. Shift runs. Water launches your kayak.')
+  if(!air)observe()
+  canvas.tabIndex=0;canvas.focus()
+  frame=requestAnimationFrame(step)
+ }
+ function step(now){
+  const dt=min(.2,(now-last)*.001),time=(now-started)*.001;last=now
+  yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.6
+  const forward=(keys.KeyW||keys.ArrowUp||auto?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-axis[1]
+  const side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+axis[0]
+  const speed=flight?96:height(pos.x,pos.z)<0?4.5:keys.ShiftLeft||keys.ShiftRight?5.7:1.9
+  const delta=dt*speed/max(1,hypot(side,forward))
+  const x=clamp(pos.x+delta*(forward*sin(yaw)+side*cos(yaw)),0,width*1000-1)
+  const z=clamp(pos.z+delta*(side*sin(yaw)-forward*cos(yaw)),0,length*1000-1)
+  travel+=hypot(x-pos.x,z-pos.z);pos={x,z}
+  if(now>nextSave){f.last=dot(pos);if(!flight)observe();keep();nextSave=now+5000}
+  const y=view.draw(pos,yaw,pitch,flight,time,weather,hour)
+  rain(time);if(now>timer)tip.hidden=true
+  const name=regions[region(x,z)][0],c=zone[key(x,z)]
+  const text='<small>'+seasons[season]+' · '+(flight?'Flight':y<0?'Kayak':'On foot')+' · '+((round(yaw*180/PI)%360+360)%360)+'°</small><h3>'+name+'</h3><div>'+ (y<0?'Open water':classes[c]||'Coast')+' · '+round(max(0,y))+' m · '+(travel>=1000?(travel/1000).toFixed(1)+' km':round(travel)+' m')+' travelled</div>'
+  if(q('.lwhud').innerHTML!==text)q('.lwhud').innerHTML=text
+  frame=requestAnimationFrame(step)
+ }
+ function pin(){
+  if(f.pins.includes(selection)){
+   f.pins.splice(f.pins.indexOf(selection),1);selection=dot(selection)
+  }else{
+   if(f.pins.length>=48){alert='Remove a pin before saving another.';panel();return}
+   const box=q('.lwcard')
+   box.innerHTML='<small>New field note</small><input aria-label="Name this place" maxlength="36" placeholder="Name this place">'+bar(btn('confirmPin','Save pin','primary'),btn('explore','Cancel',''))
+   box.querySelector('input').focus();return
+  }
+  keep();panel()
+ }
+ function click(id){
+  if(id==='exit')return exit()
+  if(id==='back')return end()
+  if(id==='flying')return toggleFly()
+  if(id==='auto'){auto=!auto;return controls()}
+  if(id==='picture'){snap(canvas);return say('Photograph saved.')}
+  if(id==='time'){hour=hour<540?750:hour<990?1100:hour<1230?1300:420;return controls()}
+  if(id==='weather'){weather=(weather+1)%5;return controls()}
+  if(id==='zoom')return map.focus(selection,160)
+  if(id==='fit')return map.fit(selection)
+  if(id==='plus'||id==='minus')return map.magnify(id==='plus'?2:.5)
+  if(id==='land')return click(overlay?'explore':'build')
+  if(['build','explore','journal'].includes(id)){page=id;overlay=id==='build';alert='';return panel()}
+  if(id==='season'){season=(season+1)%4;return panel()}
+  if(id==='walk'||id==='flight')return enter(id==='flight')
+  if(id==='resume'){selection=f.last;return enter(false)}
+  if(id==='mark')return pin()
+  if(id==='confirmPin'){
+   const name=q('input').value.replace(/[<>&]/g,'').trim()
+   if(!name)return q('input').focus()
+   selection={...dot(selection),name};f.pins.push(selection);keep();return panel()
+  }
+  if(id==='near'){
+   let nearest=null,d=Infinity
+   for(const k of land){
+    const p=centre(k),v=distance(p,selection)
+    if(v>=d||v<5||zone[k]<uses[use][3]||checkSite(f,p,use))continue
+    d=v;nearest=p
+   }
+   if(nearest)return choose(nearest,90)
+   alert='No suitable site available.';return panel()
+  }
+  if(id==='place'){
+   alert=commission(s,selection,use,q('input').value)
+   if(!alert){
+    selection=f.projects.at(-1);record('Longwater · '+selection.name+' opened')
+    alert='Project opened.';keep()
+   }
+   return panel()
+  }
+  if(id==='remove'){
+   q('.lwcard').innerHTML='<p>Restore this clearing? There is no refund.</p>'+bar(btn('restore','Restore forest','primary'),btn('build','Cancel',''));return
+  }
+  if(id==='restore'&&f.projects.includes(selection)){
+   f.projects.splice(f.projects.indexOf(selection),1);record('Longwater · '+selection.name+' removed')
+   selection=dot(selection);alert='Forest restored.';keep();return panel()
+  }
+  for(const [prefix,list] of [['site',sites],['gate',gates],['pin',f.pins],['project',f.projects]]){
+   if(id.startsWith(prefix))return choose(list[+id.slice(prefix.length)],prefix==='site'?1:18)
+  }
+ }
+ root.onclick=e=>{
+  const id=e.target.closest('[data-lw]')?.dataset.lw
+  if(id)click(id)
+ }
+ root.onchange=e=>{if(e.target.id==='lwuse'){use=+e.target.value;alert='';panel()}}
+ root.oncancel=e=>{e.preventDefault();view?end():exit()}
+ root.onkeydown=e=>{
+  e.stopPropagation()
+  if(!view)return
+  keys[e.code]=true
+  if(e.code.startsWith('Arrow'))e.preventDefault()
+  if(e.code==='KeyM')end()
+  if(e.code==='KeyF'&&!e.repeat)click('picture')
+ }
+ root.onkeyup=e=>{e.stopPropagation();keys[e.code]=false}
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e}
+ canvas.onpointermove=e=>{
+  if(drag?.pointerId!==e.pointerId)return
+  yaw+=(e.clientX-drag.clientX)*.005
+  pitch=clamp(pitch-(e.clientY-drag.clientY)*.005,-1.52,1.45);drag=e
+ }
+ canvas.onpointerup=canvas.onpointercancel=()=>drag=null
+ stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
+ stick.onpointermove=e=>{
+  if(!stick.hasPointerCapture(e.pointerId))return
+  const b=stick.getBoundingClientRect(),u=e.clientX-b.x-b.width/2,v=e.clientY-b.y-b.height/2,d=max(32,hypot(u,v))
+  axis=[u/d,v/d];stick.firstChild.style.transform='translate('+axis[0]*32+'px,'+axis[1]*32+'px)'
+ }
+ stick.onpointerup=stick.onpointercancel=()=>{axis=[0,0];stick.firstChild.style.transform=''}
+ const observer=new ResizeObserver(()=>{if(!view)map.draw(selection,overlay)})
+ window.addEventListener('blur',reset);observer.observe(q('.lwmap'))
+ root.showModal();panel()
+ if(mode==='build')click('near')
+}
