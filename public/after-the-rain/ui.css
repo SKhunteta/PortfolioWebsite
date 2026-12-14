@@ -554,3 +554,18 @@ body:has(#architect[open]) #hud{visibility:hidden}
  #observe{max-width:calc(100vw - 132px);bottom:228px}
  #crouch{left:22px;bottom:217px}
 }
+
+/* Population ledger in the Manage drawer */
+.censusPick,.censusLegend,.censusTotal{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.censusPick select{max-width:none;min-width:0;flex:1}
+.censusPick select:first-child{flex:1.55}
+.censusTotal{font:34px/1.45 Georgia;color:#faf1df}
+.censusTotal span{font:15px Arial;color:#9bdac5}
+.censusLegend,.ageBand{font:13px/1.6 Arial;font-variant-numeric:tabular-nums;color:#c5d3d4}
+.censusLegend{margin-bottom:16px}
+.census svg{display:block;width:100%;height:auto}
+.censusMap{background:#162b33;border-radius:5px;margin:10px 0;padding:4px}
+.censusMap text{fill:#eef6f3;stroke:#162b33;paint-order:stroke;stroke-width:3px;text-anchor:middle;font:12px Arial}
+.ageBand{display:grid;grid-template-columns:44px 1fr 50px;gap:8px;align-items:center;margin:6px 0}
+.ageBand b{display:block;height:15px;background:#8bcebb;margin:auto;border-radius:2px}
+.ageBand span:last-child{text-align:right;color:var(--gold)}

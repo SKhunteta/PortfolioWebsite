@@ -48,6 +48,17 @@ For an optional browser check, install the Python Playwright package and its Chr
 
 The stress test uses a synthetic city. It checks a transit-first network against opening driving share, samples resident walks on a cruise day, forces a municipal deficit with excess crews and follows a displaced household through the housing search period. The driving model currently has a 9% minimum. These checks exercise the simulation without rendering screenshots or reading player data.
 
+## Population and migration
+
+Open **Manage → Population & migration** to compare the Sound and its seven communities. North Basin belongs to Alderton. Existing saves start recording demographics on the day you load them, preserving earlier timeline entries.
+
+- **Growth** shows births, deaths and moves for the selected year. After 90 days, the five-year projection extends the average change over up to five years of records.
+- **Moves** maps transfers between towns. These cancel out across the region. The panel also tracks new students, graduate retention, former visitors and recruits. Select a recent arrival to see their story, work and local ties under **Household**.
+- **Ages** counts members of managed households, including those looking for new homes. Existing neighborhoods, subdivisions and station quarters use estimated age groups. Sound University and Port Ellis Maritime College have four overlapping classes in dormitories. Students renting in town have individual leases.
+- **Housing** reports vacancies, rent stress and the extra homes needed to reach 5% vacancy. In Alder Flats, Foxglove, Stillwater and Port Ellis, select **Private housing · East Road** to zone or withdraw lots. Four sites per town start zoned, with another four available. Developers finance projects when demand, rents, land availability and occupancy support construction. A fifth of units are reserved at affordable rents.
+
+On each civic day, residents can age, welcome a child, inherit a lease, move or die. A lease supports up to four family members. Displaced households have three days of local priority before they also seek a home in another town. New arrivals apply after those searches. Employers, transport, services, rent, tourism and local relationships affect who moves and who stays. Street safety estimates conditions from the built environment. Job losses can reduce local trade and prompt departures until employment recovers.
+
 ## Playing over several years
 
 - **City clock** advances one day, one week, to the next March, June, September or December, or to the same date next year. February 29 advances to February 28 in an ordinary year. Confirm the target date, then use **Stop here** to keep the days already simulated. The city returns to its previous speed, including pause. Construction, gardens, housing, commerce and families continue during the skip. The travel clock and camera stay put.

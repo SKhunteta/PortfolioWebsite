@@ -163,6 +163,8 @@ export function markets(s,c,tradeDay=s.day){
    }
    for(const {u} of closest.values())u.customers+=a.count
   }
+  const severity=s.census?.towns?.[d]?.decline?.severity||0
+  if(severity)for(const u of m.busy)u.customers=round(u.customers*(1-.42*severity))
   cruiseTrade(m,call)
  }
  const supply={},demand={}

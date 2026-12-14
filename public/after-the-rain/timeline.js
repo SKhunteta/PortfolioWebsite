@@ -1,8 +1,5 @@
-import {totals} from './housing.js'
+import {regionalPopulation as population} from './census.js'
 import {roster,placeName} from './people.js'
-import {settlement} from './growth.js'
-import {towns} from './region.js'
-import {ports} from './passage.js'
 import {dateOf} from './calendar.js'
 
 const yearOf=day=>dateOf(day).getUTCFullYear()
@@ -13,12 +10,6 @@ const clip=text=>text.length<=140?text:text.slice(0,139)+'…'
 const samples=(v,max=limit)=>Array.isArray(v)?v.filter(t=>typeof t==='string'&&!/[<>]/.test(t)).slice(0,max).map(clip):[]
 const arrivals=s=>s.housing.areas.reduce((n,d)=>n+d.arrivals,0)
 
-// Match the district HUDs. North Basin is part of Alderton, not another town.
-function population(s){
- let n=1862+totals(s,0).occupied
- for(let d=2;d<=7;d++)n+=(d>=6?ports[d].pop:towns[d][3])+settlement(s.region,d).people-Math.round(totals(s,d).vacant*2.3)
- return n
-}
 function start(s){
  return {year:yearOf(s.day),from:s.day,population:population(s),trust:s.trust,built:0,arrivals:0,projects:[],newcomers:[],moments:[],ridership:[]}
 }
@@ -104,5 +95,5 @@ export function timelinePanel(s,btn,row){
  return '<small>Alderton Sound</small><h2>City timeline</h2>'+card(snapshot(s),true)+
   (last?card(last):'<p>Your first year in review will appear on 1 January.</p>')+
   years.slice(0,-1).reverse().map(y=>'<details><summary>'+y.year+' · '+y.population.toLocaleString()+' residents</summary>'+card(y)+'</details>').join('')+
-  btn('mail','Recent district record','action')+btn('weather','City clock','action')
+  btn('population','Population & migration','action')+btn('mail','Recent district record','action')+btn('weather','City clock','action')
 }

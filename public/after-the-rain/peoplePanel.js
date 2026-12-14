@@ -1,3 +1,4 @@
+import {attachment} from './attachment.js'
 import {titles,byResident,favorite} from './editions.js'
 import {roster,dayLabel,clock,placeName,friends,pid,relatives,relation} from './people.js'
 import {activity,itinerary,serviceNames,evening} from './routines.js'
@@ -85,6 +86,14 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }else if(v.view===1){
   out+=row(a?'Home':'Last home',escapeText(plain(p.home))||'Unknown')
   if(h)out+=row('Household income',dollars(h.pay))+(a?row('Monthly rent',dollars(h.rent))+row('Rent burden',Math.round(h.rent/h.pay*100)+'%')+row('Lease',h.limited?'Protected':h.stress?'At risk':'Market')+row('Transit access',p.access==='yes'?'Served':'Underserved'):'')
+  if(h){
+   if(h.background)out+='<p>'+escapeText(h.background)+'</p>'
+   if(h.route)out+=row('Arrived by',escapeText(h.route))
+   if(h.preference)out+=row('Housing preference',escapeText(h.preference))
+   if(h.campus)out+=row(h.graduated?'Graduated from':'Studying at',escapeText(h.campus))
+   if(h.commuteFrom!=null)out+=row('Rail commute to',escapeText(placeName(h.commuteFrom)))
+   out+=row('Local ties',Math.round(attachment(s,h,p.d)*100)+' / 100')
+  }
   if(family.length)out+='<hr><small>Family</small>'+family.map(q=>person(q,relation(p,q)+(q.status==='remembered'?' · In memory':q.status==='away'?' · Moved away':''))).join('')
   out+='<hr><small>People they know</small>'+(links.map(({person:q,count})=>person(q,(count>=3?'Friend':'Acquaintance')+' · '+count+' shared days')).join('')||'<p>Repeated encounters can turn into friendships.</p>')
  }else{
