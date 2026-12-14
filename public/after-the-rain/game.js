@@ -4,7 +4,7 @@ import {workerKit,working} from './workerScene.js'
 import {streetPlanner} from './streetPlanner.js'
 import {streetScene,corridors} from './streetGrid.js'
 import {advanceCalendar,skipLength,civicDate,minutesPerSecond} from './calendar.js'
-import {changeTrust,driftTrust,demolitionWarning,losesLandmark,preservationTrust,projectTrust} from './trust.js'
+import {changeTrust,driftTrust,demolitionWarning,losesLandmark,preservationTrust,projectTrust,spaceTrust} from './trust.js'
 import {parkingRow,groundTree} from './grounds.js'
 import {streetObjects,streetMoment,eveningKit,liner} from './streetObjects.js'
 import {fieldBook,nearby} from './fieldBook.js'
@@ -1114,6 +1114,7 @@ function plotStatus(){
   }
  }
  action.textContent=unchanged?'No changes yet':(index<0?(plant(p)?'Plant':'Build'):'Apply changes')+' · '+money(cost)
+ if(spaceTrust(old,p))action.textContent+=trustNote(projectTrust(old,p,town))
  const s=$('#siteReadout')
  s.classList.toggle('blocked',!!blockedBy||cost>state.cash)
  const food=foodType(p,town)
@@ -1124,7 +1125,7 @@ function plotStatus(){
  const remove=$('[data-act="lot-remove"]')
  if($('#leaseInfo'))$('#leaseInfo').innerHTML=leaseInfo(p)
  const walk=$('[data-act=walkFlat]');if(walk)walk.disabled=!!blockedBy
- if(remove)remove.textContent=drawing.confirm?'Confirm removal':'Remove'
+ if(remove)remove.textContent=(drawing.confirm?'Confirm removal':'Remove')+trustNote(spaceTrust(old,null))
 }
 function plotPanel(){
  const {p,index,list}=drawing,s=p.style,b=limits(s)
@@ -2966,7 +2967,7 @@ function finishJob(j){
  handover(state,coords,survey().housing.lease,0,j.i,name)
  syncPeople(state,coords);refresh(state)
  delete p.recognized
- const reward=changeTrust(state,projectTrust(o,p,0)+(j.bot&&!p.risk?1:0))
+ const reward=changeTrust(state,projectTrust(o,p,0,j.bot&&!p.risk))
  if(j.losesLandmark??losesLandmark(o,p))history('Residents mourn the loss of '+(o.customName||siteNames[j.i])+trustNote(changeTrust(state,-5)))
  if(p.risk==4)history('Atelier of the Sound recalls six winters spent drawing the light at '+name+' from the same borrowed room. The sketches have been promised to the municipal archive.')
  history(name+' · '+designName(p)+' / '+p.author+trustNote(reward),p.style===6?'detail':'project')

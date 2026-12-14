@@ -6,15 +6,19 @@ export function driftTrust(s){
 }
 
 export const losesLandmark=(old,p)=>old.age>=20&&old.value>=8&&p.style!==old.style
-export const demolitionWarning=(old,p)=>losesLandmark(old,p)
- ?'<p role="alert"><strong>Residents love this building · −5 trust</strong></p>':''
-
 const publicSpace=p=>p?.style===4||p?.style===5
-export function projectTrust(old,p,town){
- if(!p)return 0
- if(publicSpace(p)&&!publicSpace(old))return 2
+// Treat a park and a plaza as the same public benefit. The site itself
+// records whether it contributes trust, including in pre-existing saves.
+export const spaceTrust=(old,p)=>2*(Number(publicSpace(p))-Number(publicSpace(old)))
+export const demolitionWarning=(old,p)=>
+ (losesLandmark(old,p)?'<p role="alert"><strong>Residents love this building · −5 trust</strong></p>':'')+
+ (spaceTrust(old,p)<0?'<p role="alert"><strong>Loss of public space · −2 trust</strong></p>':'')
+
+export function projectTrust(old,p,town,cleanAutomation=false){
  const homes=protectedCount(p,town)-protectedCount(old,town)
- return homes>0?Math.min(3,Math.ceil(homes/5)):0
+ // Do not stack a repeatable crew bonus on public space changes.
+ const crew=cleanAutomation&&!publicSpace(old)&&!publicSpace(p)?1:0
+ return spaceTrust(old,p)+(homes>0?Math.min(3,Math.ceil(homes/5)):0)+crew
 }
 
 // Credit a protected building once, even if it is released and listed again.
