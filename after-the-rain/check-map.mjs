@@ -29,7 +29,10 @@ for(const id of [0,2,3,4,5,6,7]){
   assert.ok(at(p,'water',x,z))
   assert.ok(at(p,'deck',x+1,z)||at(p,'ground',x+1,z),'Missing ferry deck '+id)
  }
+ if(id>=6)assert.equal(mark(p,'Cedar walk').x,126)
+ if(id>1&&id<6)assert.equal(mark(p,'East road').x,151)
  if(id<6)for(const [x,z,u,v] of roadsFor(id)){
+  assert.ok(u<=r&&v<=b&&x>=l&&z>=t)
   for(let j=0;j<=20;j++)assert.ok(at(p,'street',x+(u-x)*j/20,z+(v-z)*j/20),'Bus route off street in '+id)
  }
  if(id===4){

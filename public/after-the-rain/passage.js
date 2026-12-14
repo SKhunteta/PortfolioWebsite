@@ -4,16 +4,16 @@ export const ports={
  0:{name:'Alderton Quay',berth:[-101,-41],hall:-82,water:-1.45,pop:0,detail:'West Promenade · downtown and Sound Line transfers'},
  5:{name:'Port Ellis',berth:[-119.6,-21],hall:-89,water:-.33,pop:0,detail:'Grain port · floatplane connections to both islands'},
  6:{name:'Bellhaven',at:[217,339],berth:[-83,0],hall:-63,water:-1.1,pop:564,detail:'A fishing village built around a cedar cannery and a sheltered boat basin.'},
- 7:{name:'Spruce Narrows',at:[287,526],berth:[-83,0],hall:-63,water:-1.1,pop:219,detail:'An old light station, a general store and cabins along a spruce trail.'}
+ 7:{name:'Spruce Narrows',at:[248,531],berth:[-83,0],hall:-63,water:-1.1,pop:219,detail:'An old light station, a general store and cabins along a spruce trail.'}
 }
 export const harbors=[0,5,6,7]
 export const crossings=[
  [0,6,155,[[311,415],[168,414],[148,395],[148,339]]],
- [0,7,105,[[316,427],[235,427],[219,445],[219,526]]],
+ [0,7,105,[[316,427],[235,427],[219,445],[195,531]]],
  [0,5,195,[[353,448],[353,586],[398,654]]],
  [5,6,210,[[366,624],[202,605],[150,552],[130,432],[130,339]]],
- [5,7,125,[[349,610],[244,602],[220,575],[220,526]]],
- [6,7,95,[[148,339],[148,405],[204,443],[204,526]]]
+ [5,7,125,[[349,610],[244,602],[220,575],[190,531]]],
+ [6,7,95,[[148,339],[148,405],[204,443],[185,531]]]
 ]
 export const plans=['Cedar shed','Steel lantern','Folded roof']
 export const paints=['Spruce green','Oxide red','Fog white','Deep blue']

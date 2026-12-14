@@ -56,7 +56,7 @@ export function valley(a){
  terrain(left,32,-112,63);terrain(49,900,-112,63);terrain(left,900,-900,-112);terrain(left,900,63,132)
  terrain(-940,-180,-900,1100)
  terrain(-180,left,-900,-520);terrain(-180,left,520,1100)
- }else terrain(left,199,-310,665)
+ }else terrain(left,260,-310,665)
  end().base=true
  if(id===4){
   terrain(left,900,132,1100)
@@ -75,7 +75,7 @@ export function valley(a){
  end()
  }
  for(let z of [-21,57]){
- const start=id===4?-355:left,finish=id===4?290:142
+ const start=id===4?-355:left,finish=id===4?290:205
  let midpoint=(start+finish)/2,w=finish-start
  flat(midpoint,.065,z,w,9,white,6,asphalt,w/5,2)
  for(let k of [-1,1]){
@@ -86,11 +86,23 @@ export function valley(a){
  }
  for(let i=-4;i<=4;i++)flat(i,.085,13,.49,2.35,white)
  end()
+ // Roads continue through the new east lots.
+ flat(156,.005,0,10,224,white,6,asphalt,2,45)
+ for(let k of [-1,1]){
+  flat(156+5.5*k,.046,0,1,224,white,5,paving,1,56)
+  for(let z=-103;z<112;z+=14){
+   if(Math.abs(z+21)<7||Math.abs(z-57)<7)continue
+   lamp(156+5.6*k,z,4)
+   if(k>0)flat(156,.02,z,.14,3,0xf3c976)
+  }
+ }
+ landmark('East road',151,9)
+ end()
  // Fir breaks separate the agricultural valley from the sound.
  for(let k of [-1,1]){
  for(let j=0;j<7;j++){
  for(let i=0;i<12;i++){
- let x=127+rand()*18,z=-133+j*39+i*3.3
+ let x=(k>0?203:127)+rand()*18,z=-133+j*39+i*3.3
  if(k===1||id!==5){
  const height=10+rand()*22
  if(id!==4||k>0&&Math.abs(z-57)>7&&Math.abs(z+21)>7)tree(k*x,z,height,0)

@@ -229,6 +229,33 @@ html::selection,body::selection{background:transparent}
  #tip p{font-size:14px;margin:6px 0 8px}
 }
 @media(max-height:540px){#tip{max-height:60dvh;overflow:auto;touch-action:pan-y;width:36vw}#tip p{font-size:14px}}
+#dispatch .buttons button{min-height:40px;flex:1}
+#dispatch #services{margin-bottom:10px}
+#impact{padding:12px 0;color:#cededc;line-height:1.6}
+#impact strong{color:#a2e2cb}
+#dispatch summary,#panel summary{cursor:pointer;color:var(--gold);padding:7px 0}
+nav button[data-act=buildMenu]{color:var(--gold)}
+#design{background:#10191fe8;color:#eee6d5;border:var(--line)}
+#design:hover{background:#23363b}
+nav button{min-width:78px}
+#letter{max-height:calc(100dvh - 192px);overflow:auto;touch-action:pan-y}
+#letter .action{margin-top:7px}
+#letter .primary{margin-top:15px}
+.mast{border-bottom:3px double #a7b5ae;padding-bottom:10px}
+.mast h2{font:27px Georgia;margin:8px 0 0}
+.report{border-bottom:var(--line);padding:16px 0}
+.report h3,#panel h3{font:21px/1.18 Georgia;margin:7px 0}
+.report p{margin:6px 0}
+.storyLink{color:var(--gold);min-height:36px;text-align:left}
+#panel .primary{white-space:normal}
+#panel details{margin-top:12px}
+@media(max-width:900px){nav button{min-width:58px}}
+@media(max-width:780px){
+ nav button{min-width:0;font-size:11px;min-height:57px}
+ nav button:nth-child(5){margin-left:0}
+ nav button:nth-child(5):after{display:none}
+ #design[data-area]{font-size:11px;display:flex;flex-direction:column;gap:5px}
+}
 #hud.hiking #stick{visibility:visible;bottom:var(--pad);left:var(--pad)}
 #near .river{min-width:min(370px,88vw)}
 #near .river button{padding:9px 10px;font-size:13px}
@@ -242,6 +269,30 @@ html::selection,body::selection{background:transparent}
  #hud.hiking #near{left:auto;right:var(--pad);transform:none;bottom:var(--pad);width:auto}
  #hud.hiking #near .river{min-width:0;padding:10px}
 }
+/* People of the Sound */
+#panel .peopleLink{margin:15px 0 0;background:#254843;color:#ffe1aa}
+#panel .portrait{width:46px;height:46px;stroke:none;flex-shrink:0}
+#panel .profile{margin:15px 0;display:flex;align-items:center;gap:12px}
+#panel .profile .portrait{width:64px;height:64px}
+#panel .profile h2{margin:0 0 3px}
+#panel .pages{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+#panel .pages button{padding:10px 3px;color:var(--gold)}
+#panel .neighbor{justify-content:flex-start;width:100%;border-top:var(--line);padding:10px 0;text-align:left;min-height:60px}
+#panel .neighbor b{font:19px Georgia}
+#panel .neighbor em,#panel .ritem em{display:block;color:#bdced3;font:13px/1.5 Arial,sans-serif}
+#panel .now{border-left:2px solid #dcba80;padding:10px 15px;background:#324c4d77;margin:10px 0}
+#panel .now h3{margin:4px 0}
+#panel .selected{color:var(--gold);background:#f8d59b13}
+#panel .ritem{display:flex;gap:14px;border-bottom:var(--line);padding:10px 0;font-variant-numeric:tabular-nums}
+#panel .ritem.current{color:var(--gold)}
+#residentNote,#residentSearch{width:100%;padding:11px;border:var(--line);border-radius:5px;cursor:text;user-select:text;font-size:16px;background:#ffffff0c}
+#residentNote::placeholder,#residentSearch::placeholder{color:#b4c4ca}
+#near .watching{min-width:min(374px,93vw);max-width:95vw;padding:11px 12px}
+#near .watching button{padding:10px 7px;font-size:13px;margin:7px 3px 0 0}
+#near .watching button:last-child{margin-top:7px}
+@media(max-width:430px){#near .watching button{padding:9px 5px;font-size:12px}#panel:has(.neighbor,.profile,#residentSearch){max-height:64dvh}}
+#panel button.ritem{width:100%;justify-content:start;text-align:left;min-height:42px}
+#panel:has(.neighbor,.profile,#residentSearch){background:#111c22f5}
 
 /* Project names share the desk and the town placement panel. */
 #hud #panel .nameLabel{display:block;min-height:0;margin:9px 0 4px;color:var(--gold);font-size:13px}

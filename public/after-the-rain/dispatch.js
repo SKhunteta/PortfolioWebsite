@@ -1,16 +1,21 @@
+import {evaluate,suggestions,placeStops} from './demand.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
 import {roadsFor,sketch,locate,closest,lengthOf,inks,routeName,valid,cost,busAt,stopsOf,looped} from './bus.js'
-export function dispatch({state,id,petition,name,here,pos,plan,commit,board,leave}){
+export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board,leave}){
  const base=paintPlan(plan)
  const root=document.createElement('dialog')
  root.id='dispatch'
  root.setAttribute('aria-label','Bus route studio')
  root.innerHTML=`<section><header><small>Alderton Transit &nbsp; / &nbsp; Bus routes</small><h2>${name}</h2></header>
  <div class="streetPlan"><canvas aria-label="Sketch a bus route on the street map"></canvas></div>
- <footer><span class="keydot"></span> Bus stop &nbsp; · &nbsp; Teal · Rail &nbsp; · &nbsp; North up</footer></section>
+ <footer><span class="keydot"></span> Stop · <span style="color:#f8a096">○ Unserved</span> · <span style="color:#89dfd0">● Served</span> · <span style="color:#ffd27a">● Draft</span> · ◆ Destination</footer></section>
  <aside><button class="dismiss" aria-label="Close bus planner" data-b="exit">×</button>
  <small>Service design</small><h2>Local buses</h2>
  <div id="services"></div>
+ <div class="buttons"><button data-b="suggest">Suggest route</button><button data-b="fit">Fit stops</button></div>
+ <button class="action" data-b="reach">Compare widest reach</button>
+ <div id="impact" aria-live="polite"></div>
+ <details><summary>How we compare routes</summary><p>Each occupied home or cottage counts once within 32 m of a stop, measured in a straight line. We compare bus access with today’s service. Rail and shops are destinations. Suggestions weigh new homes, petitions and connections against cost and time. Estimates exclude transfers, terrain and actual ridership.</p></details>
  <div class="layers"><button data-b="draw">Draw route</button><button data-b="stop">Place stops</button></div>
  <p id="help"></p><div class="buttons"><button data-b="undo">Undo</button><button data-b="clear">Clear</button></div>
  <div id="readout"></div><p role="status"></p><button class="primary" data-b="launch"></button>
@@ -22,7 +27,9 @@ export function dispatch({state,id,petition,name,here,pos,plan,commit,board,leav
  const world=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.left-x0)/k,(e.clientY-r.top-z0)/k]}
  const lines=()=>state.region.lines.filter(l=>l.id===id)
  const draft=()=>({id,slot,path,stops,start:state.region.serviceTime})
+ let choices,choice=0
  function select(l){
+  choices=null;choice=0
   editing=l;slot=l?.slot??inks.findIndex((_,i)=>!lines().some(v=>v.slot===i))
   if(slot<0)return select(lines()[0])
   path=l?.path||[];stops=l?.stops||[];tool=l?'stop':'draw';undo=[];stroke=[];confirm=false;msg.textContent=''
@@ -37,6 +44,15 @@ export function dispatch({state,id,petition,name,here,pos,plan,commit,board,leav
   $('[data-b=clear]').disabled=!path.length
   $('[data-b=stop]').disabled=!path.length
   $('#readout').innerHTML='<small style="color:'+inks[slot]+'">'+routeName(l)+' &nbsp; / &nbsp; '+(ok&&looped(l)?'Loop':'Two-way')+'</small><p>'+Math.round(len)+' m &nbsp; · &nbsp; '+(ok?stopsOf(l).length:0)+' stops'+(ok?' &nbsp; · &nbsp; every '+busAt(l,state.region.serviceTime).period+' s':'')+'</p><p>Funds $'+Math.floor(state.cash).toLocaleString()+'k &nbsp; · &nbsp; $2k upkeep per budget</p>'
+  $('[data-b=fit]').disabled=!ok
+  $('[data-b=suggest]').textContent=choices?'Next option':'Suggest route'
+  const r=evaluate(data,lines(),ok?l:null,editing)
+  $('#impact').innerHTML='<small>Bus access · '+r.covered+' / '+r.total+' homes</small>'+(ok?
+   '<strong>+'+r.gain+' newly served · '+r.lost+' lost</strong><br>'+r.repeat+' also on other lines · '+r.petitions+' petitions reached<br>'+
+   (r.hubs.length?'Connects to '+[...new Set(r.hubs.map(h=>h.label))].join(', '):'No nearby destination')+
+   (petition?'<br>Selected home · '+(r.points.some(p=>p.hit&&p.focus)?'on route':'outside route'):'')+
+   '<br>'+busAt(l,0).period+' s cycle · $'+amount+'k to launch':
+   '<p>Try a suggested route or sketch one and fit stops to the homes along it.</p>')
   const launch=$('[data-b=launch]')
   const unchanged=editing&&JSON.stringify([path,stops])===JSON.stringify([editing.path,editing.stops])
   launch.disabled=!ok||amount>state.cash||unchanged
@@ -73,9 +89,17 @@ export function dispatch({state,id,petition,name,here,pos,plan,commit,board,leav
    if(x<half||x>w-half||labels.some(([u,v,a])=>Math.abs(v-y)<15&&Math.abs(u-x)<a+half))continue
    labels.push([x,y,half]);label(pt,m.name)
   }
+  const preview=draft()
+  const report=evaluate(data,lines(),valid(preview)?preview:null,editing)
+  for(const p of report.points){
+   const color=p.hit?'#ffd27a':p.also?'#89dfd0':'#f8a096'
+   dot([p.x,p.z],Math.min(10,3+Math.sqrt(p.count)*.72),p.hit||p.also?color:'#17272e',color)
+   if(p.petition)label([p.x,p.z-10],'!', '#ffdb9b',15)
+  }
+  for(const p of data.hubs)if(p.label!=='Rail')label([p.x,p.z],'◆','#fff9d9',14)
   if(petition){
    const p=[petition.x,petition.z]
-   dot(p,32*k,"#ffd48026","#ffd480");dot(p,4,"#ffd480");label([p[0],p[1]-6],"Tenants · 32 m","#ffe5a8")
+   dot(p,32*k,"#ffd48026","#ffd480");dot(p,4,"#ffd480");label([p[0],p[1]-6],"Home · 32 m","#ffe5a8")
   }
   if(here)dot(pos,6,'#89c9ff','#e4f3ff')
   const show=(l,active)=>{
@@ -87,6 +111,10 @@ export function dispatch({state,id,petition,name,here,pos,plan,commit,board,leav
     dot([x,z],active?7:4,inks[l.slot]);dot([x,z],2,'#172126')
    }
    g.globalAlpha=1
+  }
+  if(valid(preview))for(const q of stopsOf(preview)){
+   const p=locate(path,q)
+   dot([p.x,p.z],32*k,'#efcb7d0c','#efcb7d45')
   }
   for(let l of lines())if(l!==editing)show(l,false)
   show(draft(),true)
@@ -120,6 +148,17 @@ export function dispatch({state,id,petition,name,here,pos,plan,commit,board,leav
    confirm=true;refresh();return
   }
   confirm=false
+  if(a==='suggest'||a==='reach'||a==='fit'&&valid(draft())){
+   undo.push([path,stops]);if(undo.length>40)undo.shift()
+   if(a==='suggest'||a==='reach'){
+    choices??=suggestions(id,slot,data,lines(),editing)
+    const options=petition&&choices.some(v=>v.score>5000)?choices.filter(v=>v.score>5000):choices
+    const best=options.reduce((a,b)=>b.report.covered>a.report.covered?b:a)
+    const route=(a==='reach'?best:options[choice++%options.length]).line
+    path=route.path;stops=route.stops
+   }else stops=placeStops(path,data,lines().filter(l=>l!==editing))
+   tool='stop'
+  }
   if(a==='draw'||a==='stop')tool=a
   if(a==='undo'&&undo.length){[path,stops]=undo.pop();tool=path.length?'stop':'draw'}
   if(a==='clear'){undo.push([path,stops]);path=[];stops=[];tool='draw'}

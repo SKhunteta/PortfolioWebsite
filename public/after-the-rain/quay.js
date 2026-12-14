@@ -27,7 +27,7 @@ function environment(){
  let x=i*30+rand()*11,z=-130-j*32+rand()*8
  tower(x,z,17+rand()*11,18+rand()*10,19+rand()*(j?148:54),i+8+j)
  }
- for(let j=0;j<10;j++)for(let k=0;k<4;k++)tower(73+k*31,-92+j*26,17+rand()*8,16+rand()*6,12+rand()*(k?84:36),j+k)
+ for(let j=0;j<10;j++)for(let k=0;k<4;k++)tower(180+k*31,-92+j*26,17+rand()*8,16+rand()*6,12+rand()*(k?84:36),j+k)
  for(let j=-2;j<3;j++)for(let k=0;k<3;k++)tower(j===0?14:31*j,76+k*33,(j===0?7:19)+rand()*8,16+rand()*11,14+rand()*56,j+4+k)
  flat(135,-.13,0,402,650,white,6,asphalt,20,28)
  flat(-580,-1.45,0,1028,1900,0x364e59,7)
@@ -57,7 +57,7 @@ function environment(){
 function roads(streetWidth){
  overhead(0,streetWidth,{pole,box,quad,end})
  let b=streetWidth
- for(let x of [0,51]){
+ for(let x of [0,51,103,155]){
  for(let z of [-75,-25,25]){
  flat(x,0,z,b*2,50,white,6,asphalt,2,10)
  for(let i=-3;i<=3;i++)flat(x,.015,z+i*4.8,.087,2.6,0xe1be68)
@@ -69,7 +69,8 @@ function roads(streetWidth){
  }
  }
  for(let z of [-100,-50,0,50]){
- flat(0,-.02,z,123,10,white,6,asphalt,21,2)
+ flat(50,-.02,z,223,10,white,6,asphalt,38,2)
+ for(let x=61;x<150;x+=6)if(abs(x-103)>6)flat(x,.019,z,3,.109,0xe5c377)
  for(let j=-9;j<=9;j++)if(abs(j)>1&&abs(j)<8)flat(j*6,.019,z,3,.109,0xe5c377)
  for(let k of [-1,1]){
  for(let x=-b+.66;x<b-.25;x+=1.09)flat(x,.033,z+k*6.78,.58,3.26,0xf4eed9)
@@ -82,7 +83,7 @@ function roads(streetWidth){
  }
  }
  for(let z of [-75,-25,25]){
- for(let [left,right] of [[-66,-b],[b,51-b],[51+b,70]]){
+ for(let [left,right] of [[-66,-b],[b,51-b],[51+b,103-b],[103+b,155-b]]){
  flat((left+right)/2,.03,z,right-left,40,white,5,paving,(right-left)/5,8)
  for(let q of [-1,1])box((left+right)/2,.003,z+19.94*q,right-left,.127,.19,0xb5b3ac)
  }

@@ -9,7 +9,7 @@ import {coverage,restored} from './bus.js'
 import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
 // Alderton regional planning model. Money in this module is in nominal game dollars.
-const inset=.58,quayAnchor=[408,457]
+const inset=.45,quayAnchor=[408,457]
 const northAnchor=cityStops[1].map((v,i)=>quayAnchor[i]+inset*(v-cityStops[0][i]))
 export const towns=[
  [ports[0].name,...quayAnchor,0,0,0,'The waterfront district and the southern terminus of the Sound Line.'],
@@ -165,10 +165,10 @@ export function createMap(root,access,commit,leave){
   }
   if(!p.id)cityStops.forEach(([x,z],i)=>label({name:towns[i][0],x,z},true,i))
   if(places){
-   const major=m=>m.custom||/station$|Coach stop|Regional|Ferry landing|West Fork Bridge|Hydro|Shipyard|Light$|Red Bridge|Supermarket|Grocery store/.test(m.name)
+   const major=m=>m.custom||/station$|East road|Cedar walk|Coach stop|Regional|Ferry landing|West Fork Bridge|Hydro|Shipyard|Light$|Red Bridge|Supermarket|Grocery store/.test(m.name)
    for(const m of p.marks.filter(major))label(m,true)
    for(const m of p.marks.filter(m=>!major(m))){
-    if(!p.id&&zoom<1.55&&!['Salt Market','Ferry Green','Terminal Yard','Rainier Books','Montane','Old Exchange'].includes(m.name))continue
+    if(!p.id&&zoom<1.55&&!['Salt Market','Ferry Green','Terminal Yard','Rainier Books','Montane','Old Exchange','Eastbank · 9'].includes(m.name))continue
     label(m)
    }
   }
@@ -219,7 +219,7 @@ export function createMap(root,access,commit,leave){
  }
  function networkView(){
   const {region:r,seconds}=access()
-  frame(marine?[105,255,610,760]:[100,105,960,765])
+  frame(marine?[105,255,645,760]:[100,105,985,765])
   const paths=[]
   function connect(a,b,color,width,dash=false){
    const [x,y]=scaled(...a),[u,v]=scaled(...b)

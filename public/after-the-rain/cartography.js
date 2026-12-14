@@ -1,3 +1,4 @@
+import {tenantFirm} from './commerce.js'
 // Draw the same static scenes in plan, without switching districts, advancing
 // simulation time, or allocating any meshes in the game's WASM heap.
 import {quay,cityStops,cityTrack,siteX} from './quay.js'
@@ -16,8 +17,8 @@ const {min,max,cos,sin,abs}=Math
 const noop=()=>{}
 const water='#17485e',road='#73858a',paving='#536363',roof='#cbbea0',grass='#405b47'
 const bounds=[
- [-111,-111,66,72],null,[-132,-120,132,120],[-132,-245,132,120],
- [-232,-210,132,132],[-131,-214,132,120],[-95,-94,96,94],[-95,-94,96,94]
+ [-111,-111,166,72],null,[-132,-120,209,120],[-132,-245,209,120],
+ [-232,-210,209,132],[-131,-214,209,120],[-95,-120,211,120],[-95,-120,211,120]
 ]
 export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.customName||(!id&&coords[i].name)){
  const corridor=id===-1,extent=corridor?[-310,72,310,river.length-108]:bounds[id]
@@ -61,7 +62,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   if(abs((u-x)*(c-z)-(v-z)*(a-x))<.45)return
   const y=vertices.reduce((n,p)=>n+p[1],0)/vertices.length
   // Preserve the actual ice and bedrock faces above the valley and islands.
-  const terrain=corridor?vertices.length===3:id>=6?x>72:(id===3||id===4)&&z< -112
+  const terrain=corridor?vertices.length===3:id>=6?x>198:(id===3||id===4)&&z< -112
   const color=terrain?'#'+col.toString(16).padStart(6,'0'):!corridor&&y<.7&&!m?'#81904c':surface(y,col,m)
   faces.push({pts,y,color,kind:terrain?'relief':'surface'})
  }
@@ -102,9 +103,11 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   let [x,z,w,d]=id?footprint(p):[store?site.x:siteX(site,p),site.z,p.d/2,p.w/2]
   if(!id&&p.style>=4&&!store){w=8;d=8.9}
   const building=p.style<4||house||store||id&&p.style===8
-  const color=park||id&&p.style===10?'#6c9855':store?'#eeb868':building?'#d3b998':p.style===6?'#39474b':'#899697'
-  const name=(p.customName&&projectName(p,i))||store?.name||projectName(p,i)
-  if(name)marks.push({name,x,z,custom:!!p.customName})
+  const vacant=!id&&i>=24&&p.style===6&&!p.newWork
+  const color=vacant?'#58744f':park||id&&p.style===10?'#6c9855':store?'#eeb868':building?'#d3b998':p.style===6?'#39474b':'#899697'
+  const firm=tenantFirm(p,id)
+  const name=(p.customName&&projectName(p,i))||firm?.name||store?.name||projectName(p,i)
+  if(name)marks.push({name,x,z,custom:!!(p.customName||firm)})
   const parcel={x,z,w:w*2,d:d*2,color,building:!!building,house}
   if(store){
    const f=storeFrame(p,id?null:site)
