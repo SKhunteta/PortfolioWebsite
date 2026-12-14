@@ -1,3 +1,4 @@
+import {workZone} from './rail.js'
 // Distances in street metres. Map and vehicle playback share a single centreline.
 export const inks=['#ffc66b','#65dfc6','#ef8876','#acacff','#75c8f6','#dca0cb']
 export function roadsFor(id){
@@ -106,13 +107,32 @@ export function curb(l,s,width){
    (q.z+perp*offset>51||q.z+perp*offset< -101||q.x+side*offset>161))offset=-offset
  return {x:q.x+side*offset,z:q.z+perp*offset,angle:q.angle+(offset>0?0:Math.PI)}
 }
-const cache=new WeakMap()
-function schedule(l){
+// Measure only the portion of a leg that uses Main Street beside the job site.
+// A crossing street or a route on East Road keeps its normal running time.
+function affectedMetres(path,from,to){
+ let distance=0,affected=0
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],length=dist(a,b)
+  if(a[0]===0&&b[0]===0){
+   const dir=Math.sign(b[1]-a[1])
+   const u=distance+dir*(workZone.north-a[1]),v=distance+dir*(workZone.south-a[1])
+   const lo=Math.max(distance,Math.min(u,v),Math.min(from,to))
+   const hi=Math.min(distance+length,Math.max(u,v),Math.max(from,to))
+   affected+=Math.max(0,hi-lo)
+  }
+  distance+=length
+ }
+ return affected
+}
+const normal=new WeakMap(),roadworks=new WeakMap()
+function schedule(l,works){
+ const cache=works?roadworks:normal
  if(cache.has(l))return cache.get(l)
  const stops=l.stops,loop=looped(l),times=[]
  let total=0
  const add=(from,to)=>{
-  const duration=1.2+Math.abs(to-from)/7
+  // Temporary running allowance of one extra second per six metres.
+  const duration=1.2+Math.abs(to-from)/7+(works?affectedMetres(l.path,from,to)/6:0)
   times.push({from,to,start:total,duration})
   total+=duration+3
  }
@@ -121,10 +141,29 @@ function schedule(l){
  const data={times,total,loop}
  cache.set(l,data);return data
 }
-export function busAt(l,seconds,width=5){
- const {times,total,loop}=schedule(l),n=l.stops.at(-1)
+export function busDelay(l){
+ return Math.round(schedule(l,true).total)-Math.round(schedule(l,false).total)
+}
+function legAt(l,seconds,{total,times}){
  const elapsed=((seconds-l.start+2.45)%total+total)%total
- const {from,to,start,duration}=times.find(v=>elapsed<v.start+v.duration+3)||times[0]
+ const index=times.findIndex(v=>elapsed<v.start+v.duration+3)
+ return {index:Math.max(index,0),elapsed}
+}
+// Keep the bus and any player aboard at the same point in the same leg when
+// the speed restriction changes. The adjusted start time already persists.
+export function retimeBus(l,seconds,works){
+ const before=schedule(l,!works),after=schedule(l,works)
+ if(before.total===after.total)return
+ const {index,elapsed}=legAt(l,seconds,before)
+ const prior=before.times[index],next=after.times[index]
+ const travel=elapsed-prior.start-3
+ const offset=next.start+3+(travel<=0?travel:travel*next.duration/prior.duration)
+ l.start=seconds+2.45-offset
+}
+export function busAt(l,seconds,width=5,works=false){
+ const plan=schedule(l,works),{times,total,loop}=plan,n=l.stops.at(-1)
+ const {index,elapsed}=legAt(l,seconds,plan)
+ const {from,to,start,duration}=times[index]
  const u=clamp((elapsed-start-3)/duration,0,1),forward=to>from
  const ease=u<.2?u*u/.32:u>.8?1-(1-u)**2/.32:(u-.1)/.8
  const s=from+(to-from)*ease

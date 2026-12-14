@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import {fundRail,newRegion,normalizeRegion,network,towns} from '../public/after-the-rain/region.js'
+import {grow} from '../public/after-the-rain/growth.js'
+import {railMinutes,railPhase,railProgress} from '../public/after-the-rain/rail.js'
+import {serviceAt} from '../public/after-the-rain/housing.js'
+import {districtPlan} from '../public/after-the-rain/cartography.js'
+
+const fresh=()=>({region:newRegion(),cash:2000,scandal:0})
+const old={region:{rail:[true,true,true],age:[0,0,137]}}
+normalizeRegion(old)
+assert.equal(old.region.age[2],137)
+assert.equal(network(old.region).links,1)
+assert.deepEqual(old.region.railWork,Array(6).fill(null))
+const damaged={region:{rail:[true,true,true],railWork:[0,1,0,-1,'4',Infinity,90]}}
+normalizeRegion(damaged)
+assert.deepEqual(damaged.region.railWork,Array(6).fill(null))
+for(const i of [0,1,6,7,-1,2.5]){
+ const s=fresh()
+ assert.ok(fundRail(s,i))
+ assert.deepEqual(s,fresh())
+}
+
+for(const i of [2,3,4,5]){
+ let s=fresh()
+ const duration=railMinutes[i]*60,price=towns[i][5],events=[]
+ assert.ok(duration>=600)
+ s.cash=price-1
+ assert.ok(fundRail(s,i))
+ assert.equal(s.cash,price-1)
+ assert.equal(s.region.railWork[i],null)
+ s.cash=2000
+ assert.equal(fundRail(s,i),null)
+ assert.ok(fundRail(s,i))
+ assert.equal(s.cash,2000-price)
+ const tick=dt=>grow(s.region,dt,(id,event)=>events.push([id,event]))
+ tick(0)
+ assert.equal(railProgress(s.region,i).percent,0)
+ for(const [phase,percent] of [0,15,55,90].entries()){
+  tick(duration*percent/100-s.region.railWork[i])
+  const loaded=JSON.parse(JSON.stringify(s))
+  normalizeRegion(loaded)
+  assert.deepEqual(loaded,s)
+  s=loaded
+  const r=s.region
+  assert.equal(railPhase(r,i),phase)
+  assert.equal(r.rail[i],false)
+  assert.equal(r.age[i],0)
+  assert.equal(network(r).links,0)
+  assert.equal(serviceAt(s,i,-11,12),false)
+  const plan=districtPlan(i,s,[],{life:r.life[i],rail:false,railPhase:phase,stage:0,estates:0,project:0,minute:1067,day:0})
+  assert.ok(plan.marks.some(m=>m.name==='Rail construction'))
+  assert.ok(plan.marks.some(m=>m.name==='Coach stop'))
+  assert.equal(plan.faces.some(f=>f.kind==='building'&&f.x===-11&&f.z===48&&f.d>20),phase>=2)
+ }
+ tick(duration-s.region.railWork[i]-.5)
+ assert.equal(railProgress(s.region,i).percent,99)
+ tick(3)
+ assert.equal(railProgress(s.region,i),null)
+ assert.equal(network(s.region).links,1)
+ assert.equal(serviceAt(s,i,-11,12),true)
+ assert.equal(s.region.age[i],2.5)
+ assert.ok(fundRail(s,i))
+ assert.equal(s.cash,2000-price)
+ tick(41.5)
+ assert.deepEqual(events.map(e=>e[1]),[-1,-1,-1,0,1])
+}
+const parallel=fresh()
+for(const i of [2,5])fundRail(parallel,i)
+grow(parallel.region,600,()=>{})
+assert.equal(parallel.region.rail[5],true)
+assert.equal(parallel.region.rail[2],false)
+assert.equal(parallel.region.railWork[2],600)
+assert.equal(parallel.region.age[5],0)
+console.log('Rail funding, phasing, geography, service, concurrent projects and save migration passed')
+
+import {disruption,streetWorks} from '../public/after-the-rain/rail.js'
+import {busAt,busDelay,retimeBus} from '../public/after-the-rain/bus.js'
+import {quietTick} from '../public/after-the-rain/quiet.js'
+import {trade} from '../public/after-the-rain/commerce.js'
+
+const main={id:2,slot:0,path:[[0,-90],[0,90]],stops:[0,90,180],start:0}
+const east={...main,slot:1,path:[[156,-90],[156,90]]}
+const onMain={...main,path:[[0,24],[0,0]],stops:[0,24]}
+const loop={...main,path:[[0,-21],[0,57],[156,57],[156,-21],[0,-21]],stops:[0,78,234,312,468]}
+assert.equal(busDelay(main),16)
+assert.equal(busDelay(east),0)
+assert.equal(busDelay(onMain),8)
+assert.equal(busDelay(loop),8)
+for(const route of [main,loop,onMain]){
+ const line=structuredClone(route)
+ for(let n=0;n<500;n++){
+  const clock=7.19*n,works=n%2===0
+  const before=busAt(line,clock,5,!works)
+  retimeBus(line,clock,works)
+  const after=busAt(line,clock,5,works)
+  assert.ok(Math.hypot(before.x-after.x,before.z-after.z)<.0001)
+  assert.equal(before.stop,after.stop)
+  assert.equal(before.stopped,after.stopped)
+ }
+}
+
+const city=fresh(),r=city.region
+r.lines=[main,east]
+r.serviceTime=12
+const traffic=()=>{const a={life:{},minute:700,estates:0,dt:10,railPhase:railPhase(r,2)};quietTick(a);return a.life.traffic}
+const receipts=(x,id=2)=>trade([{style:8,shop:0,business:1,x,z:12}],[],id,[{x,z:12,count:36}],r)
+const normalTraffic=traffic(),normalTrade=receipts(20)
+fundRail(city,2)
+assert.equal(disruption(r,2),0)
+const pos=busAt(main,r.serviceTime)
+grow(r,108,()=>{})
+assert.ok(streetWorks(railPhase(r,2)))
+assert.ok(Math.abs(busAt(main,r.serviceTime,5,true).z-pos.z)<.001)
+assert.equal(east.start,0)
+assert.equal(disruption(r,2),4)
+assert.equal(disruption(r,3),0)
+assert.equal(traffic(),normalTraffic+56)
+assert.equal(receipts(20).branches[0].loss,15)
+assert.equal(receipts(20,3).lostTax,0)
+assert.equal(receipts(100).lostTax,0)
+const restored=JSON.parse(JSON.stringify(city))
+normalizeRegion(restored)
+assert.deepEqual(restored,city)
+r.lines=[east]
+assert.equal(receipts(20).branches[0].loss,40)
+assert.equal(receipts(20).jobs,normalTrade.jobs)
+assert.ok(receipts(20).income<normalTrade.income)
+r.life[2].filtered=true
+assert.equal(disruption(r,2),2)
+grow(r,540,()=>{})
+assert.equal(railPhase(r,2),3)
+assert.equal(disruption(r,2),0)
+assert.equal(traffic(),normalTraffic)
+assert.deepEqual(receipts(20),normalTrade)
+assert.equal(r.rail[2],false)
+console.log('Rail disruption, bus timing and continuity, Willow Lane, local trade and recovery passed')

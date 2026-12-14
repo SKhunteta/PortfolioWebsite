@@ -1,3 +1,4 @@
+import {railPhase,railProgress,streetWorks,disruption,workZone} from './rail.js'
 import {recommend,restoreGuide,record,voices,newspaper,residentName} from './discovery.js'
 import {trade,invite,tenantFirm,commercePanel,firms} from './commerce.js'
 import {demand} from './demand.js'
@@ -40,7 +41,7 @@ import {schoolActors,schoolInfo,schoolTick} from './school.js'
 import {marketActors,marketTick,marketInfo} from './market.js'
 import {bakeryActors,bakeryInfo,bakeryTick} from './bakery.js'
 import {scenic} from './scenic.js'
-import {towns,dollars,housingRows,normalizeRegion,roadBetween,market,network,carShare,createMap} from './region.js'
+import {fundRail,towns,dollars,housingRows,normalizeRegion,roadBetween,market,network,carShare,createMap} from './region.js'
 const kitRequest=fetch('kit.json').then(r=>r.json())
 import {gpuRenderer} from './gpu.js'
 let textures=[],gpu=null,actorMeshes=[],revision=0,cacheKey='',cacheTime=-10
@@ -737,7 +738,7 @@ function loadText(title,desc,progress){
 function painted(){return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))}
 function context(id=town){
  const r=state.region
- return {id,life:r.life[id],rail:r.rail[id],age:r.age[id],project:r.works[id],estates:r.estates[id],stage:settlement(r,id).stage,
+ return {id,life:r.life[id],rail:r.rail[id],railPhase:railPhase(r,id),age:r.age[id],project:r.works[id],estates:r.estates[id],stage:settlement(r,id).stage,
  seconds:state.seconds,minute:state.minute,day:state.day,snow:state.weather===4,wet:[.86,.17,0,1,.12][state.weather],transit:state.transit,t:typeof t==='number'?t:0}
 }
 let parcels=[],land=[],drawing=null,sample=null,sampleBase=0,lastDesign=preset(),undoLot=null
@@ -1075,8 +1076,19 @@ function localName(){
 }
 function townLife(dt){
  grow(state.region,dt,(i,j)=>{
- history(dayTrips[i]+' · '+events[j])
- if(i==town){dirty=true;if(!roadTrip)note(events[j])}
+ const event=j<0?railProgress(state.region,i).label:events[j]
+ history(dayTrips[i]+' · '+event)
+ if(i===town){dirty=true;dirtyAt=0}
+ if(roadTrip?.staged?.town===i)roadTrip.staged=null
+ if(j<=0){
+  if(j===0)syncPeople(state,coords)
+  metrics=survey();save()
+  if(['ride','airport','economy','housing','commerce','journal'].includes(panel))show()
+  if(j===0)note(dayTrips[i]+' is open for passenger trains.')
+  else if(railPhase(state.region,i)===1)note(dayTrips[i]+' · Rail works are slowing Main Street.')
+  else if(railPhase(state.region,i)===3)note(dayTrips[i]+' · Testing begins. Main Street is clear.')
+  else if(i===town&&!roadTrip)note(event)
+ }else if(i===town&&!roadTrip)note(event)
  })
  for(let i=2;i<=5;i++){
  let a=context(i);a.dt=dt
@@ -1087,6 +1099,10 @@ function townLife(dt){
  dirtyAt=t+4;build();metrics=survey()
  if(mode===0&&!platform&&!excursion&&!onRoof&&blocked(pos.x,pos.z))walkAt(pos.x,pos.z,yaw,pitch)
  if(panel==='village')show()
+ }
+ if(panel==='ride'&&floor(t)!==floor(t-lastFrameDuration)){
+  const status=$('#railStatus')
+  if(status)status.textContent=railStatus(+status.dataset.stop)
  }
  if(!review&&town&&panel==='plots'&&floor(t)!==floor(t-lastFrameDuration))plotStatus()
  if(town&&panel==='village'&&floor(t/3)!==floor((t-lastFrameDuration)/3)&&!$('#panel').matches(':active')){
@@ -1125,8 +1141,12 @@ function townActors(push){
  }
  if(!roadTrip){
  let count=4+state.region.roads*2+(a.rail?0:4)
+ // In the slow zone each metre takes twice as long. Space the cars by
+ // travel time so that they bunch up next to the station.
+ const extra=streetWorks(a.railPhase)?workZone.south-workZone.north:0
  for(let i=0;i<count;i++){
- let k=i%2?-1:1,z=cycle(t*7.2*k+i*229/count+160,290)-145
+ let k=i%2?-1:1,z=cycle(t*7.2*k+i*229/count+160,290+extra)-145
+ z-=clamp((z-workZone.north)/2,0,extra)
  if(time>6||Math.abs(z-12)>10)car(i,-2.33*k,z,k>0?0:PI)
  }
  if(time<7&&!arrivalRail){
@@ -1355,6 +1375,7 @@ let pipPos=pos.clone(),face=0,trainZ,trainPhase,trainStop,trainDir,trainTime=20
 let excursion=null,planning=false,stopLine=null
 const forkAge=()=>Number.isFinite(state.region.life[4].viaduct)?state.seconds-state.region.life[4].viaduct:-1
 const busClock=()=>state.region.serviceTime
+const localBus=line=>busAt(line,busClock(),streetWidth,streetWorks(railPhase(state.region,line.id)))
 function pipSays(line,melody=[523,784,659,880]){
  react('pleased',1.18)
  note('Pip  ·  '+line)
@@ -1652,7 +1673,7 @@ function planner(id=town,petition=null){
 function startOuting(kind,line=null){
  if(ride)exitTrain()
  closePanel();tour.stop();dismiss();following=false;mode=0;landing=null;platform=0;keys={};velocity.set(0,0,0)
- const bus=line&&busAt(line,busClock(),streetWidth)
+ const bus=line&&localBus(line)
  excursion={kind,line,start:t,angle:bus?.angle||0}
  if(kind==='airliner'||kind==='coffee'){onRoof=false}
  else if(kind==='bus'){
@@ -1686,7 +1707,7 @@ function leaveOuting(){
   airportVisit('stand');save();note('EA 21 · Welcome back to Port Ellis.');return
  }
  if(e.line){
-  const b=busAt(e.line,busClock(),streetWidth),q=curb(e.line,b.stop,streetWidth)
+  const b=localBus(e.line),q=curb(e.line,b.stop,streetWidth)
   const side=q.z>47?-1:1
   const x=clamp(q.x+sin(q.angle)*side*3.8,town===4?-223:town?-118:-64,town?195:160)
   const z=clamp(q.z+cos(q.angle)*side*3.8,town?-111:-101,town?111:51)
@@ -1700,7 +1721,7 @@ function outingCamera(dt){
  if(e.kind==='airliner')return flyCamera(e,dt)
  if(e.kind==='coffee')pos.set(-49.21,1.31,-162.55)
  else if(e.kind==='bus'){
-  const q=busAt(e.line,busClock(),streetWidth)
+  const q=localBus(e.line)
   turnGoal-=angleDelta(q.angle,e.angle);e.angle=q.angle
   pos.set(q.x+sin(q.angle)*1.78,1.941,q.z+cos(q.angle)*1.78)
   if(q.stopped&&q.stop!==e.stop){
@@ -1731,7 +1752,7 @@ function routeActors(push){
  const fleet=actors.fleet
  for(let l of state.region.lines){
   if(l.id!==town)continue
-  const b=busAt(l,busClock(),streetWidth),kit=fleet.buses[l.slot]
+  const b=localBus(l),kit=fleet.buses[l.slot]
   const onboard=excursion?.line===l
   // Leave a clear lane for transit vehicles among the scripted traffic.
   for(let i=moving.length-1;i>=0;i--){
@@ -1777,7 +1798,7 @@ function outingHud(){
  if(e.kind==='airliner')return '<div class="journey"><small id="flightProgress">EA 21 · Sound Loop</small>'+
   btn('seat',e.seat?'Follow':'Window')+btn('quickFlight',e.speed===1?'Speed ×4':'Normal')+btn('leaveOuting','Return to gate')+'</div>'
  if(e.line){
-  let b=busAt(e.line,busClock(),streetWidth)
+  let b=localBus(e.line)
   return btn('requestStop',routeName(e.line)+' · '+(e.request?'Cancel stop request':b.stopped?'Get off here':'Request stop · '+b.remaining+' s'))+btn('leaveOuting','Return to stop')
  }
  if(e.kind==='shuttle')return btn('leaveOuting','Leave at nearest bank')
@@ -2204,16 +2225,20 @@ function survey(list=state.lots){
  let rent=clamp(round((housing.lease-1190)/16),0,100)
  let jam=max(0,driving-48-5*state.region.auto-7*(streetWidth-5))
  const districts=[0,2,3,4,5,6,7].map(id=>foodReport(state,coords,id,id?state.region.plots[id]:list))
+ const railPenalty=sum(state.region.railWork,(_,id)=>disruption(state.region,id))
+ let lostTax=0
  const shopsTax=sum(districts,(d,k)=>{
   const id=k?k+1:0
-  return trade(id?state.region.plots[id]:list,coords,id,d.points).income
+  const local=trade(id?state.region.plots[id]:list,coords,id,d.points,state.region)
+  lostTax+=local.lostTax
+  return local.income
  })
  const foodIncome=sum(districts,d=>d.income)
  const foodBonus=round(6*sum(districts,d=>d.served)/max(1,sum(districts,d=>d.homes)))
- let joy=clamp(round(foodBonus+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
+ let joy=clamp(round(foodBonus+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
  let income=shopsTax+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
- return {vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income,driving,homes,housing,jam}
+ return {railPenalty,lostTax,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income,driving,homes,housing,jam}
 
 }
 let metrics=survey(),panel='',page=0,proposed=null,stamp=0,noticeUntil=0,actTime=0,previous=state.previous||null,photoURL='',message=$('#message')
@@ -2270,7 +2295,7 @@ function submit(){
  if(tutorial&&!(p.style<4||p.style==7))return lesson(2)
  if(state.speed==0)return note('The clock is paused. Resume it to start construction.')
  if(!p||o.protected||state.jobs.some(j=>j.i==selected))return
- if(tutorial&&cost>state.cash-410)return note('Keep $410k for rail. Try a smaller design.')
+ if(tutorial&&!alderFunded()&&cost>state.cash-410)return note('Keep $410k for rail. Try a smaller design.')
  if(cost>state.cash)return note('Insufficient funds. Income arrives every 22 seconds.')
  if(bot>available())return note('All robotics crews are in use.')
  if(JSON.stringify(p.plan)===JSON.stringify(o.plan)&&['reserve','w','h','d','bays','style','mat','shop','set','roof','cover','trees','light','art','fountain'].every(k=>p[k]===o[k]))return note('Change the proposal before commissioning work.')
@@ -2296,7 +2321,7 @@ function finishJob(j){
  history(name+' · '+designName(p)+' / '+p.author)
  note((nameText(p.customName)||foodType(p,0)?.brand||name)+' completed · '+p.author)
  metrics=survey();build();award();save()
- if(tutorial){walkAt(8.96,17.25,1.365,.13);lesson(state.region.rail[2]?6:5)}
+ if(tutorial){walkAt(8.96,17.25,1.365,.13);lesson(alderFunded()?6:5)}
  if(panel)show()
 }
 function simulate(dt){
@@ -2442,7 +2467,7 @@ function status(){
  if(town&&!panel&&!mode){
  near=platform?btn('ride','Board Sound Line')+btn('down','Lift to street'):hypot(pos.x+11,pos.z-12)<13?btn('ride',state.region.rail[town]?'Sound Line · Travel':'Ask Pip for a car'):''
  if(town===4&&pos.x< -188&&abs(pos.z-57)<10)near=btn('westRoute','Route 9 · Travel to Port Ellis')
- if(town===5&&state.region.life[5].entry&&hypot(pos.x+17.35,pos.z+4.3)<5)near=btn('pierlift','Pier lift · Platform')
+ if(town===5&&state.region.rail[5]&&state.region.life[5].entry&&hypot(pos.x+17.35,pos.z+4.3)<5)near=btn('pierlift','Pier lift · Platform')
  }
  if(!panel&&!mode&&ports[town]&&!platform&&!ride){
   if(town>=6)near=''
@@ -2961,6 +2986,11 @@ function show(){
  }
  }else if(panel=='economy'){
  html+=head('Municipal ledger','Alderton district')+row('Treasury',money(state.cash))+row('Revenue per 22 seconds','+'+money(metrics.income))+row('Residents',metrics.population.toLocaleString())+'<hr>'
+ if(metrics.railPenalty){
+  html+='<small>Rail works · temporary effects</small>'+row('Satisfaction','−'+metrics.railPenalty+' points')
+  if(metrics.lostTax)html+=row('Shop tax lost per budget','−'+money(metrics.lostTax))
+  html+='<p>Filter Willow Lane to reduce cut-through traffic. Keep a bus stop within 32 m of shops near the station to protect trade.</p>'
+ }
  html+=btn('groceries','Grocery stores & supermarkets','action')+btn('yard','Shipyard & hydropower','action')
  html+=btn('housing','Housing & residents'+(totals(state,town).petitions?' · '+totals(state,town).petitions+' petitions':''),'primary')+housingRows(metrics,state.region)+row('Trips by car',round(metrics.driving)+'%')+btn('metro','Regional map & transport','action')+'<hr>'
  for(let [key,name] of Object.entries({joy:'Satisfaction',beauty:'Architectural beauty',charm:'Neighborhood character',walk:'Walkability',transit:'Transit access',culture:'Cultural significance',rent:'Rent pressure',trust:'Public trust'}))html+=row(name,(metrics[key]??state[key])+' / 100')
@@ -3381,15 +3411,17 @@ function enterStation(j,target){
 // Rebuilding a district can move the tail, so revision is part of the key.
 function streamRiver(j){
  const wanted=river.sections(j.s)
- const id=[revision,town,snowCover,...wanted.map(o=>o.key)].join('/')
+ const rail=state.region.rail[4]
+ const id=[revision,town,snowCover,rail,...wanted.map(o=>o.key)].join('/')
  if(j.window===id)return
  const next=new Map(),start=ptr
- const api={quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow:snowCover,rail:state.region.rail[4]}
+ const api={quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow:snowCover,rail}
  try{
   const distance=o=>abs((o.i+.5)*river.span-j.s)
   wanted.sort((a,b)=>a.layer-b.layer||distance(a)-distance(b))
   for(const {key,i,layer} of wanted){
    let mesh=j.tiles.get(key)
+   if(mesh?.rail!==rail)mesh=null
    if(!mesh||mesh.town!==town||mesh.snow!==snowCover){
     const rotate=!!mesh&&mesh.snow===snowCover
     if(!rotate)river.section(api,i,layer)
@@ -3397,7 +3429,7 @@ function streamRiver(j){
     if(rotate||town)for(let n=0;n<bytes.length;n+=20)for(let k=n;k<n+15;k+=5){
      bytes[k]=-bytes[k];bytes[k+2]=24+river.length-bytes[k+2]
     }
-    mesh={bytes,town,snow:snowCover,stream:true,n:bytes.length/20}
+    mesh={bytes,town,rail,snow:snowCover,stream:true,n:bytes.length/20}
    }
    // If a heavily developed district leaves little room, keep the
    // road and sidewalk under the player before distant detail.
@@ -3450,6 +3482,11 @@ function finishRiver(j,back=false){
  }
  arrive()
 }
+// Use the local station frame for both the compressed and scenic approaches.
+// Only the seconds spent inside the restriction are slowed. Fast travel stays instant.
+function carPace(j,z){
+ return !j.train&&!j.west&&streetWorks(railPhase(state.region,town))&&z>=workZone.north&&z<=workZone.south ? .5 : 1
+}
 function riverStep(j,dt){
  const end=river.length
  if(j.skip)return finishRiver(j)
@@ -3469,7 +3506,7 @@ function riverStep(j,dt){
   if(j.s===(j.to?end:0))return finishRiver(j)
   if(j.s===(j.to?0:end)&&forward*dir<0)return finishRiver(j,true)
  }else{
-  j.elapsed+=dt*j.fast
+  j.elapsed+=dt*j.fast*carPace(j,river.frame(town,0,j.s)[1])
   const distance=river.elapsedDistance(j.elapsed,j.duration)
   if(distance>=end)return finishRiver(j)
   j.s=dir===1?distance:end-distance
@@ -3531,7 +3568,7 @@ function boardRegion(train,kind=''){
  onRoof=false
  if(town>=6||travelTo>=6)return openMap(null,true)
  if(tutorial||roadTrip||ride)return note('Finish the current ride or practice first.')
- if(train&&![town,travelTo].every(i=>i<2||state.region.rail[i]))return note('Fund the missing rail connection on the map first.')
+ if(train&&![town,travelTo].every(i=>i<2||state.region.rail[i]))return note('Both stations must be open. Check rail progress on the map.')
  if(town===travelTo&&town)return
  undoLot=null
  following=false
@@ -3583,7 +3620,7 @@ function startLeg(){
   j.origin=j.leg?-236:end;j.dest=j.leg?end:-236;j.duration=11
   if(j.train)yaw=turnGoal=.09
  }
- j.elapsed=0
+ j.elapsed=0;j.z=j.origin
  if(!j.train&&!j.boarding){yaw=turnGoal=j.west?-j.dir*PI/2:j.dir<0?0:PI;pitch=lookGoal=-.055}
 }
 async function crossing(){
@@ -3637,7 +3674,7 @@ function journeyStep(dt){
  const j=roadTrip
  if(j.marine)return seaStep(j,dt)
  if(j.river&&!j.boarding)return riverStep(j,dt)
- j.elapsed+=dt*j.fast
+ j.elapsed+=dt*j.fast*(j.boarding?1:carPace(j,j.z??j.origin))
  if(j.boarding)return
  let u=clamp((j.elapsed-(j.train?1:.55))/j.duration)
  let v=j.leg?1-(1-u)**1.5:u**1.5
@@ -3683,16 +3720,24 @@ function tripHud(){
  let p=tripProgress(j)
  return '<div class="journey"><small>'+(j.train?'Sound Line':'Pip  /  Driverless')+' &nbsp; · &nbsp; '+p+'%</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+p+'%"></div></div>'+btn('pace',j.fast===1?'Speed up':'Normal speed')+btn('skip','Arrive now')+'</div>'
 }
+function railStatus(i){
+ const work=railProgress(state.region,i)
+ return work?stopName(i)+' · '+work.label+' · '+work.percent+'% · '+work.time+' left at normal speed.':''
+}
 function timetable(){
  if(town>=6)return islandPanel()
  const choices=town?[town<4?1:0,town<4?0:1,2,3,4,5].filter(x=>x!==town):[2,3,4,5]
  if(!choices.includes(travelTo))travelTo=choices[0]
  const scenic=river.connects(town,travelTo)
- let rail=[town,travelTo].every(i=>i<2||state.region.rail[i])
+ const gap=[town,travelTo].find(i=>i>=2&&!state.region.rail[i])
+ const status=gap!==undefined&&railStatus(gap)
+ const slow=[town,travelTo].filter(i=>streetWorks(railPhase(state.region,i)))
  return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Alderton')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
  btn('fastTravel','Fast travel to '+stopName(travelTo),'primary')+
  (scenic?'<hr><small>Mill River · 2.4 km</small><p>Cross the rainforest and the Mill River valley. Tap for photo mode or choose Arrive now at any time.</p>':'')+
- (rail?btn('regionalRail',scenic?'Scenic train · 1 min 30 s':'Board train to '+stopName(travelTo),'action'):btn('fund','Open Map to extend rail','action'))+
+ (gap===undefined?btn('regionalRail',scenic?'Scenic train · 1 min 30 s':'Board train to '+stopName(travelTo),'action'):
+  status?'<p id="railStatus" data-stop="'+gap+'">'+status+'</p>'+btn('fund','View rail construction on Map','action'):btn('fund','Open Map to extend rail','action'))+
+ (slow.length?'<p>Rail works · Slow traffic near '+slow.map(stopName).join(' and ')+'. Fast travel is unaffected.</p>':'')+
  btn('orderCar',scenic?'Scenic car · 2 min 30 s':'Ask Pip for an autonomous car','action')+
  (scenic?btn('trail','Walk the whole route · 22 min','action'):'')+
  (ports[town]?btn('passage','Inside Passage · Ferries','action'):'')+btn('buses','Draw bus routes','action')+
@@ -3716,15 +3761,16 @@ function villagePanel(){
  if(tabTown<2)h+=btn('housing','Housing & residents','action')+btn('newLot','Build anywhere','primary')+(parcels.length?btn('lots','My projects · '+parcels.length,'action'):'')+'<hr>'
  if(town===5)h+=btn('passage','Inside Passage · Ferries','action')
  if(tabTown<2)h+=btn('groceries','Grocery stores & supermarkets','action')+btn('buses','Draw bus routes','action')
+ if(streetWorks(a.railPhase)&&tabTown<2)h+='<p>Main Street is slow until rail testing begins. '+(l.filtered?'Willow Lane is closed to through traffic.':'Drivers are cutting through Willow Lane. Filtering it halves the satisfaction penalty.')+'</p>'+(tabTown===0&&!l.filtered?projectButton('filtered'):'')
  if(town===4&&tabTown<2){
   h+=forkAge()>=0?btn('forkView',forkAge()<spanSeconds?'Watch the West Fork build':'Watch trains at West Fork','action'):
-    a.rail?btn('forkBuild','Build West Fork rail bridge · $185k','action'):btn('metro','Extend rail to unlock West Fork','action')
+    a.rail?btn('forkBuild','Build West Fork rail bridge · $185k','action'):btn('metro',a.railPhase>=0?'West Fork awaits rail · View Map':'Extend rail to unlock West Fork','action')
   h+=btn('hydro','Stillwater Hydropower','action')
   h+=btn('millSite','Design beneath the glacier','action')
  }
  if(tabTown===0){
- h+=row('Town residents',(towns[town][3]+s.people).toLocaleString())+row('Train service',a.rail?'Connected':'No rail')+
- (a.rail?'<p>'+events[s.stage]+'. '+(s.stage<3?'Next · '+events[s.stage+1]+' in '+Math.ceil(milestones[s.stage+1]-a.age)+' simulation seconds.':'The station neighborhood has matured.')+'</p>':'<p>Connecting the town to rail will bring commuters, shops and housing.</p>')+
+ h+=row('Town residents',(towns[town][3]+s.people).toLocaleString())+row('Train service',a.rail?'Connected':a.railPhase>=0?'Under construction':'No rail')+
+ (a.rail?'<p>'+events[s.stage]+'. '+(s.stage<3?'Next · '+events[s.stage+1]+' in '+Math.ceil(milestones[s.stage+1]-a.age)+' simulation seconds.':'The station neighborhood has matured.')+'</p>':a.railPhase>=0?'<p>'+railStatus(town)+'</p>':'<p>Connecting the town to rail will bring commuters, shops and housing.</p>')+
  btn('scenic','Take the long way with Pip','primary')+btn('ride','Travel to another town','action')+'<hr><small>Field trips</small>'+
  (town===5?btn('pierWalk','Walk the floatplane pier','action')+btn('flight','Follow a flight over the Sound','action'):btn('watchMoose','Moose watching · valley verge','action'))+
  (town===4?btn('westWalk','Walk the West Fork Bridge','action'):'')+([3,4].includes(town)?btn('glacier','Glacier overlook','action'):'')+'<hr><small>Places to explore</small><p>Inspect a landmark from above, then choose Walk to land nearby.</p>'
@@ -3785,6 +3831,7 @@ function townAction(id){
 function exitTrain(){react('curious',2);let z=trainZ<-26?-65:12;walkAt(-8.32,z+2,.92,.03);note(z<0?'North Basin':'Alderton Quay')}
 function spend(cost){if(cost>state.cash){note('Insufficient municipal funds');return false}state.cash-=cost;return true}
 // Regional decisions share the live ledger. Freeze time while surveying the map.
+const alderFunded=()=>state.region.rail[2]||state.region.railWork[2]!=null
 function regionChange(id,v){
  let r=state.region,change
  if(id==='marine'){
@@ -3801,18 +3848,20 @@ function regionChange(id,v){
  r[id]=v;change=id=='auto'?'Autonomous fleet share set to '+v*25+'%.':'Regional land use changed to '+['transit first','mixed access','car dependent'][v]+'.'
  }else{
  let [name,,,,,cost]=towns[v]
- if(tutorial&&!r.rail[2]&&v!==2&&state.cash-(id=='estate'?135:cost)<410)return 'Pip reserved funds for the Alder Flats connection.'
+ if(tutorial&&!alderFunded()&&(v!==2||id==='estate')&&state.cash-(id=='estate'?135:cost)<410)return 'Pip reserved funds for the Alder Flats connection.'
  if(id=='estate'){
  if(r.estates[v]>=3)return 'No more land available.'
  const k=r.estates[v],x=26+36*k
  if(r.plots[v].some(p=>overlap(footprint(p),[x,86,15,23])))return 'Local projects occupy this subdivision. Move them first or keep building by hand.'
- cost=135
+ if(state.cash<135)return 'Insufficient funds. Return to the city to earn revenue.'
+ state.cash-=135
+ if(v===town)undoLot=null
+ r.estates[v]++;change=name+' added 42 houses on seven hectares.'
+ }else{
+ const error=fundRail(state,v)
+ if(error)return error
+ change=name+' rail funded · Survey and permits'
  }
- else if(r.rail[v])return 'Already connected.'
- if(state.cash<cost)return 'Insufficient funds. Return to the city to earn revenue.'
- state.cash-=cost
- if(id=='estate'){if(v===town)undoLot=null;r.estates[v]++;change=name+' added 42 houses on seven hectares.'}
- else{r.rail[v]=true;change=name+' joined the rail network.';state.scandal+=2}
  }
  history(change);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
  return change
@@ -3820,7 +3869,7 @@ function regionChange(id,v){
 const regionWindow=$('#region')
 function openMap(target,marine=false){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
- if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,tutorial:!!tutorial,seconds:state.seconds}),regionChange,(i,district)=>{
+ if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district)=>{
  last=performance.now()
  if(i===-4)return airportAction('airport')
  if(i===-3)return marineAction(district)
@@ -3831,7 +3880,7 @@ function openMap(target,marine=false){
  else if(town||i>1){travelTo=i;if(ride)exitTrain();openPanel('ride')}
  else if(i===0)action('station');else walkAt(-7,-62,.5,.09)
  }
- if(tutorial?.step===5&&state.region.rail[2])lesson(6)
+ if(tutorial?.step===5&&alderFunded())lesson(6)
  })
  atlas(target??(tutorial?.step===5?2:town|| (pos.z<-48?1:0)),marine)
 }
@@ -3843,8 +3892,8 @@ function lesson(step){
  ['Choose a residential design. A detached house works, too.','Preview cedar lofts','cedar'],
  ['The forecast shows homes and rent. Adjust the design, then scroll down and choose Commission.','Commission this design','build'],
  ['The crew is on site. When the work is done, we’ll walk over together.','',''],
- ['Open Map. Select Alder Flats and extend rail. Watch its car share change, then return to the city.','Open Map','map'],
- ['That’s the trip from a front door to a rail line. I’ll leave the practice plans here.','Return to my city','end']
+ ['Open Map, select Alder Flats and fund rail. Check the construction schedule, then close the map.','Open Map','map'],
+ ['The line is funded. Trains and the drop in car trips come after testing. In your city, you can speed up construction with the clock.','Return to my city','end']
  ][step]
  let guide=$('#guide')
  guide.hidden=false
@@ -3963,7 +4012,7 @@ function action(id){
    return
   }
   if(id==='requestStop'&&excursion.line){
-   if(busAt(excursion.line,busClock(),streetWidth).stopped)return leaveOuting()
+   if(localBus(excursion.line).stopped)return leaveOuting()
    excursion.request=!excursion.request
   }
   return
@@ -4071,7 +4120,7 @@ function action(id){
  if(id==='newLot'||id==='lots')return startLot(null,-1,id==='lots')
  if(id.startsWith('lot-'))return plotAction(id.slice(4))
  if(id==='station'){travelTo=town<4?1:0;return openPanel('ride')}
- if(id==='townlift'||id==='pierlift'){closePanel();mode=0;platform=12;landing=null;pos.set(-15.1,9.43,id==='pierlift'?-4:8);yaw=turnGoal=1.55;pitch=lookGoal=.02;updateNav();return}
+ if((id==='townlift'||id==='pierlift')&&state.region.rail[town]){closePanel();mode=0;platform=12;landing=null;pos.set(-15.1,9.43,id==='pierlift'?-4:8);yaw=turnGoal=1.55;pitch=lookGoal=.02;updateNav();return}
  if(id==='down')return walkAt(-12.77,9,1.56)
  if(id==='scenic'||/^(flight|backPier|pierWalk|watchMoose|glacier|work|mark|vtab|atTime|local-)/.test(id))return townAction(id)
  }

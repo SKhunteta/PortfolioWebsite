@@ -1,3 +1,4 @@
+import {streetWorks,workZone} from './rail.js'
 import {trim} from './plots.js'
 import {ice} from './ice.js'
 import {alder} from './alder.js'
@@ -32,11 +33,20 @@ export function valley(a){
  })
  block(x,z,scale*4.53,scale*4.53);end()
  }
+ // Show work in the protected right of way while the coach stop is still in use.
+ const phase=a.railPhase??-1
  function viaduct(z){
+ if(!rail&&phase===0){
+  box(-11,.64,z,.07,1.28,.07,white)
+  box(-10.82,1.15,z,.36,.24,.04,0xf47725)
+  return
+ }
+ if(rail||phase>=2){
  box(valleyStop[0],6.87,z,4.12,.72,24.03,0x918f88,0,concrete)
  for(let k of [-1,1]){
  box(-11+k*.84,7.34,z,.14,.16,24,steel)
  box(-11+1.99*k,7.43,z,.14,.51,24,0x637577)
+ }
  }
  box(-11,3.29,z,1.18,6.58,1.16,0xb1aaa0,0,concrete)
  box(-11,6,z,3.23,1.12,1.16,0xb1aaa0,0,concrete)
@@ -46,7 +56,7 @@ export function valley(a){
  flat(0,.005,z,10,24.01,white,6,asphalt,2,4.8)
  for(let i=-10;i<12;i+=4)flat(0,.019,z+i,.122,2.35,0xf3c976)
  for(let k of [-1,1])flat(4.41*k,.019,z,.12,24,white)
- if(rail&&z>=0)viaduct(z)
+ if((rail||phase>=0)&&z>=0)viaduct(z)
  }
  function terrain(x0,x1,z0,z1){
  flat((x0+x1)/2,-.078,(z0+z1)/2,x1-x0,z1-z0,0x73834e,0,concrete,(x1-x0)*.16,(z1-z0)*.16)
@@ -123,7 +133,30 @@ export function valley(a){
  flat(-16,.039,12,17,8.7,white,5,paving,4,2)
  for(let j=0;j<5;j++)tree(-40,-7+j*13,8+rand()*6,j%3)
  for(let z of [-6,27,44])lamp(-19.5,z,4)
- if(rail){
+ if(streetWorks(phase)){
+  // Keep the crosswalk and both running lanes clear.
+  for(let z=workZone.north;z<=workZone.south;z+=4){
+   if(Math.abs(z-13)<2)continue
+   box(-4.48,.09,z,.51,.14,.51,black)
+   box(-4.48,.43,z,.24,.62,.24,0xf16b29)
+   box(-4.48,.59,z,.25,.13,.25,white)
+  }
+  for(const [z,angle] of [[workZone.north,0],[workZone.south,PI]]){
+   box(-5.35,1.06,z,.09,2.1,.09,steel)
+   facade(-5.35,z,angle,()=>sign(0,2.07,0,2.4,.77,'S L O W','#f18b32','#172026'))
+  }
+ }
+ if(phase>=0){
+  landmark('Rail construction',-13.5,17)
+  for(const z of [1,22,27]){
+   for(const x of [-16.5,-13.5])box(x,.52,z,.1,1,.12,steel)
+   box(-15,.82,z,3.5,.32,.14,0xe6782e)
+   for(let k=-3;k<=3;k++)box(-15+.5*k,.82,z,.23,.324,.15,white)
+  }
+  facade(-13.6,17,PI/2,()=>sign(0,1.75,0,4,.7,['SURVEY','PIER WORK','TRACK WORK','TESTING'][phase],'#91421d'))
+  box(-13.6,.76,17,.11,1.5,.11,steel)
+ }
+ if(rail||phase>=2){
  box(-15.05,7.4,valleyStop[1],4.45,.75,37,0xa09c93)
  flat(-13.36,7.79,12,.43,36.8,gold)
  box(-15.5,11.41,12,6.46,.24,26,green)
@@ -136,9 +169,10 @@ export function valley(a){
  for(let z of [4,20])facade(-16.66,z,PI/2,()=>sign(0,9.76,0,5.58,.84,name.toUpperCase(),'#193b37'))
  box(-15.62,3.5,8,2.48,7,2.65,steel)
  block(-15.62,8,1.24,1.33)
- facade(-14.34,8,PI/2,()=>{wall(0,1.34,0,1.86,2.68,0x8a9997);sign(0,2.96,.03,2.51,.45,'L I F T   /   0 1')})
+ if(rail)facade(-14.34,8,PI/2,()=>{wall(0,1.34,0,1.86,2.68,0x8a9997);sign(0,2.96,.03,2.51,.45,'L I F T   /   0 1')})
  for(let k of [-1,1])box(-11+1.08*k,7.87,-10,.24,1.5,.44,0xb04532)
- }else{
+ }
+ if(!rail){
  box(-9.44,2.98,11,3.5,.16,9.2,green)
  for(let k of [-1,1])box(-10.5,1.49,11+k*4,.18,3,.18,cedar)
  facade(-10.35,11,PI/2,()=>{bench(0,.22);sign(0,2.2,0,5,.7,name.toUpperCase(),'#193b37')})

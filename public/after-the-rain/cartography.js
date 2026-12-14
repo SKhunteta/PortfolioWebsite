@@ -1,3 +1,4 @@
+import {railColor} from './rail.js'
 import {tenantFirm} from './commerce.js'
 // Draw the same static scenes in plan, without switching districts, advancing
 // simulation time, or allocating any meshes in the game's WASM heap.
@@ -172,13 +173,13 @@ export function transit(g,plan,region,seconds,xy,showRail=true,showBuses=true){
   g.strokeStyle='#102733';g.lineWidth=2;g.stroke()
  }
  function rail(path,stops,building=false){
-  line(path,'#112935',5,building);line(path,'#85e9d3',2.6,building)
+  line(path,'#112935',5,building);line(path,building?railColor:'#85e9d3',2.6,building)
   for(const p of stops)dot(p,'#a2f1de',6)
  }
- if(showRail&&region.rail[id]){
+ if(showRail&&(region.rail[id]||region.railWork?.[id]!=null)){
   const {x,from,to}=cityTrack
   if(!id)rail([[x,from],[x,to]],cityStops)
-  else rail([[valleyStop[0],-12],[valleyStop[0],564]],[valleyStop])
+  else rail([[valleyStop[0],-12],[valleyStop[0],564]],region.rail[id]?[valleyStop]:[],!region.rail[id])
  }
  if(showRail&&id===4&&Number.isFinite(region.life[4].viaduct)){
   const {from,to,z,stops}=forkTrack,building=seconds-region.life[4].viaduct<spanSeconds

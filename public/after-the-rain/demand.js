@@ -1,3 +1,4 @@
+import {railPhase,streetWorks} from './rail.js'
 // Distances match the tenants' petition radius. Counts are occupied homes,
 // never passenger forecasts. Each address contributes once per network.
 import {locate,stopsOf,roadsFor,closest,valid,lengthOf,looped,busAt,cost} from './bus.js'
@@ -16,7 +17,7 @@ export function demand(state,coords,id,petition){
  ;(id?stock:state.lots).forEach((p,i)=>{
   if(tenantFirm(p,id))hubs.push({...stock[i],label:'Work'})
  })
- return {homes,hubs}
+ return {homes,hubs,works:streetWorks(railPhase(state.region,id))}
 }
 const positions=l=>stopsOf(l).map(s=>locate(l.path,s))
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<=32
@@ -69,7 +70,7 @@ export function suggestions(id,slot,data,existing,editing){
   const line={id,slot,path,stops:placeStops(path,data,others),start:0}
   if(!valid(line))return
   const report=evaluate(data,existing,line,editing)
-  const period=busAt(line,0).period
+  const period=busAt(line,0,5,data.works).period
   const value=report.gain-report.lost+report.petitions*120+report.hubs.length*2
   const score=(report.points.some(p=>p.focus&&p.hit)?10000:0)+value/(1+period/75+cost(line)/140)
   options.push({line,report,period,score})

@@ -1,3 +1,4 @@
+import {railPhase,streetWorks} from './rail.js'
 import {roster,pid} from './people.js'
 import {postcards} from './postcards.js'
 import {foodReport} from './groceries.js'
@@ -101,12 +102,13 @@ export function voices(s,coords,id,address,person){
 }
 export function newspaper(s,coords,id,place,date,btn){
  const food=foodReport(s,coords,id),stock=id?s.region.plots[id]:s.lots
- const local=trade(stock,coords,id,food.points)
+ const local=trade(stock,coords,id,food.points,s.region)
  const lines=s.region.lines.filter(l=>l.id===id).length
  const works=s.region.industry,area=s.housing.areas[id]
  const signed=area.sites.reduce((n,p)=>n+p.signers,0)
  let h='<div class="mast"><small>'+date+' &nbsp; / &nbsp; '+place+'</small><h2>The Alderton Journal</h2></div>'
  const story=(section,title,body,go,link)=>{h+='<article class="report"><small>'+section+'</small><h3>'+title+'</h3><p>'+body+'</p>'+btn(go,link+'  →','storyLink')+'</article>'}
+ if(streetWorks(railPhase(s.region,id)))story('Construction','Rail crews slow Main Street','Buses passing the station are running slower. '+(s.region.life[id].filtered?'Willow Lane remains closed to through traffic.':'Drivers are cutting through Willow Lane.')+' Normal speeds return when testing begins.','buses','Check bus routes')
  if(signed)story('Transport','Tenants call for a stop',signed+' signatures have been collected in '+place+'. Route planners are reviewing walking distances.','neighbors','Hear from tenants')
  else if(id<6)story('Transport',lines?'Local bus network reaches '+lines+(lines===1?' line':' lines'):'Transit planners seek a first route',area.wins?area.wins+' local transit campaigns have won service.':'Planners are comparing the homes served by different routes.','buses','Open route map')
  if(s.housing.news.some(item=>item.id===id))story('Housing','From the tenants’ desk',s.housing.news.find(item=>item.id===id).msg,'housing','Read the housing report')
