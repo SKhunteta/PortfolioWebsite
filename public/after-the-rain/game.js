@@ -31,6 +31,7 @@ import {groceryScene} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
 import {industryPanel} from './industryPanel.js'
 import {movingKit,industryMotion} from './industryScene.js'
+import {catAt,catKit,catWindows,showCat} from './cats.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
 import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
@@ -287,6 +288,7 @@ function end(x=0,y=0,z=0,angle=0,stat=true){
 }
 loadText('After the Rain','Building the city',40);await painted()
 const kit=await kitRequest
+const catPanes=tex(512,64,catWindows)
 // A lit room behind the divided panes, packed alongside the storefront signs.
 const parlor=tex(512,64,(c,w,h)=>{
  fill(c,grad(c,64,'#593320','#fdcd8c','#ffe3b1','#d39868','#563f34'),0,0,w,h)
@@ -546,7 +548,9 @@ function site(i,p,local=false){
  for(let l=0;l<h;l++){
  let y=5.78+l*3.18
  wall(u,y,F+.025,wide+.22,2.53,black)
- wall(u,y,F+.052,wide,2.33,white,2,win[style%2],.124,.124,((j+i*3+l*5)%8)/8,((l+k*2+j*3)%8)/8)
+ const cat=j===count-2&&l>=upper(p)?catAt(local?p:coords[i],l+1,k,town):null
+ if(cat?.perched)wall(u,y,F+.052,wide,2.33,white,2,catPanes,.124,.998,(cat.coat+4*(l%2))/8)
+ else wall(u,y,F+.052,wide,2.33,white,2,win[style%2],.124,.124,((j+i*3+l*5)%8)/8,((l+k*2+j*3)%8)/8)
  box(u,y-1.25,F+.158,wide+.27,.124,.35,trim)
  if((style==2&&j%2==0||style==1&&l%3==1)&&k!=2&&(l<7||l%3==1)){
  box(u,y-1.4,F+.63,bay,.196,1.32,trim)
@@ -1391,6 +1395,7 @@ actors.clockPin=end(0,0,0,0,false)
 actors.evening=eveningKit({box,end})
 actors.liner=liner({box,pole,quad,end})
 actors.residents=residents({tri,box,stampMesh,end})
+actors.cats=catKit({ball,tri,end})
 actors.wildlife=wildlifeKit({tri,end})
 actors.plane=planeKit({box,quad,tri,end})
 actors.hockey=quietKit({box,pole,quad,end})
@@ -2223,6 +2228,7 @@ function moveActors(dt){
  let push=(o,x,y,z,a=0)=>moving.push([o,x,y,z,a])
  if(roadTrip?.scenery&&pos.z>260){journeyActors(push);return}
  let {cars,train,ferry,people,pip,eyes}=actors
+ if(viewing)showCat(viewing.room,actors.cats,t,push,pos)
  if(drawing&&!drawing.list&&sample)push(sample,drawing.p.x,0,drawing.p.z,drawing.p.r*PI/2)
  if(!roadTrip&&!viewing&&!drawing)streetMoment(state,town,t,pos,actors,push,dressWalker,walkLegs)
  if(ports[town])harborActors(push)
@@ -3069,7 +3075,7 @@ function enterFlat(){
 }
 function updateFlat(){
  const v=viewing,{p,level,side}=v
- const room=v.room=apartment(p,town?null:coords[selected],level,side)
+ const room=v.room=apartment(p,town?null:coords[selected],level,side,town)
  const direction=k=>['South','East','North','West'][(round(room.a*2/PI)+4-side+k)%4]
  $('#flat').innerHTML='<small>'+ (p.customName||(currentSite()<0?dayTrips[town]:address(town,currentSite())))+' &nbsp; / &nbsp; Apartment preview</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+

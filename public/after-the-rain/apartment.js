@@ -1,8 +1,9 @@
+import {catAt} from './cats.js'
 import {corner} from './architecture.js'
 // Place a furnished corner unit inside the proposed envelope, in site-local metres.
 // No panorama or substitute skyline. Both windows open onto the live scene.
 const {min,max,sin,cos,PI}=Math
-export function apartment(p,site,floor,side){
+export function apartment(p,site,floor,side,town=0){
  let {w,d}=p,a=site?site.angle:p.r*PI/2,x=site?site.x-sin(a)*p.set:p.x,z=site?site.z:p.z
  if(!site){
   const width=max(11,min(20,w-2)),depth=max(10,min(18,d-5)),extra=p.cover?4:2.3
@@ -18,6 +19,15 @@ export function apartment(p,site,floor,side){
  x+=c*u+s*v;z+=c*v-s*u
  const y=4.2+(site?0:.074)+3.18*(floor-1)
  const blocks=[]
+ const sill=p.style===3?.12:.46
+ const cat=catAt(site||p,floor,side,town)
+ if(cat){
+  // Smaller flats lack a clear lane between the furniture. Give those
+  // cats the window seat too, clear of the curtain and the Window shortcut.
+  if(X<3.85||Z<3.6)cat.perched=true
+  if(cat.perched)Object.assign(cat,{u:-min(.88,X-1.42),v:Z-.49,y:sill+.13})
+  else cat.y=.003
+ }
  function world(u,v){return [x+c*u+s*v,z+c*v-s*u]}
  function step(pos,dx,dz){
   let u=c*(pos.x-x)-s*(pos.z-z),v=s*(pos.x-x)+c*(pos.z-z)
@@ -42,7 +52,13 @@ export function apartment(p,site,floor,side){
    B(-X,1.5,0,.14,3,2*Z,0xb0a493,concrete)
    B(0,1.5,-Z,X*2,3,.16,0xe5d9c3,concrete)
    for(const j of [-1,1])B(0,.062,Z*j,2*X,.124,.24,brown)
-   const sill=p.style===3?.12:.46
+   if(cat?.perched){
+    const {u,v}=cat
+    solid(u,v,.94,.68)
+    for(const j of [-1,1])B(u+j*.34,sill/2,v,.065,sill,.57,brown)
+    B(u,sill+.033,v,.94,.066,.68,oak,wood)
+    B(u,sill+.098,v,.88,.064,.63,0xc67a51)
+   }
    for(const axis of [0,1]){
     const r=axis?Z:X,f=axis?X:Z
     const frame=(u,h,v,w,H,d,k,t=0)=>axis?B(v,h,u,d,H,w,k,t):B(u,h,v,w,H,d,k,t)
@@ -151,5 +167,5 @@ export function apartment(p,site,floor,side){
   })
   end().base=true
  }
- return {x,y,z,a,X,Z,world,draw,step,windowU}
+ return {x,y,z,a,X,Z,world,draw,step,windowU,cat}
 }
