@@ -2772,7 +2772,8 @@ loadText(town?dayTrips[town]:'Alderton Quay','Opening the district',100);await p
 // Civic ledger and design history
 const money=n=>n>=1000?'$'+(n/1000).toFixed(2)+'M':'$'+round(n)+'k'
 const sum=(list,f)=>list.reduce((n,p,i)=>n+Number(f(p,i)),0)
-function survey(list=state.lots){
+// Only the design forecast opts into the uncommitted street width.
+function survey(list=state.lots,roadWidth=state.street){
  let rated=0,beauty=0,homes=0,walk=0,culture=0,charm=0,publicSpace=0,commerce=0
  list.forEach((p,i)=>{
  if(i>=24&&p.style===6&&!p.newWork)return
@@ -2791,14 +2792,14 @@ function survey(list=state.lots){
  publicSpace+=park?1:0;commerce+=high?(p.cover?1.28:1)+p.light*.16+(p.shop==6?.2:0):park?.68:0
  })
  let avg=n=>clamp(round(n/rated),0,100)
- const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,streetWidth,list)
+ const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,roadWidth,list)
  const tenants=totals(state,0),areas=state.housing.areas
  const looking=state.housing.queue.length,petitions=sum(areas,d=>sum(d.sites,r=>r.signers?1:0))
  let population=1862+tenants.occupied,transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines)+bikeAccess(state.region.bikes),0,100)
- beauty=avg(beauty);walk=clamp(avg(walk)+(5-streetWidth)*7+(1-state.region.roads)*6,0,100);culture=avg(culture);charm=avg(charm)
+ beauty=avg(beauty);walk=clamp(avg(walk)+(5-roadWidth)*7+(1-state.region.roads)*6,0,100);culture=avg(culture);charm=avg(charm)
  const housing=market(state.region,homes,beauty,net)
  let rent=clamp(round((housing.lease-1190)/16),0,100)
- let jam=max(0,driving-48-5*state.region.auto-7*(streetWidth-5))
+ let jam=max(0,driving-48-5*state.region.auto-7*(roadWidth-5))
  const districts=[0,2,3,4,5,6,7].map(id=>foodReport(state,coords,id,id?state.region.plots[id]:list))
  const railPenalty=sum(state.region.railWork,(_,id)=>disruption(state.region,id))
  let lostTax=0
@@ -2828,7 +2829,7 @@ const history=(s,kind)=>{
 const dateStr=()=>civicDate(state.day)
 const briefs=[
  ['Alderton Quay','Welcome, Chief Architect. I took the train home last night. No one lingered outside Alderton Quay. Give them a reason to stay.','Improve a site near the station with a public space, trees, art, water or shelter.',280,()=>[0,1,2,3,6,7,8,9,10].some(i=>{let p=state.lots[i];return p.newWork&&p.style!=6&&(p.art||p.fountain||p.cover||p.trees>=3||p.style===4||p.style===5)})],
- ['A long way home','The harbor is fifty steps from the tracks. How is it that the rain always finds my collar on the way?','Add two covered frontages west of the tracks, or narrow the roadway and increase rail service.',410,()=>sum(state.lots,(p,i)=>coords[i].x<0&&p.cover&&p.style<4)>=2||streetWidth<5&&state.transit>0],
+ ['A long way home','The harbor is fifty steps from the tracks. How is it that the rain always finds my collar on the way?','Add two covered frontages west of the tracks, or narrow the roadway and increase rail service.',410,()=>sum(state.lots,(p,i)=>coords[i].x<0&&p.cover&&p.style<4)>=2||state.street<5&&state.transit>0],
  ['An old address','My first flat was above a grocer. The shop has moved three times. I still give directions by it.','Protect two buildings and reach 50 neighborhood character.',470,()=>sum(state.lots,p=>p.protected)>=2&&metrics.charm>=50],
  ['Room for Sunday','Find me somewhere I can hear water and a quartet at the same time.','Create a park or plaza with a fountain, art and at least three trees.',560,()=>state.lots.some(p=>[4,5].includes(p.style)&&p.art&&p.trees>=3&&p.fountain)],
  ['The view from the train','There is a certain hour when every window on the hill catches the last light. Take care of the whole street.','Reach 76 beauty, 73 walkability and 65 public trust.',750,()=>metrics.beauty>=76&&metrics.walk>=73&&state.trust>=65]]
@@ -2891,7 +2892,7 @@ function refreshDesk(){
  button.disabled=!!reason
  button.textContent='Commission · '+money(quote.cost)+' / '+quote.seconds+' s'
  $('#commissionIssue').textContent=reason
- $('#forecast').innerHTML=forecast(survey(state.lots.map((v,i)=>i===selected?draft:v)))
+ $('#forecast').innerHTML=forecast(survey(state.lots.map((v,i)=>i===selected?draft:v),streetWidth))
 }
 function submit(){
  if(!draft)return
