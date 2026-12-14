@@ -68,6 +68,7 @@ import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair
 import {ports,match,edges,plans,paints,rooms,lineCost,setService,fleetStats,hallCost,duration,nextBoat,berthTime,arrivalAges} from './passage.js'
 import {islandLand,islandWater,terminal,boats,skerries} from './islands.js'
 import {streetFleet,companion} from './fleet.js'
+import * as whales from './whaleWatch.js'
 import {harbor,seaLife,spray} from './harbor.js'
 import {kitOfParts,westFork,stage,erect,spanSeconds} from './works.js'
 import {dispatch} from './dispatch.js'
@@ -1723,6 +1724,7 @@ for(let i=-3;i<=3;i++)box(i*.39,2.2,0,.39,.21,1.45,i%2?0xffedc6:0xaa3e33)
 box(0,.84,0,2.36,.14,.95,0x886044)
 for(let i=-2;i<=2;i++)box(i*.45,1.02,0,.39,.22,.64,i%2?0xdf9b32:0x86974f)
 actors.stall=end(0,0,0,0,false)
+actors.watch=whales.watchKit({box,quad,tri,pole,ball,end})
 actors.marine=boats({box,quad,pole,tri,end})
 // A folding placard shared by the neighbourhood associations.
 for(const k of [-1,1])box(k*.48,.54,0,.045,1.08,.045,0xd1ad80)
@@ -1773,7 +1775,9 @@ function rebuildChunk(key,hash,make){
  }
 }
 let visibleWorld=[],reflectedWorld=[],visibleActors=[],reflectedActors=[]
+const mirrorHeight=()=>excursion?.kind==='humpbacks'?excursion.frame.water:0
 function selectVisible(quick){
+ const reflection=2*mirrorHeight()
  visibleWorld.length=reflectedWorld.length=visibleActors.length=reflectedActors.length=0
  let sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch)
  let ax=W/(2*f),ay=H/(2*f),bx=Math.sqrt(1+ax*ax),by=Math.sqrt(1+ay*ay)
@@ -1799,13 +1803,13 @@ function selectVisible(quick){
   if(visible(x,y,z,mesh.rad))visibleActors.push([mesh,x,y,z,a])
  })
  }
- if(!quick&&!o.base&&visible(x,-y,z,rad))reflectedWorld.push(o.lod||o)
+ if(!quick&&!o.base&&visible(x,reflection-y,z,rad))reflectedWorld.push(o.lod||o)
  }
  visibleWorld.sort((a,b)=>a.dist-b.dist)
  for(let obj of moving){
  let [m,x,y,z]=obj
  if(visible(x,y,z,m.rad))visibleActors.push(obj)
- if(gpu&&visible(x,-y,z,m.rad))reflectedActors.push(obj)
+ if(gpu&&visible(x,reflection-y,z,m.rad))reflectedActors.push(obj)
  }
 }
 function drawObj(o,x=o.x,y=o.y,z=o.z,a=o.angle){r.draw(o.p,o.count??o.n,x,y,z,sin(a),cos(a))}
@@ -2123,6 +2127,13 @@ function harborActors(push){
   if(b)push(actors.ferry,x-22.25-243*(b.elapsed/13)**1.55,p.water+tideOffset(state,town)+.05*sin(t*1.4),z,PI/2)
  }
  if(pos.x> -10&&pos.y<16)return
+ if(whales.grounds[town]&&!viewing&&!drawing&&!roadTrip&&(!excursion||excursion.kind==='humpbacks')){
+  if(!harborWatch||harborWatch.town!==town)harborWatch=watchTrip(t-t%whales.duration)
+  const elapsed=t-harborWatch.start
+  if(elapsed>=whales.duration)harborWatch=watchTrip(t-elapsed%whales.duration)
+  const frame=excursion?.frame||whales.watchFrame(state,town,t,harborWatch.start,harborWatch.passes)
+  whales.watchActors(frame,actors,push,t,pos)
+ }
  for(let i=0;i<8;i++){
   const angle=t*(.24+i*.009)+i*2.97,r=12+i*1.28
   push(a.gulls[floor(t*7+i)%5],x-25+cos(angle)*r,11+sin(angle*3)+i*1.63,z+sin(angle)*r,-angle)
@@ -2214,13 +2225,50 @@ function bikes(id=town){
   }
  })
 }
+// Unattended launches run on the animation clock too. Boarding starts a
+// fresh trip, with the same route and sighting rules as seen from the pier.
+let harborWatch=null
+function watchTrip(start){
+ const month=season(state).month,seed=state.day*1009+floor(start/whales.duration)
+ return {start,town,passes:whales.sailing(town,month,seed)}
+}
+function whaleCamera(e,dt){
+ const age=t-e.start
+ if(age>=whales.duration)return leaveOuting()
+ const frame=e.frame=whales.watchFrame(state,town,t,e.start,e.passes)
+ const desired=whales.watchView(frame,town,age,e.view)
+ pos.set(desired.x,desired.y,desired.z)
+ if(e.reset||t>=e.lookUntil){
+  turnGoal=desired.yaw;lookGoal=desired.pitch
+  if(e.reset){yaw=turnGoal;pitch=lookGoal;e.reset=false}
+ }
+ const blend=1-Math.exp(-dt*3.4)
+ yaw+=angleDelta(turnGoal,yaw)*blend;pitch+=(lookGoal-pitch)*blend
+ const w=frame.whale
+ if(w){
+  const cue=w.breach?4.27:1
+  if(w.u>=cue&&w.u-dt<cue)waterSound(w.breach?1450:770)
+ }
+}
+function waterSound(frequency){
+ if(muted||!audio)return
+ const src=audio.createBufferSource(),gain=audio.createGain(),filter=audio.createBiquadFilter(),start=audio.currentTime
+ filter.frequency.value=frequency;src.buffer=noiseBuffer;src.connect(filter).connect(gain).connect(master)
+ gain.gain.setValueAtTime(.001,start);gain.gain.linearRampToValueAtTime(.34,start+.087);gain.gain.exponentialRampToValueAtTime(.001,start+1.87)
+ src.start();src.stop(start+1.9)
+}
 function startOuting(kind,line=null){
  if(ride)exitTrain()
  closePanel();tour.stop();dismiss();following=false;mode=0;landing=null;platform=0;keys={};velocity.set(0,0,0)
  const bus=line&&localBus(line)
  excursion={kind,line,start:t,angle:bus?.angle||0}
  if(kind==='airliner'||kind==='coffee'){onRoof=false}
- else if(kind==='bus'){
+ else if(kind==='humpbacks'){
+  onRoof=false;stick.onpointercancel()
+  Object.assign(excursion,watchTrip(t),{view:'deck',reset:true,lookUntil:0})
+  f=focalLength();whaleCamera(excursion,0)
+  pipSays('We’ll idle at '+whales.grounds[town].name+'. Watch for a puff of mist, then the curve of a back.')
+ }else if(kind==='bus'){
   yaw=turnGoal=PI-bus.angle;pitch=lookGoal=-.12
   pipSays('I saved you a seat on '+routeName(line)+'.')
  }else if(kind==='shuttle'){
@@ -2243,6 +2291,11 @@ function leaveOuting(){
  const e=excursion
  if(!e)return
  excursion=null
+ if(e.kind==='humpbacks'){
+  if(photo)togglePhoto()
+  f=focalLength();harborWatch=watchTrip(t)
+  return visitDock()
+ }
  if(e.kind==='coffee'){if(photo)togglePhoto();return airportVisit('coffee')}
  if(e.kind==='airliner'){
   if(photo)togglePhoto()
@@ -2262,6 +2315,7 @@ function leaveOuting(){
 }
 function outingCamera(dt){
  const e=excursion,age=t-e.start
+ if(e.kind==='humpbacks')return whaleCamera(e,dt)
  if(e.kind==='airliner')return flyCamera(e,dt)
  if(e.kind==='coffee')pos.set(-49.21,1.31,-162.55)
  else if(e.kind==='bus'){
@@ -2280,12 +2334,7 @@ function outingCamera(dt){
  }else if(e.kind==='orca'){
   const a=age%15
   pos.set(-162.6,.43+tideOffset(state,town)+.052*sin(t*2.2),4.14+2.25*sin((a-3)*2*PI/15))
-  if(a<4.16&&a+dt>=4.16&&!muted&&audio){
-   const src=audio.createBufferSource(),gain=audio.createGain(),filter=audio.createBiquadFilter(),start=audio.currentTime
-   filter.frequency.value=1450;src.buffer=noiseBuffer;src.connect(filter).connect(gain).connect(master)
-   gain.gain.setValueAtTime(.001,start);gain.gain.linearRampToValueAtTime(.34,start+.087);gain.gain.exponentialRampToValueAtTime(.001,start+1.87)
-   src.start();src.stop(start+1.9)
-  }
+  if(a<4.16&&a+dt>=4.16)waterSound(1450)
  }else if(e.kind==='ferry')pos.set(-116.39,7.54,139*sin(t*.024)+17.35)
  else pos.set(-124-17*easeOut(age/25),13.7,15)
  yaw+=angleDelta(turnGoal,yaw)*(1-Math.exp(-dt*17));pitch+=(lookGoal-pitch)*(1-Math.exp(-dt*17))
@@ -2404,6 +2453,10 @@ function workActors(push){
 }
 function outingHud(){
  const e=excursion
+ if(e.kind==='humpbacks')return '<div class="journey watching"><div class="watchInfo"><small>'+e.frame.phase+
+  '</small><span>'+whales.grounds[town].name+'</span></div>'+
+  btn('glass',e.view==='glass'?'Deck':'Binoculars')+btn('watchBoat',e.view==='follow'?'Deck':'Follow boat')+
+  btn('camera','Photo')+btn('leaveOuting','Return to pier')+'</div>'
  if(e.kind==='coffee')return btn('leaveOuting','Leave the café')
  if(e.kind==='airliner')return '<div class="journey"><small id="flightProgress">EA 21 · Sound Loop</small>'+
   btn('seat',e.seat?'Follow':'Window')+btn('quickFlight',e.speed===1?'Speed ×4':'Normal')+btn('leaveOuting','Return to gate')+'</div>'
@@ -2836,7 +2889,7 @@ function moveActors(dt){
  trainStop=phase<9
  let u=clamp((phase-9)/(each-9));trainZ=(trainDir>0?-65:12)+trainDir*(u*u*(3-2*u))*77
  if(!roadTrip||roadTrip.marine||roadTrip.train===false)push(ride?actors.cabin:train,-11,0,trainZ,trainDir<0?PI:0)
- if(excursion&&!excursion.line)push(ferry,-121,-1.45+tideOffset(state,town),excursion?.kind==='orca'?-92+16*sin(t*.13):139*sin(t*.024),0)
+ if(excursion&&!excursion.line&&excursion.kind!=='humpbacks')push(ferry,-121,-1.45+tideOffset(state,town),excursion?.kind==='orca'?-92+16*sin(t*.13):139*sin(t*.024),0)
  const watching=excursion?.kind==='orca'
  seaLife(actors.ocean,(o,x,y,z,a)=>push(o,x,y+tideOffset(state,town),z,a),watching?t-excursion.start:encounters.watchClock(state,t),watching)
  let signal=cycle(t,17),red=signal<5,amber=signal>=15
@@ -2908,7 +2961,11 @@ function moveActors(dt){
 }
 function randStable(i){return cycle(sin(i*38.2)*982,1)}
 // Widen portrait interiors to show the furnishings beside the aisle.
-function focalLength(){return max(H*(viewing&&W<H?.56:.785),W*.428)}
+function focalLength(){
+ if(excursion?.view==='glass')return min(W*1.85,H*2.17)
+ if(excursion?.kind==='humpbacks'&&W<H)return H*.56
+ return max(H*(viewing&&W<H?.56:.785),W*.428)
+}
 function resize(){
  let ratio=min(1920/innerWidth,1200/innerHeight,Math.sqrt(pixelBudget()/innerWidth/innerHeight))
  W=canvas.width=max(8,round(innerWidth*ratio/8)*8);H=canvas.height=max(8,round(innerHeight*ratio/8)*8);f=focalLength()
@@ -2922,16 +2979,16 @@ function snapshot(){
  if(!gpu)return canvas
  // Snapshot requests may arrive between animation frames after buffer discard.
  selectVisible(false)
- gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true)
+ gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true,mirrorHeight())
  const shot=document.createElement('canvas');shot.width=W;shot.height=H
  const c=shot.getContext('2d');c.drawImage(gpu.surface,0,0);c.drawImage(canvas,0,0)
  return shot
 }
 function render(){
  const quick=!gpu&&reduced;selectVisible(quick)
- if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
+ if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight())}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
  if(!gpu){
- let key=[W,H,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet,round(tideOffset(state,town)*100)].join('-')
+ let key=[W,H,f,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet,round(tideOffset(state,town)*100)].join('-')
  let cached=!quick&&key===cacheKey&&t-cacheTime<6
  
  r.setup(W,H,f,pos.x,pos.y,pos.z,sin(yaw),cos(yaw),sin(pitch),cos(pitch),light,wet,(.0031+.0039*wet)/(1+pos.y*.008),t,1-wet)
@@ -2982,6 +3039,7 @@ function render(){
  ctx.stroke()
  }
  ctx.globalCompositeOperation='source-over'
+ if(excursion?.kind==='humpbacks')whales.blow(ctx,project,f,excursion.frame)
  if(excursion?.kind==='orca')spray(ctx,(x,y,z)=>project(x,y+tideOffset(state,town),z),f,(t-excursion.start)%15)
  if(drawing&&!photo&&!viewing)surveyOutline()
  if(viewing?.room.cat?.petAt!=null&&viewing.catParts)
@@ -3468,7 +3526,7 @@ function status(){
  if(!panel&&!mode&&ports[town]&&!platform&&!ride){
   if(town>=6)near=''
   const [x,z]=ports[town].berth
-  if(abs(pos.z-z)<7&&pos.x<ports[town].hall+24)near=btn('passage','Inside Passage · Departures')+btn('wharf','Design terminal')
+  if(abs(pos.z-z)<7&&pos.x<ports[town].hall+24)near=btn('passage','Inside Passage · Departures')+(!tutorial&&whales.grounds[town]?btn('humpbacks','Whale watching'):'')+btn('wharf','Design terminal')
   if(town>=6&&abs(pos.z+44)<5&&pos.x< -44)near=btn('airHome','Floatplane to Port Ellis')
  }
  if(following&&!panel)near=btn('backPier','Back to terminal')
@@ -3936,7 +3994,7 @@ function hubPanel(){
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
-  link('nature','Natural history · Wildlife & tides')+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
+  link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(panel==='buildMenu')return head('Build')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
   link('grid',town>=6?'Paths & boardwalks':'Street grid')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
@@ -4146,7 +4204,7 @@ function postcardTick(){
  if(t-cardCheck>1){
   cardCheck=t
   const inland=roadTrip&&!roadTrip.marine&&!roadTrip.boarding
-  celebrate(discover(state,{town,platform,ride:ride||!!(inland&&roadTrip.train),mode,photo,z:pos.z,onStreet:!mode&&!ride&&!roadTrip&&!excursion&&!viewing&&!platform&&!landing&&!onRoof&&!following,x:roadTrip?.river?undefined:pos.x,viewing:!!viewing,
+  celebrate(discover(state,{town,platform,ride:ride||!!(inland&&roadTrip.train),mode,photo,z:pos.z,onStreet:!mode&&!ride&&!roadTrip&&!excursion&&!viewing&&!platform&&!landing&&!onRoof&&!following,x:roadTrip?.river||excursion?.kind==='humpbacks'?undefined:pos.x,viewing:!!viewing,
    car:!!(inland&&!roadTrip.walk&&!roadTrip.train),sailing:!!roadTrip?.marine,
    crossing:roadTrip?.scenery&&river.onBridge(roadTrip.s),
    airport:town===5&&!roadTrip&&!excursion&&!!airportZone(pos.x,pos.z,onRoof),minute:state.minute,weather:state.weather}))
@@ -4534,6 +4592,7 @@ canvas.onpointermove=e=>{
   return
  }
  if(p.d<3)return
+ if(excursion?.kind==='humpbacks')excursion.lookUntil=t+3
  if(sightseeing?.path)sightseeing.lookUntil=t+2.5
  if(roadTrip?.scenery)roadTrip.manual=true
  if(tutorial?.step===0&&p.d>22)lesson(1)
@@ -4575,7 +4634,7 @@ function togglePhoto(){
  if(!photo)note('')
  closePanel();photo=!photo;if(gpu)resize();$('#hud').style.display=photo?'none':''
  if(photo&&town&&!roadTrip&&!excursion){tour.remember(scenicView());save()}
- else if(photo&&!town&&!roadTrip){let seen=selected,best=Infinity
+ else if(photo&&!town&&!roadTrip&&excursion?.kind!=='humpbacks'){let seen=selected,best=Infinity
  for(let c of coords){let [u,v,d]=project(c.x,3,c.z),score=abs(u-W/2)+abs(v-H/2)+d*.42
  if(d>0&&score<best){seen=c.id;best=score}}
  state.taste.photos[seen]=(state.taste.photos[seen]||0)+1;save()}
@@ -5395,6 +5454,15 @@ function action(id){
  if(id==='shuttle'&&town===4&&forkAge()>=spanSeconds)return startOuting('shuttle')
  if(excursion){
   if(id==='leaveOuting')return leaveOuting()
+  if(excursion.kind==='humpbacks'){
+   if(id==='camera')return togglePhoto()
+   if(id==='glass'||id==='watchBoat'){
+    const view=id==='glass'?'glass':'follow'
+    excursion.view=excursion.view===view?'deck':view
+    excursion.reset=true;excursion.lookUntil=0;f=focalLength()
+   }
+   return
+  }
   if(excursion.kind==='airliner'){
    if(id==='seat'){excursion.seat=!excursion.seat;excursion.reset=true}
    if(id==='quickFlight')excursion.speed=excursion.speed===1?4:1
@@ -5565,6 +5633,10 @@ function action(id){
   return note('Bike returned. '+state.region.bikes.rides+' bike-share trip'+(state.region.bikes.rides===1?'':'s')+' so far.')
  }
  if(id==='boardBus'&&stopLine)return startOuting('bus',stopLine.l)
+ if(id==='humpbacks'&&whales.grounds[town]&&!tutorial){
+  if(cycling)return note('Return your bike before boarding.')
+  return startOuting(id)
+ }
  if(!town&&(id==='orca'||id==='ferry'))return startOuting(id)
  if(town===4&&id==='millSite'){
   lastDesign={...preset(1),r:3,roof:true,shop:1,trees:2,w:17,d:17}
