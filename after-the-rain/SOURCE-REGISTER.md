@@ -82,34 +82,34 @@ Snapshot of [5b4766a](https://github.com/SKhunteta/PortfolioWebsite/tree/5b4766a
 27  <button style="--chip:
 27  " data-mat="
 33  <button data-cell="
-17  Drag to orbit · Scroll to zoom  
-  
-   
-    Architect’s desk   /   Upper floors 
-    Draw architecture 
-    
-     Build  Reclad  Lift  Erase 
-    
+17  Drag to orbit · Scroll to zoom
+
+
+    Architect’s desk   /   Upper floors
+    Draw architecture
+
+     Build  Reclad  Lift  Erase
+
      Floors <input type="range" min="1" max="24" value="
 29  Trim
-33  Street   /   Storefront 
-    
-    
-     Undo  Redo 
-     Rotate  Fill  Clear 
-    
-     
-    
-     Recenter  Zoom +  Zoom − 
-    
-     My blueprints 
-     Save a copy on this device. It scales to fit other sites. 
-       Save  
-        Load  Remove  
-      
-    
-   
-     
+33  Street   /   Storefront
+
+
+     Undo  Redo
+     Rotate  Fill  Clear
+
+
+
+     Recenter  Zoom +  Zoom −
+
+     My blueprints
+     Save a copy on this device. It scales to fit other sites.
+       Save
+        Load  Remove
+
+
+
+
      Cancel  Use design
 57  [type=range]
 57  [type=color]
@@ -376,17 +376,17 @@ Snapshot of [5b4766a](https://github.com/SKhunteta/PortfolioWebsite/tree/5b4766a
 8  aria-label
 8  Bus route studio
 9  Alderton Transit   /   Bus routes
-9  Stop ·  ○ Unserved  ·  ● Served  ·  ● Draft  · ◆ Destination  
-   × 
-  Service design  Local buses 
-   
-   Suggest route  Fit stops  
-  Compare widest reach 
-   
-   How we compare routes  Each occupied home or cottage counts once within 32 m of a stop, measured in a straight line. We compare bus access with today’s service. Rail and shops are destinations. Suggestions weigh new homes, petitions and connections against cost and time. Estimates exclude transfers, terrain and actual ridership.  
-   Draw route  Place stops  
-     Undo  Clear  
-       
+9  Stop ·  ○ Unserved  ·  ● Served  ·  ● Draft  · ◆ Destination
+   ×
+  Service design  Local buses
+
+   Suggest route  Fit stops
+  Compare widest reach
+
+   How we compare routes  Each occupied home or cottage counts once within 32 m of a stop, measured in a straight line. We compare bus access with today’s service. Rail and shops are destinations. Suggestions weigh new homes, petitions and connections against cost and time. Estimates exclude transfers, terrain and actual ridership.
+   Draw route  Place stops
+     Undo  Clear
+
     Return to city
 24  2d
 24  [role=status]
@@ -2596,12 +2596,12 @@ Snapshot of [5b4766a](https://github.com/SKhunteta/PortfolioWebsite/tree/5b4766a
 89  Typical sale
 89  Mortgage per month
 89  Simulated prices. Rent changes each budget period as households arrive and homes open. The loan assumes 20% down, 5% fixed for 30 years, before tax and insurance.
-118  You are here 
-   −  ⌖  +   
-   × 
-   Local  Region  Mill River  
-       Rail  
-  Inside Passage  Draw bus routes 
+118  You are here
+   −  ⌖  +
+   ×
+   Local  Region  Mill River
+       Rail
+  Inside Passage  Draw bus routes
       Close map
 127  2d
 161  px Arial
