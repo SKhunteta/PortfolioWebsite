@@ -3528,9 +3528,16 @@ function pipPanel(){
  for(let a of state.gifts)html+='<hr><small>'+a.site+' · '+a.date+'</small><img alt="A photograph from Pip" src="'+a.img+'">'
  return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')
 }
-const feedbackEmail='shreysdesk@dotmail.com'
+const feedbackEmail='Shreyans.khunteta@gmail.com'
+const feedbackTopics=['General','Bug','Feature request','Game balance','Usability']
+function feedbackLink(topic=0){
+ const subject='After the Rain feedback'+(topic?' - '+feedbackTopics[topic]:'')
+ const body=topic===1?'Where in the game?\r\n\r\nSteps to repeat it:\r\n\r\nWhat happened?\r\n\r\nWhat did you expect?\r\n':''
+ return 'mailto:'+feedbackEmail+'?subject='+encodeURIComponent(subject)+(body?'&body='+encodeURIComponent(body):'')
+}
 const feedbackLinks=`<div class="feedback">
- <a href="mailto:${feedbackEmail}?subject=After%20the%20Rain%20feedback" title="Open your email app">${icon('mail')} Email feedback</a>
+ <label>Feedback topic<select id="feedbackTopic">${feedbackTopics.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select></label>
+ <a href="${feedbackLink()}" title="Open your email app">${icon('mail')} Email feedback</a>
  <span>${feedbackEmail}</span>
  ${btn('copyEmail','Copy','','aria-label="Copy feedback email address"')}
 </div>`
@@ -5009,6 +5016,10 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
+ if(id==='feedbackTopic'){
+  $('.feedback a').href=feedbackLink(n)
+  return
+ }
  if(id==='residentSearch'){
   const caret=a.selectionStart
   journal.search=a.value;journal.page=0;show()

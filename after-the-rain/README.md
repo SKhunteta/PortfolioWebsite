@@ -23,6 +23,14 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Controls and saves shows the active renderer and live frame rate. Automatic resolution adapts to measured performance. On devices without WebGL 2, the software renderer uses simpler reflections and reduced resolution in motion, then restores detail when you stop.
 - Saves use browser storage. Export or import a JSON city file under Controls and saves. Import replaces the current city.
 
+## Feedback and playtesting
+
+Open **Settings → Feedback topic** and choose **Email feedback**. Pick **Bug** to include prompts for the location, steps, outcome and expectation. You can also copy the address for webmail. Keep “After the Rain” in the subject for review. You control the message and send it from your own email app. The game attaches no save, screenshot or device details.
+
+Run `node after-the-rain/playtest.mjs` with Node 20+ from the repository root. It runs each check in a separate process, continues past failures and exits unsuccessfully if any check fails. The long run covers 50 years. To reproduce a failure use the command printed above the failing check.
+
+The stress test uses a synthetic city. It checks a transit-first network against opening driving share, samples resident walks on a cruise day, forces a municipal deficit with excess crews and follows a displaced household through the housing search period. The driving model currently has a 9% minimum. These checks exercise the simulation without rendering screenshots or reading player data.
+
 ## Playing over several years
 
 - **City clock** advances one day, one week, to the next March, June, September or December, or to the same date next year. February 29 advances to February 28 in an ordinary year. Confirm the target date, then use **Stop here** to keep the days already simulated. The city returns to its previous speed, including pause. Construction, gardens, housing, commerce and families continue during the skip. The travel clock and camera stay put.
