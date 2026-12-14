@@ -89,7 +89,7 @@ export function commercePanel(s,id,coords,points,choice,{row,btn,money,address})
   }
   return h
  }
- h+='<p>These six grants open a flexible storefront immediately. The business joins the full economy at the next budget.</p>'
+ h+='<p>These grants open a flexible storefront immediately. The business joins the full economy at the next budget.</p>'
  for(const [k,f] of firms.entries())h+=btn('offer-'+k,f.name+' · '+money(f.grant)+' · up to '+f.jobs+' jobs','action')
  if(current.branches.length)h+='<hr><small>Open for business</small>'
  for(const {i,f,jobs,customers,loss} of current.branches)h+='<div class="report"><b>'+f.name+'</b><p>'+address(id,i)+' · '+jobs+' jobs · '+customers+' homes'+(loss?' · Receipts down '+loss+'%':'')+'</p>'+btn('shopVisit-'+i,'Visit storefront','action')+'</div>'

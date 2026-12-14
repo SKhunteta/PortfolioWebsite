@@ -118,7 +118,7 @@ export function newspaper(s,coords,id,place,date,btn){
  const report=s.economy?.news.find(n=>n.d===id)
  if(report)story('Business desk','From the high street',report.text,'commerce','Open local economy')
  if(local.branches.length)story('Trade','Local firms support '+local.jobs+' jobs',local.branches.map(b=>b.f.name).join(', ')+' contributed a projected $'+local.income+'k this budget period.','commerce','See local firms')
- else story('Trade','Independent shops seek premises','Six operators are considering street-level spaces in '+place+'.','commerce','Review proposals')
+ else story('Trade','Independent shops seek premises','Local operators are considering street-level spaces in '+place+'.','commerce','Review proposals')
  if(food.homes)story('Daily life',food.homes===food.served?'Every mapped home has grocery access':(food.homes-food.served)+' homes beyond a grocer’s reach',food.served+' of '+food.homes+' households live within a store’s catchment.','groceries','See coverage')
  story('Stillwater',works.plant?'Turbines online at Stillwater':'Council weighs a new hydro plant',works.plant?(works.second?'Two units are':'One unit is')+' operating on the river.':'Engineers propose an 11 MW installation on the west bank.','hydro','Review hydropower')
  story('Bellhaven',works.yard?'Shipyard reports '+works.done+' completed contracts':'Shipwrights seek investment',works.yard?'The fishing pier is home to a working vessel lift.':'The proposed yard would refit vessels at the fishing pier.','yard','Visit the project')

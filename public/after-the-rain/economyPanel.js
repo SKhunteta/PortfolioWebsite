@@ -81,7 +81,7 @@ export function localPanel(s,d,c,view,offer,kit){
    }
    return h
   }
-  h+=go(tab+'-quick','Quick invitations · six storefront grants')+btn('groceries','Build a grocery or supermarket','action')
+  h+=go(tab+'-quick','Quick invitations · storefront grants')+btn('groceries','Build a grocery or supermarket','action')
   if(options.length){
    const idea=({p,k})=>go(tab+'-founder-'+p.id,p.name+' · '+sectors[k].type)
    h+='<hr><small>Resident proposals</small>'+options.slice(0,3).map(idea).join('')

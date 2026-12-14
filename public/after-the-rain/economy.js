@@ -1,5 +1,5 @@
 import {callAt} from './seasons.js'
-import {powerFor,sectors,firms,spaces,readSpace,frontage,publiclyRun,active,tenantList} from './premises.js'
+import {powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,publiclyRun,active,tenantList} from './premises.js'
 import {foodReport} from './groceries.js'
 import {totals} from './housing.js'
 import {roster,record,placeName} from './people.js'
@@ -174,13 +174,13 @@ export function suitability(m,u,f){
  add(policy[1]||publiclyRun.includes(u.layout)?9:0,'Lower rent')
  add(policy[2]||skilled(m,f)>1?7:0,'Skilled workers')
  add(m.housing.vacant>=4?5:f.jobs>30?-7:0,'Workforce housing')
- if(f.k<7||[10,16,20].includes(f.k))add(min(22,round(u.homes/2)),'Nearby households')
- if([0,2,6,9,10,14].includes(f.k))add(round(m.visitors*.9),'Visitors')
- if([7,14,15,21].includes(f.k))add(policy[3]?16:-6,'Broadband')
- if([7,15,21].includes(f.k))add(m.hydro?10:0,'Clean power')
+ if(f.k<7||f.k>=24&&f.k<=30||[10,16,20].includes(f.k))add(min(22,round(u.homes/2)),'Nearby households')
+ if([0,2,6,9,10,14,25,26,27,28,29,35].includes(f.k))add(round(m.visitors*.9),'Visitors')
+ if([7,14,15,21,31,32].includes(f.k))add(policy[3]?16:-6,'Broadband')
+ if([7,15,21,31,32].includes(f.k))add(m.hydro?10:0,'Clean power')
  if(f.k===8)add(min(16,m.projects*4),'Construction activity')
  if(f.k===13)add(m.yard?16:-14,'Bellhaven shipyard')
- if([11,13,18,19].includes(f.k))add(m.ferry?12:-10,'Harbor connections')
+ if([11,13,18,19,33,34].includes(f.k))add(m.ferry?12:-10,'Harbor connections')
  if([17,22].includes(f.k))add(m.works===2?10:0,'Orchards')
  if(f.mw)add(round(m.freight*14)-6,'Freight connections')
  if(f.input)add(m.supply[f.input]?6:-4,'Regional suppliers')
@@ -197,7 +197,7 @@ export function choices(m,f){
 export function bids(towns,d,k,deal=0){
  const f=sectors[k],m=towns[d],pkg=packages[deal],local=choices(m,f)
  const rival=towns.filter(o=>o&&o.d!==d&&o.policy[0]).flatMap(o=>choices(o,f).slice(0,1)).sort((a,b)=>b.score-a.score)[0]
- const cost=round((firms[k]?.grant||30+f.jobs*3)*pkg[1])
+ const cost=round((firms.find((_,i)=>sectorFor(i)===k)?.grant||30+f.jobs*3)*pkg[1])
  const jobs=ceil(f.jobs*(deal===5?.5:1))
  const pressure=min(22,round(jobs*(f.pay>75?1.5:.65)*(deal===3?.2:deal===2?.6:1)/(9+m.housing.vacant)))
  return {local,rival,cost,jobs,pressure,target:max(48,rival?.score||0),bonus:pkg[2]}
@@ -369,7 +369,7 @@ export function settle(s,c){
  for(const d of districts)for(const p of stock(s,d)){
   if(p.vacancy>1){p.vacancy--;if(p.vacancy===1)changed.add(d)}
   if(p.business&&frontage(p,d)&&firms[p.business-1]?.shop===p.shop){
-   open(s,{p,j:0,d},p.business-1,{opening:0})
+   open(s,{p,j:0,d},sectorFor(p.business-1),{opening:0})
    delete p.business;changed.add(d)
   }
  }

@@ -19,8 +19,18 @@ export const firms=[
  {name:'Juniper Kitchen',shop:2,grant:86,jobs:16,radius:56},
  {name:'Northlight Arts',shop:3,grant:72,jobs:10,radius:84},
  {name:'Moss & Stem',shop:4,grant:34,jobs:4,radius:42},
- {name:'Foghorn Brewing',shop:6,grant:95,jobs:18,radius:65}
+ {name:'Foghorn Brewing',shop:6,grant:95,jobs:18,radius:65},
+ {name:'The Rain Check',shop:1,grant:38,jobs:4,radius:59,sector:24},
+ {name:'The Brass Kettle',shop:2,grant:64,jobs:9,radius:48,sector:25},
+ {name:'Second Tide Records',shop:3,grant:46,jobs:5,radius:75,sector:26},
+ {name:'Kiln & Copper',shop:2,grant:71,jobs:12,radius:61,sector:27},
+ {name:'Tallow & Tar',shop:6,grant:78,jobs:11,radius:57,sector:28},
+ {name:'Halyard’s',shop:2,grant:59,jobs:8,radius:49,sector:29},
+ {name:'Hollis Corner Store',shop:5,grant:49,jobs:6,radius:43,sector:30}
 ]
+// New grants follow the existing 24 sectors, not the six original grant IDs.
+export const sectorFor=i=>firms[i]?.sector??i
+const grantBySector=new Map(firms.map((f,i)=>[sectorFor(i),f]))
 // Brand, sector, strengths, eligible layouts, m², payroll headcount, annual pay ($k),
 // preferred trades, input, output, electricity (MW), fallback facade.
 const retail=[0,1,3],food=[0,2,3,11],office=[4,5],plant=[7,8,10]
@@ -48,8 +58,20 @@ export const sectors=[
  ['Cedar Press','Publishing',[0,7],office,20,11,59,'Bookseller Bookbinder Archivist','timber',null,0,1],
  ['Icefield Research','Research lab',[4,7],[4,6],64,22,94,'Planner Teacher Nurse','data',null,2,3],
  ['Orchard Kitchen','Food processing',[2,3],[2,7,10],72,20,51,'Baker Cook','produce','provisions',1,2],
- ['Rainier Woodlands','Forestry',[2,4,7],[7,8],70,16,59,'Carpenter Mechanic',null,'logs',0,5]
-].map(([name,type,towns,uses,min,jobs,pay,skills,input,output,mw=0,shop],k)=>({k,name:name||firms[k].name,type,towns,uses,min,jobs,pay,skills,input,output,mw,shop:shop??firms[k].shop,radius:firms[k]?.radius||66}))
+ ['Rainier Woodlands','Forestry',[2,4,7],[7,8],70,16,59,'Carpenter Mechanic',null,'logs',0,5],
+ ['', 'Used books',[0,7],retail,16,4,43,'Bookseller Bookbinder','timber'],
+ ['', 'Chowder counter',[0,5],food,22,9,46,'Cook','catch'],
+ ['', 'Record shop',[0,3],retail,18,5,47,'Sound technician Illustrator'],
+ ['', 'Noodle kitchen',[0,5],food,25,12,49,'Cook','produce'],
+ ['', 'Dockside bar',[0,5,6],food,32,11,50,'Bar manager Cook','provisions'],
+ ['', 'Fish window',[0,5,6],food,17,8,46,'Cook','catch'],
+ ['', 'Corner shop',[0,2,3],retail,17,6,43,'Courier','provisions'],
+ ['Cascade Systems','Software offices',[0],office,82,58,119,'Planner Designer','data','software',2,3],
+ ['Fernlight Labs','Biotech',[0,4],[4,6],77,35,107,'Nurse Teacher','data',null,2,4],
+ ['Kestrel Aero','Aircraft engineering',[0,5],[4,7],84,41,82,'Mechanic Electrician','parts','plans',2,5],
+ ['Basin Ropeworks','Net works',[0,6],plant,64,18,57,'Mechanic Carpenter','timber','parts',1,5],
+ ['The Undertow','Music venue',[0],[0,7],64,13,52,'Bar manager Sound technician','provisions',null,1,6]
+].map(([name,type,towns,uses,min,jobs,pay,skills,input,output,mw=0,shop],k)=>({k,name:name||grantBySector.get(k).name,type,towns,uses,min,jobs,pay,skills,input,output,mw,shop:shop??grantBySector.get(k).shop,radius:grantBySector.get(k)?.radius||66}))
 const bounded=(n,limit=1e9)=>Number.isSafeInteger(n)&&n>=0&&n<=limit?n:0
 export function readSpace(p,q,d){
  if(!frontage(q,d))return
