@@ -22,6 +22,18 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Controls and saves shows the active renderer and live frame rate. Automatic resolution adapts to measured performance. On devices without WebGL 2, the software renderer uses simpler reflections and reduced resolution in motion, then restores detail when you stop.
 - Saves use browser storage. Export or import a JSON city file under Controls and saves. Import replaces the current city.
 
+## Custom architecture
+
+Open **Design → Building → Draw custom architecture** in Alderton, or **Build → Draw custom architecture** in a town. The six-by-six drawing sets the shape above a shared ground-floor shop. The street is along the bottom. Drag the world beside the panel to orbit.
+
+- **Build** paints bays from the podium to the selected top floor (1–24). **Erase** opens a roof terrace. Use **Clear** to start with just the shop.
+- **Reclad** changes materials and windows without changing the shape. Trim color applies to the whole building.
+- **Lift** raises the bottom of a bay. To draw a skybridge, paint two eight-story wings joined by a strip. Choose Lift, set the start floor to seven and drag across the strip between the wings. Any raised section must connect on a shared floor to a section reaching the podium. Red bays need support.
+- **Undo** and **Redo** work one stroke at a time. **Rotate** turns the plan within the site. **My blueprints** stores up to 24 named designs in this browser for reuse on other sites.
+- **Use design** returns to the proposal. Adjust the site dimensions, storefront, affordability and grounds, then commission or build as usual. Cancel or Escape discards the sketch. The city file retains plans in built projects and pending commissions. The separate blueprint collection stays on the device.
+
+Floor area determines the building charge and housing yield, with the existing local pricing and housing rules. Apartment previews place the window at an occupied corner on the selected floor. Furnishings still use the representative apartment layout. Run `node after-the-rain/check-architecture.mjs` to verify geometry, support, housing and save compatibility.
+
 ## Postcards
 
 Pip keeps a checklist of 25 places and outings that are easy to miss: the platform lift, orca watch, the glacier, the floatplane pier, Friday market, a night walk and more. Open it from **Pip → Postcards**, **Controls and saves** or press **J**.
