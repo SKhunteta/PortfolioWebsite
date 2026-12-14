@@ -260,6 +260,8 @@ def test_game(browser, url):
             }""")
         act(page, 'hRevise')
         act(page, 'close')
+        page.keyboard.press('1')  # Exit the design camera before checking walking controls.
+        page.locator('#crouch').wait_for()
         # Exercise the hint layout without waiting for the guide timer.
         page.evaluate("""() => {
             const el=document.querySelector('#tip')
@@ -272,6 +274,12 @@ def test_game(browser, url):
                 const r=el.getBoundingClientRect()
                 return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
             })""")
+        page.evaluate("document.querySelector('#tip').hidden=true")
+        page.set_viewport_size({'width': 320, 'height': 568})
+        page.locator('#crouch').tap()
+        page.locator('#observe').wait_for()
+        assert page.locator('#observe').bounding_box()['x'] >= page.locator('#crouch').evaluate('el=>el.getBoundingClientRect().right')
+        page.locator('#crouch').tap()
         print('Small phone hearing decisions, navigation and walking controls are reachable')
 
     with browser.new_context() as context:
