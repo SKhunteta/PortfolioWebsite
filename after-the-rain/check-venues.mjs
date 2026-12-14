@@ -4,11 +4,13 @@ import {venueHours,conversation,venueActors,venueMusic} from '../public/after-th
 import {venueType,point} from '../public/after-the-rain/workplaces.js'
 import {bookRoom,inBookRoom} from '../public/after-the-rain/bookshop.js'
 import {preset} from '../public/after-the-rain/plots.js'
+import {pullPose} from '../public/after-the-rain/hoodMotion.js'
+import {walkBody} from '../public/after-the-rain/streetlife.js'
 import {steps} from '../public/after-the-rain/workerScene.js'
 
 const game=await loadGame(`
  stick.firstChild={style:{}}
- export {actors,venueRooms,blocked,state}
+ export {actors,venueRooms,blocked,state,indoorProgress,coords,office}
  export function visit(d){town=d;build()}
  export function flatVisit(minute){
   state.minute=minute
@@ -25,6 +27,36 @@ const {actors:a}=game
 const hoodies=a.people.concat(a.regulars).filter(m=>m.up)
 const keep=hoodies.filter(m=>m.keep).length
 assert(keep>0&&keep<hoodies.length/3)
+// The free hand reaches the rim before the hood starts moving, then
+// releases it behind the head. Both halves of the arm stay connected.
+const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
+const poses=Array.from({length:37},(_,i)=>pullPose(i))
+assert.deepEqual(poses[0].hand,poses.at(-1).hand)
+assert(poses[11].hand[1]>1.55&&poses[11].hand[2]>0&&poses[24].hand[2]<0)
+for(const [i,{shoulder,hand,elbow,fold}] of poses.entries()){
+ for(const joint of [shoulder,hand])assert(Math.abs(distance(joint,elbow)-.29)<1e-6)
+ if(i>0){
+  assert(distance(hand,poses[i-1].hand)<.19)
+  assert(fold>=poses[i-1].fold)
+ }
+ if(i<=11)assert.equal(fold,0)
+ if(i>=24)assert.equal(fold,1)
+}
+const draw=(p,progress,near=true)=>{
+ const parts=[]
+ walkBody(p,near,m=>parts.push(m),0,0,0,0,progress)
+ return parts
+}
+for(const p of hoodies){
+ if(p.keep){
+  for(const f of [0,.5,1])assert.deepEqual(draw(p,f),[p.body,p.up])
+ }else{
+  assert.deepEqual(draw(p,0),[p.body,p.sleeve,p.up])
+  assert.deepEqual(draw(p,1),[p.body,p.sleeve,p.down])
+  assert.deepEqual(draw(p,1,false),[p.farInside])
+  assert.deepEqual(draw(p,0,false),[p.farBody])
+ }
+}
 assert.deepEqual([59,60,959,960,1050,1380].map(m=>venueHours(true,m)),[1,0,0,1,2,1])
 assert.deepEqual([479,480,750,1130,1320].map(m=>venueHours(false,m)),[0,2,2,1,0])
 const unit={...preset(8),shop:6}
@@ -37,6 +69,15 @@ for(const [k,kind] of [[0,'cafe'],[5,'bar'],[6,undefined],[28,'bar'],[35,'bar']]
 }
 const bar=game.venueRooms.find(v=>v.id===11),cafe=game.venueRooms.find(v=>v.id===0)
 assert(bar.bar&&!cafe.bar)
+const desk=game.state.lots.findIndex(game.office)
+assert(desk>=0)
+function doorway(room){
+ for(const [depth,expected] of [[-.2,0],[.69,.5],[1.6,1]]){
+  const {x,z}=point(room,0,room.d/2-depth/room.sz)
+  assert(Math.abs(game.indoorProgress(x,z,1)-expected)<1e-6)
+ }
+}
+for(const r of [bookRoom(game.state.lots[desk],game.coords[desk]),bar.room,cafe.room])doorway(r)
 const sample=(v,minute,time)=>{
  const items=[],eye={...point(v.room,0,v.room.d/2+3),y:1.67}
  venueActors(v,minute,0,time,eye,a,(...args)=>items.push(args),false)
@@ -46,7 +87,7 @@ const sample=(v,minute,time)=>{
 assert.equal(sample(bar,500,0).length,0)
 assert.equal(sample(cafe,1350,0).length,0)
 let smoke=0,quiet=0,lips=0,toast=0
-const travel=new Set()
+const travel=new Set(),enter=new Set(),leave=new Set()
 for(let i=0;i<240;i++){
  const t=i/4,items=sample(bar,1110,t)
  const cig=items.find(([m])=>m===a.work.smoke)
@@ -63,7 +104,16 @@ for(let i=0;i<240;i++){
   const [mesh,x,,z]=walker,p=a.people.find(p=>p.body===mesh)
   const inside=inBookRoom(bar.room,{x,z})
   assert(!game.blocked(x,z),[x,z].join(", "))
-  assert(items.some(([m,X,,Z])=>m===(inside?p.down:p.up)&&X===x&&Z===z))
+  const progress=game.indoorProgress(x,z,1)
+  assert.equal(progress>0,inside)
+  const pose=p.pull[Math.round(progress*(p.pull.length-1))]
+  const expected=pose?.fabric||(progress>=.5?p.down:p.up)
+  assert(items.some(([m,X,,Z])=>m===expected&&X===x&&Z===z))
+  if(pose){
+   assert(items.some(([m])=>m===pose.arm)&&items.some(([m])=>m===p.hand))
+   assert(!items.some(([m])=>m===p.sleeve))
+   if(pose.fabric)(Math.cos(walker[4]-bar.room.angle)<0?enter:leave).add(pose.fabric)
+  }
   travel.add(inside)
  }
  const coffee=sample(cafe,570,t)
@@ -71,6 +121,7 @@ for(let i=0;i<240;i++){
  assert(!coffee.some(([m])=>a.drinks[1].includes(m)||m===a.work.smoke))
 }
 assert(smoke&&smoke<quiet&&lips&&toast&&travel.size===2)
+assert(enter.size>=2&&leave.size>=2)
 const guests=(v,m)=>sample(v,m,1).filter(([mesh])=>a.drinks.flat().includes(mesh)).length
 assert(guests(bar,1110)>guests(bar,975))
 assert(guests(cafe,510)>guests(cafe,930))
@@ -100,10 +151,11 @@ for(const r of [0,1,2,3]){
  game.visit(2)
  const room=bookRoom(lot)
  assert.deepEqual(game.venueRooms[0].room,room)
+ doorway(room)
  for(let u=.6;u<room.d/2+2;u+=.1){
   const {x,z}=point(room,0,u)
   assert(!game.blocked(x,z),[x,z].join(", "))
  }
  assert(sample(game.venueRooms[0],1110,2).length)
 }
-console.log('Venue hours, tenants, indoor hoods, homes, drinks, conversations, outdoor smoke, music and rotated doors passed')
+console.log('Venue hours, tenants, doorway hood animations, homes, drinks, conversations, outdoor smoke, music and rotated doors passed')

@@ -75,7 +75,8 @@ import {bikePlanner} from './bikePlanner.js'
 import {bikeKit,paintSegments,dockPose,riderAt,riderCount,docked,bikeAccess,upkeep as bikeUpkeep,network as bikeNetwork} from './bikes.js'
 import {coverage,routeName,busAt,curb,stopsOf,cost as busCost} from './bus.js'
 import {restore as restorePlots,designs,preset,limits,lotFrame,footprint,units,conflict,findSpace,protectedLand,costOf,detailUsage,detailLimit,overlap,townStats} from './plots.js'
-import {residents,overhead,streetLife,childAt,hoodie,walkBody,usesUmbrella,cupMesh,dressWalker,errands,sidewalkBeat,sidewalkWalker,walkCycle,walkLegs} from './streetlife.js'
+import {splitSleeve,keepsHood} from './hoodMotion.js'
+import {hoodProgress,residents,overhead,streetLife,childAt,hoodie,walkBody,usesUmbrella,cupMesh,dressWalker,errands,sidewalkBeat,sidewalkWalker,walkCycle,walkLegs} from './streetlife.js'
 import {planeKit,airActors,airPose} from './portellis.js'
 import {wildlifeKit,wildlifeActors} from './wildlife.js'
 import {routes,dayTrips} from './valley.js'
@@ -937,6 +938,8 @@ function buildActors(){
  const coats=[0xf2bb32,0x39755b,0xa25148,0x366484,0x8f7694,0x5a4d43,0x9d3956,0x1d6469,
   0x889d54,0x882f22,0x525579,0x769cb0,0xb6714a,0x2d4d6e,0x987044,0x257065]
  const skins=[0xe5ae80,0x985a3b,0xe6b898,0xa0663e,0xca8862,0x75432c,0xd6a875,0xac7243]
+ Object.assign(kit,splitSleeve(kit.walker))
+ const hoodShapes=new Map()
  let crowdSeed
  for(let i=0;i<33+coats.length;i++){
  if(i===33)crowdSeed=seed
@@ -945,11 +948,11 @@ function buildActors(){
  const hood=!usesUmbrella(j)
  if(hood&&j%2===0)coat=shells[(j/2)%shells.length]
  if(i>=33){coat=coats[i-33];skin=skins[(i-33)%skins.length]}
- stampMesh('walker',{coat,skin},1,1,1+height*.59)
+ stampMesh(hood&&!keepsHood(i)?'freeHand':'walker',{coat,skin},1,1,1+height*.59)
  if(j%2)ball(0,1.19+height*.7,-.185,.355,.49,.231,0x26323a)
  ball(.211,1.144*(1+height*.59),.229,.079,.065,.084,skin)
  if(!hood&&j%3==1)ball(0,1.65+height,.01,.229,.137,.271,j%2?0x79432a:0x252b33)
- let jacket=hood?hoodie(i,j,height,coat,{tri,box,ball,end}):{body:end(0,0,0,0,false)}
+ let jacket=hood?hoodie(i,j,height,coat,skin,hoodShapes,{tri,box,ball,end,stampMesh}):{body:end(0,0,0,0,false)}
  pole(.186,1.53+height,.19,.021,.96,steel)
  shape(cap,.18,1.876+height,.18,1.263,.619,1.263,pick([0x232f3c,0xa33828,0x171a20,0xd48c26,0x49645f,0x29373b]))
  pole(.18,2.2+height,.18,.036,.088,black)
@@ -1530,16 +1533,31 @@ function townLife(dt){
  content.querySelectorAll('p').forEach((node,i)=>{if(labels[i]&&labels[i].textContent!==node.textContent)labels[i].textContent=node.textContent})
  }
 }
-function indoorsAt(x,z,y){
- if(y>=4)return false
- if(town===2&&x>10&&x<25&&abs(z-9)<7.5||town===3&&x>15&&x<29&&abs(z-9)<7.5)return true
- if(town===5&&covered({x,y,z})||town===4&&x>52&&x<68&&z> -11&&z<10||
-    town>=2&&town<=5&&x> -39&&x< -31&&z>42&&z<49)return true
+// Measure from the actual frontage, so a walk along the inside of a
+// side wall never looks like another entrance.
+function indoorProgress(x,z,y){
+ if(y>=4)return 0
+ if(town===2&&x>10&&x<25&&abs(z-9)<7.5)return hoodProgress(x-10)
+ if(town===3&&x>15&&x<29&&abs(z-9)<7.5)return hoodProgress(x-15)
+ if(town===5&&covered({x,y,z})){
+  if(x< -72)return hoodProgress(-79.4-x)
+  if(x< -62)return hoodProgress(-98-z)
+  return hoodProgress(-130-z)
+ }
+ if(town===4&&x>52&&x<68&&z> -11&&z<10)return hoodProgress(10-z)
+ if(town>=2&&town<=5&&x> -39&&x< -31&&z>42&&z<49)return hoodProgress(z-42)
  const p={x,z}
- if(town===7&&inBookRoom(spruce,p)||town===5&&inBookRoom(ellisOffice,p))return true
- if(venueRooms.some(({room})=>inBookRoom(room,p))||bookRooms.some(({room})=>inBookRoom(room,p)))return true
- if(!town&&state.lots.some((q,i)=>(office(q)||walkInSites.includes(i)&&q.style<4||q.tenants?.[0]?.k===6)&&inBookRoom(bookRoom(q,coords[i]),p)))return true
- return false
+ const depth=r=>hoodProgress(r.d*r.sz/2-(x-r.x)*sin(r.angle)-(z-r.z)*cos(r.angle))
+ if(town===7&&inBookRoom(spruce,p))return depth(spruce)
+ if(town===5&&inBookRoom(ellisOffice,p))return depth(ellisOffice)
+ for(const {room} of venueRooms)if(inBookRoom(room,p))return depth(room)
+ for(const {room} of bookRooms)if(inBookRoom(room,p))return depth(room)
+ if(!town)for(const [i,q] of state.lots.entries()){
+  if(!office(q)&&!(walkInSites.includes(i)&&q.style<4)&&q.tenants?.[0]?.k!==6)continue
+  const r=bookRoom(q,coords[i])
+  if(inBookRoom(r,p))return depth(r)
+ }
+ return 0
 }
 function townActors(push){
  const a=context(),time=t-arrivalTime
@@ -1592,7 +1610,8 @@ function townActors(push){
  let far=d>19
  if(seated){push(actors.seated,x,y,z,angle);return}
  if(i>=33)return childAt(actors.residents,push,i,x,y,z,angle,u,walking?cos(t*5.1*speed+i):0)
- dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(a.life.dry&&sheltered(x,z)),!far,push,x,y+.028*abs(u),z,angle,indoorsAt(x,z,y))
+ const inside=indoorProgress(x,z,y)
+ dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(a.life.dry&&sheltered(x,z)),!far,push,x,y+.028*abs(u),z,angle,walking?inside:!!inside)
  if(i%3===0&&d<44&&walking)companion(actors.fleet,push,Math.floor(i/3),x,y,z,angle,t)
  walkLegs(p,!far,push,x,y,z,angle,t*5.1*speed+i,walking)
  }
@@ -2288,7 +2307,7 @@ function cruiseActors(push){
  const elapsed=town?(town===5?airClock():t)%52:trainPhase%(state.transit===2?16:state.transit?19:26)
  const train=(!town||state.region.rail[town])&&!ride&&town<6?
   {stopped:trainStop&&elapsed<9,z:trainZ,elapsed}:null
- shoreScene(shoreWalks,call,state.minute,t+coachOffset,pos,actors,push,train,clearTraffic,indoorsAt)
+ shoreScene(shoreWalks,call,state.minute,t+coachOffset,pos,actors,push,train,clearTraffic,indoorProgress)
 }
 function routeActors(push){
  stopLine=null
@@ -2650,7 +2669,12 @@ function peopleActors(push){
     (dist<1.36||abs((x-pos.x)*cos(yaw)+(z-pos.z)*sin(yaw))<.52))continue
   const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
   neighbors.push({id,x,z,dist,y:q.y||0,desk:q.desk,room:q.room,counter:q.counter&&p.post})
-  const inside=!!a.seat||indoorsAt(x,z,q.y??.075)||p.post&&parcels.some(q=>q.costco&&storeFrame(q).inside(x,z))
+  let inside=a.seat?1:indoorProgress(x,z,q.y??.075)
+  if(p.post&&!inside)for(const lot of parcels)if(lot.costco){
+   const r=storeFrame(lot)
+   if(r.inside(x,z))inside=hoodProgress(r.front-(x-r.x)*sin(r.a)-(z-r.z)*cos(r.a))
+  }
+  if(!q.walk)inside=!!inside
   if(a.task&&p.age>=18&&(close||a.seat)){
    working(actors,m,p,q,a.task,t,push,inside)
    continue
@@ -2931,7 +2955,7 @@ function render(){
  g.addColorStop(0,'#ffbd6c80');g.addColorStop(.18,'#ff964527');g.addColorStop(1,'#ffab5d00')
  fill(ctx,g,x-radius,y-radius,radius*2,radius*2)
  }
- let indoors=roadTrip&&!roadTrip.boarding||escort?.current?.seat||indoorsAt(pos.x,pos.z,pos.y)||
+ let indoors=roadTrip&&!roadTrip.boarding||escort?.current?.seat||indoorProgress(pos.x,pos.z,pos.y)>0||
   town&&state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18
  if(viewing||insideStore()||town===5&&(covered(pos)||excursion?.kind==='airliner'&&excursion.seat))indoors=true
  if(roadTrip?.walk)indoors=false

@@ -1,7 +1,7 @@
 import {active,frontage,groundCount,signs} from './premises.js'
 import {lotFrame} from './plots.js'
 import {siteX} from './quay.js'
-import {walkLegs,walkBody} from './streetlife.js'
+import {walkLegs,walkBody,hoodProgress} from './streetlife.js'
 
 const {PI,sin,cos,hypot,atan2,min}=Math
 const covers=[0x943d34,0x28605a,0xe3ad4c,0x364b69,0xf5d5a2]
@@ -119,7 +119,7 @@ export function bookshopActors({x,z,angle,w,d,sx=1,sz=1,y:floor},id,t,minute,pos
   const distance=hypot(X-pos.x,Z-pos.z,pos.y-1)
   if(distance<.9)return
   const close=distance<21,y=floor??(mill?.035:.065),lift=.023*Math.abs(sin(q.phase))
-  walkBody(p,close,push,X,y+lift,Z,a,q.z<(mill?10:d/2))
+  walkBody(p,close,push,X,y+lift,Z,a,hoodProgress(((mill?10:d/2)-q.z)*sz))
   walkLegs(p,close,push,X,y,Z,a,q.phase,q.walking)
   const reading=i===0||i===3||i===1&&!q.walking&&q.z<(mill?0:d/2-1)
   if(close&&reading)push(actors.book,X+.13*cos(a)+.25*sin(a),y+p.grip+lift,Z+.25*cos(a)-.13*sin(a),a)
