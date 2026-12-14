@@ -68,7 +68,11 @@ export function terminal(api,id,h){
 export function islandLand(walls){
  return [...walls.map(b=>[...b,'Village landmark']),[-87,0,54,113,'Waterfront'],[105,0,28,113,'Forest ridge'],[0,98,120,25,'South point'],[0,-98,120,25,'North point'],[18,0,74,3.3,'Crossing'],[8,0,2.4,81,'Forest walk'],[0,46,54,2.4,'Pier trail'],[0,-44,54,2.4,'Lantern walk']]
 }
-export const islandWater=(x,z)=>x>83||abs(z)>81||(x< -43.6&&!(x> -82.55&&abs(z)<5.45||x> -71&&abs(z-46)<2.1||x> -65&&abs(z+44)<2.1))
+export const islandWater=(x,z,yard=false)=>{
+ // The two lift arms join the fishing pier on the long edge.
+ if(yard&&abs(abs(x+56)-3.75)<1.07&&z>27.87&&z<44.3)return false
+ return x>83||abs(z)>81||(x< -43.6&&!(x> -82.55&&abs(z)<5.45||x> -71&&abs(z-46)<2.1||x> -65&&abs(z+44)<2.1))
+}
 export function village(a){
  const {id,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,paving,stampMesh,end,block,landmark,rand,clears,snow}=a
  const port=ports[id],fishing=id===6,side=fishing?1:-1
