@@ -24,7 +24,7 @@ const key=code=>onkeydown({code,target:{matches:()=>false}})
 assert.deepEqual(Object.keys(circuits),['0','2','3','4','5','6','7'])
 for(const id of Object.keys(circuits).map(Number)){
  visit(id)
- for(const i of [0,1]){
+ for(const i of circuits[id].keys()){
   action('loop-'+i)
   const s=active()
   assert.ok(s?.path?.length>90)
@@ -95,4 +95,4 @@ for(const portrait of [1,1.65])for(let i=0;i<=300;i++){
 }
 const split=(x,z)=>Math.abs(x)<1||Math.abs(z)>5||Math.abs(x)>15
 assert.equal(walkingLoop([[-10,0],[10,0]],split,[],[]),null)
-console.log('14 walking loops, collision stops, pace, manual takeover, live views and camera restoration passed')
+console.log(Object.values(circuits).flat().length,'walking loops, collision stops, pace, manual takeover, live views and camera restoration passed')

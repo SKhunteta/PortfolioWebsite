@@ -35,7 +35,7 @@ import {upper,fitCost,signs as shopSigns,reconcile,tenantList,sectors} from './p
 import {trade,invite,tenantFirm,firms} from './commerce.js'
 import {demand} from './demand.js'
 import * as river from './millRiver.js'
-import {quay,siteX} from './quay.js'
+import {quay,siteX,cityLimits,publicPiers} from './quay.js'
 import {districtPlan} from './cartography.js'
 import {settlementScene,industrySites,sceneSeed} from './district.js'
 import {initPeople,syncPeople,roster,pid,former,placeName,meet,clock} from './people.js'
@@ -777,7 +777,8 @@ function site(i,p,local=false,seats=[]){
  else if(high&&!seller){
  let edge=cx+side*front
  if(enter){
- walls.push([cx-side*front,z,.4,w/2],[cx,z-w/2,front,.38],[cx,z+w/2,front,.38])
+ // Keep the wall thickness inside the facade so it cannot close a narrow alley.
+ walls.push([cx-side*(front-.4),z,.4,w/2],[cx,z-w/2+.38,front,.38],[cx,z+w/2-.38,front,.38])
  for(let b of [-1,1])walls.push([edge,z+b*(w/4+w/36),.22,w/4-w/36])
  walls.push([cx-side,z,.6,w*.29])
  }else walls.push([cx,z,front,w/2])
@@ -1572,6 +1573,7 @@ function streetPortal(z){
  box(x,h+5.32,z,rail?6.5:12,.7,16,0x4e5456)
  for(let k of [-1,1]){
  box(x+k*(rail?3:5.6),h+2.6,z,.42,5.7,16,0x6e7371)
+ if(!rail)walls.push([x+k*5.6,z,.21,8])
  box(x+k*1.74,h+4.86,z,.18,.12,14,warm,1)
  }
  if(!rail)flat(0,.02,z,11,18,white,6,asphalt,2,4)
@@ -1675,7 +1677,7 @@ const quayWorld=quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
 quayWorld.environment();streetPortal(-112);streetPortal(64)
 // The west sidewalk continues between the two covered approaches.
 flat(-6.68,.054,63.5,1.86,17,white,5,paving,1,5);end()
-const cityWorld=world.slice(),permanentSigns=[...liveSigns]
+const cityWorld=world.slice(),cityWalls=walls.slice(),permanentSigns=[...liveSigns]
 let base=ptr,baseLen=world.length,harborLights=lights.slice()
 const chunks=new Map()
 function rebuildChunk(key,hash,make){
@@ -1749,7 +1751,7 @@ function assembleDistrict(){
  if(snowCover!==(state.weather===4)){chunks.clear();snowCover=state.weather===4}
  cacheKey=''
  if(town){buildVillage()}else{
- world=cityWorld.slice();ptr=base;walls=[];lights=harborLights.slice();lots=[];seed=7156
+ world=cityWorld.slice();ptr=base;walls=cityWalls.slice();lights=harborLights.slice();lots=[];seed=7156
  rebuildChunk('roads',streetWidth,()=>quayWorld.roads(streetWidth));rebuildChunk('station',1,quayWorld.station)
  for(let i=0;i<coords.length;i++){
  if(i===viewing?.index)continue
@@ -2448,7 +2450,7 @@ function residentPose(p,a){
   if(![x,y,z,angle].every(Number.isFinite)||camera&&![camera.x,camera.z].every(Number.isFinite))return null
   return a.seat
  }
- if(!footways)footways=walkGrid(blocked,state.region.grid[town],town===4||town===5?walls:[])
+ if(!footways)footways=walkGrid(blocked,state.region.grid[town],town===0||town===4||town===5?walls:[])
  return pose(a,p,footways)
 }
 function orbitResident(dx,dy){
@@ -3246,6 +3248,11 @@ function locationName(){
   const spot=nearby(town,pos.x,pos.z)
   if(spot)return spot.name.split(' · ')[0]
  }
+ if(!town&&!roadTrip&&!platform&&!ride){
+  if(pos.z< -105)return 'North Basin · Tower lanes'
+  if(pos.x>162)return 'Eastbank · Tower lanes'
+  if(pos.z>55)return pos.x>81?'Eastbank · South gardens':'Alderton · South lanes'
+ }
  if(roadTrip?.river)return river.district(roadTrip.s)
  if(roadTrip?.marine)return roadTrip.air?'Island Air':'Inside Passage';if(roadTrip)return roadTrip.train?'Sound Line':'On the road';if(town)return localName();return platform?(platform<0?"North Basin · Platform":"Alderton · Platform"):ride?'Sound Line':pos.x<-54?'West Promenade':pos.x>56?'Eastbank':pos.z<-48?'North Basin':pos.x>25?'Foundry Lane':pos.x<-17?'Salt Market':'Alderton Quay'}
 
@@ -3385,7 +3392,7 @@ function status(){
   if(site>=0)near=btn('voice-'+site,'Note from '+residentName(state,state.housing.areas[town].sites[site].leases[0]))
  }
  if(nearPetition&&!panel&&!mode&&!ride)near=btn('petition','Read transit petition')
- const trailhead=!town?pos.z>44&&abs(pos.x+6.65)<3:town===4&&pos.z>100&&abs(pos.x-6.65)<3
+ const trailhead=!town?pos.z>44&&pos.z<73&&abs(pos.x+6.65)<3:town===4&&pos.z>100&&abs(pos.x-6.65)<3
  if(trailhead&&!panel&&!mode&&!platform&&!ride&&!tutorial&&!excursion&&!roadTrip)
   near=btn('trailhead','Walk to '+(town?'Alderton Quay':'Stillwater'))
  if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
@@ -4054,11 +4061,11 @@ function blocked(x,z,structures=walls,eye=0){
  if(town){
   if(x<(town===4?-224:-120)||x>196||town!==5&&z< -112&&!(town===4&&glacierGround(state.day,x,z))||z>112)return true
  }else{
-  if(x>161||z< -102||z>52)return true
-  if(x< -64.9){
+  if(x>cityLimits.east||z<cityLimits.north||z>cityLimits.south)return true
+  if(x<cityLimits.west){
    const ferry=x>=-100.4&&abs(z+41)<=5.45
    const pier=x>=-100.1&&abs(z+78)<=3.32
-   if(!ferry&&!pier)return true
+   if(!ferry&&!pier&&!(x>=-100&&publicPiers.some(v=>abs(z-v)<=3.6)))return true
    if(pier&&x< -68&&x> -74&&abs(z+78)>1.17)return true
    if(pier&&x< -80.3&&x> -81.6&&(!season(state).ships||abs(z+78)>1.2))return true
   }
@@ -4073,7 +4080,7 @@ function walkAt(x,z,dir=yaw,slope=.04){
  closePanel();mode=0;ride=false;platform=0;landing=null;leaving=false;updateNav()
  pos.set(6.54,1.67,14)
  for(let i=0;i<160;i++){
- let xx=clamp(x+cos(i*2.4)*i*.11,town===4?-223:town?-119:-100.4,town?195:160),zz=clamp(z+sin(i*2.4)*i*.11,town===5?-177:town===4?-220:town?-111:-101,town?111:51)
+ let xx=clamp(x+cos(i*2.4)*i*.11,town===4?-223:town?-119:-100.4,town?195:cityLimits.east),zz=clamp(z+sin(i*2.4)*i*.11,town===5?-177:town===4?-220:town?-111:cityLimits.north,town?111:cityLimits.south)
  if(!blocked(xx,zz)){pos.set(xx,1.67,zz);break}
  }
  if(descent){
@@ -4153,7 +4160,7 @@ function startSightseeing(index){
   const route=circuits[town][index]
   if(!route)return
   path=walkingLoop(route[1],blocked,state.region.grid[town],walls)
-  if(!path)return note('This loop is blocked. Try the other walk.')
+  if(!path)return note('This loop is blocked. Try another walk.')
  }
  tour.stop();hideTip();dismiss();closePanel();note('')
  keys={};pointers.clear();stick.onpointercancel();velocity.set(0,0,0)
@@ -4285,7 +4292,7 @@ function camera(dt){
  }else{
  if(mode==3){cinemaTime+=dt;let e=cinemaTime*.069;aim.set(town?22*sin(e):-8+10*sin(e),7+4*cos(e),town?14+34*cos(e):-15+27*cos(e));radius=74+27*sin(e*.7);tilt=.48+.25*cos(e*.9);azimuth=e+.57}
  else{
- aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town===4?-224:town?-120:-101,town?196:161);aim.z=clamp(aim.z,town===5?-267:town===4?-220:-112,town?112:58)
+ aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town===4?-224:town?-120:-101,town?196:cityLimits.east);aim.z=clamp(aim.z,town===5?-267:town===4?-220:town?-112:cityLimits.north,town?112:cityLimits.south)
  aim.y=clamp(aim.y+k*dt*15,0,94)
  }
  let desired=aim.clone().add(new V(-sin(azimuth)*radius*cos(tilt),radius*sin(tilt),cos(azimuth)*radius*cos(tilt)))
