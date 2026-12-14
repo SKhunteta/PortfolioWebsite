@@ -61,7 +61,7 @@ export function valley(a){
  function terrain(x0,x1,z0,z1){
  flat((x0+x1)/2,-.078,(z0+z1)/2,x1-x0,z1-z0,0x73834e,0,concrete,(x1-x0)*.16,(z1-z0)*.16)
  }
- if(id===5)flat(-1372,-.33,0,2600,3600,0x304956,7)
+ if(id===5){flat(-1372,-.33,0,2600,3600,0x304956,7);end().tidal=true}
  if(id===4){
  terrain(left,32,-112,63);terrain(49,900,-112,63);terrain(left,900,-900,-112);terrain(left,900,63,132)
  terrain(-940,-180,-900,1100)
@@ -118,7 +118,7 @@ export function valley(a){
  if(id!==4||k>0&&Math.abs(z-57)>7&&Math.abs(z+21)>7)tree(k*x,z,height,0)
  }
  const north=-124-rand()*29,h=10+rand()*20,xNorth=-124+j*40+i*3.4
- if(id!==5&&(id!==4||Math.abs(xNorth)>9))tree(xNorth,north,h,0)
+ if(id!==5&&(id!==4||Math.abs(xNorth)>9&&(xNorth<18||xNorth>58)))tree(xNorth,north,h,0)
  }
  end()
  }

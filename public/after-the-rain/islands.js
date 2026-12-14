@@ -78,6 +78,7 @@ export function village(a){
  const {id,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,paving,stampMesh,end,block,landmark,rand,clears,snow}=a
  const port=ports[id],fishing=id===6,side=fishing?1:-1
  flat(0,port.water,0,2600,2500,0x304e59,7)
+ end().tidal=true
  box(78,-1.36,0,244,2.57,228,0x606967,0,concrete)
  flat(78,-.034,0,244,228,snow?0xdbe5e5:fishing?0x677350:0x4b6253,0,concrete,26,33)
  end().base=true
@@ -136,6 +137,14 @@ export function village(a){
  for(let j=-7;j<=7;j++){
   if(!j||abs(j)===4)continue
   const z=j*10.65
+  if(j===-2){
+   // Leave three metres for the beach steps.
+   for(const k of [-1,1]){
+    for(const h of [.49,1.04])box(-43.84,h,z+3.42*k,.073,.06,3.84,iron)
+    pole(-43.84,.568,z+1.5*k,.09,1.16,iron)
+   }
+   continue
+  }
   lamp(-42.4,z);facade(-41,z,-PI/2,()=>bench(0,0))
   for(let h of [.49,1.04])box(-43.84,h,z,.073,.06,10.67,iron)
   for(let k=-2;k<=2;k++)pole(-43.84,.568,z+2.12*k,.09,1.16,iron)

@@ -1,3 +1,4 @@
+import {run} from './salmon.js'
 import {floorArea} from './architecture.js'
 import {income as forestIncome} from './longwater.js'
 
@@ -22,7 +23,8 @@ export function dailyBudget(state,lots,operations,fleet){
  const rail=3*(r.rail.filter(Boolean).length-1)+state.transit
  // Ferry operating costs are already in fleet.net. Split them out once for display.
  const ferries=fleet.upkeep
- const receipts=operations+forest+fleet.net+ferries
+ const salmon=Number.isSafeInteger(state.day)?run(state).fees:0
+ const receipts=operations+salmon+forest+fleet.net+ferries
  const upkeep=sites+rail+ferries
  const surplus=receipts-upkeep
  const services=Math.floor(Math.max(0,surplus)*.75)
@@ -32,5 +34,5 @@ export function dailyBudget(state,lots,operations,fleet){
  const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash))
  const shortfall=Math.max(0,-surplus-Math.max(0,state.cash))
  const income=surplus-services-rebate+shortfall
- return {receipts,forest,sites,rail,ferries,services,reserve,rebate,shortfall,income}
+ return {receipts,forest,salmon,sites,rail,ferries,services,reserve,rebate,shortfall,income}
 }

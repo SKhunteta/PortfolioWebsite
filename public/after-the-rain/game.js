@@ -1,3 +1,8 @@
+import * as rainLife from './rainLife.js'
+import * as encounters from './encounters.js'
+import * as nature from './naturalHistory.js'
+import {shoreFloor,tideOffset} from './tides.js'
+import {glacierGround} from './glacierLife.js'
 import {servicePost} from './serviceShifts.js'
 import {circuits,walkingLoop,reel,frameShot} from './sightseeing.js'
 import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
@@ -506,6 +511,7 @@ function restoreCity(s){
  initPeople(s,coords)
  initEconomy(s)
  restoreTimeline(s)
+ nature.restore(s)
 }
 restoreCity(state)
 let skipping=false
@@ -1391,7 +1397,7 @@ function buildVillage(){
  const cleared=parcels.map(p=>footprint(p,.22)).concat(corridors(town,state.region.grid[town]))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
- settlementScene({...context(),clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
+ settlementScene({...context(),glacierLife:state.glacierLife,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
  tree:(x,z,...rest)=>{if(keep(x,z,.6))tree(x,z,...rest)},
  lamp:(x,z,...rest)=>{if(keep(x,z,.23))lamp(x,z,...rest)},
  bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark})
@@ -1627,6 +1633,7 @@ actors.cruise=cruiseKit({box,pole,quad,end,sign,facade})
 actors.residents=residents({tri,box,stampMesh,end})
 actors.cats=catKit({ball,tri,end})
 actors.wildlife=wildlifeKit({tri,end})
+const natureModels=nature.kit({tri,box,quad,pole,ball,end})
 actors.plane=planeKit({box,quad,tri,end})
 actors.hockey=quietKit({box,pole,quad,end})
 actors.ellis=airportModels({box,quad,tri,pole,ball,end})
@@ -1709,6 +1716,7 @@ function selectVisible(quick){
  const scene=j?(pos.z>760?j.scenery:world.concat(j.scenery)):world
  for(let o of scene){
  if(j&&o.approach)continue
+ if(o.tidal&&gpu){visibleActors.push([o,0,tideOffset(state,town),0,0]);continue}
  let x=o.cx,y=o.cy,z=o.cz,rad=o.rad
  if(town&&!j&&Math.abs(z-pos.z)>(following||excursion?.kind==='airliner'?530:175)+rad)continue
  let dist=hypot(x-pos.x,y-pos.y,z-pos.z)
@@ -2004,7 +2012,7 @@ function seaStep(j,dt){
  const u=j.elapsed/j.duration,v=j.leg?1-u:u
  const x0=j.air?(town===5?-115:-74):p.berth[0]-22.25
  const z=j.air?(town===5?-98:-44):p.berth[1]
- const x=x0-(j.air?445:243)*v**1.55,y=p.water+(j.air?72*clamp((v-.29)/.71)**1.4:.054*sin(t*1.4))
+ const x=x0-(j.air?445:243)*v**1.55,y=p.water+tideOffset(state,town)+(j.air?72*clamp((v-.29)/.71)**1.4:.054*sin(t*1.4))
  j.pose=[x,y,z,d*PI/2]
  if(j.view){
   pos.set(x+d*(j.air?3.4:15.2),y+(j.air?3.22:9.05),z+d*(j.air?1.2:5.17))
@@ -2043,17 +2051,17 @@ function harborActors(push){
  const p=ports[town],[x,z]=p.berth,a=actors.marine
  if(!roadTrip?.marine&&!excursion){
   const b=berthTime(state.region.sea,town)
-  if(b)push(actors.ferry,x-22.25-243*(b.elapsed/13)**1.55,p.water+.05*sin(t*1.4),z,PI/2)
+  if(b)push(actors.ferry,x-22.25-243*(b.elapsed/13)**1.55,p.water+tideOffset(state,town)+.05*sin(t*1.4),z,PI/2)
  }
  if(pos.x> -10&&pos.y<16)return
  for(let i=0;i<8;i++){
   const angle=t*(.24+i*.009)+i*2.97,r=12+i*1.28
   push(a.gulls[floor(t*7+i)%5],x-25+cos(angle)*r,11+sin(angle*3)+i*1.63,z+sin(angle)*r,-angle)
-  push(a.buoy,x-62-floor(i/2)*48,p.water+.12*sin(t*2+i),z+(i%2?1:-1)*21)
+  push(a.buoy,x-62-floor(i/2)*48,p.water+tideOffset(state,town)+.12*sin(t*2+i),z+(i%2?1:-1)*21)
  }
  if(town<6)return
- for(let i=town===6&&state.region.industry.yard?2:0;i<4;i++)push(a.boats[i],-50-11*(i%2),p.water+.083*sin(t+i),i<2?39:53,i%2?PI/2:-PI/2)
- if(!roadTrip?.air)push(actors.plane,-73,p.water+.05*sin(t),-44,PI/2)
+ for(let i=town===6&&state.region.industry.yard?2:0;i<4;i++)push(a.boats[i],-50-11*(i%2),p.water+tideOffset(state,town)+.083*sin(t+i),i<2?39:53,i%2?PI/2:-PI/2)
+ if(!roadTrip?.air)push(actors.plane,-73,p.water+tideOffset(state,town)+.05*sin(t),-44,PI/2)
 }
 function islandActors(push){
  if(town===6&&state.region.industry.job){
@@ -2152,7 +2160,7 @@ function startOuting(kind,line=null){
   pipSays(excursion.west?'Westbank trail, here we come.':'Back to Stillwater.')
  }else if(kind==='orca'){
   yaw=turnGoal=1.58;pitch=lookGoal=.092
-  pipSays('Look!',[740,1046])
+  pipSays('Watch the seals. Which whales worry them?',[740,1046])
  }else if(kind==='ferry'){
   yaw=turnGoal=1.33;pitch=lookGoal=-.09
   pipSays('Next stop, the Quay.')
@@ -2202,7 +2210,7 @@ function outingCamera(dt){
   if(age>13.45)return leaveOuting()
  }else if(e.kind==='orca'){
   const a=age%15
-  pos.set(-162.6,.43+.052*sin(t*2.2),4.14+2.25*sin((a-3)*2*PI/15))
+  pos.set(-162.6,.43+tideOffset(state,town)+.052*sin(t*2.2),4.14+2.25*sin((a-3)*2*PI/15))
   if(a<4.16&&a+dt>=4.16&&!muted&&audio){
    const src=audio.createBufferSource(),gain=audio.createGain(),filter=audio.createBiquadFilter(),start=audio.currentTime
    filter.frequency.value=1450;src.buffer=noiseBuffer;src.connect(filter).connect(gain).connect(master)
@@ -2582,7 +2590,7 @@ function peopleActors(push){
   }
   const {x,z,a:angle}=q,dist=hypot(x-pos.x,z-pos.z)
   if(q.boat){
-   if(!boats.has(x)){push(actors.ferry,x,-1.45,z,angle);boats.add(x)}
+   if(!boats.has(x)){push(actors.ferry,x,-1.45+tideOffset(state,town),z,angle);boats.add(x)}
    continue
   }
   if(q.shuttle){push(actors.fleet.buses[0].bus,x,.088,z,angle);continue}
@@ -2730,9 +2738,9 @@ function moveActors(dt){
  trainStop=phase<9
  let u=clamp((phase-9)/(each-9));trainZ=(trainDir>0?-65:12)+trainDir*(u*u*(3-2*u))*77
  if(!roadTrip||roadTrip.marine||roadTrip.train===false)push(ride?actors.cabin:train,-11,0,trainZ,trainDir<0?PI:0)
- if(excursion&&!excursion.line)push(ferry,-121,-1.45,excursion?.kind==='orca'?-92+16*sin(t*.13):139*sin(t*.024),0)
+ if(excursion&&!excursion.line)push(ferry,-121,-1.45+tideOffset(state,town),excursion?.kind==='orca'?-92+16*sin(t*.13):139*sin(t*.024),0)
  const watching=excursion?.kind==='orca'
- seaLife(actors.ocean,push,watching?t-excursion.start:t,watching)
+ seaLife(actors.ocean,(o,x,y,z,a)=>push(o,x,y+tideOffset(state,town),z,a),watching?t-excursion.start:encounters.watchClock(state,t),watching)
  let signal=cycle(t,17),red=signal<5,amber=signal>=15
  for(let z of [-100,-50,0,50])for(let k of [-1,1])push(actors.signals[red?0:amber?2:1],k*(streetWidth+.55),3.74+(red?.39:amber?0:-.39),z+k*5.37+.227)
  for(let j of state.jobs){
@@ -2788,17 +2796,24 @@ function moveActors(dt){
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
  peopleActors(push);routeActors(push);cruiseActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push);bookstoreCrowds(push)
  journeyActors(push)
- let journal=panel=='pip'||panel==='people'
+ if(!viewing&&!roadTrip&&!drawing)nature.draw(natureModels,{s:state,d:town,pos,t,push,actors,mode,neighbors,excursion,people,crouched,jayCall})
+ let journal=panel=='pip'||panel==='people'||panel==='naturalist'
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
  let cheer=expression()=='pleased'
  let dist=(journal?1.81:2.16)+.11*cos(t)+(journal?0:max(0,sin(t*.255))**6*.8)
  let lift=cheer?.022*sin(t*6):0
  let target=pos.clone().add(new V(sin(b)*dist,-.27+.054*sin(t*2.59)+sin(pitch)*dist+lift,-cos(b)*dist))
- target.y=max(target.y,platform?8.47:.68)
+ target.y=max(target.y,platform?8.47:.68+(shoreFloor(state,town,pos.x,pos.z)??0))
+ // Keep the companion out of the lens at close quarters.
+ if(!mode&&!ride&&!viewing&&(crouched||rainLife.focus(state,town,pos,t))){
+  target.x=pos.x+cos(yaw)*1.2
+  target.z=pos.z+sin(yaw)*1.2
+ }
  if(t<.2||pipPos.distanceTo(target)>4)pipPos.copy(target)
  pipPos.lerp(target,1-Math.exp(-dt*(journal?6:4.6)))
  if(!escort&&!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
-  const facing=Math.atan2(pos.x-pipPos.x,pos.z-pipPos.z)
+  const focus=encounters.watchFocus(state,town,pos,t)
+  const facing=Math.atan2((focus||pos).x-pipPos.x,(focus||pos).z-pipPos.z)
   drawPip(push,pipPos.x,pipPos.y,pipPos.z,facing,true)
  }
  if(excursion?.kind==='coffee')drawPip(push,-50.78,1.31+.045*sin(t*2.6),-162.69,1.49)
@@ -2831,7 +2846,7 @@ function render(){
  const quick=!gpu&&reduced;selectVisible(quick)
  if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
  if(!gpu){
- let key=[W,H,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet].join('-')
+ let key=[W,H,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet,round(tideOffset(state,town)*100)].join('-')
  let cached=!quick&&key===cacheKey&&t-cacheTime<6
  
  r.setup(W,H,f,pos.x,pos.y,pos.z,sin(yaw),cos(yaw),sin(pitch),cos(pitch),light,wet,(.0031+.0039*wet)/(1+pos.y*.008),t,1-wet)
@@ -2839,7 +2854,7 @@ function render(){
  cacheKey=quick?"":key;cacheTime=t;r.motion(quick?1:0)
  for(let j=quick?0:1;j>=0;j--){
  r.begin(j,f)
- for(let o of j?reflectedWorld:visibleWorld)drawObj(o,0,0,0,0)
+ for(let o of j?reflectedWorld:visibleWorld)drawObj(o,0,o.tidal?tideOffset(state,town):0,0,0)
  r.shade()
  }
  if(!quick){r.finish();r.remember()}
@@ -2884,7 +2899,7 @@ function render(){
  ctx.stroke()
  }
  ctx.globalCompositeOperation='source-over'
- if(excursion?.kind==='orca')spray(ctx,project,f,(t-excursion.start)%15)
+ if(excursion?.kind==='orca')spray(ctx,(x,y,z)=>project(x,y+tideOffset(state,town),z),f,(t-excursion.start)%15)
  if(drawing&&!photo&&!viewing)surveyOutline()
  if(viewing?.room.cat?.petAt!=null&&viewing.catParts)
   drawPetHeart(ctx,project,H,viewing.catParts.at(-1),t-viewing.room.cat.petAt)
@@ -3058,6 +3073,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  // Keep transport at walking scale even during accelerated city growth.
  state.region.serviceTime+=dt
  if(!roadTrip?.marine)state.region.sea.clock+=dt
+ rainLife.trackWeather(state)
  const priorMinute=state.minute
  state.seconds+=a;state.minute=target
  const midnight=target>=1440
@@ -3066,6 +3082,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   state.minute-=1440;state.day++;advanceTimeline(state);driftTrust(state);syncPeople(state,coords)
   const f=season(state)
   if(!state.lockWeather)state.weather=f.festival===1?2:f.lights?4:!f.ships&&state.day%7===3?4:(state.day*7)%4
+  if(nature.daily(state))build()
  }
  if(!state.sound.view&&state.weather===2&&state.sound.dry!==state.day)firstDry(state)
  if(floor(state.seconds/cycleSeconds)>floor((state.seconds-a)/cycleSeconds)){
@@ -3268,8 +3285,34 @@ if(!resumed){
  $('#letter').insertAdjacentHTML('beforeend',btn('office',hint,'pipFeedback'))
 }
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
-const paceButton=$('#walkSpeed')
+const paceButton=$('#walkSpeed'),crouchButton=$('#crouch'),observeButton=$('#observe')
+let crouched=false,kneeBend=0
+function setCrouch(value){
+ crouched=!!value
+ crouchButton.textContent=crouched?'Stand up':'Crouch'
+ crouchButton.setAttribute('aria-pressed',String(crouched))
+}
+// Tilting toward a cane or wet rock keeps it framed as the camera lowers.
+// Returning to a saved photo mark sets its exact pitch instead.
+function crouchHere(value){
+ if(rainLife.focus(state,town,pos,t)){
+  const seep=town===4
+  lookGoal=value?(seep?-.25:-.34):(seep?-.62:-.74)
+ }
+ setCrouch(value)
+}
+function fieldControls(){
+ const visible=!panel&&!cycling&&fieldOnFoot()
+ if(crouchButton.hidden===visible)crouchButton.hidden=!visible
+ const find=visible&&rainLife.focus(state,town,pos,t)
+ const sight=visible&&recentSight?.d===town&&hypot(recentSight.x-pos.x,recentSight.z-pos.z)<2.5
+ const label=find?(crouched?'Inspect · ':'Crouch & inspect · ')+find:
+  sight?'Observe · '+recentSight.title:crouched?'Find wildlife & small wonders':''
+ if(observeButton.hidden===!!label)observeButton.hidden=!label
+ if(label&&observeButton.textContent!==label)observeButton.textContent=label
+}
 function status(){
+ fieldControls()
  if(sightseeing){
   if(sightseeing.path&&$('#watchPace').textContent!==walkPace())$('#watchPace').textContent=walkPace()
   return
@@ -3748,7 +3791,7 @@ function shopAction(id){
  $('#panel').scrollTop=0
 }
 let fieldKey=''
-const hubs=['field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
+const hubs=['nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
 let neighborIndex=-1
 function hubPanel(){
  const place=dayTrips[town]||'Alderton'
@@ -3759,7 +3802,8 @@ function hubPanel(){
  const local=town?link('town','Explore '+place):''
  const notes=link('neighbors','Hear from neighbors')
  const firms=link('commerce','Local economy · Invite businesses')
- if(panel==='field')return fieldBook(state,town,fieldKey,btn)
+ if(panel==='nature'||panel==='naturalist')return nature.panel(state,town,btn,pos,t,nearbyLife(),panel==='naturalist')
+ if(panel==='field')return link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
  if(panel==='timeline')return timelinePanel(state,btn,row)
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
  const automatic=watchAvailable()?'<div class="buttons">'+btn('walkLoops',icon('walk')+'Auto-walk')+btn('screensaver',icon('film')+'Screensaver')+'</div>':''
@@ -3770,7 +3814,7 @@ function hubPanel(){
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
-  link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
+  link('nature','Natural history · Wildlife & tides')+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(panel==='buildMenu')return head('Build')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
   link('grid',town>=6?'Paths & boardwalks':'Street grid')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
@@ -3793,7 +3837,7 @@ function pipPanel(){
  let html='<small>Field journal</small><h2>Pip</h2>'
  if(idea)html+='<p class="quote">“'+idea.pip+'”</p>'+btn(idea.go,'Show me','primary')+
   '<div class="buttons">'+btn('deferIdea','Maybe later')+btn('dismissIdea','Dismiss')+'</div>'
- html+=btn('ps-all',badge(state),'action peopleLink')+btn('neighbors','Notes from neighbors','action')+postcardButton()+btn('explore','Outings & travel','action')
+ html+=btn('ps-all',badge(state),'action peopleLink')+btn('neighbors','Notes from neighbors','action')+postcardButton()+btn('naturalist','Pip’s field journal','action')+btn('explore','Outings & travel','action')
  if(!town&&i>=0)html+=btn('pipsite'+i,'Preview Pip’s proposal','action')
  if(!town)html+=btn('lesson','Start practice walkthrough','action')
  html+='<details><summary>Memories & photographs</summary>'
@@ -3881,7 +3925,7 @@ function show(){
  const b=metrics.budget,signed=n=>(n<0?'−':n>0?'+':'')+money(abs(n))
  html+=head('Municipal ledger','Alderton Sound')+row('Treasury',money(state.cash))+row('Midnight forecast',signed(b.income))+row('Operating reserve limit',money(b.reserve))
  if(b.shortfall)html+='<p>Unfunded costs of '+money(b.shortfall)+' today. Reduce service or policy costs to restore the surplus.</p>'
- html+='<details id="dailyBudget"'+(el.querySelector('#dailyBudget')?.open?' open':'')+'><summary>Daily budget breakdown</summary>'+row('Balance before upkeep',signed(b.receipts))+row('Included · Longwater',signed(b.forest))+
+ html+='<details id="dailyBudget"'+(el.querySelector('#dailyBudget')?.open?' open':'')+'><summary>Daily budget breakdown</summary>'+row('Balance before upkeep',signed(b.receipts))+row('Included · Longwater',signed(b.forest))+row('Included · Coho landings',signed(b.salmon??0))+
   row('Buildings & grounds',signed(-b.sites))+row('Rail upkeep',signed(-b.rail))+row('Ferry upkeep',signed(-b.ferries))+row('Public services',signed(-b.services))+row('Resident rebates',signed(-b.rebate))+
   '<p>Public services use 75% of the surplus after upkeep. The reserve grows with infrastructure, up to $6M. Residents receive any new surplus above the limit. Grants and shipyard payouts stay in the treasury.</p></details>'+
   row('Alderton residents',metrics.population.toLocaleString())+'<hr>'
@@ -4004,10 +4048,11 @@ let platform=0,landing=null;let aim=new V(),radius=38,azimuth=0,tilt=.43,keys={}
 let velocity=new V(),pointers=new Map(),pinch=0,cinemaTime=0,turnGoal=yaw,lookGoal=pitch
 // A fixture can specify its top for sight lines. Walking always tests at ground level.
 function blocked(x,z,structures=walls,eye=0){
+ if(shoreFloor(state,town,x,z)!=null)return false
  if(town===5&&outsidePublicArea(x,z))return true
  if(town>=6&&islandWater(x,z,town===6&&state.region.industry.yard))return true
  if(town){
-  if(x<(town===4?-224:-120)||x>196||town!==5&&z< -112||z>112)return true
+  if(x<(town===4?-224:-120)||x>196||town!==5&&z< -112&&!(town===4&&glacierGround(state.day,x,z))||z>112)return true
  }else{
   if(x>161||z< -102||z>52)return true
   if(x< -64.9){
@@ -4021,12 +4066,14 @@ function blocked(x,z,structures=walls,eye=0){
  return structures.some(([u,v,a,b,top])=>abs(x-u)<a+.24&&abs(z-v)<b+.24&&!(top<eye))
 }
 function walkAt(x,z,dir=yaw,slope=.04){
+ if(crouched)setCrouch(false)
+ kneeBend=0
  onRoof=false
  let descent=mode>0?pos.clone():null
  closePanel();mode=0;ride=false;platform=0;landing=null;leaving=false;updateNav()
  pos.set(6.54,1.67,14)
  for(let i=0;i<160;i++){
- let xx=clamp(x+cos(i*2.4)*i*.11,town===4?-223:town?-119:-100.4,town?195:160),zz=clamp(z+sin(i*2.4)*i*.11,town===5?-177:town?-111:-101,town?111:51)
+ let xx=clamp(x+cos(i*2.4)*i*.11,town===4?-223:town?-119:-100.4,town?195:160),zz=clamp(z+sin(i*2.4)*i*.11,town===5?-177:town===4?-220:town?-111:-101,town?111:51)
  if(!blocked(xx,zz)){pos.set(xx,1.67,zz);break}
  }
  if(descent){
@@ -4117,7 +4164,7 @@ function startSightseeing(index){
   sightseeing={path,metres:0,lookUntil:0}
   watchLabel.textContent=circuits[town][index][0]
  }else{
-  sightseeing={back:{mode,pos:pos.clone(),yaw,pitch},next:reel()}
+  sightseeing={back:{mode,pos:pos.clone(),yaw,pitch,crouched},next:reel()}
   mode=3
   nextView()
  }
@@ -4138,6 +4185,7 @@ function stopSightseeing(){
  if(back){
   mode=back.mode;pos.copy(back.pos);yaw=turnGoal=back.yaw;pitch=lookGoal=back.pitch
   if(!mode&&blocked(pos.x,pos.z))walkAt(pos.x,pos.z,yaw,pitch)
+  else if(!mode&&back.crouched){setCrouch(true);kneeBend=.91}
  }
  $('#hud').classList.remove('watchingTown')
  watchFade.style.opacity=0
@@ -4206,7 +4254,7 @@ function camera(dt){
  const riding=cycling&&!viewing&&!onRoof&&!platform
  let dir=new V(cos(yaw)*a+sin(yaw)*b,0,sin(yaw)*a-cos(yaw)*b)
  if(mode==0){
- const speed=(riding?(keys.ShiftLeft?8.2:5.4):walkSpeed(keys))/max(1,hypot(a,b))
+ const speed=(riding?(keys.ShiftLeft?8.2:5.4):crouched?.86:walkSpeed(keys))/max(1,hypot(a,b))
  velocity.lerp(dir.multiplyScalar(speed),1-Math.exp(-dt*14))
  let x=pos.x+velocity.x*dt,z=pos.z+velocity.z*dt
  if(viewing){
@@ -4220,6 +4268,7 @@ function camera(dt){
  }else if(platform){
  pos.x=clamp(x,-16.27,-13.36);pos.z=clamp(z,platform-16,platform+16)
  }else{
+ nature.walk({s:state,d:town,pos,t,mode,crouched})
  // Stay within the collision margin even during a long frame at 4×.
  const parts=Math.ceil(velocity.length()*dt/.24)||1
  const dx=velocity.x*dt/parts,dz=velocity.z*dt/parts
@@ -4231,11 +4280,12 @@ function camera(dt){
  let step=velocity.length()*dt
  if(riding)bob+=step*1.1
  else walkingSteps(step,dt)
- pos.y=(onRoof?10.39:platform?9.43:riding?1.62:1.67)+(riding?.006:.023)*sin(bob*2)*min(1,velocity.length())
+ kneeBend+=((crouched?.91:0)-kneeBend)*(1-Math.exp(-dt*13))
+ pos.y=-kneeBend+(onRoof?10.39:platform?9.43:riding?1.62:1.67)+(shoreFloor(state,town,pos.x,pos.z)??0)+(riding?.006:.023)*sin(bob*2)*min(1,velocity.length())
  }else{
  if(mode==3){cinemaTime+=dt;let e=cinemaTime*.069;aim.set(town?22*sin(e):-8+10*sin(e),7+4*cos(e),town?14+34*cos(e):-15+27*cos(e));radius=74+27*sin(e*.7);tilt=.48+.25*cos(e*.9);azimuth=e+.57}
  else{
- aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town===4?-224:town?-120:-101,town?196:161);aim.z=clamp(aim.z,town===5?-267:-112,town?112:58)
+ aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town===4?-224:town?-120:-101,town?196:161);aim.z=clamp(aim.z,town===5?-267:town===4?-220:-112,town?112:58)
  aim.y=clamp(aim.y+k*dt*15,0,94)
  }
  let desired=aim.clone().add(new V(-sin(azimuth)*radius*cos(tilt),radius*sin(tilt),cos(azimuth)*radius*cos(tilt)))
@@ -4369,7 +4419,7 @@ canvas.onpointermove=e=>{
  }
  const scale=radius*W/(innerWidth*f),a=azimuth
  aim.x=clamp(aim.x-scale*(dx*cos(a)-dy*sin(a)/sin(tilt)),-120,196)
- aim.z=clamp(aim.z-scale*(dx*sin(a)+dy*cos(a)/sin(tilt)),-112,112)
+ aim.z=clamp(aim.z-scale*(dx*sin(a)+dy*cos(a)/sin(tilt)),town===4?-220:-112,112)
  return
  }
  if(mode===0){turnGoal+=dx*.0042;lookGoal=clamp(lookGoal-dy*.0042,-1.45,1.44)}
@@ -4406,7 +4456,7 @@ function togglePhoto(){
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
- if(calendarDialog.open)return
+ if(calendarDialog.open||document.querySelector('#rainLens')?.open)return
  if(sightseeing){
   if(e.code==='KeyF')return capture()
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){keys[e.code]=true;return}
@@ -4456,6 +4506,10 @@ onkeydown=e=>{
  if(!e.repeat&&!drawing.list&&e.code==='KeyR')plotAction('turn')
  if(!e.repeat&&!drawing.list&&e.code==='Enter'&&!e.target.matches('button'))plotAction('apply')
  return
+ }
+ if(!panel&&!cycling&&fieldOnFoot()&&(e.code==='KeyC'||e.code==='KeyE')){
+  if(!e.repeat)action(e.code==='KeyC'?'crouch':'observe')
+  return
  }
  keys[e.code]=true;if(e.repeat)return
  if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code))dismiss()
@@ -4517,7 +4571,7 @@ function streamRiver(j){
  const id=[revision,town,snowCover,rail,...wanted.map(o=>o.key)].join('/')
  if(j.window===id)return
  const next=new Map(),start=ptr
- const api={quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow:snowCover,rail}
+ const api={quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow:snowCover,rail,s:state,forest:state.longwater}
  try{
   const distance=o=>abs((o.i+.5)*river.span-j.s)
   wanted.sort((a,b)=>a.layer-b.layer||distance(a)-distance(b))
@@ -5058,11 +5112,77 @@ function setSeason(view){
  metrics=survey()
  build();save();show()
 }
+let recentSight=null,nextLook=0,nextEntry=0
+function fieldOnFoot(){
+ return !sightseeing&&!mode&&!platform&&!onRoof&&!landing&&!ride&&!escort&&!roadTrip&&!tutorial&&!viewing&&!drawing&&!following&&!excursion
+}
+function nearbyLife(){
+ if(!fieldOnFoot())return []
+ const score=o=>{
+  const dx=o.x-pos.x,dz=o.z-pos.z
+  const dist=hypot(dx,dz),dot=dx*sin(yaw)-dz*cos(yaw)
+  // Shore notes describe the entire tidal strip west of the staff.
+  if(o.id==='stillwater-ice'||o.id.startsWith('moraine-')||o.id==='stillwater-basin')return 4
+  if(o.id.startsWith('strand-'))return (abs(dz)<3?4:18)+max(0,-dx)
+  return dist>2&&dot<dist*.48?Infinity:dist-dot*.35
+ }
+ return nature.sights(state,town,pos,t,neighbors).filter(o=>Number.isFinite(score(o))).sort((a,b)=>score(a)-score(b))
+}
+function observeLife(){
+ if(!fieldOnFoot()){recentSight=null;return}
+ if(t<nextLook)return
+ nextLook=t+.4
+ const seen=nearbyLife()
+ recentSight=seen.length?{d:town,x:pos.x,z:pos.z,title:seen[0].title}:null
+ if(seen.length&&t>=nextEntry){nature.record(state,town,seen);nextEntry=t+1.25}
+}
+function fieldPrint(){
+ const source=snapshot(),print=document.createElement('canvas')
+ const ratio=min(320/source.width,320/source.height,1)
+ print.width=max(1,round(source.width*ratio));print.height=max(1,round(source.height*ratio))
+ print.getContext('2d').drawImage(source,0,0,print.width,print.height)
+ for(const q of [.78,.6,.42,.26]){
+  const data=print.toDataURL('image/jpeg',q)
+  if(data.length<=32768)return data
+ }
+ return ''
+}
+function natureAction(id){
+ const visit=(x,z,dir,slope)=>{
+  tour.stop();following=false;recentSight=null;nextLook=0
+  walkAt(x,z,dir,slope)
+ }
+ const go=(d,...point)=>{
+  if(![0,2,3,4,5,6,7].includes(d))return
+  if(town!==d){town=state.location=d;arrivalTime=-200;arrivalRail=false;build()}
+  visit(...point);save()
+ }
+ const api={pos,t,mode,yaw,pitch,crouched,setCrouch,onFoot:fieldOnFoot(),walkAt:visit,go,note,build,save,show,close:closePanel,snapshot:fieldPrint}
+ if(id==='observe'){
+  if(rainLife.focus(state,town,pos,t)){
+   crouchHere(true)
+   keys={};velocity.set(0,0,0)
+   return rainLife.inspect(state,town,api)
+  }
+  return openPanel(nearbyLife().length||recentSight?'naturalist':'nature')
+ }
+ if(nature.action(id,state,town,api,nearbyLife())){
+  metrics=survey();save()
+  if(panel)show()
+ }
+}
 function action(id){
  if(id==='walkPace')return cycleWalkPace()
  if(sightseeing){
   if(id==='watchStop')stopSightseeing()
   else if(id==='watchNext'&&sightseeing.back){nextView();revealControls()}
+  return
+ }
+ if(id==='crouch'||id==='observe'){
+  if(!fieldOnFoot()||cycling)return
+  dismiss()
+  if(id==='observe')return natureAction(id)
+  crouchHere(!crouched)
   return
  }
  if(viewing){
@@ -5164,6 +5284,7 @@ function action(id){
   if(!season(state).call)setSeason(4)
   return action('field')
  }
+ if(id.startsWith('nature-')&&!tutorial)return natureAction(id)
  if(id==='field'){
   fieldKey=''
   if(panel==='field'){show();$('#panel').scrollTop=0;return}
@@ -5392,7 +5513,7 @@ function action(id){
  if(id=='exit'){if(trainStop)exitTrain();else leaving=true;return}
  if(id.startsWith('advance-'))return planAdvance(id.slice(8))
  if(id==='nextSeason')return setSeason((state.sound?.view||0)%6+1)
- if(id=='dusk'){state.minute=1067;state.weather=0;if(mode===1)districtOrbit();metrics=survey();show();return}
+ if(id=='dusk'){state.minute=1067;state.weather=0;rainLife.trackWeather(state);if(mode===1)districtOrbit();metrics=survey();show();return}
  if(id.startsWith('pipsite'))return editor(+id.slice(7),true)
  if(id=='previous'&&tutorial)return note('Exit practice to see your city history.')
  if(id=='previous'){let o=previous;editor(o.i);if(!draft.protected)draft={...o.p,protected:false,customName:draft.customName};focusSite();build();show();return}
@@ -5473,7 +5594,7 @@ document.addEventListener('input',e=>{
  if(id=='designer'){preferred=['Self','Studio','Artist','Pip','Robotics'][n];credit=0;show();return}
  if(id=='credit'){credit=n;show();return}
  if(id==='soundSeason')return setSeason(n)
- if(id=='weather'){state.weather=n;metrics=survey();save();return}
+ if(id=='weather'){state.weather=n;rainLife.trackWeather(state);metrics=survey();save();return}
  if(id=='hour'){state.minute=n*60;metrics=survey();return}
  if(id=='speed'){state.speed=[0,1,5,60][n];save();return}
  if(id=='file')return
@@ -5528,6 +5649,17 @@ function tone(hz,amount,duration,delay=0,pan=0,type='sine'){
  p.pan.value=clamp(pan,-1,1);s.type=type;s.frequency.value=hz
  g.gain.setValueAtTime(.0001,a);g.gain.exponentialRampToValueAtTime(amount,a+min(duration*.19,.15));g.gain.exponentialRampToValueAtTime(.0001,a+duration)
  s.connect(g).connect(p).connect(master);s.start(a);s.stop(a+duration+.1)
+}
+function jayCall(){
+ if(muted||!audio)return
+ const voice=audio.createOscillator(),gain=audio.createGain(),start=audio.currentTime
+ voice.type='triangle'
+ voice.frequency.setValueAtTime(2100,start)
+ voice.frequency.exponentialRampToValueAtTime(830,start+.6)
+ gain.gain.setValueAtTime(.0001,start)
+ gain.gain.exponentialRampToValueAtTime(.044,start+.08)
+ gain.gain.exponentialRampToValueAtTime(.0001,start+.63)
+ voice.connect(gain).connect(master);voice.start();voice.stop(start+.64)
 }
 function footstep(){
  if(muted||!audio)return
@@ -5598,7 +5730,7 @@ function adapt(now,dt,active){
 }
 let lastFrameDuration=0,last=0,fps=0,frameCount=0,timer=0,departed=false,first=true
 function loop(now){
- if(changing||calendarDialog.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
+ if(changing||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
@@ -5610,7 +5742,9 @@ function loop(now){
  let before=pos.clone(),head=yaw,view=pitch
  if(escort)residentCamera(dt);else if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)
  if(changing){requestAnimationFrame(loop);return}
+ if((crouched||kneeBend)&&((!fieldOnFoot()&&!landing)||cycling)){setCrouch(false);kneeBend=0}
  moveActors(dt)
+ observeLife()
  if(pos.distanceTo(before)>.001||abs(head-yaw)+abs(view-pitch)>.00035)lastActive=t
  adapt(now,dt,t-lastActive<.2)
  if(!gpu){

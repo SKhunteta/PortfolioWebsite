@@ -1,3 +1,4 @@
+import {standReader} from './forestLife.js'
 import * as T from './three.js'
 import {hash,region,surveyForest,clamp} from './longwater.js'
 const {sin,cos,PI,hypot,floor,min,max,abs}=Math
@@ -36,7 +37,7 @@ function sceneryTexture(){
  const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping
  return tex
 }
-export function createView(canvas,state,season){
+export function createView(canvas,state,season,berry=()=>null){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true})
  if(!gl)return null
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
@@ -46,6 +47,8 @@ export function createView(canvas,state,season){
  const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,preserveDrawingBuffer:true})
  const scene=new T.Scene(),eye=new T.PerspectiveCamera(68,1,.1,50000),tiles=new Map()
  const {height,sites,gates}=surveyForest(),winter=season===3
+ const woodland=standReader(state)
+ const stand=(x,z,r,y)=>woodland.at(x,z,r,y,sites[0])
  const materials=[],geometry=[],textures=[needles(winter),sceneryTexture()]
  const hold=m=>{materials.push(m);return m}
  const geo=g=>{geometry.push(g);return g}
@@ -102,7 +105,8 @@ export function createView(canvas,state,season){
    const ice=y>(winter?230:r===3?1350:1510)+hash(u,v)*75
    const col=onTrail?0xb89a71:ice?(r===3?0xc3e8f1:0xf1f4f9):y>1070?0x7c8585:y<3?0xa5997b:r===5?0x99804a:
     winter?0xc2d2cf:size>256?0x35584a:[0x70913d,0x55753e,0x616735][season]
-   tint.set(col).multiplyScalar(.57+hash(u,v)*.53)
+   const a=!onTrail&&!ice&&!winter&&size<=512&&y>3&&stand(u,v,r,y)
+   tint.set(a?a.floor:col).multiplyScalar((.57+hash(u,v)*.53)*(a?.closed?.54:1))
    colors.push(tint.r,tint.g,tint.b);vert.push(u,y,v);uv.push((u-x)/8,(v-z)/8)
    if(i&&j)indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
   }
@@ -124,21 +128,50 @@ export function createView(canvas,state,season){
     const u=i+1+hash(i,j)*(spacing-2),v=j+1+hash(i,j,5)*(spacing-2)
     const y=groundAt(u,v),r=region(u,v),q=hash(i,j,17)
     if(y<1||marks.some(p=>hypot(u-p.x,v-p.z)<(p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
-    const tall=y<1070&&q>(r===5?.77:r===7?.36:.09)
+    const a=stand(u,v,r,y)
+    const tall=y<1070&&q>(a?1-a.density:r===5?.77:r===7?.36:.09)
+    if(a&&size===128&&hash(i,j,74)<a.logs){
+     // The same bole sinks into moss, then carries a row of spruce.
+     const decay=a.down?a.age/95:hash(i,j,78)
+     const radius=.59-.3*decay,top=y+radius*(1-.64*decay)
+     const angle=.43+hash(i,j,71)*2.2
+     const dx=cos(angle),dz=-sin(angle)
+     const tilt=Math.atan((groundAt(u+dx*3,v+dz*3)-groundAt(u-dx*3,v-dz*3))/6)
+     put(timber,decay<.16?0x78533f:0x554832,u,top,v,radius,7,radius,0,angle,tilt-PI/2)
+     if(decay>.16){
+      put(stone,winter?0xe1e9df:0x658542,u,top+radius*.78,v,3,.22,radius,0,angle,tilt)
+      if(decay>.32)for(const offset of [-1.8,0,1.3]){
+       const h=(.8+decay)*(1+offset*.2)
+       put(cone,winter?0xbad2c3:0x245d43,u+dx*offset*cos(tilt),top+radius+offset*sin(tilt)+h*.44,v+dz*offset*cos(tilt),h*.31,h,h*.31)
+      }
+     }
+    }
     if(tall){
-     const h=(r===1?42:r===5?5:18)*(.5+hash(i,j,94)*1.24),w=h*(.32+q*.17)
+     const t=hash(i,j,94)
+     const h=a?a.height*(a.closed?.87+t*.25:a.old?.28+t*1.34:.57+t*.8):(r===5?5:18)*(.5+t*1.24)
+     const w=h*(a?.closed?.46:.32+q*.17)
      const shade=season===2&&q<.25?0xffb963:q<.5?0xa4c7ba:0xe8f3ec
-     if(size===128&&!software){
+     if(size===128&&!software&&h>8){
       put(stone,0x32452a,u,y-.16,v,1.68,.24,1.68)
       for(let a=0;a<4;a++)put(timber,0x634939,u+.48*cos(a*1.57),y+.23,v+.48*sin(a*1.57),.21,1.8,.2,0,-a*1.57,.71)
      }
      if(near)put(timber,0x594032,u,y+h*.29-1,v,h*.024,h*.65+2,h*.024)
-     for(let a=0;a<2;a++)put(branch,shade,u,y+h*.57,v,w,h*.9,1,0,q*PI+a*PI/2,0,spruce)
+     if(a?.alder&&q>.41){
+      // Broad deciduous crowns and slim split trunks, bare in winter.
+      for(const dir of [-1,1]){
+       put(timber,0x837565,u+h*.06*dir,y+h*.61,v,h*.012,h*.5,h*.012,0,0,-dir*.33)
+       if(!winter)put(stone,season===2?0xb18a47:q>.67?0x7c9c4a:0x587c43,u+h*.095*dir,y+h*(.76+dir*.044),v,h*.173,h*.24,h*.195)
+      }
+     }else for(let plane=0;plane<2;plane++)put(branch,a?.closed?0x91aa9c:shade,u,y+h*.57,v,w,h*.9,1,0,q*PI+plane*PI/2,0,spruce)
     }
     if(size!==128)continue
     const b=hash(i,j,66)
     if(b<.28||y>1070)put(stone,winter?0xe0edeb:0x616d64,u,y,v,b*2+.48,b+.42,1+b,q,b)
-    if(y<1070&&!winter){
+    if(y<1070&&!winter&&(!a||b<a.browse)){
+     if(a&&a.browse>.6&&q<.63){
+      put(stone,season===2?0xaf583c:0x63844a,u,y+.58,v,.86,.66,.79)
+      if(season===1)for(let n=0;n<4;n++)put(stone,0x46537d,u+.7*cos(n*1.57),y+.85,v+.61*sin(n*1.57),.073,.083,.079)
+     }
      for(let a=0;a<6;a++){
       const angle=a*PI/3+q
       put(cone,r===5?0xc49a56:season===2?0x9a8b45:0x6b993e,u+.33*cos(angle),y+.25,v+.33*sin(angle),.17,.94,.13,0,-angle,-.88)
@@ -152,6 +185,8 @@ export function createView(canvas,state,season){
    for(let i=x;i<x+size;i+=gap)for(let j=z;j<z+size;j+=gap){
     const u=i+hash(i,j,49)*3,v=j+hash(i,j,44)*3,y=groundAt(u,v)
     if(y<1||y>1020||hash(i,j,29)<.26||marks.some(p=>p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7))continue
+    const groundCover=stand(u,v,region(u,v),y)
+    if(groundCover&&hash(i,j,26)>groundCover.browse)continue
     const s=.34+hash(i,j,90)*.77
     for(let a=0;a<5;a++){
      const angle=a*1.257+s
@@ -194,6 +229,24 @@ export function createView(canvas,state,season){
    }else if(p.r===5){
     for(let i=0;i<29;i++)box(0,.12,3-i*.46,2.5,.26,.44,0x946638)
    }else{
+    if(p.r===0&&near){
+     // Just left of the trail sign, the fork that anchors Pip's survey.
+     const phase=berry(),grown=phase==='fruit'||phase==='canes'
+     const a=stand(u,v,p.r,y)
+     put(stone,winter?0xe4eceb:0x46512c,u-2.7,y,v-2.8,1.4,.18,.95)
+     for(const side of [-1,1])put(timber,0x715338,u-3,y+.13,v-2.8+side*.3,.14,1.6,.14,0,side*.45,-PI/2)
+     if(a.down)put(timber,0x704933,u-7.9,y+.51,v-2.8,.6,8,.58,0,0,-PI/2)
+     else put(timber,0x644c39,u-4.1,y+4,v-2.8,.53,8.2,.52)
+     if(!a.down)for(const h of [7,10,13])put(cone,0x1d453d,u-4.1,y+h,v-2.8,2.5-(h-7)*.16,7,2.3)
+     if(!winter&&phase==='seeds')put(stone,0x32212a,u-2.57,y+.19,v-2.8,.19,.11,.23)
+     if(!winter&&phase&&phase!=='seeds')for(let n=0;n<(phase==='ring'?32:5);n++){
+      const h=grown?.88:phase==='opening'?.42:.13
+      const x=u-2.48+.29*cos(n*2.51),z=v-2.8+.24*sin(n*2.51)
+      put(stone,season===2?0xb96637:0x77a049,x,y+.16+h*.48,z,h*.27,h*.55,h*.22,0,0,n*.83)
+      if(phase==='fruit')put(stone,0x495c9f,x,y+.23+h*.66,z+.12,.062,.059,.063)
+      if(phase==='ring'&&n%2)put(stone,0xbc844b,x+.21*cos(n*2.51),y+.21,z+.21*sin(n*2.51),.055,.06,.055)
+     }
+    }
     box(3,1.42,-6,2.6,1.2,.2,0x68462d)
     for(let j of [-1,1])box(3+j,.94,-6,.15,2.4,.16,0x47321f)
     const c=document.createElement('canvas');c.width=512;c.height=192
@@ -275,7 +328,8 @@ export function createView(canvas,state,season){
   sun.intensity=day*(weather===2?2.6:1.36);hemi.intensity=day*1.85
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}
   const a=time-herd.t,u=herd.x-6+a*.55,v=herd.z-7+sin(a*.36)*1.2,b=local(u,v)
-  deer.visible=!flight&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
+  const patch=stand(herd.x,herd.z,region(herd.x,herd.z),local(herd.x,herd.z))
+  deer.visible=!flight&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
   deer.position.set(u,b+.045*sin(4*a),v)
   legs.forEach((l,i)=>l.rotation.z=.25*sin(4*a)*(i===0||i===3?1:-1))
   renderer.render(scene,eye)

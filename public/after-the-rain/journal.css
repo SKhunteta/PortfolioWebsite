@@ -1,0 +1,20 @@
+.pipBook{overflow-wrap:anywhere}
+#panel .pipBook .action{min-height:44px}
+#panel .pipBook .asideInk{font:italic 16px/1.45 Georgia,serif;color:#e8d3b7;padding-left:10px;border-left:2px solid #cbaf7f}
+#panel .pipBook details{background:#f3ead6;color:#1f3a38;padding:0 12px;border-radius:3px}
+#panel .pipBook details[open]{padding-bottom:12px}
+#panel .pipBook summary{display:flex;align-items:center;gap:9px;min-height:54px;font:18px/1.2 Georgia,serif;color:inherit}
+#panel .pipBook summary::after{content:'+';margin-left:auto}
+#panel .pipBook details[open] summary::after{content:'−'}
+#panel .pipBook summary span{min-width:0}
+#panel .pipBook small{letter-spacing:.1em}
+#panel .pipBook details small{color:#785031;font-size:10px;letter-spacing:.08em}
+#panel .pipBook .leaf summary svg{flex:none;width:40px;height:40px;stroke:#275355;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#panel .pipBook .leaf section{border-top:1px solid #9a907766;padding:10px 0 0;margin-top:6px}
+#panel .pipBook details p{font:16px/1.45 Georgia,serif;color:inherit;margin:4px 0}
+#panel .pipBook .prints figure{margin:0 0 12px}
+#panel .pipBook .prints figcaption{font:italic 14px Georgia,serif}
+#panel .pipBook .prints svg{margin-top:6px;display:block;width:100%;background:#e6ddc8}
+#panel .pipBook .prints p{font-size:14px;margin-bottom:12px}
+#panel .pipBook .prints .action{background:#234543;color:#f3ead6}
+#panel .pipBook .prints .action:last-child{background:none;border:1px solid #916855;color:#72331b}
