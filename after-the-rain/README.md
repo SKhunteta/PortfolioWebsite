@@ -25,7 +25,7 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 
 ## Feedback and playtesting
 
-Open **Settings → Feedback topic** and choose **Email feedback**. Pick **Bug** to include prompts for the location, steps, outcome and expectation. You can also copy the address for webmail. Keep “After the Rain” in the subject for review. You control the message and send it from your own email app. The game attaches no save, screenshot or device details.
+Open **Settings → Send feedback** to reach the [public feedback form](https://after-the-rain-feedback.coatedcycle1.chatgpt.site/) in a new tab. Select a topic and enter a message. Location is optional. Reports are private and the game sends no save, screenshot or contact details.
 
 Run `node after-the-rain/playtest.mjs` with Node 20+ from the repository root. It runs each check in a separate process, continues past failures and exits unsuccessfully if any check fails. The long run covers 50 years. To reproduce a failure use the command printed above the failing check.
 
