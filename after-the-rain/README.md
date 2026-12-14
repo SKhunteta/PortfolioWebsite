@@ -201,6 +201,18 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **�
 - Look along the waterfront railings, station approaches and overhead wires for crows. Approach birds near the ground to see them lift away. Raccoons forage by the promenade and on town sidewalks from 19:00 until 05:30. The clock menu lets you visit at a specific hour.
 - [streetlife.js](../public/after-the-rain/streetlife.js) builds reusable meshes and short scripted routes. Power lines are scenery. They do not affect utility supply or the cost of local projects. The regional map's year follows the saved date.
 
+## Editing streets over time
+
+Open **Build → Street grid** in the district you want to change. The clock pauses while you draw. Undo and redo work within the plan. Leaving discards the draft. **Build plan** charges only the net edits and saves the result. Return later to revise it.
+
+- **Alderton** · Select **Convert block** and tap a marked block to pedestrianize or reopen it. **Passage** toggles nine midblock shortcuts through the gaps between buildings. Main Street and existing addresses stay in place.
+- **Alder Flats, Foxglove, Stillwater and Port Ellis** · Choose **Street** or **Footpath**, tap an existing link and then the far end. Each straight section snaps to one axis. Start the next section from a junction or end point to turn. Try joining the two cross streets just west of East Road, then sketch a bus route through the new block. **Convert block** changes the use of highlighted blocks or added links. **Remove** releases land occupied by player-built links.
+- **Bellhaven and Spruce Narrows** · Use **Build → Paths & boardwalks** to extend the walking network. Remove branches from the outside in.
+
+The planner protects occupied sites, regional approaches and transit services. Reroute affected buses or bike lanes and move docks before closing their street. Local bus suggestions and bike routes use the revised street network. Scheduled walkers can favor nearby pedestrian links with clear approaches. Background car trips still follow scripted routes. New sections are at least 10 m long, with up to 36 active edits per district.
+
+Run `node after-the-rain/check-street-grid.mjs` to test plan geometry, saved networks, route protection and pedestrian choices.
+
 ## Bus routes
 
 Choose **Map → Draw bus routes** for the selected district, or **Build → Plan bus routes** for the current one. Trace one continuous stroke along the highlighted roads. The editor snaps onto street centrelines and follows turns at intersections. End near the starting point for a loop. Other routes run in both directions. Alderton Quay and North Basin share one map.

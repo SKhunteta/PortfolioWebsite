@@ -1,3 +1,5 @@
+import {streetPlanner} from './streetPlanner.js'
+import {streetScene,corridors} from './streetGrid.js'
 import {advanceCalendar,skipLength,civicDate,minutesPerSecond} from './calendar.js'
 import {changeTrust,driftTrust,demolitionWarning,losesLandmark,preservationTrust,projectTrust} from './trust.js'
 import {parkingRow,groundTree} from './grounds.js'
@@ -1266,7 +1268,7 @@ function buildVillage(){
  parcels=state.region.plots[town]
  world=[];ptr=base;walls=[];lights=[];lots=[];marks=[];seed=sceneSeed(town);ox=oz=rot=0
  const landmark=(name,x,z)=>marks.push({name,x,z}),block=(x,z,w,d)=>walls.push([x,z,w,d])
- const cleared=parcels.map(p=>footprint(p,.22))
+ const cleared=parcels.map(p=>footprint(p,.22)).concat(corridors(town,state.region.grid[town]))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
  settlementScene({...context(),clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
@@ -1283,6 +1285,8 @@ function buildVillage(){
  buildCoast()
  industrySites(town,state.region.industry,{box,pole,sign,flat,quad,end,concrete,wood,block,landmark})
  land=town>=6?islandLand(walls):protectedLand(town,walls,state.region.estates[town])
+ land.push(...corridors(town,state.region.grid[town]))
+ drawStreets()
  if(town===7)land.push([spruce.x,spruce.z,spruce.d/2,spruce.w/2,'Spruce Books'])
  if(town===4)land.push([20,12,12,1.84,'Bridge walk'],[30.1,-24.5,1.75,87.5,'River walk'],[50.9,-24.5,1.75,87.5,'River walk'])
  if(town===4&&forkAge()>=0)land.push([-116,47,11,5,'West Fork rail approach'])
@@ -1601,6 +1605,9 @@ function selectVisible(quick){
  }
 }
 function drawObj(o,x=o.x,y=o.y,z=o.z,a=o.angle){r.draw(o.p,o.count??o.n,x,y,z,sin(a),cos(a))}
+function drawStreets(){
+ streetScene(town,state.region.grid[town],{flat,box,end,white,asphalt,paving,wood},streetWidth)
+}
 function assembleDistrict(){
  bookRooms=[]
  footways=null;neighbors=[];shoreWalks=null
@@ -1624,6 +1631,7 @@ function assembleDistrict(){
  if(!town){
   buildCoast()
   furnishStreet()
+  drawStreets()
   parcels=state.gardens
   for(const [i,p] of parcels.entries()){
    if(drawing?.index===i)continue
@@ -1949,6 +1957,24 @@ function planner(id=town,petition=null){
   }
  })
 }
+function editGrid(){
+ if(tutorial||ride||roadTrip||escort||excursion||viewing||changing)return note('Finish the current journey or practice first.')
+ tour.stop();dismiss();closePanel();keys={};stick.onpointercancel();planning=true
+ const name=dayTrips[town]||'Alderton'
+ streetPlanner({state,id:town,name,plan:planFor(town),land:town?land:[],pos,
+  leave(){planning=false;last=performance.now()},
+  commit(edits,cost,count){
+   if(!spend(cost))return false
+   state.region.grid[town]=edits
+   undoLot=null
+   build();metrics=survey()
+   history(name+' · '+count+' street '+(count===1?'change':'changes')+' · '+money(cost))
+   if(!save())note('Browser storage full. Export a copy of your city.')
+   else note(name+' · Street plan built')
+   return true
+  }
+ })
+}
 function bikes(id=town){
  if(tutorial)return note('Finish practice to plan bike lanes.')
  if(ride)exitTrain()
@@ -2107,7 +2133,7 @@ function bikeActors(push){
  }
  for(const d of b.docks){
   if(d.id!==id)continue
-  const q=dockPose(d,dockOffset),gap=hypot(q.x-pos.x,q.z-pos.z)
+  const q=dockPose(d,dockOffset,state.region.grid),gap=hypot(q.x-pos.x,q.z-pos.z)
   if(gap>150)continue
   push(kit.dock,q.x,0,q.z,q.angle)
   const n=docked(d,state.minute)-(cycling?.dock===d?1:0)
@@ -2269,7 +2295,7 @@ function residentPose(p,a){
    return {x:siteX(c,state.lots[i])-2.2*sin(c.angle),z:c.z,a:c.angle,walk:0}
   }
  }
- if(!footways)footways=walkGrid(blocked)
+ if(!footways)footways=walkGrid(blocked,state.region.grid[town])
  return pose(a,p,footways)
 }
 function residentCamera(dt){
@@ -3471,7 +3497,7 @@ function hubPanel(){
   link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(panel==='buildMenu')return head('Build')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
-  link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
+  link('grid',town>=6?'Paths & boardwalks':'Street grid')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
   link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
@@ -4511,6 +4537,7 @@ function regionChange(id,v){
  if(id=='estate'){
  if(r.estates[v]>=3)return 'No more land available.'
  const k=r.estates[v],x=26+36*k
+ if(corridors(v,r.grid[v]).some(b=>overlap(b,[x,86,15,23])))return 'A street project crosses this subdivision. Reroute it first.'
  if(r.plots[v].some(p=>overlap(footprint(p),[x,86,15,23])))return 'Local projects occupy this subdivision. Move them first or keep building by hand.'
  if(state.cash<135)return 'Insufficient funds. Return to the city to earn revenue.'
  state.cash-=135
@@ -4846,6 +4873,7 @@ function action(id){
   return action(command)
  }
  if(id==='buses')return planner()
+ if(id==='grid')return editGrid()
  if(id==='bikes')return bikes()
  if(id==='unlockBike'&&nearDock&&!cycling){
   if(docked(nearDock.d,state.minute)<1)return note('No bikes left at this dock. Try the next one along the lane.')
@@ -4867,6 +4895,7 @@ function action(id){
  }
  if(town===4&&id==='forkBuild'&&forkAge()<0&&state.region.rail[4]){
   if(!state.speed)return note('Resume the clock to build the bridge.')
+  if(corridors(4,state.region.grid[4]).some(b=>overlap(b,[-116,47,11,5])))return note('Reroute the street on the west approach first.')
   if(state.region.plots[4].some(p=>overlap(footprint(p),[-116,47,11,5])))return note('Move the project on the west approach first.')
   if(!spend(185))return
   state.region.life[4].viaduct=state.seconds

@@ -1,3 +1,4 @@
+import {emptyGrid,restoreGrid} from './streetGrid.js'
 import {disruption,railPhase,railMinutes,railColor,railProgress,restoreRail} from './rail.js'
 import * as river from './millRiver.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
@@ -21,7 +22,7 @@ export const towns=[
  [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis. They call a good downpour city weather.'],
  [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens. The first shift meets for toast at the west café.']
 ]
-export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
@@ -41,8 +42,9 @@ export function normalizeRegion(s){
  if(Array.isArray(r.past))a.past=r.past.filter(x=>Number.isFinite(x)&&x>0).slice(-20)
  a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
  a.railWork=restoreRail(a,r.railWork)
- a.lines=restored(r.lines)
- a.bikes=restoreBikes(r.bikes)
+ a.grid=restoreGrid(r.grid,a.plots)
+ a.lines=restored(r.lines,a.grid)
+ a.bikes=restoreBikes(r.bikes,a.grid)
  a.sea=restorePassage(r.sea)
  a.industry=restoreIndustry(r.industry)
  s.region=a

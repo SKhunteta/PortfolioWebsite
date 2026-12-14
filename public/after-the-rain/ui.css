@@ -429,3 +429,14 @@ body:has(#architect[open]) #hud{visibility:hidden}
 }
 #settings[data-storage="failed"]::after{content:"Not saved";background:#ffb39d}
 #hud:has(#settings:is([data-storage="low"],[data-storage="failed"])) #storageNotice{color:var(--gold)}
+
+#dispatch.streetEditor #services{margin:18px 0 10px}
+#dispatch.streetEditor [role=status]{min-height:2.7em;font-size:14px;line-height:1.35}
+#dispatch.streetEditor #readout{font-size:14px;margin:10px 0;padding-top:10px}
+#dispatch.streetEditor #help{font-size:14px;min-height:3em;margin:6px 0}
+#dispatch.streetEditor .primary{width:100%}
+@media(max-width:720px) and (orientation:portrait){
+ #dispatch.streetEditor[open]{grid-template-rows:44% 56%}
+ #dispatch.streetEditor #services{margin:8px 0}
+ #dispatch.streetEditor #services button{padding:10px 9px}
+}
