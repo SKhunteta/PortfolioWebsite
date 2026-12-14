@@ -4,6 +4,7 @@ import {powerReport,order,advanceYard,yardPhase} from './industry.js'
 import {industryPanel} from './industryPanel.js'
 import {movingKit,shipyard,powerhouse,industryMotion} from './industryScene.js'
 import {apartment} from './apartment.js'
+import {postcards,postcard,initFound,discover,nextHint,progress} from './postcards.js'
 import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
 import {outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
 import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair.js'
@@ -328,6 +329,7 @@ function restoreCity(s){
  normalizeRegion(s)
  const n=s.lots.reduce((a,p)=>a+capacity(p,0),0)
  initHousing(s,coords,market(s.region,n,62,network(s.region)).lease)
+ initFound(s)
 }
 restoreCity(state)
 function save(){
@@ -2594,6 +2596,7 @@ function show(){
  else if(panel==='wharf')html+=wharfPanel()
  else if(panel==='plots')html+=plotPanel()
  else if(panel==='village')html+=villagePanel()
+ else if(panel==='postcards')html+=postcardPanel()
  else if(panel=='design'){
  let p=draft,{cost,seconds}=price(),busy=state.jobs.find(j=>j.i==selected)
  html+='<small>Architect’s desk &nbsp; / &nbsp; '+String(selected+1).padStart(2,'0')+'</small>'+choose('parcel',names,selected,'full')
@@ -2629,16 +2632,16 @@ function show(){
  let a=briefs[state.awards.length]
  html+=head('Office of the First Minister',a?a[0]:'Open commission')+(a?'<p class="quote">'+a[1]+'</p><i>E. Vale</i><hr><p>'+a[2]+'</p>'+row('Municipal grant',money(a[3])):'<p>All five briefs are complete. You retain full authority over Alderton Quay.</p>')+'<hr><small>District record</small>'+state.log.map(l=>'<p>'+l.s+'<br><small>'+l.when+'</small></p>').join('')+(state.log.length?'':'<p>Your appointment began on 13 November 2042.</p>')
  }else if(panel==='pip'&&town>=6){
- html+=head('Field journal','Pip')+'<p class="quote">“We can catch a floatplane to Port Ellis from the little dock. I’ll check the ferries, too.”</p>'+btn('passage','Inside Passage · Ferries','primary')+btn('airport','Port Ellis Airport','action')+btn('airHome','Fly to Port Ellis','action')+btn('town','Explore '+dayTrips[town],'action')
+ html+=head('Field journal','Pip')+'<p class="quote">“We can catch a floatplane to Port Ellis from the little dock. I’ll check the ferries, too.”</p>'+btn('passage','Inside Passage · Ferries','primary')+btn('airport','Port Ellis Airport','action')+btn('airHome','Fly to Port Ellis','action')+btn('town','Explore '+dayTrips[town],'action')+postcardButton()
  }else if(panel==='pip'&&town){
  html+=btn('airport',town===5?'Explore Port Ellis Airport':'Port Ellis Airport','action')
  if(town===5)html+=btn('passage','Inside Passage · Ferries','action')
- html+=head('Field journal','Pip')+'<p class="quote">“I saved a few places we could walk to. We can finish at the station.”</p>'+btn('scenic','Take the long way','primary')+btn('ride','Book a car or train','action')+btn('town','Local projects','action')+row('Visits',state.region.life[town].visits||1)+row('Saved viewpoints',state.region.life[town].memories?.length||0)
+ html+=head('Field journal','Pip')+'<p class="quote">“I saved a few places we could walk to. We can finish at the station.”</p>'+btn('scenic','Take the long way','primary')+btn('ride','Book a car or train','action')+btn('town','Local projects','action')+postcardButton()+row('Visits',state.region.life[town].visits||1)+row('Saved viewpoints',state.region.life[town].memories?.length||0)
  }else if(panel=='pip'){
  let v=state.taste,fav=Object.keys(v.visits).sort((a,b)=>v.visits[b]-v.visits[a])[0],last=v.built.at(-1)
  let i=state.lots.findIndex((p,i)=>!p.protected&&!state.jobs.find(j=>j.i==i)&&(p.style==6||!p.trees))
  if(i<0)i=selected
- html+=head('Field journal','Pip')+btn('ride','Book a car or train','primary')+btn('airport','Port Ellis Airport','action')+btn('buses','Draw bus routes','action')+(!town?btn('passage','Inside Passage · Ferries','action')+btn('orca','Orca watch · Alderton Sound','action')+btn('ferry','Scenic harbor circuit','action'):'')+btn('lesson','Start practice walkthrough','action')+'<p class="quote">'+(last?'“I kept your '+mats[last.mat].toLowerCase()+' sample.'+(last.cover?' I left room for the covered walk, too.':'')+'”':'“I found a dry spot under the platform. You can see the whole crossing from there.”')+'</p>'+row('Most visited',names[fav]||'—')+row('Shared designs',v.accepted+v.edited)+row('Photographs',sum(Object.values(v.photos),n=>n))+'<hr><p>'+names[i]+(state.lots[i].style==6?' has room for a public garden.':' could use some shade.')+'</p>'+btn('pipsite'+i,'Preview Pip’s proposal','primary')+btn('ride','Sound Line service','action')
+ html+=head('Field journal','Pip')+btn('ride','Book a car or train','primary')+postcardButton()+btn('airport','Port Ellis Airport','action')+btn('buses','Draw bus routes','action')+(!town?btn('passage','Inside Passage · Ferries','action')+btn('orca','Orca watch · Alderton Sound','action')+btn('ferry','Scenic harbor circuit','action'):'')+btn('lesson','Start practice walkthrough','action')+'<p class="quote">'+(last?'“I kept your '+mats[last.mat].toLowerCase()+' sample.'+(last.cover?' I left room for the covered walk, too.':'')+'”':'“I found a dry spot under the platform. You can see the whole crossing from there.”')+'</p>'+row('Most visited',names[fav]||'—')+row('Shared designs',v.accepted+v.edited)+row('Photographs',sum(Object.values(v.photos),n=>n))+'<hr><p>'+names[i]+(state.lots[i].style==6?' has room for a public garden.':' could use some shade.')+'</p>'+btn('pipsite'+i,'Preview Pip’s proposal','primary')+btn('ride','Sound Line service','action')
  if(previous)html+='<hr><small>Remembered address</small><p>'+names[previous.i]+' used to be '+styles[previous.p.style].toLowerCase()+'.</p>'+btn('previous','Preview the former design','action')
  for(let a of state.gifts)html+='<hr><small>'+a.site+' · '+a.date+'</small><img alt="A photograph from Pip" src="'+a.img+'">'
  }else if(panel=='ride'){
@@ -2646,7 +2649,7 @@ function show(){
  }else if(panel=='weather'){
  html+=head('City clock',dateStr())+field('Weather',choose('weather',['November rain','Low cloud','Clear','Heavy rain','Snow'],state.weather))+field('Simulation',choose('speed',['Paused','Normal','Fast ×5','Time lapse ×60'],[0,1,5,60].indexOf(state.speed)))+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
- html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 24 sites by tapping a building or opening Design.</p><p>1 Walk · 2 Inspect · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable.</p><hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p>Autosaves in this browser. Export a copy to carry your city to another device.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
+ html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 24 sites by tapping a building or opening Design.</p><p>1 Walk · 2 Inspect · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p>Autosaves in this browser. Export a copy to carry your city to another device.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
  }
  el.innerHTML=html;el.scrollTop=scroll;updateNav();if(drawing)plotStatus()
  if(town&&panel==='office'){
@@ -2655,6 +2658,61 @@ function show(){
  el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Town opens local projects and landmarks. Pip can arrange the ride home.'
  }
  if(town&&panel==='economy')el.querySelector('[data-act="delegate"]')?.remove()
+}
+const postcardButton=()=>{const {found,total}=progress(state);return btn('postcards','Postcards · '+found+' of '+total,'action')}
+function postcardPanel(){
+ const {found,total}=progress(state),have=new Set(state.found)
+ const open=postcards.filter(p=>!have.has(p.id)),near=open.filter(p=>p.here(town)),far=open.filter(p=>!p.here(town))
+ const card=p=>'<div class="postcard"><b>'+p.title+'</b><small>'+p.place+'</small><p>'+p.how+'</p>'+btn('card-'+p.id,p.here(town)?'Show me':'Take me there','action')+'</div>'
+ let h='<small>Field journal &nbsp; / &nbsp; Pip</small><h2>Postcards</h2><p>Places and outings around Alderton Sound. Find one by visiting it.</p>'+
+  '<div class="postbar" role="progressbar" aria-label="Postcards found" aria-valuemin="0" aria-valuemax="'+total+'" aria-valuenow="'+found+'"><i style="width:'+round(found/total*100)+'%"></i></div>'+row('Found',found+' of '+total)
+ if(near.length)h+='<hr><small>Near you</small>'+near.map(card).join('')
+ if(far.length)h+='<hr><small>Further afield</small>'+far.map(card).join('')
+ if(!open.length)h+='<p class="quote">“That’s every postcard. I’ll keep looking for more.”</p>'
+ if(found)h+='<hr><small>Found</small><ul class="found">'+postcards.filter(p=>have.has(p.id)).map(p=>'<li>'+p.title+' <small>'+p.place+'</small></li>').join('')+'</ul>'
+ return h+'<hr>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Turn on Pip’s hints','action')
+}
+function goTo(p){
+ hideTip();tour.stop()
+ if(p.here(town)){if(panel)closePanel();return action(p.go)}
+ if(town>=6)return action('passage')
+ travelTo=p.dest??0
+ return openPanel('ride')
+}
+let tip=null,tipAt=75,tipSeen=[],cardCheck=0,cardQueue=[]
+let tipsOn=true;try{tipsOn=localStorage.getItem('atr.tips')!=='off'}catch{}
+function celebrate(fresh){
+ if(!fresh.length)return
+ cardQueue.push(...fresh)
+ if(tip&&fresh.some(p=>p.id===tip.id))hideTip()
+ save();if(panel==='postcards'||panel==='pip'||panel==='office')show()
+}
+function hideTip(dismissed=false){
+ const el=$('#tip')
+ if(tip)tipAt=t+(dismissed?300:150)
+ tip=null;el.hidden=true;el.innerHTML=''
+}
+function postcardTick(){
+ if(tutorial)return
+ if(cardQueue.length&&!photo&&!viewing&&t>noticeUntil-3){
+  const p=cardQueue.shift(),{found,total}=progress(state)
+  note('Postcard found · '+p.title+' · '+found+' of '+total);tone(988,.03,.2);tone(1480,.02,.16,.12)
+ }
+ if(t-cardCheck>1){
+  cardCheck=t
+  celebrate(discover(state,{town,platform,ride,mode,photo,x:pos.x,viewing:!!viewing,car:!!roadTrip&&!roadTrip.marine,sailing:!!roadTrip?.marine,
+   airport:town===5&&!roadTrip&&!excursion&&!!airportZone(pos.x,pos.z,onRoof),minute:state.minute,weather:state.weather}))
+ }
+ const busy=panel||roadTrip||excursion||viewing||photo||ride||drawing||review||!$('#letter').classList.contains('hide')
+ if(tip){if(busy||t>tip.until)hideTip();return}
+ if(!tipsOn||busy||t<tipAt)return
+ const p=nextHint(state,town,tipSeen)
+ if(!p){tipAt=Infinity;return}
+ tipSeen=[...tipSeen.slice(-5),p.id]
+ tip={id:p.id,until:t+20}
+ const {found,total}=progress(state),el=$('#tip')
+ el.innerHTML='<small>'+icon('pip')+' Pip &nbsp; / &nbsp; Postcard '+(found+1)+' of '+total+'</small>'+btn('tipClose','×','dismiss','aria-label="Dismiss hint"')+'<p>“'+p.pip+'”</p><div class="buttons">'+btn('tipGo',p.here(town)?'Show me':'Take me there','action')+btn('postcards','All postcards')+'</div>'
+ el.hidden=false
 }
 function forecast(next){return row('Homes on site · net change',(next.homes>metrics.homes?'+':'')+(next.homes-metrics.homes))+row('Monthly rent',dollars(metrics.housing.lease)+' → '+dollars(next.housing.lease))+row('Beauty &nbsp; '+metrics.beauty+' → '+next.beauty,'Walk &nbsp; '+metrics.walk+' → '+next.walk)}
 
@@ -2913,6 +2971,7 @@ onkeydown=e=>{
  if(e.code=='KeyF')capture()
  if(e.code=='KeyM')action(ride?'exit':'ride')
  if(e.code=='KeyB')editor(selected)
+ if(e.code=='KeyJ')action('postcards')
 }
 onkeyup=e=>{keys[e.code]=false};onblur=()=>{keys={};pointers.clear();stick.onpointercancel();save()}
 onresize=resize
@@ -3256,6 +3315,15 @@ function action(id){
   return
  }
  if(changing)return
+ if(!tutorial)celebrate(discover(state,{act:id,town}))
+ if(id==='tipClose')return hideTip(true)
+ if(id==='tipToggle'){tipsOn=!tipsOn;try{localStorage.setItem('atr.tips',tipsOn?'on':'off')}catch{}if(!tipsOn)hideTip();return show()}
+ if(id==='postcards'){if(tutorial)return note('Finish practice to open your postcards.');if(roadTrip||excursion)return note('Postcards open when you arrive.');return panel==='postcards'?show():openPanel('postcards')}
+ if(id==='tipGo'||id.startsWith('card-')){
+  if(tutorial||roadTrip||excursion)return
+  const p=postcard(id==='tipGo'?tip?.id:id.slice(5))
+  return p&&goTo(p)
+ }
  if(roadTrip){
  const j=roadTrip
  if(j.marine){
@@ -3589,7 +3657,7 @@ function loop(now){
  }
  if(!trainStop)departed=true
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
- render();status();soundscape()
+ render();status();soundscape();postcardTick()
  if(!viewing&&town&&!roadTrip)tour.tick(scenicView())
  if(first||!landingCard.classList.contains('gone')){landingCard.classList.add('gone');first=false}
  requestAnimationFrame(loop)
