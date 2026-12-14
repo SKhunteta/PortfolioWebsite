@@ -31,7 +31,7 @@ import {quay,siteX} from './quay.js'
 import {districtPlan} from './cartography.js'
 import {settlementScene,industrySites,sceneSeed} from './district.js'
 import {initPeople,syncPeople,roster,pid,former,placeName,meet,clock} from './people.js'
-import {encodeCity,decodeCity,storageLow} from './save.js'
+import {encodeCity,decodeCity,storageLow,claimCitySlot} from './save.js'
 import {activity,milestones as residentMilestones} from './routines.js'
 import {peoplePanel,badge,impact} from './peoplePanel.js'
 import {walkGrid,pose} from './residentPaths.js'
@@ -380,11 +380,12 @@ function parseCity(raw){
 const saveMessages={
  ok:'Autosaves in this browser. Export a copy to carry your city to another device.',
  low:'Browser storage may be nearly full. Export your city before adding more photos.',
+ conflict:'Saving is off in this tab. Another tab has the city open or the saved copy changed. Export this copy to keep it. Close the other tab before reloading.',
  failed:'City not saved. Storage is full or unavailable. Export your city before leaving.'
 }
 let saveStatus='ok'
 function reportStorage(status){
- if(status===saveStatus)return
+ if(status===saveStatus||saveStatus==='conflict')return
  saveStatus=status
  const settings=$('#settings'),warning=$('#storageNotice')
  settings.dataset.storage=status
@@ -392,10 +393,23 @@ function reportStorage(status){
  settings.setAttribute('aria-label','Controls and saves'+(status==='ok'?'':' · '+saveMessages[status]))
  if(warning)warning.textContent=saveMessages[status]
 }
+// Never advance the baseline on a failed write or in response to a storage
+// event. An old tab must reload before it can replace another tab's city.
+let savedRaw=null,releaseSlot=await claimCitySlot(saveKey,document.defaultView)
+if(!releaseSlot)reportStorage('conflict')
+function slotCurrent(){
+ if(!releaseSlot||saveStatus==='conflict')return false
+ if(localStorage.getItem(saveKey)===savedRaw)return true
+ reportStorage('conflict')
+ return false
+}
 function storeCity(s,importing=false){
+ if(saveStatus==='conflict'||!releaseSlot)return false
  try{
   const raw=encodeCity(s),low=storageLow(localStorage,saveKey,raw)
+  if(!slotCurrent())return false
   localStorage.setItem(saveKey,raw)
+  savedRaw=raw
   reportStorage(low?'low':'ok')
   return true
  }catch{
@@ -411,6 +425,7 @@ function validCity(s){
 let tutorial=null,atlas=null;let state=init(),resumed=false,unreadableSave=false
 try{
  const current=localStorage.getItem(saveKey),key=current===null?legacyKey:saveKey,raw=current??localStorage.getItem(legacyKey)
+ savedRaw=current
  if(raw!==null){
   let s=null;try{s=parseCity(raw)}catch{}
   if(validCity(s)){
@@ -419,9 +434,19 @@ try{
    else if(storageLow(localStorage,saveKey,raw))reportStorage('low')
   }
   // Keep the unreadable save for recovery instead of failing to load on every visit.
-  else{unreadableSave=true;try{localStorage.setItem(key+'.unreadable',raw);if(key===saveKey)localStorage.removeItem(saveKey)}catch{}}
+  else{
+   unreadableSave=true
+   if(slotCurrent()){
+    localStorage.setItem(key+'.unreadable',raw)
+    if(key===saveKey&&slotCurrent()){localStorage.removeItem(saveKey);savedRaw=null}
+   }
+  }
  }
 }catch{reportStorage('failed')}
+function checkSlot(){
+ try{slotCurrent()}catch{reportStorage('failed')}
+}
+addEventListener('storage',e=>{if(e.key===saveKey||e.key===null)checkSlot()})
 function restoreCity(s){
  if(s.lots.length===24)s.lots.push(...init().lots.slice(24))
  restoreSeason(s)
@@ -1188,7 +1213,7 @@ function reviseLots(items,charge,reason,index,op,kind){
 function reviseGardens(items,charge,report){
  state.gardens=items;state.cash-=charge
  drawing=null;sample=null;$('#hud').classList.remove('placing')
- closePanel();build();history(report);note(save()?report:'Storage full. Export a copy of your city.')
+ closePanel();build();history(report);note(save()?report:saveMessages[saveStatus])
 }
 function plotAction(id){
  if(!drawing)return
@@ -1972,7 +1997,7 @@ function planner(id=town,petition=null){
    metrics=survey()
    syncPeople(state,coords)
    history((dayTrips[id]||'Alderton')+' · '+routeName(next||old)+(next?' · '+stopsOf(next).length+' stops':' retired'))
-   if(!save())note('Browser storage full. Export a copy of your city.')
+   if(!save())note(saveMessages[saveStatus])
    return true
   }
  })
@@ -1989,7 +2014,7 @@ function editGrid(){
    undoLot=null
    build();metrics=survey()
    history(name+' · '+count+' street '+(count===1?'change':'changes')+' · '+money(cost))
-   if(!save())note('Browser storage full. Export a copy of your city.')
+   if(!save())note(saveMessages[saveStatus])
    else note(name+' · Street plan built')
    return true
   }
@@ -2011,7 +2036,7 @@ function bikes(id=town){
    metrics=survey()
    const n=bikeNetwork(b,id)
    history((dayTrips[id]||'Alderton')+' · Bike network · '+n.metres+' m of lane · '+n.docks+' docks')
-   if(!save())note('Browser storage full. Export a copy of your city.')
+   if(!save())note(saveMessages[saveStatus])
    return true
   }
  })
@@ -2225,7 +2250,7 @@ let nearPetition=false
 const journal={id:0,tab:0,view:0,search:'',page:0}
 let escort=null,footways=null,neighbors=[]
 function peopleSave(){
- if(!save())note('Storage full · Export the city before leaving.')
+ if(!save())note(saveMessages[saveStatus])
 }
 function journalAction(key){
  if(tutorial)return note('Leave practice to meet residents.')
@@ -2242,7 +2267,7 @@ function journalAction(key){
    const img=cv.toDataURL('image/jpeg',.74)
    if(img.length>=180000)return note('Photo too large. Try a different angle.')
    book.photos.unshift({id:escort.id,img,day:state.day,place:placeName(town)})
-   if(!save()){book.photos.shift();return note('Storage full · Photo could not be saved.')}
+   if(!save()){book.photos.shift();return note('Photo not saved. '+saveMessages[saveStatus])}
    return note('Photo added to the journal.')
   }
   if(key==='skip'){
@@ -3274,7 +3299,7 @@ function renameBuilding(){
  else delete target.customName
  syncPeople(state,coords)
  show()
- note(!save()?'Name changed, but browser storage is full.':p.customName?'Renamed to '+nameText(p.customName):'Default name restored.')
+ note(!save()?saveMessages[saveStatus]:p.customName?'Renamed to '+nameText(p.customName):'Default name restored.')
 }
 const original=()=>town?parcels[currentSite()]:state.lots[selected]
 function listing(p){
@@ -3735,7 +3760,7 @@ function show(){
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
+ '<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
  const typing=el.querySelector('#buildingName:focus')
  el.innerHTML=html
@@ -4649,7 +4674,7 @@ function forestVisit(mode='explore'){
   close:()=>{
    last=performance.now();metrics=survey();keys={}
    if(audio&&!muted)audio.resume()
-   if(!save())note('Storage full. Export the city before leaving.')
+   if(!save())note(saveMessages[saveStatus])
   }
  })
 }
@@ -5036,7 +5061,11 @@ function action(id){
   setTimeout(()=>URL.revokeObjectURL(url),60000)
   return
  }
- if(id=='import')return $('#file').click()
+ if(id==='reloadCity'&&saveStatus==='conflict'){
+  if(confirm('Reload the saved city? Any changes in this tab will be lost. Export first to keep them.'))location.reload()
+  return
+ }
+ if(id=='import')return saveStatus==='conflict'?note(saveMessages.conflict):$('#file').click()
  if(id=='water')return walkAt(-60,12,-1.09,.08)
  if(id=='station')return walkAt(-6.38,10.4,.506,.087)
  if(id=='ride'){if(town&&travelTo===town)travelTo=town<4?1:0;if(ride)return action('exit');return openPanel('ride')}
@@ -5161,7 +5190,7 @@ document.addEventListener('change',async e=>{
  if(!validCity(s))throw 0
  if(tutorial){note('Leave practice before loading a city file.');return}
  restoreCity(s)
- if(!storeCity(s,true))return note('Storage full or unavailable. Import cancelled. Current city unchanged.')
+ if(!storeCity(s,true))return note(saveStatus==='conflict'?saveMessages.conflict:'Storage full or unavailable. Import cancelled. Current city unchanged.')
  state=s;tour.stop();following=false;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087);note('Saved city loaded')
  }catch{note('This city file could not be read.')}
 })
@@ -5279,6 +5308,18 @@ if(town>=6){pos.set(-73,1.67,0);turnGoal=yaw=PI/2;pitch=lookGoal=.04}
 else if(town===5&&state.region.life[5].airport)airportVisit('entry')
 else if(town){pos.set(6.56,1.67,20);turnGoal=yaw=.67;pitch=lookGoal=.058}
 if(resumed)dismiss()
-if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
+if(saveStatus==='conflict')note(saveMessages.conflict)
+else if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
+// A page restored from the back-forward cache may have missed storage events.
+addEventListener('pagehide',()=>{
+ if(!document.hidden)save()
+ releaseSlot?.();releaseSlot=null
+})
+addEventListener('pageshow',async e=>{
+ if(!e.persisted||saveStatus==='conflict')return
+ releaseSlot=await claimCitySlot(saveKey,document.defaultView)
+ if(!releaseSlot)reportStorage('conflict')
+ else checkSlot()
+})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio?.suspend()}else if(!muted&&!forestWindow.open)audio?.resume()})
 resize();updateNav();requestAnimationFrame(loop)

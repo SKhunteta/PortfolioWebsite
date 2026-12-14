@@ -436,12 +436,15 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #calendarDialog progress{width:100%;accent-color:var(--gold)}
 #calendarDialog button{min-height:44px;margin:0}
 #calendarDialog [hidden]{display:none}
-#settings:is([data-storage="low"],[data-storage="failed"])::after{
+#settings:is([data-storage="low"],[data-storage="failed"],[data-storage="conflict"])::after{
  content:"Storage low";position:absolute;right:0;top:100%;padding:2px 8px;
  color:#21180a;background:var(--gold);font:bold 12px/1.3 Arial,sans-serif;border-radius:3px;white-space:nowrap
 }
+#settings[data-storage="conflict"]::after{content:"Saving off · Other tab";background:#ffb39d}
+#hud:not(:has(#settings[data-storage="conflict"])) [data-act="reloadCity"],
+#hud:has(#settings[data-storage="conflict"]) :is([data-act="save"],[data-act="import"]){display:none}
 #settings[data-storage="failed"]::after{content:"Not saved";background:#ffb39d}
-#hud:has(#settings:is([data-storage="low"],[data-storage="failed"])) #storageNotice{color:var(--gold)}
+#hud:has(#settings:is([data-storage="low"],[data-storage="failed"],[data-storage="conflict"])) #storageNotice{color:var(--gold)}
 
 #dispatch.streetEditor #services{margin:18px 0 10px}
 #dispatch.streetEditor [role=status]{min-height:2.7em;font-size:14px;line-height:1.35}
