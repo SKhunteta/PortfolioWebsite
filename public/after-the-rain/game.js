@@ -3721,13 +3721,18 @@ function riverHud(j){
   }
   update('small',detail);update('span',stopName(j.to))
   update('[data-act=pace]',pace)
-  if(!j.walk)update('[data-act=lookAhead]',view)
+  if(j.walk)update('[data-act=walkPace]',walkPace(j))
+  else update('[data-act=lookAhead]',view)
   travel.querySelector('.distance div').style.width=pct+'%'
   return lastNear
  }
  return '<div class="journey river"><small>'+detail+'</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+pct+'%"></div></div>'+
-  btn('pace',pace)+(j.walk?btn('reverseTrail','Turn back'):btn('lookAhead',view))+btn('skip','Arrive now')+'</div>'
+  btn('pace',pace)+(j.walk?btn('walkPace',walkPace(j))+btn('reverseTrail','Turn back'):btn('lookAhead',view))+btn('skip','Arrive now')+'</div>'
 }
+// Walking pace multiplier. Touch players have no Shift key, so this is the
+// only way to hurry a long walk on a phone.
+const walkPaces=[1,2,4]
+function walkPace(j){return 'Pace '+(j.fast||1)+'×'}
 function finishRiver(j,back=false){
  if(photo)togglePhoto()
  if(back)j.to=j.to?0:4
@@ -3757,7 +3762,7 @@ function riverStep(j,dt){
   const a=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x
   const b=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y
   if(abs(a)+abs(b)>.08)j.auto=false
-  const step=dt*(keys.ShiftLeft||keys.ShiftRight?4.4:1.84)/max(1,hypot(a,b))
+  const step=dt*max(keys.ShiftLeft||keys.ShiftRight?4.4:0,1.84*(j.fast||1))/max(1,hypot(a,b))
   const forward=j.auto?dir:(town?-1:1)*(sin(yaw)*a-cos(yaw)*b)
   const side=j.auto?0:(town?-1:1)*(cos(yaw)*a+sin(yaw)*b)
   const last=j.s
@@ -4254,6 +4259,10 @@ function action(id){
   if(id==='pace'){
    if(j.walk)j.auto=!j.auto
    else j.fast=j.fast===1?3:1
+  }
+  if(id==='walkPace'&&j.walk){
+   j.fast=walkPaces[(walkPaces.indexOf(j.fast)+1)%walkPaces.length]||1
+   if(j.fast>1)j.auto=true
   }
   if(id==='reverseTrail'&&j.walk){
    j.to=j.to?0:4;j.heading=undefined
