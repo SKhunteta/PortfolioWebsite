@@ -42,7 +42,10 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 ## Regional planning and practice
 
 - Start the seven-step practice walk from the opening letter, Pip's journal, or Controls and saves. Practice uses an isolated city in memory. Leaving practice or reloading restores the normal city.
-- Metro opens the regional plan, suspending the city clock while you review policies. Drag, pinch, use the wheel or the zoom controls. Select towns on the map or in the town list. Toggle highways, sprawl and rail separately. Dotted rail lines are unfunded. The four regional extensions affect the economy and travel shares. The two city stops and four surrounding towns are playable at street level.
+- **Map** pauses the city clock and opens a north-up local plan. The blue dot marks your position. Use the town list to inspect other districts. Alderton Quay and North Basin share a district. Drag to pan and pinch, scroll or use the zoom buttons for more detail. The scale bar measures street metres.
+- **Region** shows all districts and their transport connections. Select a district to open its local map. Highways, detached housing and rail have separate layers. Dotted rail lines are unfunded. Routes between the insets are schematic because the game loads most districts separately.
+- **Mill River** follows the continuous 2.4 km route from the Quay to Stillwater. This view uses the Quay's coordinates, so Stillwater is rotated 180° relative to its local plan.
+- Local maps and bus planning use the same scene builders as the game. Run `node after-the-rain/check-map.mjs` to check geography, project updates and route alignment.
 - The Regional transport controls affect car traffic volume, driver mix, congestion and walking conditions. Autonomous cars carry a roof sensor and start sooner at a green light. Vehicle motion is scripted. The simulation does not plan individual trips.
 - Choose Single-family home under Design to build a detached house. On the regional map you can also open subdivisions of 42 homes. These occupy farmland and affect the regional housing supply. Closer connections give remote supply a larger effect on the Quay.
 - Open the treasury to see typical housing and borrowing costs. The trend line covers up to 20 budget periods. Estimates are fictional game mechanics. Beauty attracts demand while added supply lowers prices, all else held equal. The editor shows immediate effects based on current demand.
@@ -51,20 +54,20 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 ## The valley and the Sound
 
-- Choose Pip → Book a car or train, or select a destination in Metro. Choose **Fast travel** for an immediate trip between mainland districts, or call a car and choose Get in at the curb. Fund both endpoints of a rail journey in Metro to take the train. Drag to look out, speed up the trip or choose Arrive now. Outside the Alderton Quay–Stillwater route, overland trips use two short approaches and a covered scene change.
+- Choose Pip → Book a car or train, or select a destination on the map. Choose **Fast travel** for an immediate trip between mainland districts, or call a car and choose Get in at the curb. Fund both endpoints of a rail journey on the map to take the train. Drag to look out, speed up the trip or choose Arrive now. Outside the Alderton Quay–Stillwater route, overland trips use two short approaches and a covered scene change.
 - In Stillwater, choose **Town → Explore → Walk the West Fork Bridge**. Cross Route 9 on foot, take the west bank trail past the houses and return via the mill road. A driverless trip between Stillwater and Port Ellis uses the bridge on the Stillwater side. The rest of the journey still changes districts at a loading screen. The west bank is walking scenery outside the build area.
 - Town → Explore lists landmarks and field trips. Use Walk to descend from an inspection. Try moose watching at Alder Flats, the glacier at Stillwater or Foxglove, or the walkable floatplane airport and follow camera at Port Ellis. The flight is a scenic circuit. Use the clock to try Snow. Only the active district is rendered. The simulation keeps running in other towns.
 - Town → Build changes the green, shelter, bike parking, school crossing and Willow Lane. A shortcut appears where people walk. Divert them to let grass reclaim it. A filtered street makes room for evening hockey.
 - Town → Daily life sets the time for local routines. Early commuters attract a baker. Lunch crowds follow sunlight. Shared tables bring more Friday growers. A second station entrance shortens the transfer from the Port Ellis ferry. These are scripted routines with local demand models. Towns have a selection of projects and walkable interiors.
 - Choose Bar under Storefront in the city or a town. Bars open at 16:00 and close at 01:00, and regulars gather outside, most of all after the evening trains. A bar adds a little neighborhood character and trade. New cities open with bars at Aster Court and West Arcade; Aster Court's can be walked into.
-- Station upgrades arrive at 44, 110 and 198 simulated seconds. Take street-level photographs, then start a walk with Pip to revisit places. The autosave includes local changes and the last town reached. Reloading starts at the town center. Metro pauses the simulation.
+- Station upgrades arrive at 44, 110 and 198 simulated seconds. Take street-level photographs, then start a walk with Pip to revisit places. The autosave includes local changes and the last town reached. Reloading starts at the town center.
 
 
 ## Mill River from Alderton Quay to Stillwater
 
 Press **M** or open **Pip → Book a car or train**. In Alderton choose Stillwater. For the reverse journey choose Alderton Quay. Fast travel is available from the first trip and leaves the city clock unchanged. Reach the bridge on a scenic ride or walk to collect the **Raven Crossing** postcard.
 
-- **Scenic train** takes about 90 seconds. Fund Stillwater rail in Metro first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
+- **Scenic train** takes about 90 seconds. Fund Stillwater rail on the map first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
 - **Scenic car** takes about 2½ minutes and uses the same valley. Both rides offer 3× speed. Tap the view or press P for photo mode. Use **Arrive now** whenever you want to finish a trip.
 - **Walk the whole route** takes about 22 minutes at normal speed. Follow the paved path with WASD or the touch stick. Hold Shift to run, or select **Auto-walk**. Stop, look around or turn back anywhere. You can also join the path from the south end of the west sidewalk in Alderton or the east sidewalk in Stillwater. The scenery off the path is outside the build area. Reloading during a journey resumes in the last district reached.
 
@@ -101,7 +104,7 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **�
 
 ## Bus routes
 
-Choose **Metro → Draw bus routes** for the selected district, or **Pip → Draw bus routes** for the current one. Trace one continuous stroke along the highlighted roads. The editor snaps onto street centrelines and follows turns at intersections. End near the starting point for a loop. Other routes run in both directions. Alderton Quay and North Basin share one map.
+Choose **Map → Draw bus routes** for the selected district, or **Pip → Draw bus routes** for the current one. Trace one continuous stroke along the highlighted roads. The editor snaps onto street centrelines and follows turns at intersections. End near the starting point for a loop. Other routes run in both directions. Alderton Quay and North Basin share one map.
 
 - Tap the line to add a stop, tap a nonterminal stop again to remove it, or drag along the line to paint stops. Stops need 10 m of separation. Use Undo to restore the previous stroke. Select **Start service** to pay and dispatch the bus. Select an existing line to change its path or stops, ride it or retire it.
 - Each district supports six local lines with one vehicle each. Routes are 20–1,200 m with up to 24 stop positions. The price reflects distance and stop count. Each active line costs $2k per budget period. Stops in distinct catchment areas increase access and reduce the share of car trips.
@@ -113,11 +116,11 @@ Choose **Metro → Draw bus routes** for the selected district, or **Pip → Dra
 - In Alderton, open **Pip → Orca watch** for a water-level view looking back at your skyline, or **Scenic harbor circuit** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
 - Look for walkers and station passengers with wheeled and flying companions. Pip also travels on trains. Pip uses captions and synthesized chirps. The existing platform announcement is separate.
 - Commission a multistory city building to watch the floors rise. In Stillwater, choose **Town → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
-- Fund Stillwater rail in Metro, then choose **Town → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
+- Fund Stillwater rail on the map, then choose **Town → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
 
 ## Inside Passage
 
-Open **Metro → Inside Passage · Ferries**. Select a departure port and destination on the chart or in the menus. A dashed line previews the route. Set the departure interval and fund the service. Each route runs in both directions. You can change service or suspend a line from anywhere.
+Open **Map → Inside Passage · Ferries**. Select a departure port and destination on the chart or in the menus. A dashed line previews the route. Set the departure interval and fund the service. Each route runs in both directions. You can change service or suspend a line from anywhere.
 
 - Start at Alderton Quay and open the Bellhaven line for $155k. Alternatively, travel overland to Port Ellis for the existing Bellhaven ferry or a floatplane to either island. There is no road or rail access to the islands.
 - Choose **Board** at your current port. Wait for the scheduled sailing or use **Depart now**. Drag to look around, switch between the deck and follow cameras, or tap the scene for a clean view. Each crossing uses two compressed approaches with a district load at mid-channel. **Arrive now** advances the sailing clock and lands you directly on the other pier.
@@ -128,7 +131,7 @@ Open **Metro → Inside Passage · Ferries**. Select a departure port and destin
 
 ## Port Ellis Regional Airport
 
-Open **Pip → Port Ellis Airport** or choose **Metro → Port Ellis → Port Ellis Airport**. From the mainland, call an airport car or take the train when both towns have rail. From either island, fly in. Airport transfers finish at the curb after a short position change from the local stop. If you are already in Port Ellis, walk north along the west station sidewalk and turn left at the airport signs, or select **Town → Explore Port Ellis Airport**.
+Open **Pip → Port Ellis Airport** or choose **Map → Port Ellis → Port Ellis Airport**. From the mainland, call an airport car or take the train when both towns have rail. From either island, fly in. Airport transfers finish at the curb after a short position change from the local stop. If you are already in Port Ellis, walk north along the west station sidewalk and turn left at the airport signs, or select **Town → Explore Port Ellis Airport**.
 
 - Walk into the departures hall. The flight board offers boarding and shortcuts to public areas. Baggage circulates at arrivals. Check-in, baggage and passengers are scenery.
 - **Gate 1** leads to the covered west walk and Float A. Board on-demand flights to Bellhaven and Spruce Narrows from the flight board.

@@ -1,32 +1,35 @@
 import * as river from './millRiver.js'
+import {quay,siteX} from './quay.js'
+import {districtPlan} from './cartography.js'
+import {settlementScene,industrySites,sceneSeed} from './district.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
 import {groceryScene} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
 import {industryPanel} from './industryPanel.js'
-import {movingKit,shipyard,powerhouse,industryMotion} from './industryScene.js'
+import {movingKit,industryMotion} from './industryScene.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,nextHint,progress} from './postcards.js'
 import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
 import {outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
 import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair.js'
 import {ports,match,edges,plans,paints,rooms,lineCost,setService,fleetStats,hallCost,duration,nextBoat,berthTime,arrivalAges} from './passage.js'
-import {village,islandLand,islandWater,terminal,boats,skerries} from './islands.js'
+import {islandLand,islandWater,terminal,boats,skerries} from './islands.js'
 import {streetFleet,companion} from './fleet.js'
 import {harbor,seaLife,spray} from './harbor.js'
 import {kitOfParts,westFork,stage,erect,spanSeconds} from './works.js'
 import {dispatch} from './dispatch.js'
 import {coverage,routeName,busAt,curb,stopsOf,cost as busCost} from './bus.js'
 import {residents,overhead,streetLife,childAt,rainwear,usesUmbrella,cupMesh,dressWalker,walkCycle,walkLegs} from './streetlife.js'
-import {designs,preset,limits,footprint,units,conflict,findSpace,protectedLand,costOf,weight,detailLimit,overlap,townStats} from './plots.js'
+import {designs,preset,limits,lotFrame,footprint,units,conflict,findSpace,protectedLand,costOf,weight,detailLimit,overlap,townStats} from './plots.js'
 import {planeKit,airActors,airPose} from './portellis.js'
 import {wildlifeKit,wildlifeActors} from './wildlife.js'
-import {valley,routes,dayTrips} from './valley.js'
+import {routes,dayTrips} from './valley.js'
 import {grow,settlement,milestones,events} from './growth.js'
-import {paths,pathTick,pathInfo,pathActors,sheltered} from './paths.js'
-import {quietScene,quietKit,quietActors,quietInfo,quietTick} from './quiet.js'
-import {schoolScene,schoolActors,schoolInfo,schoolTick} from './school.js'
-import {marketScene,marketActors,marketTick,marketInfo} from './market.js'
-import {bakeryScene,bakeryActors,bakeryInfo,bakeryTick} from './bakery.js'
+import {pathTick,pathInfo,pathActors,sheltered} from './paths.js'
+import {quietKit,quietActors,quietInfo,quietTick} from './quiet.js'
+import {schoolActors,schoolInfo,schoolTick} from './school.js'
+import {marketActors,marketTick,marketInfo} from './market.js'
+import {bakeryActors,bakeryInfo,bakeryTick} from './bakery.js'
 import {scenic} from './scenic.js'
 import {towns,dollars,housingRows,normalizeRegion,roadBetween,market,network,carShare,createMap} from './region.js'
 const kitRequest=fetch('kit.json').then(r=>r.json())
@@ -422,7 +425,7 @@ function site(i,p,local=false){
   const mesh=end();mesh.site=i;lots.push(mesh)
   return
  }
- let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=x-side*p.set,high=style<4,enter=i<2||i==6||i==11
+ let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=i<2||i==6||i==11
  seed=53+i*997
  // Local parcel coordinates keep the frontage aligned on either side of the street.
  facade(cx,z,a,()=>{
@@ -545,168 +548,6 @@ function site(i,p,local=false){
  }else walls.push([cx,z,front,w/2])
  }
  let o=end();o.site=i;lots.push(o)
-}
-function tower(x,z,w,d,h,s){
- let col=pick([0x728499,0x677e8d,0x495e72,0x9ea6a9,0xb3b4b3])
- box(x,h/2,z,w,h,d,col)
- for(let k=0;k<4;k++)facade(x,z,k*PI/2,()=>{
- let a=k%2?d:w,b=(k%2?w:d)/2
- wall(0,h/2,b+.07,a-.48,h-.52,white,2,win[s%2],round(a/2.65)/8,round(h/3.52)/8,rand(),rand())
- for(let j=0;j<=s%4;j++)box(-a/2+a*j/(s%4+1),h/2,b+.14,.48,h,.4,col)
- if(s%4==0)for(let j=2;j<h;j+=6.7)box(0,j,b+.24,a+.37,.25,.43,col)
- if(h>70&&s%3==0)box(0,h-1,b+.11,a,.21,.28,0xffdf9d,1)
- })
- box(x,h+1.6,z,w*.65,3.2,d*.73,steel)
- if(h>70){pole(x,h+7,z,.22,14,steel);pole(x,h+14,z,.56,.8,0xff513b,1)}
- end().tower=true
-}
-function environment(){
- seed=45657
- for(let i=-3;i<9;i++)for(let j=0;j<5;j++){
- let x=i*30+rand()*11,z=-130-j*32+rand()*8
- tower(x,z,17+rand()*11,18+rand()*10,19+rand()*(j?148:54),i+8+j)
- }
- for(let j=0;j<10;j++)for(let k=0;k<4;k++)tower(73+k*31,-92+j*26,17+rand()*8,16+rand()*6,12+rand()*(k?84:36),j+k)
- for(let j=-2;j<3;j++)for(let k=0;k<3;k++)tower(j===0?14:31*j,76+k*33,(j===0?7:19)+rand()*8,16+rand()*11,14+rand()*56,j+4+k)
- flat(135,-.13,0,402,650,white,6,asphalt,20,28)
- flat(-580,-1.45,0,1028,1900,0x364e59,7)
- end().base=true
- box(-65.91,-.87,0,.32,1.84,398,steel)
- for(let i=-40;i<=35;i++){
- let z=i*3.4
- if(abs(z+41)<5.9)continue
- pole(-65.35,.53,z,.085,1.12,steel)
- for(let k=0;k<4;k++)box(-65.35,.27+k*.27,z,.043,.04,3.44,steel)
- if(i%4==0){lamp(-63,z);tree(-58,z,8+rand()*5,0)}
- if(i%4==1)facade(-62,z,-PI/2,()=>bench(0,0))
- if(i%12==6)end()
- }
- for(let i=0;i<4;i++){
- let z=-78+i*37
- box(-83,-.57,z,35,.56,8,0x88715b,0,wood)
- for(let j=0;j<8;j++)for(let k of [-1,1])pole(-69-j*4,-.85,z+k*4,.53,2.48,0x43382c)
- }
- for(let i=0;i<3;i++){
- let z=-129-i*21
- box(-96,0,z,62,2,20,steel);box(-98,13,z,2.6,25,3,0xca6437);box(-105,26,z,44,1.7,1.53,0xde8143)
- for(let j=0;j<5;j++)box(-82,j*2.55+2,z,12,2.4,3,pick([steel,0x9d4b37,0xc49961]))
- }
- end()
-}
-function roads(){
- overhead(0,streetWidth,{pole,box,quad,end})
- let b=streetWidth
- for(let x of [0,51]){
- for(let z of [-75,-25,25]){
- flat(x,0,z,b*2,50,white,6,asphalt,2,10)
- for(let i=-3;i<=3;i++)flat(x,.015,z+i*4.8,.087,2.6,0xe1be68)
- for(let k of [-1,1]){
- box(x+k*b,.014,z,.22,.122,39.7,0xb5b2a4)
- flat(x+k*(b-.42),.016,z,.135,38.5,0xe3e4d6)
- for(let j of [-1,1])flat(x+k*(b-.71),.028,z+15*j,.46,.84,steel,0,concrete)
- }
- }
- }
- for(let z of [-100,-50,0,50]){
- flat(0,-.02,z,123,10,white,6,asphalt,21,2)
- for(let j=-9;j<=9;j++)if(abs(j)>1&&abs(j)<8)flat(j*6,.019,z,3,.109,0xe5c377)
- for(let k of [-1,1]){
- for(let x=-b+.66;x<b-.25;x+=1.09)flat(x,.033,z+k*6.78,.58,3.26,0xf4eed9)
- for(let q=-4;q<=4;q++)flat(k*(b+1.95),.034,z+q,3.05,.48,0xe2e6dd)
- flat(k*b*.5,.018,z+k*9.05,b-.6,.28,white)
- pole(k*(b+.55),2.52,z+k*5.37,.129,5.04,steel)
- box(k*(b+.55),3.74,z+k*5.37,.46,1.26,.4,black)
- for(let j=-1;j<=1;j++)ball(k*(b+.55),3.74+j*.39,z+k*5.37+.2,.28,.28,.15,0x272d2b)
- sign(k*(b+.55),4.78,z+k*5.37+.08,2.95,.47,z?'H A R B O R   W Y':'W I L L O W    S T','#174440','#fff0dc')
- }
- }
- for(let z of [-75,-25,25]){
- for(let [left,right] of [[-66,-b],[b,51-b],[51+b,70]]){
- flat((left+right)/2,.03,z,right-left,40,white,5,paving,(right-left)/5,8)
- for(let q of [-1,1])box((left+right)/2,.003,z+19.94*q,right-left,.127,.19,0xb5b3ac)
- }
- for(let k of [-1,1])for(let j of [-13,0,13]){
- let x=k*(b+1.21)
- if(j!=0)lamp(x,z+j)
- if(j!=0&&k>0){tree(x+.97,z+j+2,7+rand()*2,j>0?2:1);flat(x+.97,.057,z+j+2,1.3,1.3,black)}
- if(j==0&&k<0)bench(x-2,z+j)
- }
- }
- for(let side of [-1,1])for(let z of [-75,-25,25]){
- let x=side*(b-.36)
- for(let i=0;i<3;i++){
- let pos=z-12+i*12
- flat(x,.034,pos,.48,.78,0x202522)
- for(let j=0;j<9;j++)flat(x,.036,pos+.08*j-.32,.45,.026,0x788087)
- }
- }
- for(let i=0;i<400;i++){
- let x=(b+rand()*3)*(rand()<.5?1:-1),z=rand()*132-88
- flat(x,.073,z,.055+rand()*.09,.075,pick([0xc27a32,0xd89443,0xa4502b]))
- }
- end()
-}
-function station(){
- let col=0x9c9b95
- for(let z=-200;z<160;z+=16){
- box(-11,3.32,z,1.19,6.65,1.5,col,0,concrete)
- box(-11,6.12,z,5.7,.84,1.9,col,0,concrete)
- walls.push([-11,z,.62,.76])
- }
- box(-11,6.85,-20,5.25,.8,408,0x929699,0,concrete)
- for(let u of [-1,1]){
- box(-11+u*.82,7.33,-20,.13,.17,405,steel)
- box(-11+u*2.59,7.35,-20,.17,.78,405,steel)
- box(-11+u*2.63,7.63,-20,.1,.06,404,0xfcd288,1)
- }
- for(let z=-72;z<58;z+=1.4)box(-11,7.24,z,2.7,.11,.24,black)
- for(let z of [12,-65]){
- box(-15.1,7.38,z,4.6,.77,34,0x989993)
- flat(-13.31,7.78,z,.38,33.9,gold)
- box(-15.37,11.86,z,6.29,.33,36,steel)
- for(let j=-16;j<=16;j+=4){
- box(-16.58,9.72,z+j,.21,4.04,.22,steel)
- box(-15.3,11.51,z+j,5.8,.21,.16,0xb47c4b)
- box(-15.3,11.37,z+j,3.88,.084,.12,warm,1)
- }
- for(let j=-15;j<=15;j+=6){
- box(-17.26,8.31,z+j,.065,1.07,5.87,0x637782,4)
- box(-17.26,8.91,z+j,.09,.085,5.97,steel)
- if(j==-9||j==9)facade(-16.53,z+j,PI/2,()=>{
- bench(0,.08);sign(0,10.02,.14,5.6,.78,z>0?'01    ALDERTON QUAY':'02    NORTH BASIN')
- })
- }
- for(let j=-13;j<16;j+=6){
- box(-10.78,2.22,z+j,.135,4.46,.18,steel)
- box(-8.3,4.26,z+j,6.73,.16,.14,steel)
- box(-8.3,4.12,z+j,4.92,.052,.12,warm,1)
- box(-8.3,4.42,z+j+2.98,6.68,.078,5.93,0x658498,4)
- }
- for(let j=0;j<6;j++)box(-5.09-j*1.2,4.51,z+2,.08,.14,34,steel)
- box(-5.05,4.3,z+2,.14,.34,34,black)
- box(-5.01,4.19,z+2,.08,.045,34,0xffdfa8,1)
- box(-14,3.79,z+3,3.02,7.6,3.2,steel,0,concrete)
- walls.push([-14,z+3,1.51,1.6])
- facade(-12.44,z+3,PI/2,()=>{
- box(0,1.46,0,2.19,2.91,.22,steel);sign(0,3.32,.09,3,.53,'LIFT    /    01')
- box(0,1.5,.13,.04,3,.06,black)
- })
- }
- box(-8.6,3.41,1.2,5.32,.78,.24,black)
- sign(-8.6,3.41,1.33,5.25,.75,'M    Alderton Quay     01','#142629','#ffedcb')
- for(let x of [-10.83,-6.37])pole(x,3.91,1.2,.039,.62,steel)
- for(let z of [12,-65]){
- for(let u of [-7,7]){
- box(-14.72,10.86,z+u,2.41,.55,.138,black);sign(-14.72,10.86,z+u+.084,2.34,.46,z>0?'01    NORTH BASIN':'01    ALDERTON','#181c1d','#ffbf67')
- }
- for(let k=-16;k<=16;k+=.47)flat(-13.33,7.789,z+k,.24,.04,steel)
- }
- for(let z of [7,16,24,-62]){
- box(-10.2,1.04,z,.71,2.08,.73,steel)
- sign(-10.2,1.62,z+.38,.65,.33,'M   1','#2a6558')
- box(-10.2,1.23,z+.37,.52,.33,.02,0x99cbdd,1)
- }
- end()
 }
 // Two luminous inlays follow the visor's curvature. Only the eye shape changes.
 const moods=['rest','open','curious','pleased','blink','half','left','right','watch']
@@ -864,12 +705,8 @@ function lotGeometry(p,preview=false){
  const local=(u,v)=>[x+u*c+v*b,z+v*c-u*b]
  const bounds=(u,v,w,d)=>[...local(u,v),abs(c)*w+abs(b)*d,abs(b)*w+abs(c)*d]
  if(s<=8){
- const high=s<4||s===8
- const width=high?clamp(p.w-2,11,20):16,depth=high?clamp(p.d-5,10,18):14
- const envelope=high?(p.cover?4:2.3):0
- center=high?envelope/2-.55:0
- scaleX=p.w/(high?max(18,width+3.2):18)
- scaleZ=p.d/(high?depth+envelope+1.4:17)
+ const frame=lotFrame(p),{high,width,depth}=frame
+ scaleX=frame.scaleX;scaleZ=frame.scaleZ;center=frame.center
  site(19,{...p,style:s===8?1:s,set:0,w:width,d:depth,bays:clamp(round(width/3),3,7)},true)
  if(s===7)solid=bounds(0,0,4.64*scaleX,3.84*scaleZ)
  if(high)solid=bounds(0,-center*scaleZ,width*.5*scaleX,depth*.5*scaleZ)
@@ -1135,15 +972,15 @@ function buildCoast(){
 function buildVillage(){
  sample=null
  parcels=state.region.plots[town]
- world=[];ptr=base;walls=[];lights=[];lots=[];marks=[];seed=5308+town*953;ox=oz=rot=0
+ world=[];ptr=base;walls=[];lights=[];lots=[];marks=[];seed=sceneSeed(town);ox=oz=rot=0
  const landmark=(name,x,z)=>marks.push({name,x,z}),block=(x,z,w,d)=>walls.push([x,z,w,d])
  const cleared=parcels.map(p=>footprint(p,.22))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
- ;(town>=6?village:valley)({...context(),clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
+ settlementScene({...context(),clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
  tree:(x,z,...rest)=>{if(keep(x,z,.6))tree(x,z,...rest)},
  lamp:(x,z,...rest)=>{if(keep(x,z,.23))lamp(x,z,...rest)},
- bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark,quietScene,schoolScene,marketScene,bakeryScene,paths})
+ bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark})
  if(data.length)end()
  if(town===5){
   airportMarks(landmark)
@@ -1151,16 +988,7 @@ function buildVillage(){
  }
  if(town<6)overhead(town,streetWidth,{pole,box,quad,end})
  buildCoast()
- const industry=state.region.industry,siteKit={box,pole,sign,flat,quad,end,concrete,wood}
- if(town===6&&industry.yard){
-  shipyard(siteKit,industry)
-  for(const x of [-60,-52])for(const z of [30,40])block(x,z,.51,1.15)
-  landmark('Bellhaven Shipyard',-56,46)
- }
- if(town===4&&industry.plant){
-  powerhouse(siteKit,industry)
-  landmark('Stillwater Hydro',30,-69)
- }
+ industrySites(town,state.region.industry,{box,pole,sign,flat,quad,end,concrete,wood,block,landmark})
  land=town>=6?islandLand(walls):protectedLand(town,walls,state.region.estates[town])
  if(town===4&&forkAge()>=0)land.push([-116,47,11,5,'West Fork rail approach'])
  for(let i=0;i<parcels.length;i++){
@@ -1359,7 +1187,9 @@ makePassengerModels()
 loadText('After the Rain','Surveying the waterfront',62);await painted()
 try{gpu=gpuRenderer(mem,textures,r.shadowPtr())}catch(error){console.warn(error)}
 
-environment();streetPortal(-112);streetPortal(64)
+const quayWorld=quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
+ wood,concrete,paving,asphalt,white,steel,warm,black,gold,win,end,rand,pick,reset:n=>seed=n,block:(...p)=>walls.push(p)})
+quayWorld.environment();streetPortal(-112);streetPortal(64)
 // The west sidewalk continues between the two covered approaches.
 flat(-6.68,.054,63.5,1.86,17,white,5,paving,1,5);end()
 const cityWorld=world.slice()
@@ -1422,7 +1252,7 @@ function assembleDistrict(){
  cacheKey=''
  if(town){buildVillage()}else{
  world=cityWorld.slice();ptr=base;walls=[];lights=harborLights.slice();lots=[];seed=7156
- rebuildChunk('roads',streetWidth,roads);rebuildChunk('station',1,station)
+ rebuildChunk('roads',streetWidth,()=>quayWorld.roads(streetWidth));rebuildChunk('station',1,quayWorld.station)
  for(let i=0;i<coords.length;i++){
  if(viewing&&i===selected)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
@@ -1726,14 +1556,14 @@ function islandActors(push){
  }
 }
 
+function planFor(id){
+ return districtPlan(id,state,coords,context(id===-1?4:id),(p,i)=>nameText(p.customName)||(!id&&siteNames[i]))
+}
 function planner(id=town,petition=null){
  if(tutorial)return note('Finish practice to open the bus map.')
  if(ride)exitTrain()
  tour.stop();dismiss();closePanel();keys={};stick.onpointercancel();planning=true
- const blocks=id?state.region.plots[id].map(p=>footprint(p)):coords.map(({x,z},i)=>{
-  let p=state.lots[i];return [x,z,p.d,p.w,p.style===4]
- })
- dispatch({state,id,petition,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===town,blocks,
+ dispatch({state,id,petition,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===town,plan:planFor(id),
   leave(){planning=false;last=performance.now()},
   board:line=>startOuting('bus',line),
   commit(old,next){
@@ -2327,7 +2157,7 @@ const field=(title,s)=>'<label>'+title+s+'</label>'
 const range=(name,title,min,max,n=draft?.[name])=>field(title,'<input id="'+name+'" type="range" min="'+min+'" max="'+max+'" value="'+n+'"><output>'+n+'</output>')
 const check=(id,title)=>field(title,'<input type="checkbox" id="'+id+'" '+(draft[id]?'checked':'')+'>')
 const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
-const modes=['Walk','Inspect','Plan','Cinema','Photo','Pip','Letters','Metro'],navActs=['walk','orbit','plan','film','camera','pip','mail','metro']
+const modes=['Walk','Inspect','Plan','Cinema','Photo','Pip','Letters','Map'],navActs=['walk','orbit','plan','film','camera','pip','mail','metro']
 $('nav').innerHTML=modes.map((s,i)=>btn(navActs[i],icon(navActs[i])+s,'','title="'+s+(i<4?' · '+(i+1):'')+'"')).join('')
 $('#design').innerHTML=icon('design')+'Design'
 $('#settings').innerHTML=icon('setup')
@@ -3268,9 +3098,9 @@ function boardRegion(train,kind=''){
  const walk=kind==='walk'||kind==='trailhead'
  if(walk&&!scenic)return
  onRoof=false
- if(town>=6||travelTo>=6)return openMetro(null,true)
+ if(town>=6||travelTo>=6)return openMap(null,true)
  if(tutorial||roadTrip||ride)return note('Finish the current ride or practice first.')
- if(train&&![town,travelTo].every(i=>i<2||state.region.rail[i]))return note('Fund the missing rail connection in Metro first.')
+ if(train&&![town,travelTo].every(i=>i<2||state.region.rail[i]))return note('Fund the missing rail connection on the map first.')
  if(town===travelTo&&town)return
  undoLot=null
  following=false
@@ -3431,7 +3261,7 @@ function timetable(){
  return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Alderton')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
  btn('fastTravel','Fast travel to '+stopName(travelTo),'primary')+
  (scenic?'<hr><small>Mill River · 2.4 km</small><p>Cross the rainforest and the Mill River valley. Tap for photo mode or choose Arrive now at any time.</p>':'')+
- (rail?btn('regionalRail',scenic?'Scenic train · 1 min 30 s':'Board train to '+stopName(travelTo),'action'):btn('fund','Open Metro to extend rail','action'))+
+ (rail?btn('regionalRail',scenic?'Scenic train · 1 min 30 s':'Board train to '+stopName(travelTo),'action'):btn('fund','Open Map to extend rail','action'))+
  btn('orderCar',scenic?'Scenic car · 2 min 30 s':'Ask Pip for an autonomous car','action')+
  (scenic?btn('trail','Walk the whole route · 22 min','action'):'')+
  (ports[town]?btn('passage','Inside Passage · Ferries','action'):'')+btn('buses','Draw bus routes','action')+
@@ -3471,7 +3301,7 @@ function villagePanel(){
  }else if(tabTown===1){
  h+='<small>Station green</small><p>Choose a local project for the green. A new project replaces the previous one.</p>'
  ;['Meadow','Community orchard','Pave the shortcut','Cottages'].forEach((n,i)=>{h+=i===a.project?row(n,'Current'):btn('work'+i,n+' · '+money([12,66,40,240][i]),'action')})
- h+='<hr><small>Foot traffic</small><p>'+pathInfo(a)+'</p>'+projectButton('dry')+projectButton('direct')+'<hr><small>School & commuting</small><p>'+schoolInfo(a)+'</p>'+projectButton('rack')+projectButton('crossing')+'<p>'+quietInfo(a)+'</p>'+projectButton('filtered')+btn('metro','Subdivisions & rail in Metro','action')
+ h+='<hr><small>Foot traffic</small><p>'+pathInfo(a)+'</p>'+projectButton('dry')+projectButton('direct')+'<hr><small>School & commuting</small><p>'+schoolInfo(a)+'</p>'+projectButton('rack')+projectButton('crossing')+'<p>'+quietInfo(a)+'</p>'+projectButton('filtered')+btn('metro','Map · Subdivisions & rail','action')
  }else{
  h+='<small>Visit at a different time</small><div class="buttons">'+['Dawn','School run','Lunch','Friday market','Hockey','Last ferry'].map((x,i)=>i===5&&town!==5?'':btn('atTime'+i,x)).join('')+'</div><p>These shortcuts change the clock. Lunch also clears the sky.</p><hr><small>Bakery & lunch steps</small><p>'+bakeryInfo(a)+'</p>'+projectButton('early')+projectButton('sunseat')+'<hr><small>Friday market'+(town===5?' & ferry':'')+'</small><p>'+marketInfo(a)+'</p>'+projectButton('tables')+(town===5?projectButton('entry'):'')+'<hr><p>'+quietInfo(a)+'</p><p>'+schoolInfo(a)+'</p>'+btn('vtab1','Change streets and paths','action')
  }
@@ -3557,14 +3387,14 @@ function regionChange(id,v){
  return change
 }
 const regionWindow=$('#region')
-function openMetro(target,marine=town>=6){
+function openMap(target,marine=false){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
- if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,tutorial:!!tutorial,seconds:state.seconds}),regionChange,(i,district)=>{
+ if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,tutorial:!!tutorial,seconds:state.seconds}),regionChange,(i,district)=>{
  last=performance.now()
  if(i===-4)return airportAction('airport')
  if(i===-3)return marineAction(district)
  if(i===-2)return planner(district)
- if(town>=6&&i>=0)return openMetro(null,true)
+ if(town>=6&&i>=0)return openMap(null,true)
  if(i>=0&&!tutorial){
  if(town===i&&town)action('town')
  else if(town||i>1){travelTo=i;if(ride)exitTrain();openPanel('ride')}
@@ -3582,7 +3412,7 @@ function lesson(step){
  ['Choose a residential design from the Design menu. A detached house works, too.','Preview cedar lofts','cedar'],
  ['The forecast shows homes and rent. Adjust the design, then scroll down and choose Commission.','Commission this design','build'],
  ['The crew is on site. When the work is done, we’ll walk over together.','',''],
- ['Now try Metro. Select Alder Flats and extend rail. Watch its car share change, then return to the city.','Open Metro','map'],
+ ['Open Map. Select Alder Flats and extend rail. Watch its car share change, then return to the city.','Open Map','map'],
  ['That’s the trip from a front door to a rail line. I’ll leave the practice plans here.','Return to my city','end']
  ][step]
  let guide=$('#guide')
@@ -3685,7 +3515,7 @@ function action(id){
   return
  }
  if(['airport','airportCar','airportTrain','airportPlane','departures','coffeeBreak','airStation','fly6','fly7','soundFlight'].includes(id)||id.startsWith('terminal-'))return airportAction(id)
- if(id==='passage'||town>=6&&['ride','station','regionalRail','orderCar','buses'].includes(id))return tutorial?note('Finish practice first.'):openMetro(null,true)
+ if(id==='passage'||town>=6&&['ride','station','regionalRail','orderCar','buses'].includes(id))return tutorial?note('Finish practice first.'):openMap(null,true)
  if(id==='wharf'&&ports[town])return beginHall()
  if(id==='applyHall'&&hallDraft)return applyHall()
  if(id==='airHome'&&town>=6)return startSailing(5,true)
@@ -3750,7 +3580,7 @@ function action(id){
   return startOuting('fork')
  }
  if(town===4&&id==='forkView')return startOuting('fork')
- if(id==='fund'){closePanel();openMetro(town&&!state.region.rail[town]?town:travelTo);return}
+ if(id==='fund'){closePanel();openMap(town&&!state.region.rail[town]?town:travelTo);return}
  if(id==='millRiver'&&(town===0||town===4)){travelTo=town?0:4;return action('ride')}
  if(id==='fastTravel')return boardRegion(false,'fast')
  if(id==='trailhead'){travelTo=town?0:4;return boardRegion(false,'trailhead')}
@@ -3771,7 +3601,7 @@ function action(id){
  if(id==='scenic'||/^(flight|backPier|pierWalk|watchMoose|glacier|work|mark|vtab|atTime|local-)/.test(id))return townAction(id)
  }
  if(id=='lesson')return startLesson()
- if(id=='metro'||id=='guidemap'){if(tutorial&&tutorial.step<5)return note('Finish the practice home first.');return openMetro()}
+ if(id=='metro'||id=='guidemap'){if(tutorial&&tutorial.step<5)return note('Finish the practice home first.');return openMap()}
  if(tutorial){
  if(id.startsWith('guide')||id=='endlesson')return guideAction(id)
  if(id=='design'&&tutorial.step<3)return guideAction('guidesite')

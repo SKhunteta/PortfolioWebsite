@@ -1,19 +1,19 @@
-// Chart coordinates refer to the 1200 × 840 regional survey. A berth is the
-// seaward edge of the landing in the active district, in metres.
+// Island centres are layout anchors on the schematic. Landing coordinates
+// are always projected from the district berth, in metres.
 export const ports={
- 0:{name:'Alderton Quay',at:[381,457],berth:[-101,-41],hall:-82,water:-1.45,pop:0,detail:'West Promenade · downtown and Sound Line transfers'},
- 5:{name:'Port Ellis',at:[454,653],berth:[-119.6,-21],hall:-89,water:-.33,pop:0,detail:'Grain port · floatplane connections to both islands'},
+ 0:{name:'Alderton Quay',berth:[-101,-41],hall:-82,water:-1.45,pop:0,detail:'West Promenade · downtown and Sound Line transfers'},
+ 5:{name:'Port Ellis',berth:[-119.6,-21],hall:-89,water:-.33,pop:0,detail:'Grain port · floatplane connections to both islands'},
  6:{name:'Bellhaven',at:[217,339],berth:[-83,0],hall:-63,water:-1.1,pop:564,detail:'A fishing village built around a cedar cannery and a sheltered boat basin.'},
  7:{name:'Spruce Narrows',at:[287,526],berth:[-83,0],hall:-63,water:-1.1,pop:219,detail:'An old light station, a general store and cabins along a spruce trail.'}
 }
 export const harbors=[0,5,6,7]
 export const crossings=[
- [0,6,155,[[339,442],[306,393],[252,341]]],
- [0,7,105,[[346,484],[326,516]]],
- [0,5,195,[[349,505],[371,578],[405,647]]],
- [5,6,210,[[375,644],[320,592],[315,454],[249,360]]],
- [5,7,125,[[384,631],[337,580]]],
- [6,7,95,[[233,388],[229,430],[312,452],[312,499]]]
+ [0,6,155,[[311,415],[168,414],[148,395],[148,339]]],
+ [0,7,105,[[316,427],[235,427],[219,445],[219,526]]],
+ [0,5,195,[[353,448],[353,586],[398,654]]],
+ [5,6,210,[[366,624],[202,605],[150,552],[130,432],[130,339]]],
+ [5,7,125,[[349,610],[244,602],[220,575],[220,526]]],
+ [6,7,95,[[148,339],[148,405],[204,443],[204,526]]]
 ]
 export const plans=['Cedar shed','Steel lantern','Folded roof']
 export const paints=['Spruce green','Oxide red','Fog white','Deep blue']
@@ -132,12 +132,12 @@ export function chartPanel({region:r,current,cash},from,to,level){
  if(!local&&ports[current])html+=key('homePort','Show departures here')
  return html+'<div role="status" id="mapStatus"></div>'
 }
-export function seaChart(g,s,r,selected=-1){
+export function seaChart(g,s,r,selected,berth){
  g.lineJoin=g.lineCap='round'
  crossings.forEach(([a,b,,via],i)=>{
   const active=i===selected,run=r.sea.levels[i]
   if(!active&&!run)return
-  const points=[ports[a].at,...via,ports[b].at]
+  const points=[berth(a),...via,berth(b)]
   g.beginPath();points.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y))
   g.strokeStyle='#0d222c';g.lineWidth=(active?7:5)/s;g.stroke()
   g.strokeStyle=active?'#ffcf82':'#74d5f8';g.lineWidth=(active?3.6:2.3)/s
