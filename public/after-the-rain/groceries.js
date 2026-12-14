@@ -78,10 +78,10 @@ export function foodForecast(state,coords,id,index,p){
 
 // A schematic of the same straight-line catchments used in the ledger.
 export function foodMap(report,id,preview=-1){
- const view=id?'-126 -120 252 240':'-80 -108 160 168'
+ const view=id?'-126 -120 332 240':'-80 -108 250 168'
  const green='#9ce0c7',gold='#efc282'
  let svg='<svg role="img" aria-label="Store coverage by address, north up" viewBox="'+view+'" style="width:100%;height:176px;display:block;stroke:none;background:#101f25;border-radius:6px;margin-top:12px">'
- for(let k=-120;k<=120;k+=20)svg+='<path d="M-130 '+k+'h260 M'+k+' -130v260" stroke="#24363c" stroke-width=".7"/>'
+ for(let k=-120;k<=200;k+=20)svg+='<path d="M-130 '+k+'h340 M'+k+' -130v260" stroke="#24363c" stroke-width=".7"/>'
  for(const {i,f,at} of report.stores){
   const color=i===preview?gold:green
   svg+='<circle cx="'+at.x+'" cy="'+at.z+'" r="'+f.radius+'" fill="'+color+'" fill-opacity=".1" stroke="'+color+'" stroke-width="1" stroke-dasharray="4 3"/>'

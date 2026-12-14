@@ -148,7 +148,7 @@ void main(){
  c=(c-vec3(.023,.019,.009)+.018*grain)*(1.13-.55*dot(v-.5,v-.5));
  result=vec4(c,1.);
 }`
-export function gpuRenderer(mem,textures,shadow){
+export function gpuRenderer(memory,textures,shadow){
  let surface=document.createElement('canvas'),g=surface.getContext('webgl2',{alpha:false,antialias:false,powerPreference:"high-performance",preserveDrawingBuffer:false})
  if(!g)return null
  surface.id="scene"
@@ -168,7 +168,7 @@ export function gpuRenderer(mem,textures,shadow){
  let vao=g.createVertexArray(),vbo=g.createBuffer()
  g.bindVertexArray(vao);g.bindBuffer(g.ARRAY_BUFFER,vbo)
  ;[[3,0],[2,12],[3,20],[2,32]].forEach(([a,b],i)=>{g.enableVertexAttribArray(i);g.vertexAttribPointer(i,a,g.FLOAT,false,40,b)})
- const v=new Float32Array(o.n*30),a=new Float32Array(mem,o.p,o.n*20)
+ const v=new Float32Array(o.n*30),a=new Float32Array(memory.buffer,o.p,o.n*20)
  for(let i=0,d=0;i<a.length;i+=20)for(let j=i;j<i+15;j+=5){
  v[d++]=a[j];v[d++]=a[j+1];v[d++]=a[j+2];v[d++]=a[j+3];v[d++]=a[j+4]
  v[d++]=a[i+15];v[d++]=a[i+16];v[d++]=a[i+17];v[d++]=a[i+18];v[d++]=a[i+19]
@@ -202,10 +202,10 @@ export function gpuRenderer(mem,textures,shadow){
  for(;loaded<textures.length;loaded++){
  let i=loaded,[p,w,h]=textures[i],x=i==0?0:i<7?(i-1)*512:i<9?(i-7)*1024:i<12?2048+(i-9)*512:(i-12)%8*512,y=i==0?0:i<7?512:i<12?1024:2048+Math.floor((i-12)/8)*64
  rect.set([x,y,w,h],i*4)
- g.texSubImage2D(TT,0,x,y,w,h,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(mem,p,w*h*4))
+ g.texSubImage2D(TT,0,x,y,w,h,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(memory.buffer,p,w*h*4))
  }
  if(changed)g.generateMipmap(TT)
- if(refreshShadow){bind(1,sun);g.texSubImage2D(TT,0,0,0,1536,1536,g.RED_INTEGER,g.UNSIGNED_INT,new Uint32Array(mem,shadow,1536*1536))}
+ if(refreshShadow){bind(1,sun);g.texSubImage2D(TT,0,0,0,1536,1536,g.RED_INTEGER,g.UNSIGNED_INT,new Uint32Array(memory.buffer,shadow,1536*1536))}
  const live=new Set([...world,...actors])
  for(let o of world)if(o.lod)live.add(o.lod)
  for(let [o,a] of entries)if(!live.has(o)){g.deleteBuffer(a.vbo);g.deleteVertexArray(a.vao);entries.delete(o)}
