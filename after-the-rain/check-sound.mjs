@@ -134,9 +134,40 @@ assert(!frame(0,600,-59,-78).includes(actors.liner))
 assert.deepEqual(s.region.sea,ferry)
 s.sound.view=2
 assert.equal(powerReport(s).shore,0)
+// Docked liners come from shoreScene and the sail-by from streetMoment.
+// Check the combined frame to catch missing ships and double rendering.
+const {loadGame}=await import('./headless-game.mjs')
+const game=await loadGame(`
+ export function visit(d,view){
+  state.sound.view=view
+  town=d
+  pos.set(0,1.67,0)
+  build()
+ }
+ export function shipsAt(minute){
+  state.minute=minute
+  moveActors(1/60)
+  const liners=moving.filter(([mesh])=>mesh===actors.liner)
+  const ramps=Object.entries(actors.cruise.ramps)
+  return {
+   liners:liners.map(([,x,y,z])=>[x,y,z]),
+   gangways:moving.flatMap(([mesh])=>ramps.filter(([,r])=>r===mesh).map(([id])=>Number(id)))
+  }
+ }
+`)
 for(const [d,start,end] of calls){
- assert.equal(frame(d,start,0,0).includes(actors.liner),[0,5,6,7].includes(d))
- assert(!frame(d,end,0,0).includes(actors.liner))
+ const port=[0,5,6].includes(d)
+ for(const view of [2,4,5]){
+  game.visit(d,view)
+  for(const minute of [start-1,start,(start+end)/2,end-1,end]){
+   const {liners,gangways}=game.shipsAt(minute)
+   const active=view!==5&&minute>=start&&minute<end
+   const label='District '+d+' / '+seasons[view]+' / minute '+minute
+   assert.equal(liners.length,active&&(port||d===7)?1:0,label+' · ship count')
+   assert(liners.every(position=>position.every(Number.isFinite)),label+' · ship position')
+   assert.deepEqual(gangways,active&&port?[d]:[],label+' · gangway')
+  }
+ }
 }
 s.region.industry.plant=true
 for(const [minute,load] of [[359,0],[360,3],[719,3],[720,3],[989,3],[990,0],[1120,0]]){
