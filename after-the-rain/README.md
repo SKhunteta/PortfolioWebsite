@@ -12,7 +12,7 @@ Run `node after-the-rain/check-region.mjs` from the repository root with Node 20
 
 The runtime and assets are local. No keys, backend, build or external fetches are required. Opening index.html over file URLs can block JavaScript modules and WebAssembly.
 
-- Drag to look and use WASD, arrows or the touch stick to walk. Shift speeds up walking.
+- Drag to look and use WASD, arrows or the touch stick to walk. Tap **Pace** to cycle between 1×, 2× and 4× on foot. Your browser remembers this choice across towns, apartments, Mill River and Longwater. Hold either Shift key for 4× and release to resume your chosen pace.
 - 1, 2, 3 and 4 select street, orbit, aerial and cinema modes. Drag to rotate, pinch or scroll to zoom, use movement keys to pan and Q or E to change elevation.
 - Click a building, select Build → Design or press B. Preview options on Building and Grounds. Studio controls collaborators and public attribution. Closing the desk discards uncommissioned building changes. Street works and preservation have separate actions.
 - Enter a building name before commissioning work in Alderton or building a project in town. To change just the name, select the building and choose **Rename** or press Enter. Renaming is free, even during construction or under preservation. Clear the field and choose **Rename** to restore the default. Escape cancels an unsaved name while typing.
@@ -172,7 +172,7 @@ Press **M** or open **Explore → Book a car or train**. In Alderton choose Stil
 
 - **Scenic train** takes about 90 seconds. Wait for Stillwater rail to open first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
 - **Scenic car** takes about 2½ minutes and uses the same valley. Both rides offer 3× speed. Tap the view or press P for photo mode. Use **Arrive now** whenever you want to finish a trip.
-- **Walk the whole route** takes about 22 minutes at normal speed. Follow the paved path with WASD or the touch stick. Hold Shift to run, or select **Auto-walk**. Stop, look around or turn back anywhere. You can also join the path from the south end of the west sidewalk in Alderton or the east sidewalk in Stillwater. The scenery off the path is outside the build area. Reloading during a journey resumes in the last district reached.
+- **Walk the whole route** takes about 22 minutes at normal speed. Follow the paved path with WASD or the touch stick. Select **Auto-walk** to keep moving hands-free. **Pace** changes speed without starting or stopping the walk. Stop, look around or turn back anywhere. You can also join the path from the south end of the west sidewalk in Alderton or the east sidewalk in Stillwater. The scenery off the path is outside the build area. Reloading during a journey resumes in the last district reached.
 
 | Cedar Heights | Approaching Stillwater |
 | --- | --- |
@@ -338,7 +338,7 @@ Run `node after-the-rain/check-people.mjs` alongside the housing, transport, reg
 Open **Explore → Longwater Rainforest**, **Map → Longwater Rainforest** or **Build → Longwater · Land use**. The atlas pauses the city clock. A forest outing returns to the original district. The seven town approaches are forest trailheads outside the existing district scenes.
 
 - Pick a trailhead or tap the map. Pinch or scroll to zoom and drag to pan. **Zoom here** shows local contours. E and S are distances from the northwest corner in kilometres.
-- **Walk here** uses WASD or the touch stick. Drag to look, Shift to run, or choose automatic movement. A kayak takes over on water. **Fly** and **Land** switch views. M or Escape returns to the atlas. F downloads the view. **Return** closes the outing. Resume the last position from Explore.
+- **Walk here** uses WASD or the touch stick. Drag to look, use **Pace** or Shift on foot, or choose automatic movement. A kayak takes over on water. **Fly** and **Land** switch views. M or Escape returns to the atlas. F downloads the view. **Return** closes the outing. Resume the last position from Explore.
 - Visit all eight trailheads on foot to fill Pip’s field notes. Save up to 48 named pins. Season starts with the civic calendar or its selected festival. Local season, sky and time previews last for this visit.
 - The 510 km north–south survey covers 58,000 km² of land counted by one-kilometre cell centres. 45% is wilderness and 25% is watershed. Managed forest (20%) allows cabins, cooperatives and lodges. Settlement land (10%) also permits housing and village centres. Water, steep slopes, boundaries and clearance can prevent construction. **Find nearby suitable land** searches cell centres. Tap for more precise siting.
 - Named projects use city funds and contribute to the municipal ledger each budget period. They are aggregate developments, separate from town leases and resident rosters. Up to 200 can be saved. Removing one restores its trees without a refund.

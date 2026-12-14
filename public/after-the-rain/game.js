@@ -1,4 +1,5 @@
 import {servicePost} from './serviceShifts.js'
+import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
 import {seedOffices,office,officeWalls,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
 import {officeRoom} from './officeScene.js'
 import {workerKit,working} from './workerScene.js'
@@ -3213,7 +3214,11 @@ if(!resumed){
  $('#letter').insertAdjacentHTML('beforeend',btn('office',hint,'pipFeedback'))
 }
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
+const paceButton=$('#walkSpeed')
 function status(){
+ const hidePace=!viewing&&!!(mode||panel||ride||roadTrip||excursion||escort||following||landing||drawing||cycling&&!onRoof&&!platform)
+ if(paceButton.hidden!==hidePace)paceButton.hidden=hidePace
+ if(!paceButton.hidden&&paceButton.textContent!==walkPace())paceButton.textContent=walkPace()
  if(viewing)return
  if(panel==='yard'&&state.region.industry.job){
   const job=state.region.industry.job,phase=yardPhase(job)
@@ -3845,7 +3850,7 @@ function show(){
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
+ '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
  const typing=el.querySelector('#buildingName:focus')
  el.innerHTML=html
@@ -3860,7 +3865,7 @@ function show(){
  if(town&&panel==='office'){
  for(let k of ['water','lesson'])el.querySelector('[data-act="'+k+'"]')?.remove()
  el.querySelector('[data-act="station"]').textContent='Travel to Alderton'
- el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Explore opens local projects and landmarks. Pip can arrange the ride home.'
+ el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Tap Pace for 1×, 2× or 4×. Hold Shift for 4×. Explore opens local projects and landmarks. Pip can arrange the ride home.'
  }
  if(town&&panel==='economy')el.querySelector('[data-act="delegate"]')?.remove()
 }
@@ -3994,6 +3999,12 @@ function setMode(k,mark=null){
  mode=k;updateNav()
 }
 function angleDelta(a,b){return Math.atan2(sin(a-b),cos(a-b))}
+// Lengthen the stride at high speeds so the camera and footsteps stay steady.
+function walkingSteps(distance,dt){
+ const previous=bob
+ bob+=min(distance,dt*3.2)*3.8
+ if(distance>.002&&floor(bob/PI)!==floor(previous/PI))footstep()
+}
 function camera(dt){
  if(following){
  if(!town||town!==5||mode!==3){following=false;return}
@@ -4019,30 +4030,34 @@ function camera(dt){
  let b=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y
  let k=(keys.KeyE?1:0)-(keys.KeyQ?1:0)
  const riding=cycling&&!viewing&&!onRoof&&!platform
- let speed=(riding?(keys.ShiftLeft?8.2:5.4):keys.ShiftLeft?4.4:1.84)/max(1,hypot(a,b))
  let dir=new V(cos(yaw)*a+sin(yaw)*b,0,sin(yaw)*a-cos(yaw)*b)
  if(mode==0){
+ const speed=(riding?(keys.ShiftLeft?8.2:5.4):walkSpeed(keys))/max(1,hypot(a,b))
  velocity.lerp(dir.multiplyScalar(speed),1-Math.exp(-dt*14))
  let x=pos.x+velocity.x*dt,z=pos.z+velocity.z*dt
  if(viewing){
   const parts=Math.ceil(velocity.length()*dt/.14)||1
   for(let j=0;j<parts;j++)viewing.room.step(pos,velocity.x*dt/parts,velocity.z*dt/parts)
   pos.y=viewing.room.y+1.59+.013*sin(bob*2)*min(1,velocity.length())
-  const previousStep=bob
-  bob+=velocity.length()*dt*3.8
-  if(floor(bob/PI)!==floor(previousStep/PI))footstep()
+  walkingSteps(velocity.length()*dt,dt)
   return
  }else if(onRoof){
   pos.x=clamp(x,-54.5,-16.92);pos.z=clamp(z,-164.53,-145.46)
  }else if(platform){
  pos.x=clamp(x,-16.27,-13.36);pos.z=clamp(z,platform-16,platform+16)
  }else{
- if(!blocked(x,pos.z))pos.x=x
- if(!blocked(pos.x,z))pos.z=z
+ // Stay within the collision margin even during a long frame at 4×.
+ const parts=Math.ceil(velocity.length()*dt/.24)||1
+ const dx=velocity.x*dt/parts,dz=velocity.z*dt/parts
+ for(let i=0;i<parts;i++){
+  if(!blocked(pos.x+dx,pos.z))pos.x+=dx
+  if(!blocked(pos.x,pos.z+dz))pos.z+=dz
+ }
  }
  let step=velocity.length()*dt
- bob+=step*(riding?1.1:3.8);pos.y=(onRoof?10.39:platform?9.43:riding?1.62:1.67)+(riding?.006:.023)*sin(bob*2)*min(1,velocity.length())
- if(!riding&&step>.002&&floor(bob/PI)!=floor((bob-step*3.8)/PI))footstep()
+ if(riding)bob+=step*1.1
+ else walkingSteps(step,dt)
+ pos.y=(onRoof?10.39:platform?9.43:riding?1.62:1.67)+(riding?.006:.023)*sin(bob*2)*min(1,velocity.length())
  }else{
  if(mode==3){cinemaTime+=dt;let e=cinemaTime*.069;aim.set(town?22*sin(e):-8+10*sin(e),7+4*cos(e),town?14+34*cos(e):-15+27*cos(e));radius=74+27*sin(e*.7);tilt=.48+.25*cos(e*.9);azimuth=e+.57}
  else{
@@ -4334,18 +4349,14 @@ function riverHud(j){
   }
   update('small',detail);update('span',stopName(j.to))
   update('[data-act=pace]',pace)
-  if(j.walk)update('[data-act=walkPace]',walkPace(j))
+  if(j.walk)update('[data-act=walkPace]',walkPace())
   else update('[data-act=lookAhead]',view)
   travel.querySelector('.distance div').style.width=pct+'%'
   return lastNear
  }
  return '<div class="journey river"><small>'+detail+'</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+pct+'%"></div></div>'+
-  btn('pace',pace)+(j.walk?btn('walkPace',walkPace(j))+btn('reverseTrail','Turn back'):btn('lookAhead',view))+btn('skip','Arrive now')+'</div>'
+  btn('pace',pace)+(j.walk?btn('walkPace',walkPace())+btn('reverseTrail','Turn back'):btn('lookAhead',view))+btn('skip','Arrive now')+'</div>'
 }
-// Walking pace multiplier. Touch players have no Shift key, so this is the
-// only way to hurry a long walk on a phone.
-const walkPaces=[1,2,4]
-function walkPace(j){return 'Pace '+(j.fast||1)+'×'}
 function finishRiver(j,back=false){
  if(photo)togglePhoto()
  if(back)j.to=j.to?0:4
@@ -4375,14 +4386,13 @@ function riverStep(j,dt){
   const a=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x
   const b=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y
   if(abs(a)+abs(b)>.08)j.auto=false
-  const step=dt*max(keys.ShiftLeft||keys.ShiftRight?4.4:0,1.84*(j.fast||1))/max(1,hypot(a,b))
+  const step=dt*walkSpeed(keys)/max(1,hypot(a,b))
   const forward=j.auto?dir:(town?-1:1)*(sin(yaw)*a-cos(yaw)*b)
   const side=j.auto?0:(town?-1:1)*(cos(yaw)*a+sin(yaw)*b)
   const last=j.s
   j.s=clamp(j.s+step*forward,0,end)
   j.offset=clamp(j.offset+step*side,-.51,.51)
-  const prev=bob;bob+=abs(j.s-last)*3.8
-  if(floor(bob/PI)!==floor(prev/PI))footstep()
+  walkingSteps(abs(j.s-last),dt)
   if(j.s===(j.to?end:0))return finishRiver(j)
   if(j.s===(j.to?0:end)&&forward*dir<0)return finishRiver(j,true)
  }else{
@@ -4836,6 +4846,7 @@ function setSeason(view){
  build();save();show()
 }
 function action(id){
+ if(id==='walkPace')return cycleWalkPace()
  if(viewing){
   if(id==='flatPhoto')capture()
   else if(id==='flatBack')leaveFlat()
@@ -4894,10 +4905,6 @@ function action(id){
   if(id==='pace'){
    if(j.walk)j.auto=!j.auto
    else j.fast=j.fast===1?3:1
-  }
-  if(id==='walkPace'&&j.walk){
-   j.fast=walkPaces[(walkPaces.indexOf(j.fast)+1)%walkPaces.length]||1
-   if(j.fast>1)j.auto=true
   }
   if(id==='reverseTrail'&&j.walk){
    j.to=j.to?0:4;j.heading=undefined
