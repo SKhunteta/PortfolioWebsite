@@ -61,6 +61,13 @@ export function railProgress(r,i){
   held:!!r.railHold?.[i],draw:dailyDraw(r,i),open:!!r.railMode?.[i]}
 }
 
+// Preview the same line priority and affordability decisions without advancing work.
+export function railForecast(region,cash,income){
+ const forecast={cash:cash+income,region:{...region,railHold:region.railHold.slice()}}
+ payRailWorks(forecast)
+ return {net:forecast.cash-cash,paid:cash+income-forecast.cash,held:forecast.region.railHold}
+}
+
 // Pay each line's daily draw at midnight. A line that cannot be paid stops
 // where it is until a later midnight finds the money. Returns changed lines.
 export function payRailWorks(state){

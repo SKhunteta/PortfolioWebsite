@@ -28,7 +28,7 @@ import {openForest} from './longwaterView.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
 import {gardenSites,gardenAt,gardenConflict,gardenSpace} from './gardenSites.js'
 import {plantMesh} from './nurseryScene.js'
-import {railPhase,railProgress,streetWorks,disruption,workZone,trafficRestricted,dailyDraw} from './rail.js'
+import {railPhase,railProgress,railForecast,streetWorks,disruption,workZone,trafficRestricted,dailyDraw} from './rail.js'
 import {recommend,restoreGuide,record,voices,newspaper,residentName} from './discovery.js'
 import {localPanel,fittings} from './economyPanel.js'
 import {initEconomy,settle,refresh,decide as economicDecision,balance as localBalance} from './economy.js'
@@ -430,13 +430,14 @@ function parseCity(raw){
  return decodeCity(raw,(key,value)=>typeof value==='string'&&key!=='img'&&key!=='customName'?value.replaceAll(legacyCity,'Alderton'):value)
 }
 const saveMessages={
+ recovery:'Autosave is off to protect an unreadable city. Download the original file before resetting the save.',
  ok:'Autosaves in this browser. Export a copy to carry your city to another device.',
  low:'Browser storage may be nearly full. Export your city before adding more photos.',
  session:'Session only. Autosave is off. Export your city before leaving or reloading.',
  conflict:'Saving is off in this tab. Another tab has the city open or the saved copy changed. Export this copy to keep it. Close the other tab before reloading.',
  failed:'City not saved. Storage is full or unavailable. Export your city before leaving.'
 }
-let saveStatus='ok'
+let saveStatus='ok',recovery=null
 function reportStorage(status){
  if(status===saveStatus||saveStatus==='conflict'||saveStatus==='session')return
  saveStatus=status
@@ -457,7 +458,7 @@ function slotCurrent(){
  return false
 }
 function storeCity(s,importing=false){
- if(saveStatus==='conflict'||saveStatus==='session'||!releaseSlot)return false
+ if(recovery||saveStatus==='conflict'||saveStatus==='session'||!releaseSlot)return false
  try{
   const raw=encodeCity(s),low=storageLow(localStorage,saveKey,raw)
   if(!slotCurrent())return false
@@ -490,8 +491,16 @@ try{
   else{
    unreadableSave=true
    if(slotCurrent()){
-    localStorage.setItem(key+'.unreadable',raw)
-    if(key===saveKey&&slotCurrent()){localStorage.removeItem(saveKey);savedRaw=null}
+    // A smaller, fresh city may still fit even when a backup would not.
+    // Leave the original in place and block all writes until it is safe.
+    try{
+     const backup=key+'.unreadable',old=localStorage.getItem(backup)
+     if(old===null)localStorage.setItem(backup,raw)
+     if(localStorage.getItem(backup)===raw){
+      if(key===saveKey&&slotCurrent()){localStorage.removeItem(saveKey);savedRaw=null}
+     }else recovery={key,raw}
+    }catch{recovery={key,raw}}
+    if(recovery)reportStorage('recovery')
    }
   }
  }
@@ -2389,8 +2398,9 @@ function lanePaint(l){
 function bikeActors(push){
  nearDock=null
  const b=state.region.bikes,kit=actors.bikes,id=town
- if(id>=6||roadTrip||viewing)return
+ if(roadTrip||viewing)return
  if(cycling&&id!==cycling.town)cycling=false
+ if(id>=6)return
  const lanes=b.lanes.filter(l=>l.id===id)
  for(const l of lanes)for(const [x,z,a] of lanePaint(l)){
   const d=hypot(x-pos.x,z-pos.z)
@@ -3350,7 +3360,19 @@ function openBooks(id){
   place:forestWindow.open?'Longwater':viewing?'At home':spot?.park?'Park bench':locationName(),
   meet:!forestWindow.open&&!viewing&&!roadTrip&&!ride&&!escort&&!excursion&&!draft?pid=>journalAction(String(pid)):null})
 }
-const calendarDialog=$('#calendarDialog')
+const calendarDialog=$('#calendarDialog'),importDialog=$('#importDialog')
+function confirmImport(incoming){
+ $('#currentDate').textContent=dateStr()
+ $('#incomingDate').textContent=civicDate(incoming.day)
+ $('#importDetail').textContent=saveStatus==='session'
+  ?'This replaces the city in this tab only. Export it first to keep your progress.'
+  :'Import replaces your city in this browser. Export a backup first to keep your progress.'
+ importDialog.returnValue='cancel'
+ return new Promise(resolve=>{
+  importDialog.onclose=()=>resolve(importDialog.returnValue==='replace')
+  importDialog.showModal()
+ })
+}
 function planAdvance(choice){
  if(tutorial||roadTrip||escort||excursion||ride||viewing||changing)return note('Finish the current journey or practice first.')
  const days=skipLength(state.day,choice)
@@ -3880,13 +3902,14 @@ function publicReview(p,command){
  }
  review=fingerprint
  const el=$('#panel')
- el.innerHTML='<small>Public hearing · '+a.signatures+' signatures · Paused</small><h2>Residents object</h2><p class="quote">“'+a.demand+'.”</p>'+
+ el.innerHTML='<div class="hearingInfo" tabindex="0"><small>Public hearing · '+a.signatures+' signatures · Paused</small><h2>Residents object</h2><p class="quote">“'+a.demand+'.”</p>'+
  row('Homes proposed',a.n)+row('Affordable homes',a.quota)+row('Households displaced',a.lost)+row('Hearing override','−'+min(12,2+Math.ceil(a.signatures/12))+' trust')+
  (!town?demolitionWarning(state.lots[i],p):'')+
  impact(state,localBook().sites[i],a.lost)+
  '<p>'+(a.lost?'Keep more homes on site or let tenants seek another address.':a.cut?'Restore the reserved homes to keep the agreement.':'Set aside at least 20% to meet the request.')+'</p>'+
+ '</div><div class="hearingActions">'+
  (!a.lost&&!a.cut?btn('hAccept','Reserve 20% and review costs','primary'):'')+
- btn('hRevise','Revise proposal','action')+btn('hProceed','Approve over objections','action')
+ btn('hRevise','Revise proposal','action')+btn('hProceed','Approve over objections','action')+'</div>'
  el.scrollTop=0
  return true
 }
@@ -4103,16 +4126,18 @@ function show(){
  }else if(panel=='economy'){
  metrics=survey() // A grant or commission can change the headroom before the next settlement.
  const b=metrics.budget,signed=n=>(n<0?'−':n>0?'+':'')+money(abs(n))
- html+=head('Municipal ledger','Alderton Sound')+row('Treasury',money(state.cash))+row('Midnight forecast',signed(b.income))+row('Operating reserve limit',money(b.reserve))
+ const forecast=railForecast(state.region,state.cash,b.income)
+ html+=head('Municipal ledger','Alderton Sound')+row('Treasury',money(state.cash))+row('Midnight forecast',signed(forecast.net))+row('Operating reserve limit',money(b.reserve))
  if(b.shortfall)html+='<p>Unfunded costs of '+money(b.shortfall)+' today. Reduce service or policy costs to restore the surplus.</p>'
  html+='<details id="dailyBudget"'+(el.querySelector('#dailyBudget')?.open?' open':'')+'><summary>Daily budget breakdown</summary>'+row('Balance before upkeep',signed(b.receipts))+row('Included · Longwater',signed(b.forest))+row('Included · Coho landings',signed(b.salmon??0))+
   row('Buildings & grounds',signed(-b.sites))+row('Rail upkeep',signed(-b.rail))+row('Ferry upkeep',signed(-b.ferries))+row('Public services',signed(-b.services))+row('Resident rebates',signed(-b.rebate))+
+  row('Operating balance',signed(b.income))+row('Rail construction',signed(-forecast.paid))+
   '<p>Public services use 75% of the surplus after upkeep. The reserve grows with infrastructure, up to $6M. Residents receive any new surplus above the limit. Grants and shipyard payouts stay in the treasury.</p></details>'+
   row('Alderton residents',metrics.population.toLocaleString())+'<hr>'
  const works=[2,3,4,5].map(i=>railProgress(state.region,i)&&[i,railProgress(state.region,i)]).filter(Boolean)
  if(works.length){
   html+='<small>Rail construction · paid each midnight</small>'
-  for(const [i,w] of works)html+=row(dayTrips[i],(w.held?'Paused · ':'')+'$'+w.draw+'k a day · '+w.time)
+  for(const [i,w] of works)html+=row(dayTrips[i],(forecast.held[i]?'Will pause · ':w.held?'Will resume · ':'')+'$'+w.draw+'k a day · '+w.time)
  }
  if(metrics.railPenalty){
   html+='<small>Rail works · temporary effects</small>'+row('Satisfaction','−'+metrics.railPenalty+' points')
@@ -4143,7 +4168,9 @@ function show(){
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
+ '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
+ (recovery?btn('rawCity','Download unreadable save','action')+btn('resetSlot','Replace unreadable save','action'):'')+
+ '<p>City files include your journal notes and saved photos. Importing replaces your city.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
  const typing=el.querySelector('#buildingName:focus')
  el.innerHTML=html
@@ -4209,7 +4236,7 @@ function postcardTick(){
    crossing:roadTrip?.scenery&&river.onBridge(roadTrip.s),
    airport:town===5&&!roadTrip&&!excursion&&!!airportZone(pos.x,pos.z,onRoof),minute:state.minute,weather:state.weather}))
  }
- const busy=panel||escort||roadTrip||excursion||viewing||photo||ride||drawing||review||!$('#letter').classList.contains('hide')
+ const busy=panel||escort||roadTrip||excursion||viewing||photo||ride||drawing||review||!observeButton.hidden||!$('#letter').classList.contains('hide')
  if(tip){if(busy||t>tip.until)hideTip();return}
  if(!tipsOn||busy||t<tipAt||state.guide.elapsed<state.guide.resume)return
  const p=recommend(state,town,tipSeen.filter(k=>k!==state.guide.later))
@@ -4642,8 +4669,8 @@ function togglePhoto(){
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
- if(bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open)return
- if(e.code==='KeyR'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!drawing&&!planning&&!regionWindow.open&&!forestWindow.open&&!e.target.matches('input,select,textarea'))return openBooks()
+ if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open)return
+ if(e.code==='KeyR'&&!e.repeat&&!drawing&&!planning&&!regionWindow.open&&!forestWindow.open&&!e.target.matches('input,select,textarea'))return openBooks()
  if(sightseeing){
   if(e.code==='KeyF')return capture()
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){keys[e.code]=true;return}
@@ -4687,7 +4714,7 @@ onkeydown=e=>{
  }
  if(tutorial&&['KeyP','KeyM'].includes(e.code))return
  if(e.code=='Escape'){if(photo)togglePhoto();else if(panel)closePanel();else setMode(0);return}
- if(e.target.matches('input,select'))return
+ if(e.target.matches('input,select,textarea'))return
  if(review)return
  if(drawing&&['KeyR','Enter','KeyB'].includes(e.code)){
  if(!e.repeat&&!drawing.list&&e.code==='KeyR')plotAction('turn')
@@ -4986,6 +5013,7 @@ async function crossing(){
  last=performance.now();changing=false
 }
 function arrive(){
+ if(cycling&&cycling.town!==town){cycling=false;nearDock=null}
  const j=roadTrip;roadTrip=null;arrivalTime=j.west?-200:t;arrivalRail=j.train;state.location=town
  if(j.airport&&town===5){
   state.region.life[5].visits=(state.region.life[5].visits||0)+1
@@ -5688,9 +5716,25 @@ function action(id){
  if(id=='camera'){note('');togglePhoto();return}
  if(id=='sound'){react('open',.6);soundToggle();return}
  if(id=='save')return note(save()&&saveStatus==='ok'?'City saved on this device':saveMessages[saveStatus])
- if(id=='export'){
-  const url=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}))
-  download(url,'Alderton-City.json')
+ if(id==='resetSlot'&&recovery){
+  if(!confirm('Replace the unreadable save with the current city and enable autosave? This cannot be undone.'))return
+  const original=recovery
+  try{
+   if(!slotCurrent()||localStorage.getItem(original.key)!==original.raw)return reportStorage('conflict')
+   // Replace atomically. A quota failure must leave the damaged bytes intact.
+   recovery=null
+   if(!storeCity(state)){
+    recovery=original
+    reportStorage('recovery')
+    return note('Could not reset the save. The original file is still protected.')
+   }
+   show();return note('Current city saved. Autosave is on.')
+  }catch{return note('Storage unavailable. The original file is still protected.')}
+ }
+ if(id==='export'||id==='rawCity'&&recovery){
+  const original=id==='rawCity'
+  const url=URL.createObjectURL(new Blob([original?recovery.raw:JSON.stringify(state)],{type:'application/json'}))
+  download(url,original?'Alderton-Unreadable.json':'Alderton-City.json')
   setTimeout(()=>URL.revokeObjectURL(url),60000)
   return
  }
@@ -5698,7 +5742,7 @@ function action(id){
   if(confirm('Reload the saved city? Any changes in this tab will be lost. Export first to keep them.'))location.reload()
   return
  }
- if(id=='import')return saveStatus==='conflict'?note(saveMessages.conflict):$('#file').click()
+ if(id=='import')return recovery||saveStatus==='conflict'?note(saveMessages[saveStatus]):$('#file').click()
  if(id=='water')return walkAt(-60,12,-1.09,.08)
  if(id=='station')return walkAt(-6.38,10.4,.506,.087)
  if(id=='ride'){if(town&&travelTo===town)travelTo=town<4?1:0;if(ride)return action('exit');return openPanel('ride')}
@@ -5822,7 +5866,10 @@ document.addEventListener('change',async e=>{
  let s=parseCity(await f.text())
  if(!validCity(s))throw 0
  if(tutorial){note('Leave practice before loading a city file.');return}
+ if(recovery||saveStatus==='conflict')return note(saveMessages[saveStatus])
+ if(importDialog.open)return
  restoreCity(s)
+ if(!await confirmImport(s))return note('Import cancelled. Current city unchanged.')
  if(!storeCity(s,true)){
   if(saveStatus==='conflict')return note(saveMessages.conflict)
   const why=saveStatus==='session'?'This tab is in session-only mode.':'Browser storage is full or unavailable.'
@@ -5832,7 +5879,7 @@ document.addEventListener('change',async e=>{
   reportStorage('session')
   releaseSlot?.();releaseSlot=null
  }
- state=s;tour.stop();following=false;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087)
+ state=s;tour.stop();following=false;cycling=false;nearDock=null;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087)
  note(saveStatus==='session'?saveMessages.session:'Saved city loaded')
  }catch{note('This city file could not be read.')}
 })
@@ -5928,7 +5975,7 @@ function pixelBudget(){
  return quality||710000
 }
 function adapt(now,dt,active){
- if(quality||photo||(!gpu&&!active)||dt>.25)return
+ if(quality||photo||document.hidden||(!gpu&&!active))return
  samples++;sampleTime+=dt
  if(sampleTime<.75||now<tuneTime)return
  const rate=samples/sampleTime
@@ -5938,7 +5985,7 @@ function adapt(now,dt,active){
 }
 let lastFrameDuration=0,last=0,fps=0,frameCount=0,timer=0,departed=false,first=true
 function loop(now){
- if(changing||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
+ if(changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
@@ -5963,14 +6010,18 @@ function loop(now){
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
  render();status();soundscape();if(!escort&&!sightseeing)postcardTick()
  if(!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
- if(first||!landingCard.classList.contains('gone')){landingCard.classList.add('gone');first=false}
+ if(first||!landingCard.classList.contains('gone')){
+  landingCard.classList.add('gone')
+  if(first)window.dispatchEvent(new Event('atr-ready'))
+  first=false
+ }
  requestAnimationFrame(loop)
 }
 if(town>=6){pos.set(-73,1.67,0);turnGoal=yaw=PI/2;pitch=lookGoal=.04}
 else if(town===5&&state.region.life[5].airport)airportVisit('entry')
 else if(town){pos.set(6.56,1.67,20);turnGoal=yaw=.67;pitch=lookGoal=.058}
 if(resumed)dismiss()
-if(saveStatus==='conflict')note(saveMessages.conflict)
+if(saveStatus==='conflict'||recovery)note(saveMessages[saveStatus])
 else if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
 // A page restored from the back-forward cache may have missed storage events.
 addEventListener('pagehide',()=>{
@@ -5983,5 +6034,5 @@ addEventListener('pageshow',async e=>{
  if(!releaseSlot)reportStorage('conflict')
  else checkSlot()
 })
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio?.suspend()}else if(!muted&&!forestWindow.open)audio?.resume()})
+document.addEventListener('visibilitychange',()=>{last=0;samples=sampleTime=0;if(document.hidden){save();audio?.suspend()}else if(!muted&&!forestWindow.open)audio?.resume()})
 resize();updateNav();requestAnimationFrame(loop)
