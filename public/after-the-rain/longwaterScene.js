@@ -1,3 +1,4 @@
+import {auroraGLSL} from './aurora.js'
 import {forestScenery} from './forestScenery.js'
 import {standReader} from './forestLife.js'
 import * as T from './three.js'
@@ -63,6 +64,28 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
  const sea=new T.Mesh(geo(new T.PlaneGeometry(64000,64000,64,64)),water)
  sea.rotation.x=-PI/2;scene.add(sea)
  const sky=new T.Color(0xb3cbd0),hemi=new T.HemisphereLight(0xddeaff,0x80775c,1.65)
+ // Camera-centred sky, behind the canopy and mountains. Match the original
+ // background colour at the fog line, then add the same light as over the Sound.
+ const polarSky=new T.Vector2()
+ const dome=new T.Mesh(cube,hold(new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  uniforms:{polarSky:{value:polarSky},horizon:{value:sky}},
+  vertexShader:`
+   varying vec3 ray;
+   void main(){
+    ray=position;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_Position.z=gl_Position.w;
+   }`,
+  fragmentShader:auroraGLSL+`
+   varying vec3 ray;
+   uniform vec3 horizon;
+   void main(){
+    vec3 base=linearToOutputTexel(vec4(horizon,1.)).rgb;
+    gl_FragColor=vec4(northernLights(base,ray),1.);
+   }`
+ })))
+ dome.scale.setScalar(20000);scene.add(dome)
  const sun=new T.DirectionalLight(0xffe6b6,2.05);sun.position.set(-.75,.86,.38)
  scene.background=sky;scene.fog=new T.FogExp2(sky,.00045);scene.add(hemi,sun)
  const dummy=new T.Object3D(),tint=new T.Color()
@@ -316,7 +339,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
  }
  scene.add(deer)
  let herd=null
- function draw(p,yaw,pitch,flight,time,weather,hour){
+ function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0){
   const {x,z}=p
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
@@ -334,6 +357,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   eye.rotation.set(pitch,-yaw,0,'YXZ')
   const day=clamp(.6+.9*cos((hour-780)*PI/720),.24,1)
   sky.set(weather===2?0x97c7e2:0xbdcdd0).multiplyScalar(day)
+  dome.visible=aurora>0;dome.position.copy(eye.position);polarSky.set(aurora,time)
   scene.fog.color.copy(sky);scene.fog.density=flight?.000077:weather===2?.0016:weather===3?.0085:.0045
   sun.intensity=day*(weather===2?2.6:1.36);hemi.intensity=day*1.85
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}

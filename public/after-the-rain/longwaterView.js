@@ -1,3 +1,4 @@
+import {auroraStrength,paintAurora} from './aurora.js'
 import {standReader,describe,reclaim} from './forestLife.js'
 import {footprint} from './forestFootprint.js'
 import {forestryPanel} from './forestryPanel.js'
@@ -20,10 +21,27 @@ function fallback(canvas,f,season){
  const {height,sites}=surveyForest(),stands=standReader(f)
  const g=canvas.getContext('2d')
  canvas.width=480;canvas.height=280
- return {dispose(){},draw(p,yaw,pitch,flight){
+ let strip,lastSky=-1
+ return {dispose(){},draw(p,yaw,pitch,flight,time,weather,hour,aurora){
   const y=height(p.x,p.z),camera=max(y,0)+(flight?1500:2)
   g.fillStyle='#b6d2d9';g.fillRect(0,0,480,280)
   const horizon=140+pitch*290
+  if(aurora){
+   if(!strip){
+    strip=document.createElement('canvas');strip.width=2048;strip.height=270
+   }
+   g.fillStyle='#192d47';g.fillRect(0,0,480,280)
+   if(time-lastSky>.25){
+    const c=strip.getContext('2d'),im=c.createImageData(2048,270)
+    paintAurora(im.data,aurora,time)
+    for(let j=3;j<im.data.length;j+=4)im.data[j]=255
+    c.putImageData(im,0,0);lastSky=time
+   }
+   g.globalCompositeOperation='lighter'
+   const left=240-yaw*310,width=2*PI*310
+   for(let x=left%width-width;x<480;x+=width)g.drawImage(strip,x,horizon-196,width,131)
+   g.globalCompositeOperation='source-over'
+  }
   const points=[...f.projects,...surveyForest().sites]
   for(let i=0;i<480;i+=2){
    const a=(i-240)/310,dx=sin(yaw)+a*cos(yaw),dz=-cos(yaw)+a*sin(yaw)
@@ -229,7 +247,8 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   const z=clamp(pos.z+delta*(side*sin(yaw)-forward*cos(yaw)),0,length*1000-1)
   travel+=hypot(x-pos.x,z-pos.z);pos={x,z}
   if(now>nextSave){f.last=dot(pos);if(!flight)observe();keep();nextSave=now+5000}
-  const y=view.draw(pos,yaw,pitch,flight,time,weather,hour)
+  const aurora=auroraStrength(s.day,hour,weather,season===civic?month:[4,7,10,1][season])
+  const y=view.draw(pos,yaw,pitch,flight,time,weather,hour,aurora)
   if(!flight&&paddling!==(height(x,z)<0))controls()
   rain(time);if(now>timer)tip.hidden=true
   const name=regions[region(x,z)][0],c=zone[key(x,z)]

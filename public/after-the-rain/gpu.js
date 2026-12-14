@@ -1,3 +1,4 @@
+import {auroraGLSL} from './aurora.js'
 // WebGL 2 backend. The CPU and GPU paths share mesh data and texture coordinates.
 const vert=`#version 300 es
 precision highp float;
@@ -116,13 +117,13 @@ void main(){
  v=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
  gl_Position=vec4(v*2.-1.,1.,1.);
 }`
-const skyFrag='#version 300 es\n'+common+`
+const skyFrag='#version 300 es\n'+common+auroraGLSL+`
 in vec2 v;
 void main(){
  vec2 q=(v*2.-1.)/scale;
  float z=orientation.w-q.y*orientation.z;
  vec3 dir=vec3(z*orientation.x+q.x*orientation.y,(q.y*orientation.w+orientation.z)*reflected,q.x*orientation.x-z*orientation.y);
- result=vec4(sky(dir),1.);
+ result=vec4(northernLights(sky(dir),dir),1.);
 }`
 const post=`#version 300 es
 precision highp float;
@@ -217,7 +218,7 @@ export function gpuRenderer(memory,textures,shadow){
  if(g.getError()!==g.NO_ERROR)throw Error('Unable to upload geometry')
  check=true
  }
- function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false,mirrorY=0){
+ function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false,mirrorY=0,aurora=0){
  if(!main||surface.width!=W||surface.height!=H){
  if(main)for(let a of [main,mirror]){g.deleteFramebuffer(a.fb);g.deleteTexture(a.color);g.deleteTexture(a.z)}
  surface.width=W;surface.height=H;main=target(W,H);mirror=target(W/4,H/4);check=true
@@ -235,7 +236,7 @@ export function gpuRenderer(memory,textures,shadow){
  // On deck the waterline can be well below the street plane.
  g.uniform3f(u('eye'),eye.x,half?eye.y-2*mirrorY:eye.y,eye.z);g.uniform2f(u('scale'),2*f/W,2*f/H);g.uniform2f(u('size'),W,H)
  g.uniform4f(u('env'),day,wet,(.0031+.0039*wet)/(1+eye.y*.008),t)
- if(p==sky.p){g.drawArrays(g.TRIANGLES,0,3);continue}
+ if(p==sky.p){g.uniform2f(u('polarSky'),aurora,t);g.drawArrays(g.TRIANGLES,0,3);continue}
  g.enable(g.DEPTH_TEST);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA)
  g.uniform3f(u('shift'),0,0,0);g.uniform2f(u('spin'),0,1)
  for(let o of half?reflections:city)send(o)

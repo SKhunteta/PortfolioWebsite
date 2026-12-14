@@ -27,6 +27,14 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Keep one tab open for the city. If you see **Saving off**, export any changes you want to keep in this tab. Close the other game tab, then choose **Controls and saves → Reload saved city** to resume the saved copy.
 - If browser storage is full or blocked, **Import city** offers to open a valid file for this session only. Cancel to keep your current game. Continuing leaves your browser save untouched and disables saving in this tab. **Export city** before closing or reloading. Once storage is available, reload and import your latest file to resume saving.
 
+## Northern Lights
+
+Select **City clock → Northern Lights · Clear at 23:00** to set tonight's weather and move to a local lookout. In Alderton this takes you to the West Promenade pier. Each of the seven communities has a different view. On a Sound Line train, the camera turns toward the window and the ride continues. The shortcut keeps your date and simulation speed.
+
+The lights also appear naturally on clear nights from 20:30 to 05:30. Look northwest, especially between 22:00 and 04:00. The display varies by night and is fainter from May through August. Clouds, rain and snow hide it. In Longwater, set the outing controls to **Clear** and **Night** and look up through a gap in the canopy. In town, use photo mode to capture the sky and reflections. Software rendering uses a simpler animated sky.
+
+Run `node after-the-rain/check-aurora.mjs` to check the viewing hours, weather, camera shortcut and software sky restoration.
+
 ## Schools, accessibility and local music
 
 Visit a town and open **Manage**. Each of the three panels links to individual residents. **Build → Schools, accessibility & music** opens the same tools. In Alderton, choosing a facility previews it on an available surface lot. Change a different parcel through its Design menu. Elsewhere, place and rotate the project with the town editor.
