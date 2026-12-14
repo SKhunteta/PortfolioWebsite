@@ -23,6 +23,7 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Controls and saves shows the active renderer and live frame rate. Automatic resolution adapts to measured performance. On devices without WebGL 2, the software renderer uses simpler reflections and reduced resolution in motion, then restores detail when you stop.
 - Saves use browser storage. Export or import a JSON city file under Controls and saves. Import replaces the current city.
 - Keep one tab open for the city. If you see **Saving off**, export any changes you want to keep in this tab. Close the other game tab, then choose **Controls and saves → Reload saved city** to resume the saved copy.
+- If browser storage is full or blocked, **Import city** offers to open a valid file for this session only. Cancel to keep your current game. Continuing leaves your browser save untouched and disables saving in this tab. **Export city** before closing or reloading. Once storage is available, reload and import your latest file to resume saving.
 
 ## Feedback and playtesting
 

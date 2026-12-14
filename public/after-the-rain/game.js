@@ -417,12 +417,13 @@ function parseCity(raw){
 const saveMessages={
  ok:'Autosaves in this browser. Export a copy to carry your city to another device.',
  low:'Browser storage may be nearly full. Export your city before adding more photos.',
+ session:'Session only. Autosave is off. Export your city before leaving or reloading.',
  conflict:'Saving is off in this tab. Another tab has the city open or the saved copy changed. Export this copy to keep it. Close the other tab before reloading.',
  failed:'City not saved. Storage is full or unavailable. Export your city before leaving.'
 }
 let saveStatus='ok'
 function reportStorage(status){
- if(status===saveStatus||saveStatus==='conflict')return
+ if(status===saveStatus||saveStatus==='conflict'||saveStatus==='session')return
  saveStatus=status
  const settings=$('#settings'),warning=$('#storageNotice')
  settings.dataset.storage=status
@@ -441,7 +442,7 @@ function slotCurrent(){
  return false
 }
 function storeCity(s,importing=false){
- if(saveStatus==='conflict'||!releaseSlot)return false
+ if(saveStatus==='conflict'||saveStatus==='session'||!releaseSlot)return false
  try{
   const raw=encodeCity(s),low=storageLow(localStorage,saveKey,raw)
   if(!slotCurrent())return false
@@ -2315,7 +2316,7 @@ function journalAction(key){
    const img=cv.toDataURL('image/jpeg',.74)
    if(img.length>=180000)return note('Photo too large. Try a different angle.')
    book.photos.unshift({id:escort.id,img,day:state.day,place:placeName(town)})
-   if(!save()){book.photos.shift();return note('Photo not saved. '+saveMessages[saveStatus])}
+   if(saveStatus!=='session'&&!save()){book.photos.shift();return note('Photo not saved. '+saveMessages[saveStatus])}
    return note('Photo added to the journal.')
   }
   if(key==='skip'){
@@ -5239,8 +5240,17 @@ document.addEventListener('change',async e=>{
  if(!validCity(s))throw 0
  if(tutorial){note('Leave practice before loading a city file.');return}
  restoreCity(s)
- if(!storeCity(s,true))return note(saveStatus==='conflict'?saveMessages.conflict:'Storage full or unavailable. Import cancelled. Current city unchanged.')
- state=s;tour.stop();following=false;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087);note('Saved city loaded')
+ if(!storeCity(s,true)){
+  if(saveStatus==='conflict')return note(saveMessages.conflict)
+  const why=saveStatus==='session'?'This tab is in session-only mode.':'Browser storage is full or unavailable.'
+  if(!confirm(why+' Open the file for this session only? This replaces your current game in this tab. Your browser save stays unchanged. Export before leaving to keep progress.'))
+   return note('Import cancelled. Current city unchanged.')
+  // Keep this tab isolated even after a quota or permission change.
+  reportStorage('session')
+  releaseSlot?.();releaseSlot=null
+ }
+ state=s;tour.stop();following=false;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087)
+ note(saveStatus==='session'?saveMessages.session:'Saved city loaded')
  }catch{note('This city file could not be read.')}
 })
 
@@ -5365,7 +5375,7 @@ addEventListener('pagehide',()=>{
  releaseSlot?.();releaseSlot=null
 })
 addEventListener('pageshow',async e=>{
- if(!e.persisted||saveStatus==='conflict')return
+ if(!e.persisted||saveStatus==='conflict'||saveStatus==='session')return
  releaseSlot=await claimCitySlot(saveKey,document.defaultView)
  if(!releaseSlot)reportStorage('conflict')
  else checkSlot()
