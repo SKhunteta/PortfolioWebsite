@@ -22,7 +22,68 @@ def saved(page):
     return page.evaluate("JSON.parse(localStorage.getItem('atr.alderton.1'))")
 
 
+def test_phone(browser, url):
+    errors = []
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 375, 'height': 812}) as context:
+        context.add_init_script("if(location.protocol==='http:')localStorage.setItem('atr.tips', 'off')")
+        page = context.new_page()
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.wait_for_selector('#loading.gone', state='attached')
+        page.tap('#letter .dismiss')
+        page.wait_for_selector('#hud.phoneIdle', state='attached')
+        # Touching the hidden Views location should only wake the controls.
+        page.touchscreen.tap(338, 763)
+        page.wait_for_selector('#hud:not(.phoneIdle)', state='attached')
+        assert page.locator('#panel').inner_html() == ''
+        page.tap('#settings')
+        assert page.locator('#hud').get_attribute('data-sheet') == '50'
+        for size in ('90', '25', '50', '90'):
+            page.tap('#sheetGrip')
+            assert page.locator('#hud').get_attribute('data-sheet') == size
+        for key, value in [('stick', '1'), ('walkLook', '2'), ('aerialLook', '0'),
+                           ('invert', '1'), ('performance', '0'), ('fade', '1')]:
+            page.select_option('#phone-' + key, value)
+        assert page.evaluate("JSON.parse(localStorage.getItem('rain.phone'))") == {
+            'stick': 'fixed', 'walkLook': 'fast', 'aerialLook': 'slow',
+            'invert': True, 'performance': 'saver', 'fade': False}
+        page.tap('#panel .dismiss')
+        page.wait_for_selector('#stick', state='visible')
+        page.tap('#design')
+        page.tap('[data-act=recenterCamera]')
+        assert page.locator('#panel').inner_html() == ''
+        page.tap('#design')
+        page.tap('[data-act=camera]')
+        page.tap('.gridToggle')
+        page.tap('.hideTools')
+        page.touchscreen.tap(193, 345)
+        assert page.locator('.thirds').is_visible()
+        page.set_viewport_size({'width': 812, 'height': 375})
+        with page.expect_download() as download:
+            page.tap('#phoneCamera .shutter')
+        assert download.value.path().read_bytes().startswith(b'\xff\xd8')
+        page.tap('#phoneCamera .done')
+        assert page.locator('#design').is_visible()
+    with browser.new_context(viewport={'width': 1440, 'height': 900}) as context:
+        page = context.new_page()
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.wait_for_selector('#loading.gone', state='attached')
+        page.click('#settings')
+        assert page.locator('#quality').is_visible()
+        assert not page.locator('#phone-stick, #sheetGrip').count()
+        page.click('#design')
+        page.click('[data-act=camera]')
+        assert page.locator('#hud').is_hidden()
+        assert not page.locator('#phoneCamera').count()
+        page.keyboard.press('p')
+        assert page.locator('#hud').is_visible()
+    assert not errors, errors
+    print('HUD wake, panel heights, saved controls, recentering, touch photos and desktop passed')
+
+
 def test_game(browser, url):
+    test_phone(browser, url)
     errors = []
 
     def load(context):
@@ -244,6 +305,8 @@ def test_game(browser, url):
         print('Recovery protects the original, allows downloading it and requires reset')
 
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 375, 'height': 667}) as context:
+        # Check the fixed stick's hit target. The floating stick is hidden until touched.
+        context.add_init_script("if(location.protocol==='http:')localStorage.setItem('rain.phone',JSON.stringify({stick:'fixed'}))")
         page = load(context)
         act(page, 'firstSite')
         page.select_option('#style', label='Cedar frame')

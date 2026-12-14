@@ -4,11 +4,16 @@ import {profilesFor,migrationFor} from './migration.js'
 import {develop,toggleZone} from './development.js'
 import * as rainLife from './rainLife.js'
 import * as encounters from './encounters.js'
+import {installSheets} from './phoneSheets.js'
+import {readPhoneSettings,setPhoneOption,phoneOptions} from './phoneSettings.js'
+import {phoneProfiles,framePacer} from './phonePerformance.js'
+import {installPhoneHud} from './phoneHud.js'
 import * as nature from './naturalHistory.js'
 import {shoreFloor,tideOffset} from './tides.js'
 import {glacierGround} from './glacierLife.js'
 import {servicePost} from './serviceShifts.js'
 import {circuits,walkingLoop,reel,frameShot} from './sightseeing.js'
+import {openPhoneCamera} from './phonePhoto.js'
 import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
 import {seedOffices,office,officeWalls,venueType,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
 import {officeRoom} from './officeScene.js'
@@ -93,6 +98,8 @@ import {marketActors,marketTick,marketInfo} from './market.js'
 import {bakeryActors,bakeryInfo,bakeryTick} from './bakery.js'
 import {scenic} from './scenic.js'
 import {fundRail,towns,dollars,housingRows,normalizeRegion,seedWarehouses,roadBetween,market,network,carShare,createMap} from './region.js'
+const phoneMode=!!window.matchMedia?.('(pointer: coarse), (any-pointer: coarse) and (max-width: 1024px)').matches
+const phoneSettings=readPhoneSettings()
 const kitRequest=fetch('kit.json').then(r=>r.json())
 import {gpuRenderer} from './gpu.js'
 let textures=[],gpu=null,actorMeshes=[],revision=0,cacheKey='',cacheTime=-10
@@ -1790,7 +1797,7 @@ function rebuildChunk(key,hash,make){
 }
 let visibleWorld=[],reflectedWorld=[],visibleActors=[],reflectedActors=[]
 const mirrorHeight=()=>excursion?.kind==='humpbacks'?excursion.frame.water:0
-function selectVisible(quick){
+function selectVisible(quick,lightMirror=false){
  const reflection=2*mirrorHeight()
  visibleWorld.length=reflectedWorld.length=visibleActors.length=reflectedActors.length=0
  let sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch)
@@ -1823,7 +1830,9 @@ function selectVisible(quick){
  for(let obj of moving){
  let [m,x,y,z]=obj
  if(visible(x,y,z,m.rad))visibleActors.push(obj)
- if(gpu&&visible(x,reflection-y,z,m.rad))reflectedActors.push(obj)
+ // Keep large silhouettes (ships, trains) and nearby people in the moving mirror.
+ if(gpu&&visible(x,reflection-y,z,m.rad)&&(!lightMirror||
+  (x-pos.x)**2+(z-pos.z)**2<(20+10*m.rad)**2))reflectedActors.push(obj)
  }
 }
 function drawObj(o,x=o.x,y=o.y,z=o.z,a=o.angle){r.draw(o.p,o.count??o.n,x,y,z,sin(a),cos(a))}
@@ -3004,8 +3013,9 @@ function snapshot(){
  return shot
 }
 function render(){
- const quick=!gpu&&reduced;selectVisible(quick)
- if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight())}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
+ const quick=!gpu&&reduced,lightMirror=phoneMode&&!photo&&t-lastActive<.22
+ selectVisible(quick,lightMirror)
+ if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight(),lightMirror)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
  if(!gpu){
  let key=[W,H,f,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet,round(tideOffset(state,town)*100)].join('-')
  let cached=!quick&&key===cacheKey&&t-cacheTime<6
@@ -3035,11 +3045,12 @@ function render(){
   town&&state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18
  if(viewing||insideStore()||town===5&&(covered(pos)||excursion?.kind==='airliner'&&excursion.seat))indoors=true
  if(roadTrip?.walk)indoors=false
+ const stride=phoneMode&&!photo?(phoneSettings.performance==='saver'?3:2):1
  if(state.weather===4&&!ride&&!indoors&&!excursion?.line&&excursion?.kind!=='shuttle'){
  const n=Math.min(530,105+W*H/2600)
  for(let layer=0;layer<3;layer++){
  ctx.fillStyle=['#c7deff60','#ddeeff89','#eaf7ffad'][layer];ctx.beginPath()
- for(let j=layer;j<n;j+=3){
+ for(let j=layer;j<n;j+=layer===2?3:3*stride){
  const q=randStable(j+913),d=layer+q
  const x=cycle(randStable(j)+t*(.012+d*.006)+.011*sin(t*.86+j)-yaw*.51,1)*W
  const y=cycle(randStable(j+783)+t*(.062+d*.054)+pitch*.54,1)*H
@@ -3051,8 +3062,11 @@ function render(){
  }else if(wet>.1&&!ride&&!indoors&&!excursion?.line&&excursion?.kind!=='shuttle'){
  ctx.lineWidth=max(.65,W/1650);ctx.strokeStyle='#b9d5eb3b';ctx.beginPath()
  for(let j=0;j<(platform?173:640)*wet;j++){
+ // Cull only short, distant streaks by stable ID so the rain never flickers.
+ const depth=randStable(j+366)
+ if(depth<.7&&j%stride)continue
  let x=cycle(randStable(j)+t*.047-yaw*.51,1)*W,y=cycle(randStable(j+783)+t*(.67+randStable(j+7)*.6)+pitch*.5,1)*H
- let len=H*(.004+randStable(j+366)**3*.026)
+ let len=H*(.004+depth**3*.026)
  ctx.moveTo(x,y);ctx.lineTo(x-len*.127,y+len)
  }
  ctx.stroke()
@@ -3525,6 +3539,62 @@ function fieldControls(){
  if(observeButton.hidden===!!label)observeButton.hidden=!label
  if(label&&observeButton.textContent!==label)observeButton.textContent=label
 }
+// Check the same surfaces used by tapping, a few times a second. Carry the
+// target identity through to the tap so a passing resident cannot swap in.
+let nextPrompt=0,phonePrompt='',promptRoom=null,promptWorld=null
+function phonePoint(x,y,z){
+ const [u,v,d]=project(x,y,z)
+ if(d<.07||u<0||u>W||v<0||v>H)return
+ return {x:u*innerWidth/W,y:v*innerHeight/H,score:hypot(u/W-.5,v/H-.5)}
+}
+function catPoint(){
+ const part=viewing?.catParts?.at(-1)
+ if(!part)return
+ const [,x,y,z]=part
+ const point=phonePoint(x,y,z)
+ if(point&&hypot(x-pos.x,y-pos.y,z-pos.z)<5&&
+    touchesCat(screenRay(point.x,point.y),viewing.catParts,viewing.roomMesh,mem))return point
+}
+function phoneLease(){
+ // Use the rendered sign triangles for rotated or split shop fronts.
+ // Test only the most central sign against the full scene for occlusion.
+ let best
+ for(const mesh of visibleWorld){
+  if(!mesh.leases?.size||mesh.dist>mesh.rad+10||mesh.construction&&mesh.count!==mesh.n)continue
+  const index=town?mesh.plot:mesh.site
+  if(index==null)continue
+  for(const [triangle,lease] of mesh.leases){
+   const p=new Float32Array(mem,mesh.p+80*triangle,13)
+   const x=(p[0]+p[10])/2,y=(p[1]+p[11])/2,z=(p[2]+p[12])/2
+   if(hypot(x-pos.x,y-pos.y,z-pos.z)>10)continue
+   const point=phonePoint(x,y,z)
+   if(point&&(!best||point.score<best.score))best={...point,index,lease}
+  }
+ }
+ if(!best)return
+ const hit=pickFacade(screenRay(best.x,best.y),world,mem,[...win,catPanes],leaves,town?parcels:state.lots,town?null:coords)
+ if(hit?.lease===best.lease&&hit.index===best.index)return hit
+}
+function phoneResident(){
+ let best,score=Infinity
+ for(const n of neighbors){
+  if(n.dist>=4.5||abs(n.y-pos.y)>=2)continue
+  const point=phonePoint(n.x,n.y+1.15,n.z)
+  if(!point||point.score+n.dist*.06>=score)continue
+  if(residentHit(screenRay(point.x,point.y))!==n.id)continue
+  score=point.score+n.dist*.06;best=n
+ }
+ return best
+}
+function nearbyPrompt(){
+ if(t<nextPrompt&&promptRoom===viewing?.room&&promptWorld===world)return phonePrompt
+ nextPrompt=t+.32;promptRoom=viewing?.room;promptWorld=world
+ if(viewing)return phonePrompt=catPoint()?btn('phonePet','Pet cat'):''
+ const unit=phoneLease()
+ if(unit)return phonePrompt=btn('phoneLease-'+unit.index+'-'+unit.lease,'Recruit a business')
+ const who=phoneResident()
+ return phonePrompt=who?btn('ps-'+who.id,'Meet '+roster(state).get(who.id).name):''
+}
 function status(){
  fieldControls()
  if(sightseeing){
@@ -3534,7 +3604,13 @@ function status(){
  const hidePace=!viewing&&!!(mode||panel||ride||roadTrip||excursion||escort||following||landing||drawing||cycling&&!onRoof&&!platform)
  if(paceButton.hidden!==hidePace)paceButton.hidden=hidePace
  if(!paceButton.hidden&&paceButton.textContent!==walkPace())paceButton.textContent=walkPace()
- if(viewing)return
+ if(viewing){
+  if(phoneMode){
+   const near=nearbyPrompt()
+   if(near!==lastNear)$('#near').innerHTML=lastNear=near
+  }
+  return
+ }
  if(panel==='yard'&&state.region.industry.job){
   const job=state.region.industry.job,phase=yardPhase(job)
   $('#workTime').textContent=Math.ceil(job.left)
@@ -3554,7 +3630,7 @@ function status(){
  if(timeLabel!=clock+state.weather+state.speed){$('#clock').innerHTML=icon(state.weather===4?'snow':wet>.18?'rain':'sun')+clock+(state.speed==1?'':state.speed?' ×'+state.speed:' Ⅱ');timeLabel=clock+state.weather+state.speed}
  if(lastSound!==muted){$('#sound').innerHTML=icon(muted?'silent':'sound');$('#sound').title=muted?'Enable sound':'Mute';lastSound=muted}
  let m=nameText(locationName());if($('#place').textContent!=m)$('#place').textContent=m
- let near=mode||panel?'':ride?btn('exit',trainStop?'Exit at '+(trainDir>0?'North Basin':'Alderton Quay'):'Leave at next stop'+(leaving?' · Requested':'')):hypot(pos.x+9,pos.z-11)<12||hypot(pos.x+10,pos.z+65)<10?btn('ride','M  &nbsp; '+(trainStop&&abs(pos.z-trainZ)<19?'Board Sound Line':'Sound Line · Timetable')):''
+ let near=mode||panel?'':ride?btn('exit',trainStop?'Exit at '+(trainDir>0?'North Basin':'Alderton Quay'):'Leave at next stop'+(leaving?' · Requested':'')):hypot(pos.x+9,pos.z-11)<12||hypot(pos.x+10,pos.z+65)<10?btn('ride',(phoneMode?'':'M  &nbsp; ')+(trainStop&&abs(pos.z-trainZ)<19?'Board Sound Line':'Sound Line · Timetable')):''
  if(platform&&!panel&&!mode)near=btn('ride','Sound Line · Board')+btn('down','Lift to street')
  if(state.jobs.length&&!panel){
  const j=state.jobs[0],height=j.p.style<4&&j.duration?' · Floor '+clamp(Math.ceil((1-j.left/j.duration)*j.p.h),1,j.p.h)+' of '+j.p.h:''
@@ -3590,6 +3666,7 @@ function status(){
   const spot=nearby(town,pos.x,pos.z)
   if(spot)near=btn('notice-'+spot.key,'Street note · '+spot.name,'streetNote')
  }
+ if(phoneMode&&!near&&fieldOnFoot()&&!panel&&!cycling&&observeButton.hidden)near=nearbyPrompt()
  if(!near&&!panel&&!mode&&!ride&&!platform&&!tutorial&&!landing){
   const site=state.housing.areas[town].sites.findIndex((s,i)=>{
    if(!s.leases.length)return false
@@ -3602,7 +3679,7 @@ function status(){
  const trailhead=!town?pos.z>44&&pos.z<73&&abs(pos.x+6.65)<3:town===4&&pos.z>100&&abs(pos.x-6.65)<3
  if(trailhead&&!panel&&!mode&&!platform&&!ride&&!tutorial&&!excursion&&!roadTrip)
   near=btn('trailhead','Walk to '+(town?'Alderton Quay':'Stillwater'))
- if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
+ if(!phoneMode&&!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
   const who=neighbors.find(n=>n.dist<4.5&&abs(n.y-pos.y)<2)
   if(who)near=btn('ps-'+who.id,'Meet '+roster(state).get(who.id).name)
  }
@@ -4035,7 +4112,8 @@ function hubPanel(){
  if(panel==='walkLoops')return head('Auto-walk')+
   '<p>Start at the first stop and follow a loop through '+place+'. Drag to look around. Move or press Stop to take over.</p>'+
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
- if(panel==='views')return head('Camera')+automatic+
+ if(panel==='views')return head('Camera')+
+  (phoneMode&&mode!==3&&!landing?link('recenterCamera','Recenter camera'):'')+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
@@ -4190,7 +4268,7 @@ function show(){
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
+ (phoneMode?phoneOptions(phoneSettings):'<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>')+(phoneMode?'':postcardButton()+'<hr>')+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+(phoneMode?postcardButton():'')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
  (recovery?btn('rawCity','Download unreadable save','action')+btn('resetSlot','Replace unreadable save','action'):'')+
  '<p>City files include your journal notes and saved photos. Importing replaces your city.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
@@ -4209,7 +4287,7 @@ function show(){
  if(town&&panel==='office'){
  for(let k of ['water','lesson'])el.querySelector('[data-act="'+k+'"]')?.remove()
  el.querySelector('[data-act="station"]').textContent='Travel to Alderton'
- el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Tap Pace for 1×, 2× or 4×. Hold Shift for 4×. Explore opens local projects and landmarks. Pip can arrange the ride home.'
+ if(!phoneMode)el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Tap Pace for 1×, 2× or 4×. Hold Shift for 4×. Explore opens local projects and landmarks. Pip can arrange the ride home.'
  }
  if(town&&panel==='economy')el.querySelector('[data-act="delegate"]')?.remove()
 }
@@ -4328,6 +4406,14 @@ function districtOrbit(){
  azimuth=!town?1:town>=6?1.02:.52
  tilt=town?.47:.42
  radius=min(200,(town?88:116)*max(1,f/W))
+}
+function recenterCamera(){
+ closePanel()
+ // Walking direction is also the player's heading. Level the horizon
+ // without turning them around or moving their feet.
+ if(mode===0){lookGoal=0;return}
+ districtOrbit()
+ if(mode===2){azimuth=0;tilt=.79}
 }
 function setMode(k,mark=null){
  if(k)onRoof=false
@@ -4545,13 +4631,24 @@ function groundAt(x,y){
  const ray=screenRay(x,y)
  return ray.direction.y<-.01?ray.at(-pos.y/ray.direction.y,new V()):null
 }
+function openLease(unit){
+ econView='lease-'+unit.index+'-'+unit.lease
+ offer=-1;plannedLayout=0
+ return openPanel('commerce')
+}
+// Sample small moving targets in CSS pixels, independent of render quality.
+function nearFinger(x,y,pick){
+ for(const [dx,dy] of [[-8,0],[8,0],[0,-8],[0,8],[-8,-8],[-8,8],[8,-8],[8,8]]){
+  const hit=pick(screenRay(x+dx,y+dy))
+  if(hit)return hit
+ }
+}
 function inspect(x,y,touch=false){
  if(viewing){
   const {room,catParts,roomMesh}=viewing
   if(!room.cat||!catParts||photo)return
-  const hit=(dx,dy)=>touchesCat(screenRay(x+dx,y+dy),catParts,roomMesh,mem)
-  // A fingertip can cover the whole cat across a room.
-  if(!hit(0,0)&&!(touch&&(hit(-8,0)||hit(8,0)||hit(0,-8)||hit(0,8))))return
+  const hit=ray=>touchesCat(ray,catParts,roomMesh,mem)
+  if(!hit(screenRay(x,y))&&!(touch&&nearFinger(x,y,hit)))return
   if(!petCat(room.cat,t))return
   if(audio&&!muted){
    viewing.stopPurr?.()
@@ -4559,33 +4656,40 @@ function inspect(x,y,touch=false){
   }
   return
  }
- if(photo){togglePhoto();return}
+ if(photo){if(!phoneCamera?.reveal())togglePhoto();return}
  if(excursion){togglePhoto();return}
  if(roadTrip?.marine||roadTrip?.scenery)return togglePhoto()
  if(roadTrip)return
  if(escort)return journalAction('back')
- if(!panel&&!mode&&!ride&&!tutorial){
-  const who=residentHit(screenRay(x,y))
+ const ray=screenRay(x,y),dir=ray.direction
+ const meet=!panel&&!mode&&!ride&&!tutorial
+ if(meet){
+  const who=residentHit(ray)
   if(who)return journalAction(String(who))
  }
+ const companion=r=>r.distanceToPoint(pipPos)<.28
  if(town===5&&!mode&&pos.z< -112){
   if(panel)return closePanel()
-  if(screenRay(x,y).distanceToPoint(pipPos)<.28)return openPanel('pip')
+  if(companion(ray)||touch&&nearFinger(x,y,companion))return openPanel('pip')
+  const who=touch&&meet&&nearFinger(x,y,residentHit)
+  if(who)return journalAction(String(who))
   return openPanel('airport')
  }
- const ray=screenRay(x,y),dir=ray.direction
  let hit=-1,dist=1e5
- if(mode==0&&!ride&&ray.distanceToPoint(pipPos)<.28&&pos.distanceTo(pipPos)<3.8)return openPanel('pip')
+ const canSelectPip=mode===0&&!ride&&pos.distanceTo(pipPos)<3.8
+ if(canSelectPip&&companion(ray))return openPanel('pip')
  if(review)return
  if(drawing){if(dir.y<-.01)placeAt(pos.clone().addScaledVector(dir,-pos.y/dir.y));return}
  if(!panel&&!tutorial&&!ride&&!landing){
-  const unit=pickFacade(ray,world,mem,[...win,catPanes],leaves,town?parcels:state.lots,town?null:coords)
-  if(unit?.lease!=null){
-   econView='lease-'+unit.index+'-'+unit.lease
-   offer=-1;plannedLayout=0
-   return openPanel('commerce')
-  }
+  const tolerance=touch?12*H/(innerHeight*f):0
+  const unit=pickFacade(ray,world,mem,[...win,catPanes],leaves,town?parcels:state.lots,town?null:coords,tolerance)
+  if(unit?.lease!=null)return openLease(unit)
   if(unit)return enterFlat(unit)
+  if(touch&&meet){
+   if(canSelectPip&&nearFinger(x,y,companion))return openPanel('pip')
+   const who=nearFinger(x,y,residentHit)
+   if(who)return journalAction(String(who))
+  }
  }
  if(!town&&!panel&&!ride&&parcels.length){
   const target=pickProject(ray)
@@ -4626,6 +4730,14 @@ canvas.onpointerdown=e=>{
  if(window.getSelection()?.rangeCount)window.getSelection().removeAllRanges()
  dismiss()
  canvas.setPointerCapture(e.pointerId)
+ // Keep the walking thumb out of the list of camera and pinch pointers.
+ syncStick()
+ if(stickMode==='floating'&&!stickPointer&&e.pointerType==='touch'&&
+    e.clientX<innerWidth*.5&&e.clientY>innerHeight*.5){
+  stickPointer={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
+  Object.assign(stick.style,{left:e.clientX+'px',top:e.clientY+'px',bottom:'auto',translate:'-50% -50%',visibility:''})
+  return
+ }
  const pointer={x:e.clientX,y:e.clientY,d:0,start:performance.now()}
  if(drawing&&!review&&!viewing&&!drawing.list&&!pointers.size){
  const ground=groundAt(pointer.x,pointer.y),[x,z,w,d]=footprint(drawing.p)
@@ -4634,10 +4746,20 @@ canvas.onpointerdown=e=>{
  pointers.set(e.pointerId,pointer);pinch=0
 }
 canvas.onpointermove=e=>{
+ if(stickPointer?.id===e.pointerId)return steer(e)
  if(sightseeing?.back)return revealControls()
  let p=pointers.get(e.pointerId);if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.d+=abs(dx)+abs(dy)
  if(pointers.size==2){let [a,b]=[...pointers.values()],d=hypot(a.x-b.x,a.y-b.y);if(pinch&&mode)radius=clamp(radius*pinch/max(1,d),8,220);pinch=d;a.d=b.d=10;a.grab=b.grab=null;return}
+ // Scale rotations only. Tap thresholds, pinch and lot placement use
+ // unmodified screen distances even with the vertical axis inverted.
+ const placing=drawing&&!review&&!viewing&&!e.shiftKey
+ if(phoneMode&&e.pointerType==='touch'&&!placing){
+  const speed=mode===0||escort?phoneSettings.walkLook:phoneSettings.aerialLook
+  const scale=speed==='slow'?.6:speed==='fast'?1.6:1
+  dx*=scale
+  dy*=phoneSettings.invert?-scale:scale
+ }
  if(escort){
   if(p.d>=7)orbitResident(dx*.005,dy*.005)
   return
@@ -4647,7 +4769,7 @@ canvas.onpointermove=e=>{
  if(sightseeing?.path)sightseeing.lookUntil=t+2.5
  if(roadTrip?.scenery)roadTrip.manual=true
  if(tutorial?.step===0&&p.d>22)lesson(1)
- if(drawing&&!review&&!viewing&&!e.shiftKey){
+ if(placing){
  if(p.grab){
  if(p.d<7)return
  const q=groundAt(e.clientX,e.clientY)
@@ -4663,6 +4785,13 @@ canvas.onpointermove=e=>{
  else if(mode!==3){azimuth+=dx*.005;tilt=clamp(tilt+dy*.004,drawing?.41:.035,1.535)}
 }
 canvas.onpointerup=e=>{
+ if(phoneHud?.wakeTap(e))return canvas.onpointercancel(e)
+ if(stickPointer?.id===e.pointerId){
+  const tap=!stickPointer.moved
+  stick.onpointercancel()
+  if(tap)inspect(e.clientX,e.clientY,true)
+  return
+ }
  const p=pointers.get(e.pointerId)
  pointers.delete(e.pointerId)
  if(!p||p.d>=7)return
@@ -4670,20 +4799,55 @@ canvas.onpointerup=e=>{
  if(photo&&performance.now()-p.start>540)capture()
  else inspect(e.clientX,e.clientY,e.pointerType==='touch')
 }
-canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
-canvas.onwheel=e=>{if(mode&&mode!=3)radius=clamp(radius*Math.exp(e.deltaY*.0013),7,205)}
-let stick=$('#stick')
-function steer(e){
- let a=stick.getBoundingClientRect()
- joy.x=clamp((e.clientX-a.left-a.width/2)/35,-1,1);joy.y=clamp((e.clientY-a.top-a.height/2)/35,-1,1)
- stick.firstChild.style.transform='translate('+joy.x*29+'px,'+joy.y*29+'px)'
+canvas.onlostpointercapture=canvas.onpointercancel=e=>{
+ pointers.delete(e.pointerId)
+ if(stickPointer?.id===e.pointerId)stick.onpointercancel()
 }
-stick.onpointerdown=e=>{e.preventDefault();dismiss();stick.setPointerCapture(e.pointerId);steer(e)}
-stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))steer(e)}
-stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=()=>{joy={x:0,y:0};stick.firstChild.style.transform=''}
+canvas.onwheel=e=>{if(mode&&mode!=3)radius=clamp(radius*Math.exp(e.deltaY*.0013),7,205)}
+const stick=$('#stick')
+let stickPointer=null,stickMode='fixed'
+function syncStick(){
+ // Orbit and aerial plan retain the fixed pan stick so two fingers can zoom anywhere.
+ const unavailable=panel||ride||escort||excursion||following||sightseeing||landing||photo||
+  mode===3||roadTrip&&!roadTrip.walk||!viewing&&(drawing||review||sketching)
+ const next=!phoneMode?'fixed':unavailable?'hidden':mode?'fixed':phoneSettings.stick
+ if(next===stickMode)return
+ stickMode=next
+ stick.onpointercancel()
+ stick.style.pointerEvents=next==='fixed'?'':'none'
+}
+function steer(e){
+ const dx=e.clientX-stickPointer.x,dy=e.clientY-stickPointer.y,d=hypot(dx,dy)
+ // Never start walking while tapping an apartment window or a cat.
+ if(!stickPointer.moved&&d<7)return
+ stickPointer.moved=true
+ const scale=max(35,d)
+ joy.x=dx/scale;joy.y=dy/scale
+ const travel=innerHeight<=600?19:29
+ stick.firstChild.style.transform='translate('+joy.x*travel+'px,'+joy.y*travel+'px)'
+}
+stick.onpointerdown=e=>{
+ if(stickPointer||stickMode!=='fixed')return
+ e.preventDefault();dismiss();stick.setPointerCapture(e.pointerId)
+ const a=stick.getBoundingClientRect()
+ stickPointer={id:e.pointerId,x:a.left+a.width/2,y:a.top+a.height/2,moved:true}
+ steer(e)
+}
+stick.onpointermove=e=>{if(stickPointer?.id===e.pointerId)steer(e)}
+stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
+ if(e&&stickPointer?.id!==e.pointerId)return
+ stickPointer=null;joy={x:0,y:0}
+ stick.firstChild.style.transform=''
+ Object.assign(stick.style,{left:'',top:'',bottom:'',translate:'',visibility:stickMode==='fixed'?'':'hidden'})
+}
+let phoneCamera
 function togglePhoto(){
  if(!photo)note('')
  closePanel();photo=!photo;if(gpu)resize();$('#hud').style.display=photo?'none':''
+ if(phoneMode){
+  if(photo)phoneCamera=openPhoneCamera({capture,close:togglePhoto})
+  else{phoneCamera?.remove();phoneCamera=null}
+ }
  if(photo&&town&&!roadTrip&&!excursion){tour.remember(scenicView());save()}
  else if(photo&&!town&&!roadTrip&&excursion?.kind!=='humpbacks'){let seen=selected,best=Infinity
  for(let c of coords){let [u,v,d]=project(c.x,3,c.z),score=abs(u-W/2)+abs(v-H/2)+d*.42
@@ -4691,7 +4855,13 @@ function togglePhoto(){
  state.taste.photos[seen]=(state.taste.photos[seen]||0)+1;save()}
 }
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
-function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
+function capture(share=false){
+ react('pleased',.72)
+ const jpeg=snapshot().toDataURL('image/jpeg',.96),name='Alderton-'+Date.now()+'.jpg'
+ if(phoneCamera)return phoneCamera.save(jpeg,name,download,share)
+ download(jpeg,name)
+ if(!photo)note('Photograph saved')
+}
 onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open)return
  if(e.code==='KeyR'&&!e.repeat&&!drawing&&!planning&&!regionWindow.open&&!forestWindow.open&&!e.target.matches('input,select,textarea'))return openBooks()
@@ -5300,7 +5470,7 @@ function openMap(target,marine=false){
 function lesson(step){
  tutorial.step=step
  let [text,button,target]=[
- ['I’ve made a practice copy of the Quay. Drag across the sky to look around. Your own city is safe.','Show me the site','site'],
+ [phoneMode?'Drag across the sky to look around. Drag from the lower left to walk. This is a practice copy of the Quay.':'I’ve made a practice copy of the Quay. Drag across the sky to look around. Your own city is safe.','Show me the site','site'],
  ['See that parking lot across the road? Select Build to work on Terminal Yard.','Open Design','site'],
  ['Choose a residential design. A detached house works, too.','Preview cedar lofts','cedar'],
  ['The forecast shows homes and rent. Adjust the design, then scroll down and choose Commission.','Commission this design','build'],
@@ -5411,6 +5581,17 @@ function natureAction(id){
  }
 }
 function action(id){
+ if(id==='phonePet'){
+  const point=catPoint()
+  if(point)inspect(point.x,point.y)
+  return
+ }
+ if(id.startsWith('phoneLease-')){
+  if(!fieldOnFoot()||panel||cycling)return
+  const unit=phoneLease()
+  if(unit&&id==='phoneLease-'+unit.index+'-'+unit.lease)openLease(unit)
+  return
+ }
  if(id==='books'||id.startsWith('read-'))return openBooks(+id.slice(5)||undefined)
  if(id==='walkPace')return cycleWalkPace()
  if(sightseeing){
@@ -5743,11 +5924,17 @@ function action(id){
  if(id=='design'&&tutorial.step<3)return guideAction('guidesite')
  if(['camera','import','export','save','protect','demo','delegate','weather','tier','fleet','transit','road','board'].includes(id)||id.startsWith('move'))return note('Exit practice to use this control.')
  }
+ if(id==='recenterCamera'&&phoneMode&&panel==='views'&&mode!==3&&!landing)return recenterCamera()
  let idx=navActs.indexOf(id)
  if(idx>=0&&idx<4)return setMode(idx)
  if(['office','mail','weather','economy','pip'].includes(id))return openPanel(id)
  if(id=='close')return closePanel()
- if(id=='dismiss')return dismiss()
+ if(id==='dismiss'){
+  dismiss()
+  if(phoneMode&&phoneSettings.stick==='floating'&&!message.textContent)
+   note('Drag from the lower left to walk. Drag elsewhere to look.')
+  return
+ }
  if(id=='design')return panel=='design'?closePanel():editor(selected)
  if(id=='camera'){note('');togglePhoto();return}
  if(id=='sound'){react('open',.6);soundToggle();return}
@@ -5850,6 +6037,11 @@ document.addEventListener('input',e=>{
  if(panel==='population'&&(id==='censusTown'||id==='censusYear')){
   censusView[id==='censusTown'?'town':'year']=n
   show();$('#panel').scrollTop=0;return
+ }
+ if(phoneMode&&id.startsWith('phone-')){
+  const key=id.slice(6)
+  if(setPhoneOption(phoneSettings,key,n)&&key==='performance')applyPhonePerformance()
+  return
  }
  if(id==='residentSearch'){
   const caret=a.selectionStart
@@ -6007,7 +6199,20 @@ function soundscape(){
   venueMusic(venueRooms,state.minute,t,pos,yaw,closedForWork,ambientChord,tone)
  }
 }
-let reduced=false,lastActive=-10,autoBudget=gpu?800000:165000,tuneTime=0,sampleTime=0,samples=0
+let profile=phoneMode?phoneProfiles[phoneSettings.performance]:null
+let frameDue=profile&&framePacer(profile.fps)
+function startingBudget(){
+ return profile?(gpu?profile.gpu:profile.software).start:gpu?800000:165000
+}
+let reduced=false,lastActive=-10,autoBudget=startingBudget(),tuneTime=0,sampleTime=0,samples=0
+function applyPhonePerformance(){
+ if(!phoneMode)return
+ profile=phoneProfiles[phoneSettings.performance]
+ frameDue=framePacer(profile.fps)
+ samples=sampleTime=tuneTime=0
+ autoBudget=startingBudget()
+ if(!quality&&!photo)resize()
+}
 try{let setting=Number(localStorage.getItem('rain.graphics'));if([0,410000,710000,1010000,1750000].includes(setting))quality=setting}catch{}
 function pixelBudget(){
  if(gpu)return photo?Math.max(1010000,quality||autoBudget):quality||autoBudget
@@ -6019,12 +6224,16 @@ function adapt(now,dt,active){
  samples++;sampleTime+=dt
  if(sampleTime<.75||now<tuneTime)return
  const rate=samples/sampleTime
- const next=clamp(autoBudget*(rate<28?.72:rate>47?1.21:1),gpu?275000:108000,gpu?1430000:285000)
+ // A steady 24 fps on battery saver is success, not a missed 28 fps target.
+ const limits=profile&&(gpu?profile.gpu:profile.software)
+ const slow=profile?profile.fps*.88:28,fast=profile?profile.fps*.97:47
+ const next=clamp(autoBudget*(rate<slow?.72:rate>fast?1.21:1),limits?.min??(gpu?275000:108000),limits?.max??(gpu?1430000:285000))
  samples=sampleTime=0;tuneTime=now+1400
  if(next!==autoBudget){autoBudget=next;resize()}
 }
 let lastFrameDuration=0,last=0,fps=0,frameCount=0,timer=0,departed=false,first=true
 function loop(now){
+ if(frameDue&&!frameDue(now)){requestAnimationFrame(loop);return}
  if(changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
@@ -6048,7 +6257,9 @@ function loop(now){
  }
  if(!trainStop)departed=true
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
- render();status();soundscape();if(!escort&&!sightseeing)postcardTick()
+ render();syncStick();status()
+ phoneHud?.update(phoneSettings.fade&&fieldOnFoot()&&!panel&&!photo&&!cycling)
+ soundscape();if(!escort&&!sightseeing)postcardTick()
  if(!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
  if(first||!landingCard.classList.contains('gone')){
   landingCard.classList.add('gone')
@@ -6075,4 +6286,6 @@ addEventListener('pageshow',async e=>{
  else checkSlot()
 })
 document.addEventListener('visibilitychange',()=>{last=0;samples=sampleTime=0;if(document.hidden){save();audio?.suspend()}else if(!muted&&!forestWindow.open)audio?.resume()})
+const phoneHud=phoneMode&&document.defaultView?installPhoneHud($('#hud'),canvas):null
+if(phoneMode&&document.defaultView)installSheets({panel:$('#panel'),current:()=>panel,close:()=>action('close'),editing:()=>!!(draft||drawing||hallDraft||review||tutorial)})
 resize();updateNav();requestAnimationFrame(loop)

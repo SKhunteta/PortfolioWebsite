@@ -9,7 +9,7 @@ button,select,input{font:inherit;color:inherit;border:0;cursor:pointer;backgroun
 button{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0;transition:color .2s,background .2s}
 button:hover{color:var(--gold);background:#ffffff10}button:disabled{opacity:.46;cursor:default}
 svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}
-.glass{background:#10191fe8;box-shadow:0 8px 30px #0002,inset 0 1px #fff1;border:1px solid #e8ebee29;border-radius:5px;backdrop-filter:blur(17px);pointer-events:auto}
+.glass{background:#10191fe8;box-shadow:0 8px 30px #0002,inset 0 1px #fff1;border:1px solid #e8ebee29;border-radius:5px;pointer-events:auto}
 header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;align-items:center}
 #brand{font:clamp(15px,1.45vw,24px) Georgia;letter-spacing:.145em;text-align:left;gap:15px;text-shadow:0 1px 7px #060e12}
 #brand svg{width:41px;height:45px;color:var(--gold);filter:drop-shadow(0 1px 4px #0008)}small{display:block;font:600 11px/1.5 Arial,sans-serif;letter-spacing:.155em;color:var(--gold);text-transform:uppercase}

@@ -1,0 +1,21 @@
+/* Put the primary contextual action under the right thumb. Secondary
+   journey and terminal choices stay available in their existing order. */
+@media (pointer:coarse), (any-pointer:coarse) and (max-width:1024px) {
+ #hud:not(.riding) #near:has(>button:is([data-act^="ps-"],[data-act^="phoneLease-"],[data-act="phonePet"],[data-act="books"],[data-act="ride"],[data-act="passage"],[data-act="boardBus"])){
+  left:auto;right:var(--safe-right);transform:none;
+  width:max-content;max-width:calc(100% - 132px - var(--safe-right));text-align:right
+ }
+ #hud.viewing #near:has([data-act="phonePet"]){
+  display:block!important;bottom:max(36px,env(safe-area-inset-bottom))
+ }
+ /* Leave space for Look closer above a row of transit choices. */
+ #hud:not(.riding):has(#observe:not([hidden])) #near:has(>button+button){
+  display:flex;gap:4px;overflow-x:auto;touch-action:pan-x
+ }
+ #hud:not(.riding):has(#observe:not([hidden])) #near>button{flex:none}
+ #hud:not(.riding):has(#observe[hidden]) #near>button:is([data-act^="ps-"],[data-act^="phoneLease-"],[data-act="phonePet"],[data-act="books"],[data-act="ride"],[data-act="passage"],[data-act="boardBus"]),
+ #hud #observe:not([hidden]){
+  min-height:46px;background:#efd2a0;color:#1c2529;border:1px solid #ffe6bd;
+  box-shadow:0 2px 9px #10191f47;font-weight:600
+ }
+}

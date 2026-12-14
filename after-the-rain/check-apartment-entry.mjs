@@ -7,24 +7,36 @@ import {preset} from '../public/after-the-rain/plots.js'
 
 const site={id:0,x:19,z:-15,angle:-Math.PI/2}
 const plot={...preset(1),x:36,z:-48,w:17,d:14,bays:5,set:1,h:6,offices:1}
-function tap(p,site,level,side,bay,blocked=false){
+function tap(p,site,level,side,bay,blocked=false,{offset=0,tolerance=0,lease=false}={}){
  const unit=apartmentBays(p,site,level,side)[bay]
  const {a,x,z}=envelope(p,site,side)
  const point=(u,y,v)=>new Vector3(x+u*Math.cos(a)+v*Math.sin(a),y,z+v*Math.cos(a)-u*Math.sin(a))
  const y=4.2+(site?0:.074)+3.18*(level-1)+1.6
  const center=point(unit.u,y,unit.v)
  const eye=point(unit.u,y-.2,unit.v+3)
- const ray=new Ray(eye,center.clone().sub(eye).normalize())
- const data=new Float32Array(80)
- const mesh=(offset,v,texture)=>{
+ const ray=new Ray(eye,point(unit.u+offset,y,unit.v).sub(eye).normalize())
+ const data=new Float32Array(120)
+ const mesh=(offset,v,texture,width=.6)=>{
   const vertex=(i,h)=>[...point(unit.u+i,y+h,v).toArray(),0,0]
-  const TL=vertex(-.6,1),TR=vertex(.6,1),BR=vertex(.6,-1),BL=vertex(-.6,-1)
+  const TL=vertex(-width,1),TR=vertex(width,1),BR=vertex(width,-1),BL=vertex(-width,-1)
   data.set([...TL,...TR,...BR,255,255,255,2,texture,...BR,...BL,...TL,255,255,255,2,texture],offset)
   return {p:offset*4,n:2,cx:center.x,cy:y,cz:center.z,rad:3}
  }
- const world=[{...mesh(0,unit.v+.05,7),site:0,plot:0}]
- if(blocked)world.push(mesh(40,unit.v+1,3))
- return pickFacade(ray,world,data.buffer,[7],[],[p],site?[site]:null)
+ const world=[{...mesh(0,unit.v+.05,lease?8:7),site:0,plot:0,n:4}]
+ mesh(40,unit.v,3,1.2) // The surrounding wall belongs to the same site.
+ if(lease)world[0].leases=new Map([[0,1],[1,1]])
+ // The original .66 offset misses this object. A ray nudged onto the
+ // window edge must still be blocked by it.
+ if(blocked)world.push(mesh(80,unit.v+1,3,.42))
+ return pickFacade(ray,world,data.buffer,[7],[],[p],site?[site]:null,tolerance)
+}
+for(const address of [site,null])for(const lease of [false,true]){
+ const test=(offset,tolerance,blocked=false)=>tap({...plot,r:0},address,3,0,2,blocked,{offset,tolerance,lease})
+ assert.equal(lease?test(0,0).lease:test(0,0).bay,lease?1:2)
+ assert.equal(test(.66,0),null,'a mouse click on the wall remains an edit')
+ assert.deepEqual(test(.66,.03),test(0,0),'a nearby touch selects the pane or lease sign')
+ assert.equal(test(.86,.03),null,'the wall remains usable outside the finger radius')
+ assert.equal(test(.66,.03,true),null,'a foreground obstruction prevents assisted taps')
 }
 for(const address of [site,null])for(let r=0;r<4;r++)for(let side=0;side<4;side++){
  const p={...plot,r}

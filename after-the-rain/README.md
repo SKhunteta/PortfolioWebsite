@@ -27,6 +27,16 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Keep one tab open for the city. If you see **Saving off**, export any changes you want to keep in this tab. Close the other game tab, then choose **Controls and saves → Reload saved city** to resume the saved copy.
 - If browser storage is full or blocked, **Import city** offers to open a valid file for this session only. Cancel to keep your current game. Continuing leaves your browser save untouched and disables saving in this tab. **Export city** before closing or reloading. Once storage is available, reload and import your latest file to resume saving.
 
+## Playing on a phone
+
+- Drag from the lower left to walk and use your other thumb to look around. A short tap still selects objects. In aerial views the stick stays fixed so you can pinch anywhere to zoom.
+- Open **Controls and saves** for a fixed walking stick, separate street and aerial sensitivities, inverted vertical movement, or controls that stay visible. **Views → Recenter camera** levels the view on foot or reframes the district from above.
+- After four idle seconds on the street, tap the view to bring the controls back. Nearby actions stay available. Tap a resident, pane or lease sign, or use the highlighted action when one appears.
+- In portrait, drag or tap the handle above a panel for quarter, half or nearly full height. Pull down to dismiss ordinary panels. Drafts and pending decisions keep their own controls.
+- **Views → Photo** includes a framing grid, a shutter, and a Share button that downloads the picture if file sharing is unavailable. Hide the controls and tap the scene to restore them. Guides stay out of the saved picture.
+- **Balanced** targets 30 fps. **Saver** caps the game at 24 fps and **High** at 60 fps. Automatic resolution responds to the measured frame rate. Fixed resolution overrides the automatic pixel budget. Moving reflections and distant precipitation use less detail during phone play. Photo mode restores the detailed effects.
+- These preferences stay in this browser, separate from your exported city.
+
 ## Books of the Sound
 
 Open **Explore → Books of the Sound** or press **R**. Choose **All 20** for the full Central Library catalogue. Each book is free to read from the beginning through its last section. The city and journeys pause while you read. Scroll through a section, change sections with the arrows or contents menu, and use **Escape** or × to return to the same spot.
