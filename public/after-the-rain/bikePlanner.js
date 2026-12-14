@@ -1,6 +1,6 @@
 import {paintPlan,drawPlan,transit} from './cartography.js'
 import {roadsFor,lengthOf} from './bus.js'
-import {sketch,laneValid,laneCost,dockCost,placeDock,network,bikeShift,served,upkeep,limits,laneInk,dockInk} from './bikes.js'
+import {sketch,laneValid,laneQuote,dockCost,placeDock,network,bikeShift,served,upkeep,limits,laneInk,dockInk} from './bikes.js'
 // Bike lanes and bike share studio. Shares the bus studio's layout and styles.
 export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
  const base=paintPlan(plan),bikes=()=>state.region.bikes
@@ -16,7 +16,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
  <div class="layers"><button data-b="lane">Paint lane</button><button data-b="dock">Place docks</button></div>
  <p id="help"></p><div class="buttons"><button data-b="undo">Undo</button><button data-b="clear">Clear</button></div>
  <div id="impact" aria-live="polite"></div>
- <details><summary>How cycling is estimated</summary><p>Lanes are painted on both curbs of the streets you trace and stop short of junctions. A dock lends bikes to homes within ${limits.reach} m. Docks on a painted lane draw more riders. Fewer people ride in heavy rain and late at night. Estimates exclude hills, theft and the weather on any particular day.</p></details>
+ <details><summary>How cycling is estimated</summary><p>Lanes are painted on both curbs of the streets you trace and stop short of junctions. Shared stretches count once for cost, upkeep and ridership. A dock lends bikes to homes within ${limits.reach} m. Docks on a painted lane draw more riders. Fewer people ride in heavy rain and late at night. Estimates exclude hills, theft and the weather on any particular day.</p></details>
  <div id="readout"></div><p role="status"></p><button class="primary" data-b="launch"></button>
  <div id="manage"></div><button class="action" data-b="exit">Return to city</button></aside>`
  document.body.append(root);root.showModal()
@@ -35,9 +35,10 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
   const b=bikes(),lane=laneValid(draft(),grid)&&changed()?draft():null
   return {lanes:[...b.lanes.filter(l=>l!==editing||!lane),...(lane?[lane]:[])],docks:[...b.docks.filter(d=>!drop.includes(d)),...add],rides:b.rides}
  }
- function price(){
-  const lane=laneValid(draft(),grid)&&changed()
-  return (lane?Math.max(0,laneCost(draft())-(editing?laneCost(editing):0)):0)+add.length*dockCost
+ function quote(){
+  const lane=laneValid(draft(),grid)&&changed()?draft():null
+  const {metres,cost}=lane?laneQuote(bikes(),lane,editing):{metres:0,cost:0}
+  return {lane,duplicate:lane&&!metres,cost,amount:cost+add.length*dockCost}
  }
  function select(l){
   editing=l;path=l?.path||[];add=[];drop=[];undo=[];stroke=[];confirm=false;msg.textContent=''
@@ -59,12 +60,12 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
    after.metres+' m of lane · '+after.docks+' docks · '+after.linked+' on a lane'+
    (after.docks&&!after.linked?'<p>Put a dock on a painted lane to draw more riders.</p>':'')+
    (!after.metres&&!after.docks?'<p>Start with a lane between homes and the station or market, then add docks along it.</p>':'')
-  const amount=price(),lane=laneValid(draft(),grid)
-  $('#readout').innerHTML='<small style="color:'+laneInk+'">'+(editing?'L'+(lanes().indexOf(editing)+1):'New lane')+'</small><p>'+Math.round(lengthOf(path))+' m'+(lane?' · $'+laneCost(draft())+'k':'')+' &nbsp; · &nbsp; Docks $'+dockCost+'k each</p><p>Funds $'+Math.floor(state.cash).toLocaleString()+'k &nbsp; · &nbsp; $'+upkeep(next)+'k regional upkeep per budget</p>'
+  const {lane,duplicate,cost,amount}=quote()
+  $('#readout').innerHTML='<small style="color:'+laneInk+'">'+(editing?'L'+(lanes().indexOf(editing)+1):'New lane')+'</small><p>'+Math.round(lengthOf(path))+' m'+(lane?' · $'+cost+'k':'')+' &nbsp; · &nbsp; Docks $'+dockCost+'k each</p><p>Funds $'+Math.floor(state.cash).toLocaleString()+'k &nbsp; · &nbsp; $'+upkeep(next)+'k regional upkeep per budget</p>'
   const launch=$('[data-b=launch]'),nothing=!changed()&&!add.length&&!drop.length
   const badLane=path.length&&changed()&&!lane
-  launch.disabled=nothing||badLane||amount>state.cash
-  launch.textContent=badLane?'Paint at least 20 m':nothing?(before.metres||before.docks?'Network open':'Paint a lane or place a dock'):amount>state.cash?'Need $'+amount+'k':(amount?'Build · $'+amount+'k':'Save changes')
+  launch.disabled=nothing||badLane||duplicate||amount>state.cash
+  launch.textContent=duplicate?'Already painted':badLane?'Paint at least 20 m':nothing?(before.metres||before.docks?'Network open':'Paint a lane or place a dock'):amount>state.cash?'Need $'+amount+'k':(amount?'Build · $'+amount+'k':'Save changes')
   $('#manage').innerHTML=editing?'<button class="action" data-b="delete">'+(confirm?'Confirm removal':'Remove lane')+'</button>':''
   paint()
  }
@@ -129,8 +130,8 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
   if(a==='undo'&&undo.length)[path,add,drop]=undo.pop()
   if(a==='clear'){remember();path=[];tool='lane'}
   if(a==='launch'){
-   const lane=laneValid(draft(),grid)&&changed()?{id,path}:null
-   if(!commit({old:lane?editing:null,lane,add,drop,cost:price()}))return
+   const {lane,duplicate,amount}=quote()
+   if(duplicate||!commit({old:lane?editing:null,lane,add,drop,cost:amount}))return
    const kept=lane||editing
    msg.textContent=(lane?'Lane painted. ':'')+(add.length?add.length+' dock'+(add.length>1?'s':'')+' open. ':'')+(drop.length?drop.length+' removed. ':'')+(here?'Walk to a dock to borrow a bike.':'')
    const note=msg.textContent
@@ -162,6 +163,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
   c.onpointermove(e)
   if(tool==='lane'){
    if(!laneValid(draft(),grid)){revert();msg.textContent='Follow a connected street for at least 20 m. Keep the lane under 1,200 m.';return}
+   if(quote().duplicate){revert();msg.textContent='Those streets already have bike lanes. Trace an unpainted stretch to extend the network.';return}
   }else{
    const pt=stroke[0],near=d=>Math.hypot(d.x-pt[0],d.z-pt[1])*k<=14
    const fresh=add.find(near),old=docks().find(near)
