@@ -1,13 +1,16 @@
+import {cityLimits} from './quay.js'
+
 // A one-metre walk grid, built lazily from the same collision test as the player.
 // Cache by physical endpoints, not by lease or resident. Invalidate at rebuild.
 const {round,hypot,atan2,max,cos,sin}=Math
-// Port Ellis extends north to the apron at z = -177.5.
-const N=464,north=180,offset=north*N+240
+// Include every district, from West Fork to the outer lanes of Alderton.
+// Keep a sentinel column at the west edge to avoid wrapping between rows.
+const west=240,N=cityLimits.east+west+4,north=-cityLimits.north+4,south=cityLimits.south+4,offset=north*N+west
 const index=(x,z)=>offset+round(z)*N+round(x)
-const point=k=>({x:k%N-240,z:Math.floor(k/N)-north})
+const point=k=>({x:k%N-west,z:Math.floor(k/N)-north})
 export function walkGrid(blocked,edits=[],walls=[]){
  const walks=edits.filter(r=>r[4]==='walk')
- const routes=new Map(),mask=new Int8Array(N*(north+144))
+ const routes=new Map(),mask=new Int8Array(N*(north+south))
  const queue=new Int32Array(mask.length),prev=new Int32Array(mask.length)
  // A counter or pane can fit between two free metre marks. Flag the
  // east/south edges it crosses once, before looking up individual trips.
@@ -17,8 +20,8 @@ export function walkGrid(blocked,edits=[],walls=[]){
  const boundary=walls.length?(x,z)=>blocked(x,z,[]):blocked
  for(const [x,z,w,d] of walls){
   const l=x-w-.24,r=x+w+.24,t=z-d-.24,b=z+d+.24
-  for(let j=max(-north,Math.ceil(t));j<=Math.min(143,b);j++)
-   for(let i=max(-239,Math.ceil(l));i<=Math.min(223,r);i++)mask[index(i,j)]=-1
+  for(let j=max(-north,Math.ceil(t));j<=Math.min(south-1,b);j++)
+   for(let i=max(1-west,Math.ceil(l));i<=Math.min(N-west-1,r);i++)mask[index(i,j)]=-1
   if(Math.ceil(l)>r)for(let j=Math.ceil(t);j<=b;j++)edges[index(Math.floor(l),j)]|=1
   if(Math.ceil(t)>b)for(let i=Math.ceil(l);i<=r;i++)edges[index(i,Math.floor(t))]|=2
  }

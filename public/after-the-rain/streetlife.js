@@ -340,6 +340,13 @@ function animalAt(model,push,t,x,y,z,a,motion,look){
  }
 }
 export const nightAt=m=>m>=1140||m<330
+// [west, east, z]. Share the paving centre lines with passing pedestrians.
+// Split the southernmost approach around the two walls of the road portal.
+export const outerLanes=[
+ ...Array.from({length:5},(_,i)=>[-64,294,-144-i*32]),
+ ...Array.from({length:10},(_,i)=>[162,296,-79+i*26]),
+ [-65,-6,60],[6,161,60],...[92.5,125.5,157].map(z=>[-65,161,z])
+]
 export function streetLife({id,width,t,minute,pos,wet,kit,people,push}){
  const near=(x,y,z,r)=>abs(pos.z-z)<r&&hypot(pos.x-x,pos.z-z,pos.y-y)<r
  const poles=route(id),x=id?5.36:width+.34
@@ -357,12 +364,25 @@ export function streetLife({id,width,t,minute,pos,wet,kit,people,push}){
  }
  // Three quieter pairs on the promenade rail or the station approach.
  for(let i=0;i<6;i++){
-  const bx=id?-6.26-i%2*.62:-65.35,bz=(id?8:-4)+floor(i/2)*18+i%2*1.28
+  const bx=id?-6.26-i%2*.62:-65.35,bz=(id?8+floor(i/2)*18:[-13.6,6.8,23.8][floor(i/2)])+i%2*1.28
   const d=hypot(pos.x-bx,pos.z-bz,pos.y-1)
   if(d>39)continue
   const scare=clamp((3.8-d)/2.7)
   const h=scare*4.2
   push(scare?kit.wings[4+Math.round(4*sin(t*29+i))]:kit.crow,bx-scare*4,(id?.064:1.088)+h,bz,1.5+PI*(i%2)+.36*sin(t+i))
+ }
+ // Neighbours cross the paved lanes beyond the editable parcels. Turn
+ // around at the ends to keep the walk continuous in either direction.
+ if(!id)for(let j=0;j<outerLanes.length;j++){
+  if(nightAt(minute)&&j%3)continue
+  const [l,r,z]=outerLanes[j]
+  if(abs(pos.z-z)>48)continue
+  const start=l+2,length=r-l-4
+  const phase=mod(t*1.19+j*83,length*2),x=start+length-abs(length-phase)
+  if(!near(x,1,z,48)||near(x,1,z,1.1))continue
+  const a=phase<length?PI/2:-PI/2,close=near(x,1,z,19),step=t*5.6+j
+  dressWalker(people[j],j,minute,wet>.3,close,push,x,.045+.021*abs(sin(step)),z,a)
+  walkLegs(people[j],close,push,x,.045,z,a,step)
  }
  // Family groups use the sidewalk and promenade. Dogs range a little ahead.
  for(let j=0;j<4;j++){

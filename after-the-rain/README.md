@@ -1,6 +1,6 @@
 # After the Rain
 
-A browser-based vertical slice set in the fictional city of Alderton, on 13 November 2042. Alderton has 48 editable parcels, 24 in the original district and 24 in Eastbank. The towers beyond the district are scenery.
+A browser-based vertical slice set in the fictional city of Alderton, on 13 November 2042. Alderton has 48 editable parcels, 24 in the original district and 24 in Eastbank. The outer towers are fixed buildings. Walk the lanes between them in North Basin and Eastbank, continue south to the gardens, or follow West Promenade onto the two public piers.
 
 ## Running the game
 
@@ -13,7 +13,7 @@ Run `node after-the-rain/check-region.mjs` from the repository root with Node 20
 The runtime and assets are local. No keys, backend, build or external fetches are required. Opening index.html over file URLs can block JavaScript modules and WebAssembly.
 
 - Drag to look and use WASD, arrows or the touch stick to walk. Tap **Pace** to cycle between 1×, 2× and 4× on foot. Your browser remembers this choice across towns, apartments, Mill River and Longwater. Hold either Shift key for 4× and release to resume your chosen pace.
-- **Views** or **Explore → Auto-walk** offers two looping walks in each town. Choose one to start at its first stop. Use Pace or Shift to speed up. Drag to look around and the camera turns back toward the path after a moment. Stop, tap the scene, press Escape or use movement keys to take over where you are. If construction blocks a route, choose it again to plan around the change.
+- **Views** or **Explore → Auto-walk** offers four loops in Alderton and two in each other town. **North Basin alleys** and **Eastbank & the south gardens** cross the outer blocks. Choose one to start at its first stop. Use Pace or Shift to speed up. Drag to look around and the camera turns back toward the path after a moment. Stop, tap the scene, press Escape or use movement keys to take over where you are. If construction blocks a route, choose it again to plan around the change.
 - **Views** or **Explore → Screensaver** alternates street scenes and aerial views in the current town, including your own projects. Each shot lasts 18 seconds. The controls fade after four seconds. Move the mouse to bring them back, choose Next to skip, or tap the scene or press Escape to return to your previous view. Both modes respect the existing city clock speed, including pause.
 - 1, 2, 3 and 4 select street, orbit, aerial and cinema modes. Drag to rotate, pinch or scroll to zoom, use movement keys to pan and Q or E to change elevation.
 - Click a building, select Build → Design or press B. Preview options on Building and Grounds. Studio controls collaborators and public attribution. Closing the desk discards uncommissioned building changes. Street works and preservation have separate actions.

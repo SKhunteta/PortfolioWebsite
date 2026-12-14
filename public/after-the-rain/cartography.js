@@ -5,7 +5,7 @@ import {railColor} from './rail.js'
 import {tenantFirm} from './commerce.js'
 // Draw the same static scenes in plan, without switching districts, advancing
 // simulation time, or allocating any meshes in the game's WASM heap.
-import {quay,cityStops,cityTrack,siteX} from './quay.js'
+import {quay,cityStops,cityTrack,siteX,cityLimits} from './quay.js'
 import {sceneSeed,settlementScene,industrySites} from './district.js'
 import {valleyStop} from './valley.js'
 import {airportMarks,terminalScene} from './airport.js'
@@ -21,7 +21,7 @@ const {min,max,cos,sin,abs}=Math
 const noop=()=>{}
 const water='#17485e',road='#73858a',paving='#536363',roof='#cbbea0',grass='#405b47'
 const bounds=[
- [-111,-111,166,72],null,[-132,-120,209,120],[-132,-245,209,120],
+ [-111,cityLimits.north-6,cityLimits.east+6,cityLimits.south+6],null,[-132,-120,209,120],[-132,-245,209,120],
  [-232,-210,209,132],[-131,-214,209,120],[-95,-120,211,120],[-95,-120,211,120]
 ]
 export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.customName||(!id&&coords[i].name)){
