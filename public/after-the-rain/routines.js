@@ -1,3 +1,4 @@
+import {serviceDay,servicePost} from './serviceShifts.js'
 import {station,deskSeat,counterSeat,ellisOffice,point,taskFor,openShop} from './workplaces.js'
 import {bookRoom,bookseller} from './bookshop.js'
 import {locals} from './locals.js'
@@ -79,7 +80,9 @@ const duties={
 const workplaces={2:'scale berry scale berry berry scale',3:'supper supper cream cream cream supper',4:'gauge gauge iceprint iceprint gauge gauge',5:'salt wings wings wings salt wings',6:'tin tin lift tin lift lift',7:'light chair chair chair chair light'}
 function cottageDay(s,p){
  const {d,house:i}=p,f=season(s),retired=p.age>=66
- const home=d>=6?stop(d,8,-36+i*15,p.home):stop(d,6.5,64+i*7,p.home)
+ const home=d>=6?stop(d,8,-36+i*15,p.home):stop(d,6.5,64+i%6*7,p.home)
+ const post=servicePost(s,p)
+ if(post)return serviceDay(s,p,home,post)
  const jobs=workplaces[d].split(' ')
  // Leave the middle open for someone reading the board or taking a print.
  function meetAt(key){
@@ -90,9 +93,9 @@ function cottageDay(s,p){
  }
  const port=d===5&&!retired&&(i===4||i===1)
  const portDesk=port&&deskSeat(ellisOffice,i===4?0:1)
- const work=port?{...portDesk.entry,d,label:ellisOffice.name}:meetAt(jobs[i])
+ const work=port?{...portDesk.entry,d,label:ellisOffice.name}:meetAt(jobs[i%jobs.length])
  const shift=()=>{
-  if(retired)return
+  if(retired||p.post)return
   const visit=day.at(-1)
   visit.task=taskFor(p)
   if(port)visit.seat=portDesk
@@ -112,7 +115,7 @@ function cottageDay(s,p){
   day.push(at(t,here,'Walking to '+to.label,'walk'),at(t+12,to,label))
   here=to
  }
- leg(400+i*15,work,retired?'Morning walk':duties[d][i])
+ leg(400+i*15,work,retired||p.post?'Morning walk':duties[d][i])
  shift()
  if(port&&i===4&&s.day%3===0){
   day.push(at(598,work,'Stepping outside','walk'))
@@ -123,7 +126,7 @@ function cottageDay(s,p){
  const boat=d===7&&edges(7).some(k=>s.region.sea.levels[k])
  leg(690+i*3,boat?pier(7):lunch,boat?'Meeting the public ferry':'Lunch outdoors')
  if(!boat)day.at(-1).task='lunch'
- leg(760,work,retired?'Afternoon walk':port?i===4?'Updating the cargo ledger':'Filing the flight plan':'Back for the afternoon')
+ leg(760,work,retired||p.post?'Afternoon walk':port?i===4?'Updating the cargo ledger':'Filing the flight plan':'Back for the afternoon')
  shift()
  if(townEvent)leg(townEvent[2]+i,meetAt(townEvent[0]),townEvent[1])
  else leg((port?1080:1000)+i*4,meetAt(jobs[(i+2)%6]),'Calling on a neighbor')
@@ -255,7 +258,7 @@ function plan(s,p,c){
  const finish=night?1390:seat?.desk?1040+u*7:975+u*6
  const visit=cityErrand(s,p)
  const errand=visit?.[0]||destination(s,p,c)
- walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')?'Buying groceries':'Taking the long way home')
+ walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')||errand.label.includes('Costco')?'Buying groceries':'Taking the long way home')
  return end(night?1415:1100+u*4)
 }
 const gatherings={

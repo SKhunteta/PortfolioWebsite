@@ -39,12 +39,20 @@ export const locals=[
  [4, 3, 35, "Nisha Orr", "Printer", "Hangs two years of the same view to dry together.", "Credit the passengers who took them."],
  [4, 4, 48, "Gil Moss", "Bridge keeper", "Checks which plank dries first after a squall.", "Reopen the crossing to trains."],
  [4, 5, 61, "Leni Bo", "Mill cook", "Marks the safe depth on a jam spoon.", "Get the evening shift a dry walk."],
+ [4, 6, 26, "Asha Cole", "Cashier", "Turns each carton so the barcode faces the next person.", "Get a dry walk to the last bus.", "checkout"],
+ [4, 7, 31, "Kit Lowe", "Stock clerk", "Knows exactly how many coffee cases fit on a pallet.", "Learn to drive the mill truck.", "stock"],
+ [4, 8, 38, "Viv Park", "Produce clerk", "Saves the bruised apples for the mill kitchen.", "Start a fruit stand on market day.", "produce"],
  [5, 0, 37, "Dina Salt", "Salt raker", "Turns the tasting spoon upside down at the first drop.", "Teach the youngest to read a pan."],
  [5, 1, 50, "Mo Salt", "Float pilot", "Counts the red covers before takeoff.", "Get a better view of cloud over the pass."],
- [5, 2, 26, "Zuri Dean", "Breakfast cook", "Leaves the corner of the toast dry for the pilot.", "Live within walking distance of the café."],
- [5, 3, 39, "Leo Winn", "Baggage handler", "Sets lost mittens in pairs by the carousel.", "Catch the island connection after work."],
+ [5, 2, 26, "Zuri Dean", "Breakfast cook", "Leaves the corner of the toast dry for the pilot.", "Live within walking distance of the café.", "coffee"],
+ [5, 3, 39, "Leo Winn", "Baggage handler", "Sets lost mittens in pairs by the carousel.", "Catch the island connection after work.", "bags"],
  [5, 4, 52, "Tali Roy", "Grain clerk", "Writes the ship depth on the back of a receipt.", "Have a bus meet the second shift."],
- [5, 5, 28, "Ren Sill", "Air mechanic", "Draws wing ribs in the steam on the café window.", "Bring a Kestrel apprentice home."],
+ [5, 5, 28, "Ren Sill", "Air mechanic", "Draws wing ribs in the steam on the café window.", "Bring a Kestrel apprentice home.", "maintenance"],
+ [5, 6, 32, "Mae Han", "Cashier", "Can spot a ferry crew by the size of the order.", "Have a covered cart return.", "checkout"],
+ [5, 7, 29, "Dev Lin", "Stock clerk", "Keeps a list of freight delayed by fog.", "See the first pallet off the morning boat.", "stock"],
+ [5, 8, 25, "Nell Reed", "Produce clerk", "Puts the local greens at the front of the display.", "Buy herbs from the Salt Gardens.", "produce"],
+ [5, 9, 33, "Ravi Gill", "Island Air agent", "Remembers who prefers a window on the floatplane.", "Make the last island departure on a clear day.", "island"],
+ [5, 10, 24, "Imani Fox", "Ellis Air agent", "Keeps a spare pencil tucked behind the departures board.", "Ride the Sound Loop at sunset.", "ellis"],
  [6, 0, 41, "Nellie Voss", "Cannery host", "Wipes a thumbprint off the same show tin.", "Give the line one quiet hour."],
  [6, 1, 54, "Tam Voss", "Seamer", "Taps the lid twice before passing it along.", "Train a second pair of hands."],
  [6, 2, 30, "Eve Osei", "Shipwright", "Lays dry gloves in pairs along the pier.", "Hear the launch bell again."],
@@ -57,7 +65,7 @@ export const locals=[
  [7, 3, 47, "Ames Low", "Carpenter", "Shaves the swollen corner off the book drop.", "Get a better roof over the queue."],
  [7, 4, 60, "Una Grey", "Copyist", "Copies a recipe and leaves off the signature.", "Have a room where nobody asks."],
  [7, 5, 36, "Finn Pike", "Mail carrier", "Holds the sack clear of the dripping branches.", "Deliver a whole packet of dry prints."],
-].map(([d,house,age,name,job,habit,want])=>({id:4e9+d*100+house*4,d,house,age,name,job,habit,want}))
+].map(([d,house,age,name,job,habit,want,post])=>({id:4e9+d*100+house*4,d,house,age,name,job,habit,want,post}))
 export const localById=new Map(locals.map(p=>[p.id,p]))
 export const localRoll=Array.from({length:8},(_,d)=>locals.filter(q=>q.d===d))
 

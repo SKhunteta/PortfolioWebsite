@@ -1,3 +1,4 @@
+import {servicePost} from './serviceShifts.js'
 import {seedOffices,office,officeWalls,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
 import {officeRoom} from './officeScene.js'
 import {workerKit,working} from './workerScene.js'
@@ -40,7 +41,7 @@ import {matchesSite,varyConcept} from './commission.js'
 import {openDesk} from './architectDesk.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
 import {bookshopActors,bookCounter,bookseller,bookRoom,bookWalls,inBookRoom,openBook,spruce} from './bookshop.js'
-import {groceryScene} from './groceryScene.js'
+import {groceryScene,warehouseSign} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
 import {industryPanel} from './industryPanel.js'
 import {movingKit,industryMotion} from './industryScene.js'
@@ -74,7 +75,7 @@ import {schoolActors,schoolInfo,schoolTick} from './school.js'
 import {marketActors,marketTick,marketInfo} from './market.js'
 import {bakeryActors,bakeryInfo,bakeryTick} from './bakery.js'
 import {scenic} from './scenic.js'
-import {fundRail,towns,dollars,housingRows,normalizeRegion,roadBetween,market,network,carShare,createMap} from './region.js'
+import {fundRail,towns,dollars,housingRows,normalizeRegion,seedWarehouses,roadBetween,market,network,carShare,createMap} from './region.js'
 const kitRequest=fetch('kit.json').then(r=>r.json())
 import {gpuRenderer} from './gpu.js'
 let textures=[],gpu=null,actorMeshes=[],revision=0,cacheKey='',cacheTime=-10
@@ -306,6 +307,7 @@ function end(x=0,y=0,z=0,angle=0,stat=true){
 }
 loadText('After the Rain','Building the city',40);await painted()
 const kit=await kitRequest
+const warehousePanel=tex(512,128,warehouseSign)
 const catPanes=tex(512,64,catWindows)
 // A lit room behind the divided panes, packed alongside the storefront signs.
 const parlor=tex(512,64,(c,w,h)=>{
@@ -431,6 +433,7 @@ function restoreCity(s){
  const sites=gardenSites(s,coords)
  s.gardens=restorePlots(s.gardens).filter(p=>plant(p)&&!gardenConflict(p,sites,[]))
  seedOffices(s,coords)
+ seedWarehouses(s)
  const n=s.lots.reduce((a,p)=>a+capacity(p,0),0)
  initHousing(s,coords,market(s.region,n,62,network(s.region)).lease)
  initFound(s);restoreGuide(s)
@@ -523,7 +526,7 @@ function interior(w,d,shop,brand,bakery=false){
 function groceryGeometry(p,id,coord,preview=false){
  const f=storeFrame(p,coord)
  facade(preview?0:f.x,preview?0:f.z,preview?0:f.a,()=>{
-  groceryScene(p,id,{box,wall,sign,flat,concrete,wood,block:(...b)=>walls.push(b)},coord,preview)
+  groceryScene(p,id,{box,wall,sign,flat,concrete,wood,warehousePanel,block:(...b)=>walls.push(b)},coord,preview)
  })
 }
 function site(i,p,local=false,seats=[]){
@@ -963,7 +966,7 @@ function startLot(point=null,index=-1,list=false,design=lastDesign){
  else {closePanel();tour.stop();dismiss();note('')}
  let p=index<0?{...design,x:round(here.x*2)/2,z:round(here.z*2)/2}:{...parcels[index]}
  if(index<0){delete p.business;delete p.tenants;delete p.vacancy}
- if(index<0)delete p.customName
+ if(index<0){delete p.customName;delete p.costco}
  if(index<0&&plant(p))Object.assign(p,fresh(p.species,p.raised))
  const shifted=index===-1&&lotConflict(p)
  if(shifted)p=freeSpot(p)||p
@@ -1684,6 +1687,15 @@ function pipSays(line,melody=[523,784,659,880]){
 // Port Ellis Regional
 let onRoof=false
 const clockEA=()=>excursion?.kind==='airliner'?excursion.clock:cycle(busClock()+(state.region.life[5].airOffset||0),period)
+function staffPanel(site){
+ let html=''
+ for(const {id} of localRoll[town]){
+  const p=roster(state).get(id),job=servicePost(state,p)
+  if(!job||job.site!==site)continue
+  html+=btn('ps-'+id,p.name+' · '+(site==null?job.label:p.job)+' · '+clock(job.start)+'–'+clock(job.end),'action')
+ }
+ return html?'<hr><small>Meet the staff · Select a shift to follow</small>'+html:''
+}
 function airportPanel(){
  if(town!==5){
   const rail=state.region.rail[5]&&(town===0||state.region.rail[town])
@@ -1701,7 +1713,7 @@ function airportPanel(){
  btn('soundFlight','Board the next Sound Loop','primary')+
  '<hr><small>Explore on foot</small><div class="buttons">'+
  Object.entries({entry:'Curbside',check:'Check-in',bags:'Baggage claim',coffee:'Tidepool Coffee',float:'Gate 1',dock:'Float A',gate:'Gate 2',stand:'Apron',deck:'Roof terrace'}).map(([k,n])=>btn('terminal-'+k,n)).join('')+
- '</div>'+btn('airStation',state.region.rail[5]?'Return to Port Ellis station':'Return to Port Ellis coach stop','action')
+ '</div>'+staffPanel()+btn('airStation',state.region.rail[5]?'Return to Port Ellis station':'Return to Port Ellis coach stop','action')
 }
 function flightStatus(s){
  return service(s)+' · '+Math.ceil(cycle(boarding-s,period))+' s'
@@ -1775,7 +1787,7 @@ function airportTraffic(push,person){
  push(kit.gear,62,0,-187,PI/2)
  push(kit.rotors[0],62,0,-187,PI/2)
  for(let i=0;i<5;i++)push(kit.bags[i],...bagPose(t,i))
- for(const [i,x,z,a] of [[1,-48,-145,0],[7,-43,-145,0],[5,-55,-156,0],[10,-47,-142,PI],[14,-22,-139,PI],[18,-56,-160,PI],[21,-31,-165,PI],[19,-54,-152,-PI/2]])person(i,x,z,a,false,0,.12)
+ for(const [i,x,z,a] of [[10,-47,-142,PI],[14,-22,-139,PI],[18,-56,-160,PI],[21,-31,-165,PI],[19,-54,-152,-PI/2]])person(i,x,z,a,false,0,.12)
  for(let i=0;i<7;i++){
   const p=cycle(t*1.21+i*11,76),u=38-abs(38-p),d=p<38?1:-1
   if(i<4)person(i+8,-36+.76*d,-125-u,d===1?PI:0,true,1,.12)
@@ -2301,7 +2313,7 @@ function endEscort(back){
 }
 function residentPose(p,a){
  if(a.seat&&!closedForWork(a.site))return a.seat
- if(!footways)footways=walkGrid(blocked,state.region.grid[town])
+ if(!footways)footways=walkGrid(blocked,state.region.grid[town],town===4||town===5?walls:[])
  return pose(a,p,footways)
 }
 function residentCamera(dt){
@@ -2420,14 +2432,15 @@ function peopleActors(push){
   if(!escort&&dist<3.9&&nearby(town,pos.x,pos.z)&&
     (dist<1.36||abs((x-pos.x)*cos(yaw)+(z-pos.z)*sin(yaw))<.52))continue
   const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
-  neighbors.push({id,x,z,dist,y:q.y||0,desk:q.desk,room:q.room})
+  neighbors.push({id,x,z,dist,y:q.y||0,desk:q.desk,room:q.room,counter:q.counter&&p.post})
   if(a.task&&p.age>=18&&(close||a.seat)){
    working(actors,m,p,q,a.task,t,push)
    continue
   }
   if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
   else{
-   dressWalker(m,j,state.minute,wet>.32,close,push,x,.075,z,angle)
+   const shelteredWalk=town===5&&covered({x,y:.1,z})||p.post&&parcels.some(q=>q.costco&&storeFrame(q).inside(x,z))
+   dressWalker(m,j,state.minute,wet>.32&&!shelteredWalk,close,push,x,.075,z,angle)
    walkLegs(m,close,push,x,.075,z,angle,(q.along||0)*4,q.walk)
   }
   if(p.role===0&&a.label==='Sketching the harbor')push(actors.sketch,x,.075,z,angle)
@@ -2454,7 +2467,7 @@ function residentHit(ray){
    hit=q.id;nearest=q.dist;continue
   }
   let clear=true
-  for(let i=.6;i<q.dist-.35;i+=.45)if(blocked(pos.x+(q.x-pos.x)*i/q.dist,pos.z+(q.z-pos.z)*i/q.dist)){clear=false;break}
+  for(let i=.6;i<q.dist-(q.counter?2:.35);i+=.45)if(blocked(pos.x+(q.x-pos.x)*i/q.dist,pos.z+(q.z-pos.z)*i/q.dist)){clear=false;break}
   if(clear){hit=q.id;nearest=q.dist}
  }
  return hit
@@ -2533,7 +2546,7 @@ function groceryActors(push){
    push(model.body,x,.11,z,a+angle)
    walkLegs(model,true,push,x,.11,z,a+angle,t*5+i,walking)
   }
-  person(3,side*.56,front-2.11,0,false)
+  if(!p.costco)person(3,side*.56,front-2.11,0,false)
   const span=side*.64,q=cycle(t*.83+i,span*4+6),moving=q<2*span||q>2*span+3&&q<4*span+3
   const u=q<2*span+3?min(span,q-span):max(-span,3*span+3-q)
   person(13,u,back+1.89,moving?(q<2*span?PI/2:-PI/2):PI,moving)
@@ -3280,7 +3293,7 @@ function foodSummary(p){
  const f=foodType(p,town),a=town?null:foodForecast(state,coords,town,currentSite(),p)
  return '<small>'+f.brand+'</small>'+row('Service radius',f.radius+' m')+
   (town?'':row('Footprint',p.w+' × '+p.d+' m')+row('Projected customers',homeCount(a.customers))+row('Change in coverage',(a.added>0?'+':'')+homeCount(a.added))+foodMap(a.report,town,a.index))+
-  '<p>'+(f===formats[0]?'A corner shop with fresh produce and two grocery aisles.':'A full supermarket with four aisles and a larger refrigerated section.')+' Walk in through the center doors.</p>'
+  '<p>'+(f.warehouse?'A warehouse club with bulk goods on pallet racks and a refrigerated section.':f===formats[0]?'A corner shop with fresh produce and two grocery aisles.':'A full supermarket with four aisles and a larger refrigerated section.')+' Walk in through the center doors.</p>'
 }
 function groceriesPanel(){
  const a=foodReport(state,coords,town)
@@ -3292,7 +3305,7 @@ function groceriesPanel(){
   btn('food-locate'+a.farthest.i,'Inspect '+a.farthest.count+' underserved '+(a.farthest.count===1?'home':'homes'),'action')
  for(const {i,f,customers} of a.stores){
   html+='<hr><small>'+address(town,i)+'</small>'+row(f.brand,homeCount(customers))+
-   '<div class="buttons">'+btn('food-visit'+i,'Walk inside')+btn('food-locate'+i,'Edit site')+'</div>'
+   '<div class="buttons">'+btn('food-visit'+i,'Walk inside')+btn('food-locate'+i,'Edit site')+'</div>'+(f.warehouse?staffPanel(i):'')
  }
  return html
 }

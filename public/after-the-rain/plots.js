@@ -79,6 +79,7 @@ export function restore(list){
   if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
   if(Number.isInteger(p.business)&&p.business>0&&p.business<=firms.length)q.business=p.business
   readSpace(p,q,1)
+  if(q.style===16&&p.costco===true)q.costco=true
   if(typeof p.customName==='string'&&p.customName)q.customName=p.customName
   if(p.plan!==undefined){
    if(p.style>=4||!validPlan(p.plan,p.h))continue
