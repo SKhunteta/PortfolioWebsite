@@ -1,5 +1,5 @@
 import {dailyCall} from './seasons.js'
-import {powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,publiclyRun,active,tenantList} from './premises.js'
+import {powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList} from './premises.js'
 import {foodReport} from './groceries.js'
 import {totals} from './housing.js'
 import {roster,record,placeName} from './people.js'
@@ -9,7 +9,7 @@ import {streetWorks,railPhase} from './rail.js'
 import {valleyStop} from './valley.js'
 import {powerReport} from './industry.js'
 
-const {min,max,round,ceil,hypot}=Math
+const {min,max,round,ceil,floor,hypot}=Math
 export const districts=[0,2,3,4,5,6,7]
 export const stock=(s,d)=>d?s.region.plots[d]:s.lots
 const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0)
@@ -93,11 +93,27 @@ export function refresh(s){
   e.pressure[d]=min(22,round(impact/(9+totals(s,d).vacant)))
  }
 }
-// Snapshot supply and demand before operating any business. No town gets
-// extra inputs because it happens to run earlier in the settlement loop.
-export function markets(s,c){
+// Split a finite pool of purchases across open visitor-facing businesses.
+// Values in accounts are thousands. The treasury only sees the ordinary tax.
+const visitorShops=new Set([0,1,2,3,4,5,6,9,10,24,25,26,27,28,29,30])
+function cruiseTrade(m,call){
+ if(!call?.visitors)return
+ const stores=m.busy.filter(u=>visitorShops.has(u.b.k)&&u.j<groundCount(u.p)&&!u.locked)
+ const tickets=floor(call.visitors*.36),sales=floor(call.retained*.6/1000)
+ if(!stores.length)return
+ for(const [i,u] of stores.entries()){
+  const split=n=>floor(n/stores.length)+(i<n%stores.length?1:0)
+  u.excursionCustomers=split(tickets)
+  u.customers+=u.excursionCustomers
+  u.excursionSales=split(sales)
+ }
+}
+// Snapshot demand before operating businesses. At midnight the civic clock
+// has advanced, but the sales being settled belong to the day just ended.
+export function markets(s,c,tradeDay=s.day){
  const r=s.region,e=s.economy,people=[...roster(s).values()].filter(worker)
  const power=powerReport(s,true)
+ const calendar=tradeDay===s.day?s:{day:tradeDay,sound:s.sound,region:r}
  const towns=[]
  for(const d of districts){
   const policy=e.policy[d],food=foodReport(s,c,d),housing=totals(s,d),sites=stock(s,d)
@@ -105,7 +121,8 @@ export function markets(s,c){
   const ferry=sum(edges(d),i=>r.sea.levels[i])
   const connected=d<6||edges(d).some(i=>r.sea.levels[i]&&other(i,d)<6)
   const regularVisitors=([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
-  const visitors=regularVisitors+min(15,Math.floor((dailyCall(s,d)?.visitors||0)/120))
+  const call=dailyCall(calendar,d)
+  const visitors=regularVisitors+min(15,Math.floor((call?.visitors||0)/120))
   const pool=people.filter(p=>p.d===d)
   const m=towns[d]={d,policy,wait:e.wait[d],food,housing,stops,ferry,connected,visitors,regularVisitors,pool,units:[],counts:sectors.map(()=>0),
    output:{},needs:{},power,rail:!!r.rail[d],hydro:r.industry.plant&&(d<6||d===6&&r.industry.cable),
@@ -146,6 +163,7 @@ export function markets(s,c){
    }
    for(const {u} of closest.values())u.customers+=a.count
   }
+  cruiseTrade(m,call)
  }
  const supply={},demand={}
  for(const m of towns.filter(Boolean)){
@@ -291,7 +309,7 @@ export function accounts(m,u){
  const energy=ceil(powerFor(b)*(m.hydro?1.1:2.2))
  const supplies=ceil(jobs*(f.input?1.1-supplied*.84:.22))
  const cost=wages+rent+energy+supplies+(b.loan?2:0)
- const gross=round(jobs*(f.pay/24+2.85)*demand*(seasonal?.46:1))
+ const gross=round(jobs*(f.pay/24+2.85)*demand*(seasonal?.46:1))+(u.excursionSales||0)
  const revenue=round(gross*(1-u.loss/100))
  const tax=b.holiday?0:round(revenue*.09)
  const lost=b.holiday?0:round(gross*.09)-tax
@@ -384,7 +402,7 @@ function arrivals(s,m,towns){
  open(s,u,k,p?{owner:p.id,name:named(p,k)}:{})
  return true
 }
-export function settle(s,c){
+export function settle(s,c,tradeDay=s.day){
  const e=s.economy,changed=new Set()
  // Adopt the original six one-off grants without charging an existing lease twice.
  for(const d of districts)for(const p of stock(s,d)){
@@ -394,7 +412,7 @@ export function settle(s,c){
    delete p.business;changed.add(d)
   }
  }
- const towns=markets(s,c)
+ const towns=markets(s,c,tradeDay)
  for(const m of towns.filter(Boolean)){
   for(const u of m.units){
    if(!u.b)continue

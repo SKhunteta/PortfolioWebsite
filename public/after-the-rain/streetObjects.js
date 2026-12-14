@@ -51,6 +51,8 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
   end()
  }
  if(!d){
+  // Continue the level passenger deck to the gangway.
+  box(-92,-.16,-78,16,.37,7.94,copper,0,wood)
   // A covered walk over the existing northern finger pier.
   facade(-72,-78,PI/2,()=>{
    box(0,-.16,-3,7.94,.37,19,copper,0,wood)
@@ -66,10 +68,11 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
     box(x,.51,2,2,1,4,copper,0,wood)
     for(let i=0;i<5;i++)box(x,1.14,.51+i*.68,1.7,.29,.62,i%2?red:gold)
    }
-   box(0,1.25,-9,7.3,2.5,.3,pine)
+   // The boarding channel through Steamer Hall is open in ship season.
+   for(const k of [-1,1])box(k*2.56,1.25,-9,2.18,2.5,.3,pine)
    if(!f.ships)for(let i=0;i<10;i++)box(0,.15+i*.23,-8.8,6.98,.16,.08,0x6b8383)
    board(2.92,-8.8,6,'GULL & PENNANT')
-   sign(-1.12,1.6,-8.73,4.2,.7,f.ships?'COASTAL  /  06 – 12':'SEE YOU IN MAY','#8a382a','#ffeac0',true)
+   sign(-2.54,1.6,-8.73,2.06,.5,f.ships?'COASTAL  /  06 – 12':'SEE YOU IN MAY','#8a382a','#ffeac0',true)
   })
   end()
   display('clock',4.45,()=>{
@@ -281,11 +284,11 @@ export function streetMoment(s,d,t,pos,actors,push,dress,legs){
  }
  if(!d)evenings(s.minute,t,pos,actors,push)
  const visit=callAt(s,d),f=season(s),m=s.minute
- if(visit&&[0,5,6,7].includes(d)){
-  const [x,y,z]=d===0?[-145,-1.45,-109]:d===5?[-179,-.33,52]:d===6?[-154,-1.1,81]:[-237,-1.1,146-(m-1110)*4]
+ if(visit&&d===7){
+  const [x,y,z]=[-237,-1.1,146-(m-1110)*4]
   push(actors.liner,x,y+.11*sin(t*.6),z,PI)
  }
- let key=visit&&['pier',null,'scale','cream','iceprint','wings','tin',null][d]
+ let key=null
  if(!d){
   if(m>=1020&&m<1380)key='eastbank'
   if([1,2,4,6].includes(f.festival)&&m>= (f.lights||f.festival===4?970:660)&&m<1260)key='green'

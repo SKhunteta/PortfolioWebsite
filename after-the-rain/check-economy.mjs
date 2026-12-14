@@ -218,3 +218,21 @@ assert.ok(calling[0].visitors>empty[0].visitors)
 assert.ok(calling[6].visitors>empty[6].visitors)
 assert.equal(calling[7].visitors,empty[7].visitors)
 console.log('Daily cruise demand, shore power and Spruce Narrows restrictions passed')
+
+// One pool of purchases per visit, including at a bookseller. Closing the
+// accounts after midnight must use yesterday's manifest.
+const shops=restore(city())
+shops.lots[0].tenants=[{k:1,name:'Harbor Books',jobs:5,staff:[]}]
+shops.lots[1].tenants=[{k:2,name:'Harbor Grill',jobs:5,staff:[]}]
+shops.lots[2].tenants=[{k:6,name:'Bread',opening:1,jobs:5,staff:[]}]
+shops.sound={view:0}
+const shipDay=(Date.UTC(2043,6,12)-Date.UTC(2042,10,13))/86400000
+shops.day=shipDay+1
+const quiet=simulate(shops)[0],visit=markets(shops,coords,shipDay)[0]
+assert.equal(quiet.busy[0].excursionCustomers,undefined)
+assert.equal(visit.busy.length,2)
+assert.equal(visit.busy.reduce((n,u)=>n+u.excursionCustomers,0),864)
+assert.equal(visit.busy.reduce((n,u)=>n+u.excursionSales,0),8)
+assert.ok(accounts(visit,visit.busy[0]).revenue>accounts(quiet,quiet.busy[0]).revenue)
+assert.equal(visit.units[2].excursionCustomers,undefined)
+console.log('Ship-day customers, finite local sales and midnight attribution passed')
