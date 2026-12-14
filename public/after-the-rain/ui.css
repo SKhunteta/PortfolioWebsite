@@ -255,6 +255,7 @@ nav button{min-width:78px}
  nav button:nth-child(5){margin-left:0}
  nav button:nth-child(5):after{display:none}
  #design[data-area]{font-size:11px;display:flex;flex-direction:column;gap:5px}
+}
 #hud.hiking #stick{visibility:visible;bottom:var(--pad);left:var(--pad)}
 #near .river{min-width:min(370px,88vw)}
 #near .river button{padding:9px 10px;font-size:13px}

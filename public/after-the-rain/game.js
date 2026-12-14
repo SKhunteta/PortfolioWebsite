@@ -2742,6 +2742,7 @@ function renameBuilding(){
  if(!target||!p||target.customName===p.customName)return
  if(p.customName)target.customName=p.customName
  else delete target.customName
+ syncPeople(state,coords)
  show()
  note(!save()?'Name changed, but browser storage is full.':p.customName?'Renamed to '+nameText(p.customName):'Default name restored.')
 }

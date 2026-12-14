@@ -128,7 +128,7 @@ export function syncPeople(s,coords,undo=false){
   if(!e&&old?.get(id)?.site===home.site&&old.get(id).status===home.status)return
   e=entry(s,id);e.origin=origin
   const prev=e.status||old?.get(id)?.status,prior=e.home||old?.get(id)?.home
-  if(prev==='housed'&&(home.status==='seeking'||e.site&&e.site!==p.site||!p.d&&prior!==p.home)){
+  if(prev==='housed'&&(home.status==='seeking'||e.site&&e.site!==p.site||!p.d&&num(e.i)&&e.i!==p.i)){
    const d=e.d??old?.get(id)?.d,i=e.i??old?.get(id)?.i
    if(num(d)&&num(i)){
     e.past=[[d,i,s.day,prior],...(e.past||[])].slice(0,10)
@@ -138,7 +138,7 @@ export function syncPeople(s,coords,undo=false){
    if(prev!=='seeking')record(s,id,'Looking for a new home after leaving '+(prior||placeName(home.d))+'.')
    p.home=prior||placeName(home.d)
   }else{
-   if(prev==='seeking'||e.site&&(e.site!==p.site||!p.d&&prior!==p.home))record(s,id,'Moved from '+(prior||placeName(home.d))+' to '+p.home+'.')
+   if(prev==='seeking'||e.site&&(e.site!==p.site||!p.d&&num(e.i)&&e.i!==p.i))record(s,id,'Moved from '+(prior||placeName(home.d))+' to '+p.home+'.')
    e.home=p.home;e.site=p.site
    if(num(p.i)){e.d=p.d;e.i=p.i}
    if(home.access!==undefined){
@@ -174,7 +174,7 @@ export function syncPeople(s,coords,undo=false){
   if(!num(r.addressId)||!r.addressId)r.addressId=++book.serial
   const at=d?s.region.plots[d][i]:coords[i]
   if(!at)return
-  const home=d?placeName(d)+' · '+(i+1):at.name
+  const home=(d?at:s.lots[i]).customName||(d?placeName(d)+' · '+(i+1):at.name)
   const access=hasService(s,d,at.x,at.z)?'yes':'no'
   r.leases=r.leases.filter(h=>household(h,{status:'housed',site:String(r.addressId),home,d,i,access}))
  }))

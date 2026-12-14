@@ -40,6 +40,14 @@ assert.match(impact(s,s.housing.areas[0].sites[11],100),/★ Maya Chen/)
 for(let n=0;n<175;n++){period(old);period(same)}
 assert.deepEqual(old.housing,same.housing,'favorites must not affect leases')
 assert.equal(roster(same).get(maya).status,'housed')
+const renamed=load(s)
+renamed.lots[11].customName='Meridian &amp; 雨'
+syncPeople(renamed,coords)
+const updated=load(renamed)
+assert.equal(roster(updated).get(maya).home,'Meridian &amp; 雨')
+assert.equal(itinerary(updated,roster(updated).get(maya),coords)[0].to.label,'Meridian &amp; 雨')
+assert.deepEqual(updated.people.pages[maya].events,s.people.pages[maya].events)
+assert.deepEqual(former(updated,0,11),[])
 const a=load(s)
 a.region.industry.yard=true
 assert(!itinerary(a,roster(a).get(maya),coords).some(x=>x.how==='boat'))
