@@ -1,3 +1,4 @@
+import {parkingRow,groundTree} from './grounds.js'
 import {streetObjects,streetMoment,eveningKit,liner} from './streetObjects.js'
 import {fieldBook,nearby} from './fieldBook.js'
 import {byWalk,localWalks,yardOptions} from './sound.js'
@@ -475,7 +476,7 @@ function site(i,p,local=false){
  seed=53+i*997
  // Local parcel coordinates keep the frontage aligned on either side of the street.
  facade(cx,z,a,()=>{
- if(!local&&i>=24&&style===6&&!p.newWork){
+ if(!local&&i>=24&&style===6&&!p.newWork&&!p.trees){
  flat(0,.048,0,17.8,16,0x738964,0,concrete,4,4)
  pole(0,.74,5,.09,1.5,steel)
  sign(0,1.5,5.08,3.6,.66,'E A S T B A N K','#23433b')
@@ -496,8 +497,7 @@ function site(i,p,local=false){
  }else if(!high){
  flat(0,.048,0,17.8,16,style==4?0x85ae64:white,style==6?6:style==4?0:5,style==6?asphalt:style==4?concrete:paving,4,4)
  if(style==6){
- for(let j=-8;j<=8;j+=2.66)flat(j,.063,-3,.09,6,0xdfd9c9)
- for(let j=-7;j<=7;j+=2)box(j,.14,-6,1.5,.23,.22,0xb3afa6)
+ parkingRow(p.trees,{flat,box,snow:snowCover})
  pole(-6,1.34,6,.07,2.68,steel);sign(-6,2.38,6.05,3,.57,'P    /    PUBLIC    02','#344452')
  }else{
  if(style==4){flat(0,.058,0,17.7,2.4,white,5,paving,4,1);flat(0,.06,0,2.45,16,white,5,paving,1,4)}
@@ -598,18 +598,15 @@ function site(i,p,local=false){
  }
  rot=a
  let space=high?front+1.15:6.85
- for(let j=0;j<p.trees;j++){
- let u=(j%2?1:-1)*(7.18-floor(j/2)*2.68),v=high?space:style==7?(j%2?-6.15:6.63):(j%2?4:-4)
- box(u,.32,v,1.52,.59,1.5,0x989591,0,concrete)
- tree(u,v,5.6+rand()*2.9,(i+j)%3,.58)
- }
+ for(let j=0;j<p.trees;j++)
+  groundTree(style,j,space,5.6+rand()*2.9,(i+j)%3,{tree,tri,snow:snowCover})
  if(p.light){lamp(-7.69,space+.41,3.65);lamp(7.69,space+.41,3.65)}
- let ax=high?3.4:style==7?5.9:0,az=high?space+.24:style==7?-4.9:0
+ let ax=high?3.4:style==7?5.9:style===6?4:0,az=high?space+.24:style==7?-4.9:style===6?6:0
  if(p.art){
  pole(-ax,.38,az,1.6,.76,steel)
  for(let j=0;j<13;j++)shape(cyl,-ax+sin(j*.49)*.53,2.4+cos(j*.49)*.81,az+j*.036,.15,2.15,.15,0xd38947,0,j*.49)
  }
- if(p.fountain){let m=high||style==7?.75:1.64
+ if(p.fountain){let m=high||style==7||style===6?.75:1.64
  pole(ax,.3,az,m*2,.58,0x9e9f99);pole(ax,.61,az,1.88*m,.065,0x90b6bf,3)
  for(let j=0;j<14;j++)pole(ax+sin(j*2)*m*.54,1,az+cos(j*2)*m*.54,.044,1.48+cos(j*3)*.34,0xb7dce8,3)
  }
@@ -3210,7 +3207,7 @@ function show(){
  else{
  if(occupiedGarden(selected))html+='<p>Move or remove the plantings before redeveloping this site.</p>'+btn('plantList','Manage plantings','action')
  if(selected===2&&!tutorial)html+='<details class="yardPlans"><summary>Terminal Yard · Four proposals</summary>'+yardOptions.map(([label],i)=>btn('proposal-'+i,label,'action')).join('')+'</details>'
- if(selected>=24&&p.style===6&&!p.newWork)html+='<p>Open land in Eastbank. Choose a design for this site.</p>'
+ if(selected>=24&&p.style===6&&!p.newWork)html+=p.trees?'<p>Surface lot preview · Trees line the back of the six spaces.</p>':'<p>Open land in Eastbank. Choose a design for this site.</p>'
  if(tenantFirm(state.lots[selected],0))html+='<p>'+tenantFirm(state.lots[selected],0).name+' leases this storefront. Changing its use ends the lease.</p>'
  html+='<div class="tabs">'+['Building','Grounds','Studio'].map((s,i)=>btn('page'+i,s,page==i?'active':'')).join('')+'</div>'
  if(page===0)html+=sketchLink(p)
