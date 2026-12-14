@@ -2,7 +2,7 @@
 // and people stay in metres even in a narrow, rotated shop.
 import {point} from './workplaces.js'
 import {browse} from './bookshop.js'
-import {walkBody,walkLegs,wearHood} from './streetlife.js'
+import {walkBody,walkLegs,wearHood,hoodProgress} from './streetlife.js'
 import {working,steps,drinkPose} from './workerScene.js'
 
 const {PI,cos,sin,hypot,abs,min,max,round}=Math
@@ -115,7 +115,7 @@ export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed
   patron(actors,push,m,at,conversation(t,seed+8,1,bar,true),bar,false)
   return
  }
- walkBody(m,true,push,at.x,y+.023*abs(sin(q.phase)),at.z,at.a,q.z<front)
+ walkBody(m,true,push,at.x,y+.023*abs(sin(q.phase)),at.z,at.a,hoodProgress((front-q.z)*sz))
  walkLegs(m,true,push,at.x,y,at.z,at.a,q.phase,q.walking)
 }
 

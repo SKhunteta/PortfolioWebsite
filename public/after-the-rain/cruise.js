@@ -285,7 +285,8 @@ function visitor(q,t,pos,actors,push,inside){
  if(dist>79||dist<.74)return
  const p=actors.people[(id*5+2)%actors.people.length],close=dist<25,kit=actors.cruise
  const lift=y+(walk?.026*Math.abs(sin(phase)):0)
- walkBody(p,close,push,x,lift,z,a,inside(x,z,y))
+ const progress=inside(x,z,y)
+ walkBody(p,close,push,x,lift,z,a,walk?progress:!!progress)
  walkLegs(p,close,push,x,y,z,a,phase,walk)
  const hand=(model,u=.19,v=.255,h=0)=>push(model,x+cos(a)*u+sin(a)*v,lift+p.grip+h,z+cos(a)*v-sin(a)*u,a)
  if(guide){

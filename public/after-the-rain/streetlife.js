@@ -1,3 +1,4 @@
+import {foldPoint,keepsHood,makePull} from './hoodMotion.js'
 // Street residents use the same +Z forward convention as the train and walkers.
 // Each part is uploaded once. Gaits and head turns only change instance transforms.
 const {PI,sin,cos,abs,min,max,hypot,atan2,floor}=Math
@@ -10,7 +11,7 @@ export function rainwear(id,height,coat,{tri,box}){
  hoodPanels(shell,scale,coat,tri)
  jacket(shell,scale,coat,tri,box)
 }
-function hoodPanels(shell,scale,coat,tri){
+function hoodPanels(shell,scale,coat,tri,fold=0){
  function join(a,b,col,v){
   for(let i=1;i<a.length;i++){
    const k=v*(.91+.12*cos(i*.48))
@@ -19,7 +20,7 @@ function hoodPanels(shell,scale,coat,tri){
   }
  }
  // Hood panels curve forward from the nape and leave the face open.
- let prev
+ let prev,index=0
  for(const [z,y,w,h,b] of [
   [-.208,1.49,0,0,.69],[-.207,1.49,.059,.089,.69],[-.17,1.528,.141,.192,.78],
   [-.086,1.548,.167,.204,.9],[.014,1.559,.158,.188,1],
@@ -28,8 +29,10 @@ function hoodPanels(shell,scale,coat,tri){
   const ring=[]
   for(let j=0;j<=16;j++){
    const a=tau*j/16
-   ring.push([cos(a)*w,(y+h*sin(a))*scale,z+(shell&&z>.07?.048:0)*max(0,sin(a))**3])
+   const point=[cos(a)*w,(y+h*sin(a))*scale,z+(shell&&z>.07?.048:0)*max(0,sin(a))**3]
+   ring.push(fold?foldPoint(index,a,...point,fold):point)
   }
+  index++
   if(prev)join(prev,ring,coat,b)
   prev=ring
  }
@@ -57,25 +60,53 @@ function jacket(shell,scale,coat,tri,box){
 }
 // One preference per model, shared by walking, sitting and working poses.
 // Keep the hood independent of the face so it can follow a head turn.
-export function hoodie(i,j,height,coat,{tri,box,ball,end}){
+export function hoodie(i,j,height,coat,skin,cache,{tri,box,ball,end,stampMesh}){
  const shell=j%2===0,scale=1+height*.59,part=()=>end(0,0,0,0,false)
  jacket(shell,scale,coat,tri,box)
  const body=part()
- hoodPanels(shell,1,coat,tri)
- const up=part()
- ball(0,1.28,-.132,.36,.22,.16,coat,9)
- ball(0,1.353,-.115,.391,.126,.19,coat,9)
- return {body,up,down:part(),keep:i%6===1,height}
+ const keep=keepsHood(i)
+ // The walking kit shares colours. Upload each sequence once, without
+ // storing animation state on a model used by several people at once.
+ let shapes=cache.get(coat)
+ const panels=u=>hoodPanels(shell,1,coat,tri,u)
+ if(!shapes){
+  panels(0)
+  const up=part()
+  panels(1)
+  shapes={up,down:part()}
+  cache.set(coat,shapes)
+ }
+ if(keep)return {body,up:shapes.up,keep,height}
+ shapes.pull??=makePull(coat,panels,{tri,end})
+ stampMesh('leftSleeve',{skin,coat},1,1,scale)
+ const sleeve=part()
+ ball(0,0,0,.097,.127,.1,skin)
+ return {body,...shapes,sleeve,hand:part(),keep,height}
 }
 export function wearHood(m,inside,put,y,turn=0){
  if(!m.up)return
  if(inside&&!m.keep)put(m.down,0,y,0)
  else put(m.up,0,y,0,turn)
 }
-export function walkBody(p,close,push,x,y,z,a,inside=false){
- const down=inside&&p.down&&!p.keep
+// About a second and a half at browsing speed. The signed distance in
+// world metres gives the same pose when a walker turns around or reappears.
+export const hoodProgress=depth=>clamp(depth/1.38)
+export function walkBody(p,close,push,x,y,z,a,progress=0){
+ const down=progress>=.5&&p.down
  push(close?p.body:down?p.farInside:p.farBody,x,y,z,a)
- if(close&&p.up)push(down?p.down:p.up,x,y+p.height*(down?.77:.91),z,a)
+ if(!close||!p.up)return
+ const pose=p.pull?.[Math.round(progress*(p.pull.length-1))]
+ if(pose){
+  const [u,h,v]=pose.hand,c=cos(a),s=sin(a),lift=p.height*(.91-.14*pose.fold)
+  // Share a sleeve across heights, centring it between shoulder and wrist.
+  const wrist=h*.59*p.height
+  push(pose.arm,x,y+(.78*p.height+wrist)/2,z,a)
+  push(p.hand,x+c*u+s*v,y+h+wrist,z+c*v-s*u,a)
+  push(pose.fabric||(down?p.down:p.up),x,y+lift,z,a)
+ }else{
+  if(p.sleeve)push(p.sleeve,x,y,z,a)
+  push(down?p.down:p.up,x,y+p.height*(down?.77:.91),z,a)
+ }
 }
 export function cupMesh({tri,end}){
  let prev
