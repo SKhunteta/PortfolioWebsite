@@ -4,7 +4,8 @@ const {round,hypot,atan2,max,cos,sin}=Math
 const N=464,offset=144*N+240
 const index=(x,z)=>offset+round(z)*N+round(x)
 const point=k=>({x:k%N-240,z:Math.floor(k/N)-144})
-export function walkGrid(blocked){
+export function walkGrid(blocked,edits=[]){
+ const walks=edits.filter(r=>r[4]==='walk')
  const routes=new Map(),mask=new Int8Array(N*288)
  const queue=new Int32Array(mask.length),prev=new Int32Array(mask.length)
  function open(k){
@@ -27,7 +28,25 @@ export function walkGrid(blocked){
   for(let i=0;i<=steps;i++)if(blocked(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false
   return true
  }
- function trace(a,b){
+ // Prefer a public walking link when both approaches are clear and the
+ // detour is small. Keep the collision-tested route for longer trips.
+ function preferWalk(path){
+  const a=path[0],b=path.at(-1)
+  const distance=(p,q)=>hypot(p.x-q.x,p.z-q.z)
+  const clamp=(x,l,h)=>Math.max(l,Math.min(x,h))
+  let best=path,score=path.reduce((n,p,i)=>i?n+distance(p,path[i-1]):0,0)
+  for(const [x,z,u,v] of walks){
+   const project=p=>({x:clamp(p.x,x,u),z:clamp(p.z,z,v)})
+   const first=project(a),last=project(b)
+   const along=distance(first,last)
+   const value=distance(a,first)+distance(b,last)+along*.84
+   if(along<5||value>=score||!line(a,first)||!line(first,last)||!line(last,b))continue
+   score=value
+   best=[a,first,last,b].filter((p,i,list)=>!i||distance(p,list[i-1])>0)
+  }
+  return best
+ }
+ function trace(a,b,walking){
   if(!a||!b)return []
   prev.fill(0);queue[0]=a;prev[a]=-1
   let n=1
@@ -38,23 +57,24 @@ export function walkGrid(blocked){
   if(!prev[b])return [point(a)]
   const raw=[]
   for(let k=b;k!==-1;k=prev[k])raw.push(point(k))
-  const path=[raw.pop()]
+  let path=[raw.pop()]
   while(raw.length){
    let i=raw.length-1
    while(i>0&&line(path.at(-1),raw[i-1]))i--
    path.push(raw[i]);raw.length=i
   }
+  if(walking&&walks.length&&path.length>1)path=preferWalk(path)
   for(let i=0;i<path.length;i++){
    const p=path[i],q=path[i-1]
    p.length=i?q.length+hypot(p.x-q.x,p.z-q.z):0
   }
   return path
  }
- return (a,b=a,u=0)=>{
-  const key=[a.x,a.z,b.x,b.z].join('/')
+ return (a,b=a,u=0,walking=true)=>{
+  const key=[a.x,a.z,b.x,b.z,walking].join('/')
   if(!routes.has(key)){
    if(routes.size>320)routes.clear()
-   routes.set(key,trace(nearest(a),nearest(b)))
+   routes.set(key,trace(nearest(a),nearest(b),walking))
   }
   const path=routes.get(key)
   if(!path.length)return null
@@ -72,7 +92,7 @@ export function pose(a,p,grid){
   const x=(a.d?-83:-101)-22-243*frac**1.55,z=a.d?0:-41
   return {x,z,a:out?-PI/2:PI/2,walk:0,boat:true}
  }
- const q=a.how==='walk'||a.how==='bus'?grid(a.to,a.next.to,a.u):grid(a.to)
+ const q=a.how==='walk'||a.how==='bus'?grid(a.to,a.next.to,a.u,a.how==='walk'):grid(a.to)
  if(!q)return null
  if(a.how==='bus')q.shuttle=true
  if(!q.walk){

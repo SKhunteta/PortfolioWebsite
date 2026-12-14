@@ -20,7 +20,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
  <div id="readout"></div><p role="status"></p><button class="primary" data-b="launch"></button>
  <div id="manage"></div><button class="action" data-b="exit">Return to city</button></aside>`
  document.body.append(root);root.showModal()
- const $=s=>root.querySelector(s),c=$('canvas'),g=c.getContext('2d'),roads=roadsFor(id),msg=$('[role=status]')
+ const $=s=>root.querySelector(s),c=$('canvas'),g=c.getContext('2d'),grid=state.region.grid,roads=roadsFor(id,grid),msg=$('[role=status]')
  let editing=null,path=[],add=[],drop=[],tool='lane',undo=[],stroke=[],pointer=null,w,h,k,x0,z0,confirm=false
  const xy=([x,z])=>[x0+x*k,z0+z*k]
  const world=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left-x0)/k,(e.clientY-r.top-z0)/k]}
@@ -32,11 +32,11 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
  function remember(){undo.push(snapshot());if(undo.length>40)undo.shift()}
  // The network as it would be after building the current draft.
  function proposal(){
-  const b=bikes(),lane=laneValid(draft())&&changed()?draft():null
+  const b=bikes(),lane=laneValid(draft(),grid)&&changed()?draft():null
   return {lanes:[...b.lanes.filter(l=>l!==editing||!lane),...(lane?[lane]:[])],docks:[...b.docks.filter(d=>!drop.includes(d)),...add],rides:b.rides}
  }
  function price(){
-  const lane=laneValid(draft())&&changed()
+  const lane=laneValid(draft(),grid)&&changed()
   return (lane?Math.max(0,laneCost(draft())-(editing?laneCost(editing):0)):0)+add.length*dockCost
  }
  function select(l){
@@ -59,7 +59,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
    after.metres+' m of lane · '+after.docks+' docks · '+after.linked+' on a lane'+
    (after.docks&&!after.linked?'<p>Put a dock on a painted lane to draw more riders.</p>':'')+
    (!after.metres&&!after.docks?'<p>Start with a lane between homes and the station or market, then add docks along it.</p>':'')
-  const amount=price(),lane=laneValid(draft())
+  const amount=price(),lane=laneValid(draft(),grid)
   $('#readout').innerHTML='<small style="color:'+laneInk+'">'+(editing?'L'+(lanes().indexOf(editing)+1):'New lane')+'</small><p>'+Math.round(lengthOf(path))+' m'+(lane?' · $'+laneCost(draft())+'k':'')+' &nbsp; · &nbsp; Docks $'+dockCost+'k each</p><p>Funds $'+Math.floor(state.cash).toLocaleString()+'k &nbsp; · &nbsp; $'+upkeep(next)+'k regional upkeep per budget</p>'
   const launch=$('[data-b=launch]'),nothing=!changed()&&!add.length&&!drop.length
   const badLane=path.length&&changed()&&!lane
@@ -129,7 +129,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
   if(a==='undo'&&undo.length)[path,add,drop]=undo.pop()
   if(a==='clear'){remember();path=[];tool='lane'}
   if(a==='launch'){
-   const lane=laneValid(draft())&&changed()?{id,path}:null
+   const lane=laneValid(draft(),grid)&&changed()?{id,path}:null
    if(!commit({old:lane?editing:null,lane,add,drop,cost:price()}))return
    const kept=lane||editing
    msg.textContent=(lane?'Lane painted. ':'')+(add.length?add.length+' dock'+(add.length>1?'s':'')+' open. ':'')+(drop.length?drop.length+' removed. ':'')+(here?'Walk to a dock to borrow a bike.':'')
@@ -141,7 +141,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
  function sample(e){
   const pt=world(e);stroke.push(pt)
   if(stroke.length>500)stroke=stroke.filter((_,i)=>i%2===0)
-  if(tool==='lane')path=sketch(id,stroke)
+  if(tool==='lane')path=sketch(id,stroke,grid)
   paint()
  }
  c.onpointerdown=e=>{
@@ -161,7 +161,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
   if(pointer!==e.pointerId)return
   c.onpointermove(e)
   if(tool==='lane'){
-   if(!laneValid(draft())){revert();msg.textContent='Follow a connected street for at least 20 m. Keep the lane under 1,200 m.';return}
+   if(!laneValid(draft(),grid)){revert();msg.textContent='Follow a connected street for at least 20 m. Keep the lane under 1,200 m.';return}
   }else{
    const pt=stroke[0],near=d=>Math.hypot(d.x-pt[0],d.z-pt[1])*k<=14
    const fresh=add.find(near),old=docks().find(near)
@@ -169,7 +169,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
    else if(old)drop=drop.includes(old)?drop.filter(d=>d!==old):[...drop,old]
    else{
     const pending={...bikes(),docks:[...bikes().docks.filter(d=>!drop.includes(d)),...add]}
-    const r=placeDock(pending,id,pt)
+    const r=placeDock(pending,id,pt,grid)
     if(r.error){undo.pop();msg.textContent=r.error}
     else add=[...add,r.dock]
    }

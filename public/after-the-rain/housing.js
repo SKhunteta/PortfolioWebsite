@@ -82,9 +82,9 @@ export function asking(s,coords,base,id,i,p){
  })
  return round(max(640,base*zoneFactor(id)*(1+(s.economy?.pressure?.[id]||0)/100)+premium))
 }
-function reachable(id,x,z){
+function reachable(id,x,z,grid){
  if(id>5)return false
- return roadsFor(id).some(([a,b,c,d])=>hypot(x-min(max(x,a),c),z-min(max(z,b),d))<=32)
+ return roadsFor(id,grid).some(([a,b,c,d])=>hypot(x-min(max(x,a),c),z-min(max(z,b),d))<=32)
 }
 function assign(r,quota){
  // Longstanding eligible tenants keep their protection first.
@@ -188,7 +188,7 @@ export function renew(s,coords,base,label){
      d.wins++;s.trust=min(100,s.trust+2)
     }
     r.wait=r.signers=0
-   }else if(reachable(id,x,z)&&(r.signers||r.leases.length>=18&&d.sites.filter(v=>v.signers).length<2)){
+   }else if(reachable(id,x,z,s.region.grid)&&(r.signers||r.leases.length>=18&&d.sites.filter(v=>v.signers).length<2)){
     r.wait++
     if(r.wait>=2){
      if(!r.signers)news(m,id,label(id,i)+' · Tenants are collecting signatures for a transit stop.')

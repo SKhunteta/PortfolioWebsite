@@ -1,3 +1,4 @@
+import {corridors,streetScene} from './streetGrid.js'
 import {localWalks} from './sound.js'
 import {plant} from './nursery.js'
 import {railColor} from './rail.js'
@@ -26,7 +27,8 @@ const bounds=[
 export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.customName||(!id&&coords[i].name)){
  const corridor=id===-1,extent=corridor?[-310,72,310,river.length-108]:bounds[id]
  const region=state.region,faces=[],marks=[],houses=[],plots=corridor?[]:region.plots[id]
- const cleared=plots.map(p=>footprint(p,.22))
+ const edits=region.grid?.[id]||[]
+ const cleared=plots.map(p=>footprint(p,.22)).concat(corridors(id,edits))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const landmark=(name,x,z)=>marks.push({name,x,z})
  let seed=sceneSeed(id),ox=0,oz=0,angle=0
@@ -94,6 +96,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   if(id===5){airportMarks(landmark);terminalScene(api)}
   industrySites(id,region.industry,api)
  }
+ streetScene(id,edits,api,state.street)
  if(ports[id]){
   terminal(api,id,region.sea.halls[id])
   if(id<6)landmark('Ferry landing',...ports[id].berth)

@@ -21,7 +21,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
  <div id="readout"></div><p role="status"></p><button class="primary" data-b="launch"></button>
  <div id="manage"></div><button class="action" data-b="exit">Return to city</button></aside>`
  document.body.append(root);root.showModal()
- const $=s=>root.querySelector(s),c=$('canvas'),g=c.getContext('2d'),roads=roadsFor(id),msg=$('[role=status]')
+ const $=s=>root.querySelector(s),c=$('canvas'),g=c.getContext('2d'),grid=state.region.grid,roads=roadsFor(id,grid),msg=$('[role=status]')
  let editing=null,slot,path=[],stops=[],tool='draw',undo=[],stroke=[],pointer=null,w,h,k,x0,z0,confirm=false
  const xy=([x,z])=>[x0+x*k,z0+z*k]
  const world=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.left-x0)/k,(e.clientY-r.top-z0)/k]}
@@ -36,7 +36,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
   refresh()
  }
  function refresh(){
-  const l=draft(),ok=valid(l),len=lengthOf(path),amount=ok?Math.max(0,cost(l)-(editing?cost(editing):0)):0
+  const l=draft(),ok=valid(l,grid),len=lengthOf(path),amount=ok?Math.max(0,cost(l)-(editing?cost(editing):0)):0
   $('#services').innerHTML=lines().map(v=>`<button data-b="${v.slot}" aria-pressed="${v===editing}" style="--ink:${inks[v.slot]}">${routeName(v)}</button>`).join('')+(lines().length<6?'<button data-b="new" aria-pressed="'+!editing+'">+ New</button>':'')
   for(const b of root.querySelectorAll('.layers button'))b.setAttribute('aria-pressed',tool===b.dataset.b)
   $('#help').textContent=tool==='draw'?'Trace streets with a finger, pen or mouse. Start at one end and turn at junctions. A fresh stroke redraws the line.':'Tap the line to add a stop, or drag along it to paint several. Tap an extra stop to remove it. Terminals are automatic.'
@@ -92,7 +92,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
    labels.push([x,y,half]);label(pt,m.name)
   }
   const preview=draft()
-  const report=evaluate(data,lines(),valid(preview)?preview:null,editing)
+  const report=evaluate(data,lines(),valid(preview,grid)?preview:null,editing)
   for(const p of report.points){
    const color=p.hit?'#ffd27a':p.also?'#89dfd0':'#f8a096'
    dot([p.x,p.z],Math.min(10,3+Math.sqrt(p.count)*.72),p.hit||p.also?color:'#17272e',color)
@@ -114,7 +114,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
    }
    g.globalAlpha=1
   }
-  if(valid(preview))for(const q of stopsOf(preview)){
+  if(valid(preview,grid))for(const q of stopsOf(preview)){
    const p=locate(path,q)
    dot([p.x,p.z],32*k,'#efcb7d0c','#efcb7d45')
   }
@@ -150,10 +150,10 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
    confirm=true;refresh();return
   }
   confirm=false
-  if(a==='suggest'||a==='reach'||a==='fit'&&valid(draft())){
+  if(a==='suggest'||a==='reach'||a==='fit'&&valid(draft(),grid)){
    undo.push([path,stops]);if(undo.length>40)undo.shift()
    if(a==='suggest'||a==='reach'){
-    choices??=suggestions(id,slot,data,lines(),editing)
+    choices??=suggestions(id,slot,data,lines(),editing,grid)
     const options=petition&&choices.some(v=>v.score>5000)?choices.filter(v=>v.score>5000):choices
     const best=options.reduce((a,b)=>b.report.covered>a.report.covered?b:a)
     const route=(a==='reach'?best:options[choice++%options.length]).line
@@ -164,7 +164,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
   if(a==='draw'||a==='stop')tool=a
   if(a==='undo'&&undo.length){[path,stops]=undo.pop();tool=path.length?'stop':'draw'}
   if(a==='clear'){undo.push([path,stops]);path=[];stops=[];tool='draw'}
-  if(a==='launch'&&valid(draft())){
+  if(a==='launch'&&valid(draft(),grid)){
    const next=draft()
    if(editing&&JSON.stringify([path,stops])===JSON.stringify([editing.path,editing.stops])){
     msg.textContent='Already running. Draw a new path or adjust the stops to change this line.';return
@@ -178,7 +178,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
   const pt=world(e);stroke.push(pt)
   if(stroke.length>500)stroke=stroke.filter((_,i)=>i%2===0)
   if(tool==='draw'){
-   path=sketch(id,stroke);stops=path.length>1?[0,lengthOf(path)]:[]
+   path=sketch(id,stroke,grid);stops=path.length>1?[0,lengthOf(path)]:[]
   }else{
    const {gap,s}=closest(path,pt)
    if(gap*k<=24&&stops.length<24&&stops.every(v=>Math.abs(v-s)>=(stroke.length===1?10:30)))stops=[...stops,s].sort((a,b)=>a-b)
@@ -202,7 +202,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
   if(pointer!==e.pointerId)return
   c.onpointermove(e)
   if(tool==='draw'){
-   if(!valid(draft())){revert();msg.textContent='Follow a connected street for at least 20 m. Keep the path under 1,200 m.';return}
+   if(!valid(draft(),grid)){revert();msg.textContent='Follow a connected street for at least 20 m. Keep the path under 1,200 m.';return}
    if(looped(draft())&&stops.length===2)stops=[0,Math.round(stops[1]/2),stops[1]]
    tool='stop'
   }else if(undo.at(-1)[1]===stops){
