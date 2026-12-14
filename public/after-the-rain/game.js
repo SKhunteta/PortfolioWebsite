@@ -117,6 +117,7 @@ import {bakeryActors,bakeryInfo,bakeryTick} from './bakery.js'
 import {scenic} from './scenic.js'
 import {fundRail,towns,dollars,housingRows,normalizeRegion,seedWarehouses,roadBetween,market,network,carShare,createMap} from './region.js'
 const kitRequest=fetch('kit.json').then(r=>r.json())
+import {auroraStrength,paintAurora} from './aurora.js'
 import {gpuRenderer} from './gpu.js'
 let textures=[],gpu=null,actorMeshes=[],revision=0,cacheKey='',cacheTime=-10
 import * as T from './three.js'
@@ -3287,19 +3288,40 @@ function project(x,y,z){
  let a=x-pos.x,b=y-pos.y,c=z-pos.z,u=a*cos(yaw)+c*sin(yaw),v=a*sin(yaw)-c*cos(yaw),d=v*cos(pitch)+b*sin(pitch)
  return [W*.5+f*u/d,H*.5-f*(b*cos(pitch)-v*sin(pitch))/d,d]
 }
+// Public walks with an open skyline. The train keeps its own camera position.
+const lookouts={
+ 0:{name:'West Promenade pier',x:-99.85,z:publicPiers[1]},
+ 2:{name:'East Field berry rows',x:68,z:-28},3:byWalk.supper,4:byWalk.iceprint,
+ 5:{name:'South Pier',x:-118,z:53},6:byWalk.lift,7:byWalk.light
+}
+const nightSky=()=>auroraStrength(state.day,state.minute,state.weather,season(state).month)
+let plainSky=null,skyTime=-1
+function updateSoftwareSky(strength){
+ if(!strength&&!plainSky)return
+ // Limit repaints to four per second, including when standing still.
+ if(strength&&t-skyTime<.25)return
+ const pixels=new Uint8ClampedArray(mem,textures[0][0],2048*270*4)
+ if(!plainSky)plainSky=pixels.slice()
+ else pixels.set(plainSky)
+ paintAurora(pixels,strength,t)
+ if(!strength)plainSky=null
+ skyTime=strength?t:-1
+ cacheKey=''
+}
 function snapshot(){
  if(!gpu)return canvas
  // Snapshot requests may arrive between animation frames after buffer discard.
  selectVisible(false)
- gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true,mirrorHeight())
+ gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true,mirrorHeight(),nightSky())
  const shot=document.createElement('canvas');shot.width=W;shot.height=H
  const c=shot.getContext('2d');c.drawImage(gpu.surface,0,0);c.drawImage(canvas,0,0)
  return shot
 }
 function render(){
  const quick=!gpu&&reduced;selectVisible(quick)
- if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight())}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
+ if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight(),nightSky())}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
  if(!gpu){
+ updateSoftwareSky(nightSky())
  let key=[W,H,f,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet,round(tideOffset(state,town)*100)].join('-')
  let cached=!quick&&key===cacheKey&&t-cacheTime<6
  
@@ -3817,6 +3839,7 @@ const icons={
  design:'M3 21l2-6L17 3l4 4L9 19zM5 15l4 4M14 6l4 4M14 20h8',
  treasury:'M2 8l10-6 10 6zM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20',
  people:'M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M1 21v-2a7 6 0 0 1 14 0v2M16 4q6 2 1 7M18 14q5 1 4 7',
+ aurora:'M2 14Q7 3 12 10T22 6M2 19Q7 8 12 15T22 11M5 6v6M10 3v7M15 7v6M20 3v7',
  snow:'M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-2-1-4M21 13l-4 2 1 4M6 19l1-4-4-2M18 5l-1 4 4 2',
  rain:'M6 15q-7-1-3-7l3-1Q11-3 17 7q9 2 3 8h-2M9 14l-2 5M14 14l-3 8M18 17l-1 3',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
@@ -3900,7 +3923,13 @@ function status(){
    if(menu)el.textContent=restaurantService(menu,state.minute)?'Open':'Closed'
   }
  }
- if(timeLabel!=clock+state.weather+state.speed){$('#clock').innerHTML=icon(state.weather===4?'snow':wet>.18?'rain':'sun')+clock+(state.speed==1?'':state.speed?' ×'+state.speed:' Ⅱ');timeLabel=clock+state.weather+state.speed}
+ const glow=nightSky()>.1,label=clock+state.weather+state.speed+glow
+ if(timeLabel!==label){
+  const dial=$('#clock')
+  dial.innerHTML=icon(glow?'aurora':state.weather===4?'snow':wet>.18?'rain':'sun')+clock+(state.speed==1?'':state.speed?' ×'+state.speed:' Ⅱ')
+  dial.title=glow?'Northern Lights · Look northwest':'City clock'
+  timeLabel=label
+ }
  if(lastSound!==muted){$('#sound').innerHTML=icon(muted?'silent':'sound');$('#sound').title=muted?'Enable sound':'Mute';lastSound=muted}
  let m=nameText(locationName());if($('#place').textContent!=m)$('#place').textContent=m
  let near=mode||panel?'':ride?btn('exit',trainStop?'Exit at '+(trainDir>0?'North Basin':'Alderton Quay'):'Leave at next stop'+(leaving?' · Requested':'')):hypot(pos.x+9,pos.z-11)<12||hypot(pos.x+10,pos.z+65)<10?btn('ride','M  &nbsp; '+(trainStop&&abs(pos.z-trainZ)<19?'Board Sound Line':'Sound Line · Timetable')):''
@@ -4599,6 +4628,8 @@ function show(){
  html+=timetable()
  }else if(panel=='weather'){
  html+=head('City clock',dateStr())+field('Simulation',choose('speed',['Paused','Normal','Fast ×5','Time lapse ×60'],[0,1,5,60].indexOf(state.speed)))+
+ btn('aurora','Northern Lights · Clear at 23:00','action')+
+ '<p>'+(ride?'Look out the train window.':'Visit '+lookouts[town].name.split(' · ')[0]+'.')+' The lights are strongest on clear autumn and winter nights.</p>'+
  '<hr><small>Advance the calendar</small><div class="buttons">'+btn('advance-day','One day')+btn('advance-week','One week')+'</div>'+
  '<div class="buttons">'+btn('advance-season','Next season')+btn('advance-year','Skip a year')+'</div>'+
  '<p>Budgets settle at midnight. Advancing time follows the calendar even when paused.</p><hr>'+
@@ -6340,6 +6371,16 @@ function action(id){
  if(id=='exit'){if(trainStop)exitTrain();else leaving=true;return}
  if(id.startsWith('advance-'))return planAdvance(id.slice(8))
  if(id==='nextSeason')return setSeason((state.sound?.view||0)%6+1)
+ if(id==='aurora'){
+  state.minute=1380;state.weather=2;rainLife.trackWeather(state);metrics=survey()
+  if(ride){closePanel();turnGoal=-1.15;lookGoal=.28}
+  else{
+   const {x,z}=lookouts[town]
+   tour.stop();following=false
+   walkAt(x,z,-1.24,town>=5?.24:town?.35:.155)
+  }
+  return
+ }
  if(id=='dusk'){state.minute=1067;state.weather=0;rainLife.trackWeather(state);if(mode===1)districtOrbit();metrics=survey();show();return}
  if(id.startsWith('pipsite'))return editor(+id.slice(7),true)
  if(id=='previous'&&tutorial)return note('Exit practice to see your city history.')
