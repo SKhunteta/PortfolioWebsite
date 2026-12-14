@@ -40,7 +40,7 @@ function destination(s,p,c){
  if(!d&&p.role===7)return corner
  if(!d&&s.weather!==2){
   const i=stock.findIndex(q=>q.cover&&q.style<4)
-  if(i>=0)return door(s,c,0,i,c[i].name+' · covered walk')
+  if(i>=0)return door(s,c,0,i,(stock[i].customName||c[i].name)+' · covered walk')
  }
  return green(d)
 }
@@ -101,7 +101,7 @@ function plan(s,p,c){
  const options=d?s.region.plots[d]:s.lots
  const sites=options.flatMap((q,i)=>q.style<4&&i!==p.i?[i]:[])
  const index=sites[p.id%sites.length]
- const work=retired?local:index===undefined?(d?local:corner):door(s,c,d,index,d?placeName(d)+' · '+(index+1):c[index].name)
+ const work=retired?local:index===undefined?(d?local:corner):door(s,c,d,index,options[index].customName||(d?placeName(d)+' · '+(index+1):c[index].name))
  const start=night?940:retired?560+u:role===3?332:429+u*5
  walk(start,start+14,work,night?'Opening the bar':retired?'Morning walk':p.age<18?'School day':'At work')
  if(!night){

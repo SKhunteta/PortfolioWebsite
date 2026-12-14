@@ -1,6 +1,8 @@
 import {roster,dayLabel,clock,placeName,friends,pid,relatives,relation} from './people.js'
 import {activity,itinerary,serviceNames,evening} from './routines.js'
 const escapeText=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+// Building names are encoded in saves. Decode once before search or escaping text.
+const plain=v=>String(v??'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
 const hue=v=>'#'+v.toString(16).padStart(6,'0')
 export const starred=s=>Object.values(s.people.pages).filter(e=>e.star)
 export const badge=s=>{
@@ -21,7 +23,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  const person=(q,extra='')=>{
   const e=pages[q.id],a=activity(s,q,coords)
   const sub=q.status==='remembered'?'In memory':q.status==='away'?'Moved away':q.status==='seeking'?'Seeking a home':a?.label
-  return button(q.id,portrait(q)+'<span><b>'+(e?.star?'★ ':'')+q.name+(e?.unread&&!e?.muted?' •':'')+'</b><em>'+escapeText(extra||sub)+'</em></span>','neighbor')
+  return button(q.id,portrait(q)+'<span><b>'+(e?.star?'★ ':'')+q.name+(e?.unread&&!e?.muted?' •':'')+'</b><em>'+escapeText(plain(extra||sub))+'</em></span>','neighbor')
  }
  function portrait(q){
   const m=actors.regulars[q.role]||actors.people[q.model],coat=hue(m.coat),skin=hue(m.skin)
@@ -49,7 +51,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
   const ordered=[...cast,...list.filter(q=>q.role<0)]
   const query=v.search.toLowerCase().trim()
   const entries=ordered.filter(q=>(v.tab===0?!['away','remembered'].includes(q.status):v.tab===1?pages[q.id]?.star:pages[q.id]?.met||['away','remembered'].includes(q.status))&&
-    [q.name,q.job,q.home,placeName(q.d)].join(' ').toLowerCase().includes(query))
+    [q.name,q.job,plain(q.home),placeName(q.d)].join(' ').toLowerCase().includes(query))
   const start=Math.min(v.page,Math.max(0,Math.ceil(entries.length/16)-1))*16
   const preview=entries.slice(start,start+16)
   return top+'<h2>People of the Sound</h2><div class="tabs">'+['People','★ Favorites','Journal'].map((t,i)=>button('tab'+i,t,v.tab===i?'active':'')).join('')+'</div>'+
@@ -72,12 +74,12 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }else out+='<p class="petition">'+(p.status==='remembered'?'In memory · '+dayLabel(e.died):p.status==='away'?'Moved away · '+dayLabel(e.left):'In the housing queue · '+(8-s.housing.cycle+h.since)+' periods remaining')+'</p>'
  out+='<div class="tabs">'+['Day','Household','Journal'].map((n,i)=>button('view'+i,n,v.view===i?'active':'')).join('')+'</div>'
  if(v.view===0){
-  out+=row(a?'Home':'Last home',escapeText(p.home)||'Unknown')+row('Companion',['Gold','Mint','Coral','Lavender','Blue','Pink'][p.pip]+(p.pip%2?' · flying':' · wheels'))
+  out+=row(a?'Home':'Last home',escapeText(plain(p.home))||'Unknown')+row('Companion',['Gold','Mint','Coral','Lavender','Blue','Pink'][p.pip]+(p.pip%2?' · flying':' · wheels'))
   if(p.role>=0&&p.role<=2)out+=button('service','The 17:10 · Coordinate ferries')
   if(!steps.length)return out+'<p>Daily trips are on hold. Your saved memories stay in the journal.</p>'
   out+='<hr><small>Today’s itinerary</small><p>Select a stop to follow from that time. Time jumps set the city clock without running budgets or recording missed events.</p>'+steps.map(k=>button('time'+k.t,'<time>'+clock(k.t)+'</time><span>'+k.label+(k.how==='stay'?'<em>'+k.to.label+'</em>':'')+'</span>','ritem '+(a.t===k.t?'current':''))).join('')
  }else if(v.view===1){
-  out+=row(a?'Home':'Last home',escapeText(p.home)||'Unknown')
+  out+=row(a?'Home':'Last home',escapeText(plain(p.home))||'Unknown')
   if(h)out+=row('Household income',dollars(h.pay))+(a?row('Monthly rent',dollars(h.rent))+row('Rent burden',Math.round(h.rent/h.pay*100)+'%')+row('Lease',h.limited?'Protected':h.stress?'At risk':'Market')+row('Transit access',p.access==='yes'?'Served':'Underserved'):'')
   if(family.length)out+='<hr><small>Family</small>'+family.map(q=>person(q,relation(p,q)+(q.status==='remembered'?' · In memory':q.status==='away'?' · Moved away':''))).join('')
   out+='<hr><small>People they know</small>'+(links.map(({person:q,count})=>person(q,(count>=3?'Friend':'Acquaintance')+' · '+count+' shared days')).join('')||'<p>Repeated encounters can turn into friendships.</p>')
@@ -86,8 +88,8 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
   if(e.star)out+=button('mute',e.muted?'Resume updates':'Mute updates')
   if(pics.length)out+=pics.map(f=>'<img alt="Journal photograph" src="'+f.img+'"><small>'+dayLabel(f.day)+' · '+escapeText(f.place)+'</small>').join('')+button('remove','Remove newest photo')
   else if(a)out+='<p>Follow and select Photo to keep a picture. The album holds 12 photos across the city.</p>'
-  if(e.past?.length)out+='<hr><small>Former homes</small>'+e.past.map(r=>row(escapeText(r[3]),dayLabel(r[2]))).join('')
-  out+='<hr><small>Recent history</small>'+e.events.map(([d,t])=>'<p>'+escapeText(t)+'<br><em>'+dayLabel(d)+'</em></p>').join('')
+  if(e.past?.length)out+='<hr><small>Former homes</small>'+e.past.map(r=>row(escapeText(plain(r[3])),dayLabel(r[2]))).join('')
+  out+='<hr><small>Recent history</small>'+e.events.map(([d,t])=>'<p>'+escapeText(plain(t))+'<br><em>'+dayLabel(d)+'</em></p>').join('')
  }
  return out
 }

@@ -266,3 +266,13 @@ html::selection,body::selection{background:transparent}
 @media(max-width:430px){#near .watching button{padding:9px 5px;font-size:12px}#panel:has(.neighbor,.profile,#residentSearch){max-height:64dvh}}
 #panel button.ritem{width:100%;justify-content:start;text-align:left;min-height:42px}
 #panel:has(.neighbor,.profile,#residentSearch){background:#111c22f5}
+
+/* Project names share the desk and the town placement panel. */
+#hud #panel .nameLabel{display:block;min-height:0;margin:9px 0 4px;color:var(--gold);font-size:13px}
+.buildingName{display:flex;gap:7px;margin-bottom:10px}
+.buildingName input,.buildingName button{border:var(--line);border-radius:3px;padding:9px 10px;min-height:40px}
+.buildingName input{min-width:0;flex:1;cursor:text;user-select:text;background:#ffffff09;font:16px Georgia,serif}
+.buildingName input::placeholder{color:#adb8bd}
+.buildingName button{color:var(--gold)}
+#panel,#flat,#message{overflow-wrap:anywhere}
+#place{max-width:35vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
