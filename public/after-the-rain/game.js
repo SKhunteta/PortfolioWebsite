@@ -95,14 +95,18 @@ function reserveScene(end){
  if(frameImage)frameImage=new ImageData(new Uint8ClampedArray(mem,r.frame(),W*H*4),W,H)
 }
 const allocate=n=>{let p=ptr;reserveScene(ptr+n);ptr+=n;return p}
-function tex(w,h,paint,mips=5){
+function tex(w,h,paint,mips=5,reuse){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d',{willReadFrequently:true})
  paint(c,w,h)
- let backup=ptr;if(texId>=fixedStart)ptr=signMem;let p=ptr,id=texId++;mips=min(mips,Math.log2(min(w,h))-1)
+ const backup=ptr,id=reuse??texId++
+ // Only equal-size sign textures are recycled, including their mip chains.
+ if(id>=fixedStart)ptr=reuse===undefined?signMem:textures[id][0]
+ const p=ptr
+ mips=min(mips,Math.log2(min(w,h))-1)
  r.texture(id,p,w,h,mips);textures[id]=[p,w,h]
  c.globalCompositeOperation="copy";for(let i=0;i<=mips;i++){if(i)c.drawImage(cv,0,0,w*2,h*2,0,0,w,h)
  const target=allocate(w*h*4);new Uint8Array(mem,target,w*h*4).set(c.getImageData(0,0,w,h).data);w/=2;h/=2}
- if(id>=fixedStart){signMem=ptr;ptr=backup}return id
+ if(id>=fixedStart){if(reuse===undefined)signMem=ptr;ptr=backup}return id
 }
 function fill(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
 function grad(c,h,...colors){let g=c.createLinearGradient(0,0,0,h);colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g}
@@ -208,12 +212,28 @@ function windows(style){
  })
 }
 const win=[windows(0),windows(1)]
-const signs=new Map()
+// Pin the current scene and any prepared destination until the next full build.
+// Repaint only an unused slot. Actor textures are shared for the entire game.
+const signs=new Map(),liveSigns=new Set()
+let chunkSigns=null
 function label(str,bg='#172427',fg='#ffe3b2',serif=false){
- let key=str+bg+fg;if(signs.has(key))return signs.get(key)
- if(texId-fixedStart>=170||texId>=192)return signs.values().next().value
- let id=tex(512,64,(c,w,h)=>{fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial');c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)})
- signs.set(key,id);return id
+ const key=JSON.stringify([str,bg,fg,serif])
+ let id=signs.get(key)
+ if(id===undefined){
+  if(texId-fixedStart>=170||texId>=192){
+   for(const [old,slot] of signs){
+    if(liveSigns.has(slot))continue
+    signs.delete(old);id=slot;break
+   }
+   // A single overfull scene must never display someone else's business.
+   if(id===undefined)return 0
+  }
+  id=tex(512,64,(c,w,h)=>{fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial');c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)},5,id)
+  signs.set(key,id)
+ }
+ liveSigns.add(id)
+ chunkSigns?.set(id,textures[id])
+ return id
 }
 function foliage(pine,palette){
  return tex(512,1024,(c,w,h)=>{
@@ -342,7 +362,24 @@ function tree(x,z,height,type=1,y=0){
  for(let j=0;j<4;j++){let a=j*PI/4,w=height*(type?.41:.24)
  quad([x-w*cos(a),y+height,z-w*sin(a)],[x+w*cos(a),y+height,z+w*sin(a)],[x+w*cos(a),y,z+w*sin(a)],[x-w*cos(a),y,z-w*sin(a)],white,0,leaves[type])}
 }
-function sign(x,y,z,w,h,str,bg,fg,serif){wall(x,y,z,w,h,white,9,label(str,bg,fg,serif))}
+// Exceptionally dense scenes can fill every slot at once. Draw remaining
+// names from a shared 32 × 4 type sheet rather than replacing a live sign.
+const alphabet=Array.from({length:95},(_,i)=>String.fromCharCode(32+i)).join('')+'’“”·–—•…→←éÉáÁöÖüÜñÑåÅøØçÇ'
+const typeSheet=tex(512,64,c=>{
+ fill(c,'#172427',0,0,512,64)
+ c.fillStyle='#ffe3b2';c.font='bold 13px Arial';c.textAlign='center';c.textBaseline='middle'
+ for(let i=0;i<alphabet.length;i++)c.fillText(alphabet[i],i%32*16+8,floor(i/32)*16+8,14)
+})
+function sign(x,y,z,w,h,str,bg,fg,serif){
+ const id=label(str,bg,fg,serif)
+ if(id)return wall(x,y,z,w,h,white,9,id)
+ const text=Array.from(str),cell=w/text.length
+ for(const [i,ch] of text.entries()){
+  let j=alphabet.indexOf(ch)
+  if(j<0)j=alphabet.indexOf('?')
+  wall(x-w/2+(i+.5)*cell,y,z,cell,h,white,9,typeSheet,15/512,15/64,(j%32*16+.5)/512,(floor(j/32)*16+.5)/64)
+ }
+}
 function lamp(x,z,h=4.7){
  pole(x,h/2,z,.098,h,steel);pole(x,.28,z,.21,.56,black);pole(x,h-.12,z,.38,.46,warm,1);pole(x,h+.13,z,.51,.07,steel)
  lights.push([ox+x*cos(rot)+z*sin(rot),h,oz+z*cos(rot)-x*sin(rot)])
@@ -1591,18 +1628,23 @@ const quayWorld=quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
 quayWorld.environment();streetPortal(-112);streetPortal(64)
 // The west sidewalk continues between the two covered approaches.
 flat(-6.68,.054,63.5,1.86,17,white,5,paving,1,5);end()
-const cityWorld=world.slice()
+const cityWorld=world.slice(),permanentSigns=[...liveSigns]
 let base=ptr,baseLen=world.length,harborLights=lights.slice()
 const chunks=new Map()
 function rebuildChunk(key,hash,make){
  let entry=chunks.get(key)
- if(!entry||entry.hash!==hash){
+ // A cached mesh contains texture IDs. Rebuild if a slot was repainted
+ // while this chunk was away, and pin its signs again on a cache hit.
+ if(!entry||entry.hash!==hash||entry.labels.some(([id,tex])=>textures[id]!==tex)){
  const start=ptr,l=lights.length,b=walls.length,j=world.length
- make()
+ const labels=new Map()
+ chunkSigns=labels
+ try{make()}finally{chunkSigns=null}
  let meshes=world.slice(j)
- entry={hash,start,meshes,lights:lights.slice(l),walls:walls.slice(b),bytes:new Uint8Array(mem,start,ptr-start).slice()}
+ entry={hash,start,labels:[...labels],meshes,lights:lights.slice(l),walls:walls.slice(b),bytes:new Uint8Array(mem,start,ptr-start).slice()}
  chunks.set(key,entry)
  }else{
+ for(const [id] of entry.labels)liveSigns.add(id)
  const delta=ptr-entry.start
  reserveScene(ptr+entry.bytes.length)
  new Uint8Array(mem,ptr,entry.bytes.length).set(entry.bytes)
@@ -1690,6 +1732,11 @@ function assembleDistrict(){
 function build(){
  if(skipping)return
  if(roadTrip?.staged)roadTrip.staged=null
+ // Streamed route tiles also bake sign IDs. A new build replaces both
+ // stations and their scenery, whereas prepareStation keeps both sets live.
+ roadTrip?.tiles?.clear()
+ liveSigns.clear()
+ for(const id of permanentSigns)liveSigns.add(id)
  assembleDistrict()
  lightDistrict()
  if(roadTrip?.scenery)streamRiver(roadTrip)
