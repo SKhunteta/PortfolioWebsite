@@ -1,3 +1,4 @@
+import {restoreIndustry,overlapWork,localDiscount,useBoards,readTrees,logLimit} from './forestIndustry.js'
 import {restoreStands} from './forestLife.js'
 // Longwater uses metres east and south. A hectare survey would be wasteful:
 // keep one record per km² and synthesize detail only near the traveller.
@@ -17,10 +18,12 @@ export const regions=[
 ]
 export const uses=[
  ['Trail cabin',42,1,2,'A cedar cabin and a sheltered porch.'],
- ['Forest cooperative',115,3,2,'A working yard, shed and log store.'],
+ ['Forest cooperative',115,3,2,'A working yard and small saw. Processes 6 m³ of logs a day.'],
  ['Forest lodge',175,5,2,'Two guest wings and a reception hall.'],
  ['Housing',220,6,3,'A cluster of six homes beside a shared lane.'],
- ['Village centre',395,10,3,'Homes, shops and a public green.']
+ ['Village centre',395,10,3,'Homes, shops and a public green.'],
+ ['Sawmill',148,2,2,'Turn up to 48 m³ of logs a day into boards.'],
+ ['Lumberyard',82,1,2,'Store extra logs and boards and load barges for Port Ellis.']
 ]
 const {floor,abs,sin,cos,hypot,min,max}=Math
 export const clamp=(v,a,b)=>max(a,min(b,v))
@@ -127,6 +130,7 @@ export function checkSite(f,p,use){
  if(c<uses[use][3])return 'Housing and village centres require settlement land.'
  if(f.projects.length>=200)return 'Forest project limit reached.'
  if([...sites,...gates.filter(Boolean),...f.projects].some(q=>hypot(q.x-p.x,q.z-p.z)<110))return 'Keep 110 m clear of other projects and trailheads.'
+ if(overlapWork(f,p,46))return 'Keep buildings clear of forest works.'
  const base=height(p.x,p.z)
  for(const i of [-32,0,32])for(const j of [-32,0,32]){
   const x=p.x+i,z=p.z+j,y=height(x,z)
@@ -135,12 +139,23 @@ export function checkSite(f,p,use){
  }
  return ''
 }
+export function forestLot(s,p,use){
+ const f=s.longwater,base=uses[use][1],a=readTrees(f,p)
+ const felled=a&&a.age>=15?Math.round(a.density*50):0
+ const wood=felled?Math.round(felled*a.height*.072):0
+ const discount=localDiscount(s,base)
+ return {cost:base-discount,discount,felled,wood}
+}
 export function commission(s,p,use,name){
  const f=s.longwater,error=checkSite(f,p,use)
  if(error)return error
- const [title,cost]=uses[use]
+ const [title]=uses[use],{cost,discount,felled,wood}=forestLot(s,p,use)
  if(s.cash<cost)return 'Insufficient funds.'
- f.projects.push({x:p.x,z:p.z,use,name:clean(name)||title})
+ useBoards(s,discount)
+ f.projects.push({x:p.x,z:p.z,use,name:clean(name)||title,felled})
+ const t=f.timber
+ t.cut+=wood
+ t.logs+=Math.max(0,Math.min(wood,logLimit(f)-t.logs))
  s.cash-=cost
  return ''
 }
@@ -152,9 +167,10 @@ export function restoreForest(s){
   seen:Array.from(new Set(Array.isArray(old.seen)?old.seen.filter(i=>Number.isInteger(i)&&regions[i]):[])),
   last:valid(old.last)?point(old.last):null}
  if(Array.isArray(old.projects))for(const p of old.projects.slice(0,200)){
-  if(p&&!checkSite(f,p,p.use))f.projects.push({...point(p),use:p.use,name:clean(p.name)||uses[p.use][0]})
+  if(p&&!checkSite(f,p,p.use))f.projects.push({...point(p),use:p.use,name:clean(p.name)||uses[p.use][0],felled:Number.isInteger(p.felled)&&p.felled>=0&&p.felled<=50?p.felled:0})
  }
  if(Array.isArray(old.pins))for(const p of old.pins.slice(0,48))if(valid(p)&&clean(p.name))f.pins.push({...point(p),name:clean(p.name)})
  restoreStands(f,old,s.day,valid)
+ restoreIndustry(f,old)
  return f
 }

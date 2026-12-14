@@ -1,3 +1,9 @@
+import {impact} from './forestIndustry.js'
+import {roadMaintenance} from './roadEnvironment.js'
+import {parkingBudget} from './parking.js'
+import {garage} from './garages.js'
+import {fuelReport} from './fuel.js'
+import {roadBudget} from './highways.js'
 import {run} from './salmon.js'
 import {floorArea} from './architecture.js'
 import {income as forestIncome} from './longwater.js'
@@ -13,19 +19,24 @@ function siteCost(p,town){
  return 0 // parking, paths, plants and street furniture
 }
 
-export function dailyBudget(state,lots,operations,fleet){
+export function dailyBudget(state,lots,operations,fleet,books){
  const r=state.region
  let sites=lots.reduce((n,p)=>n+siteCost(p,false),0)
  for(const town of r.plots)for(const p of town)sites+=siteCost(p,true)
  const forest=forestIncome(state.longwater)
+ const env=impact(state),forestCare=env.cleanup+env.upkeep
  sites=Math.round(sites+forest*.2+r.estates.reduce((n,count)=>n+count,0))
  // Two original stops share the Sound Line. New branches start paying on opening.
  const rail=3*(r.rail.filter(Boolean).length-1)+state.transit
  // Ferry operating costs are already in fleet.net. Split them out once for display.
  const ferries=fleet.upkeep
  const salmon=Number.isSafeInteger(state.day)?run(state).fees:0
- const receipts=operations+salmon+forest+fleet.net+ferries
- const upkeep=sites+rail+ferries
+ const {upkeep:highways,fees,parking}=roadBudget(r,lots)
+ const garages=[lots,...r.plots.slice(2,6)].reduce((n,sites)=>n+sites.reduce((sum,p)=>sum+garage(p).upkeep,0),0)
+ const fuel=fuelReport(r,lots)
+ const curb=parkingBudget(state,lots,books),roadCare=roadMaintenance(state)
+ const receipts=curb.fees+fuel.fees+fees+operations+salmon+forest+fleet.net+ferries
+ const upkeep=forestCare+roadCare+curb.upkeep+sites+rail+ferries+highways+parking+garages+fuel.upkeep
  const surplus=receipts-upkeep
  const services=Math.floor(Math.max(0,surplus)*.75)
  const reserve=Math.min(6000,3000+20*upkeep)
@@ -34,5 +45,5 @@ export function dailyBudget(state,lots,operations,fleet){
  const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash))
  const shortfall=Math.max(0,-surplus-Math.max(0,state.cash))
  const income=surplus-services-rebate+shortfall
- return {receipts,forest,salmon,sites,rail,ferries,services,reserve,rebate,shortfall,income}
+ return {receipts,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,sites,rail,ferries,services,reserve,rebate,shortfall,income}
 }

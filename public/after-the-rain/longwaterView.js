@@ -1,7 +1,9 @@
 import {standReader,describe,reclaim} from './forestLife.js'
+import {footprint} from './forestFootprint.js'
+import {forestryPanel} from './forestryPanel.js'
 import {visitBerry} from './journal.js'
 import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
-import {surveyForest,classes,colors,seasons,key,region,regions,clamp,width,length,uses,commission,checkSite,income,centre} from './longwater.js'
+import {surveyForest,classes,colors,seasons,key,region,regions,clamp,width,length,uses,commission,forestLot,checkSite,income,centre} from './longwater.js'
 import {season as citySeason} from './seasons.js'
 import {atlas} from './longwaterAtlas.js'
 import {createView} from './longwaterScene.js'
@@ -45,14 +47,15 @@ function fallback(canvas,f,season){
   return y
  }}
 }
-export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
+export function openForest(root,s,town,mode,{save,close,record,snap,guide,people=()=>new Map(),staff=()=>{},returnMap,person}){
  const {sites,zone,height,gates,land}=surveyForest(),f=s.longwater
  const month=citySeason(s).month,civic=month<3||month===12?3:month<6?0:month<9?1:2
  let season=civic
  const q=sel=>root.querySelector(sel)
  root.innerHTML='<div class="lwmap"><canvas aria-label="Longwater survey map"></canvas><div class="lwtools">'+btn('plus','＋','')+btn('minus','−','')+btn('fit','Fit','')+btn('land','Land use','')+'</div>'+btn('exit','Return','lwclose')+'<small class="lwnorth">▲<br>N</small></div><aside></aside><div class="lwfield" hidden><canvas aria-label="Explore Longwater in 3D"></canvas><div class="lwhud"></div>'+btn('exit','Return','lwclose')+'<div class="lwstick"><i></i></div><div class="lwtip"></div><div class="lwstrip"></div></div>'
  const aside=q('aside'),field=q('.lwfield'),canvas=q('.lwfield canvas'),stick=q('.lwstick'),tip=q('.lwtip')
- let page=mode,selection=sites[0],use=0,overlay=mode==='build',alert='',view=null,flight=false,auto=false
+ let page=typeof mode?.link==='string'?'forestry':mode,selection=sites[0],use=0,overlay=page==='build'||page==='forestry',alert='',view=null,flight=false,auto=false
+ let lowerFlight=false
  let yaw=0,pitch=0,pos,last,frame,keys={},drag=null,axis=[0,0],timer=0,weather=s.weather,hour=s.minute,started=0
  let travel=0,nextSave=0,checkedBerry=false,stands=standReader(f)
  const readStand=p=>stands.at(p.x,p.z,region(p.x,p.z),height(p.x,p.z),sites[0])
@@ -78,7 +81,17 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
   }
   drops.stroke()
  }
- const map=atlas(q('.lwmap canvas'),f,p=>choose(p))
+ const map=atlas(q('.lwmap canvas'),f,p=>{
+  if(page==='forestry'){selection=p;work.tap(p);panel(true)}
+  else choose(p)
+ })
+ const work=forestryPanel(s,mode,{btn,bar,people,staff,save:keep,record,
+  select:(p,k)=>{selection=p;map.focus(p,k)},zoom:()=>map.focus(selection,160),
+  build:(n,p)=>{page='build';use=n;overlay=true;if(p)choose(p,220);else click('near')},
+  returnMap:(link,style)=>{exit();returnMap(link,style)},
+  person:id=>{exit();person(id)},
+  visit:(p,air)=>{selection=p;enter(air)}
+ })
  const location=()=>region(selection.x,selection.z)
  function choose(p,zoom=0){
   alert='';selection=p
@@ -87,14 +100,18 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
   else if(zoom)map.focus(selection,zoom)
   panel()
  }
- function panel(){
+ function panel(keepScroll=false){
+  const scroll=keepScroll?aside.scrollTop:0
   const p=selection,r=location(),c=zone[key(p.x,p.z)],project=f.projects.indexOf(p),pin=f.pins.indexOf(p)
   const terrain=height(p.x,p.z)<0?'Open water':classes[c]||'Coastal margin'
   const label=p.label||p.name||regions[r][0]
   const list=(array,id,render)=>array.map((a,i)=>a?btn(id+i,'<span>'+render(a,i)+'</span><b>'+(id==='site'&&f.seen.includes(i)?'✓':'→')+'</b>','lwloc'+(a===selection?' selected':'')):'').join('')
   let h='<small>After the Rain &nbsp; / &nbsp; Forest atlas</small><h2>Longwater</h2>'+
    bar(...['explore','build','journal'].map((id,i)=>btn(id,['Explore','Land use','Field notes'][i],page===id?'current':'')))
-  if(page==='journal'){
+  h+=btn('forestry','Forestry & routes',page==='forestry'?'lwactive':'lwtree')
+  if(page==='forestry'){
+   h+=work.panel(p)+'<div role="status" class="lwalert">'+alert+'</div>'
+  }else if(page==='journal'){
    h+='<h3>Field notes · '+f.seen.length+' / 8</h3><p>Visit each trailhead to record Pip’s observation.</p>'+
     f.seen.map(i=>'<div class="lwcard"><small>'+sites[i].name+'</small><p>'+sites[i].tip+'</p>'+btn('site'+i,sites[i].label)+'</div>').join('')+
     '<h3>Saved places</h3>'+list(f.pins,'pin',p=>p.name+'<em>'+coords(p)+'</em>')+
@@ -116,7 +133,8 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
    }else{
     const error=checkSite(f,p,use)
     h+='<select aria-label="Project type" id="lwuse">'+uses.map(([name,cost],i)=>'<option value="'+i+'" '+(use===i?'selected':'')+'>'+name+' · '+money(cost)+'</option>').join('')+'</select><p>'+uses[use][4]+' +'+money(uses[use][2])+' per budget.</p>'
-    h+=error?'<p class="lwalert">'+error+'</p>':'<input maxlength="36" aria-label="Forest project name" placeholder="Name this project">'+btn('place','Build · '+money(uses[use][1]),'primary')
+    const quote=error?null:forestLot(s,p,use)
+    h+=error?'<p class="lwalert">'+error+'</p>':'<p>Clears '+quote.felled+' trees · '+quote.wood+' m³ of timber'+(quote.discount?' · local boards save '+money(quote.discount):'')+'</p><input maxlength="36" aria-label="Forest project name" placeholder="Name this project">'+btn('place','Build · '+money(quote.cost),'primary')
     h+=btn('near','Find nearby suitable land')+btn('zoom','Inspect on map')
    }
    h+='</div><div role="status" class="lwalert">'+alert+'</div>'
@@ -128,9 +146,9 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
    }else h+='<p>Treasury '+money(s.cash)+' · Longwater +'+money(income(f))+' per budget. The city clock pauses on outings.</p>'+list(f.projects,'project',p=>p.name)
   }
   aside.innerHTML=h
-  aside.scrollTop=0
+  aside.scrollTop=scroll
   q('[data-lw=land]').textContent=overlay?'Relief':'Land use'
-  map.draw(p,overlay)
+  map.draw(p,overlay,page==='forestry'?work.preview():null)
  }
  function keep(){
   if(!save())alert='Storage full. Export the city from Controls before leaving.'
@@ -142,7 +160,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
   f.last=dot(pos);keep();view.dispose();view=null;stopRain()
   reset();field.hidden=true
   q('.lwmap').hidden=aside.hidden=false
-  choose(f.last,12)
+  if(page==='forestry'){selection=f.last;map.focus(f.last,120);panel()}else choose(f.last,12)
  }
  function exit(){
   end();keep();root.close();observer.disconnect()
@@ -180,11 +198,20 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
    pitch=[-.05,.23,0,.09,.48,-.25,.47,.13][selection.r]
   }
   if(!air&&selection.use!=null)pos.z+=12.4
+  const job=footprint(f)(pos.x,pos.z)
+  lowerFlight=!!job
+  if(air&&job){pos.z+=60;pitch=-.96}
+  if(!air&&job){
+   pos.z+=12;pitch=-.055
+  }
   q('.lwmap').hidden=aside.hidden=true;field.hidden=false;reset()
   checkedBerry=false;travel=0;started=last=performance.now();nextSave=0
   const berry=()=>s.journal?.pages.find(p=>p.id==='berry')?.entries[0]?.phase
-  view=createView(canvas,f,season,berry)||fallback(canvas,f,season)
-  controls();say('Drag to look. Use the stick or WASD to move. Tap Pace or hold Shift for 4×. Water launches your kayak.')
+  view=createView(canvas,f,season,berry,lowerFlight,s.vehicles?.cars)||fallback(canvas,f,season)
+  controls()
+  if(job?.w.retired!=null||job?.w.open&&job.w.points.length===1)say('Watch for returning seedlings. Open Sites in the atlas to replant or build here.')
+  else if(job)say(job.w.open?'Follow the clearing to inspect this route. Tap Atlas to see its impact.':'Watch the crews here. Return to town to advance the construction clock.')
+  else say('Drag to look. Use the stick or WASD to move. Tap Pace or hold Shift for 4×. Water launches your kayak.')
   if(!air)observe()
   canvas.tabIndex=0;canvas.focus()
   frame=requestAnimationFrame(step)
@@ -236,7 +263,16 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
   if(id==='zoom')return map.focus(selection,160)
   if(id==='fit')return map.fit(selection)
   if(id==='plus'||id==='minus')return map.magnify(id==='plus'?2:.5)
+  if(id==='land'&&page==='forestry'){overlay=!overlay;return panel()}
   if(id==='land')return click(overlay?'explore':'build')
+  if(id==='forestry'){page=id;overlay=true;alert='';map.focus(selection,110);return panel()}
+  if(id.startsWith('fw-')){
+   alert='';work.click(id.slice(3),selection)
+   if(!root.open||view)return
+   stands=standReader(f)
+   const keepPosition=['fw-find','fw-undo','fw-reset','fw-focus','fw-example','fw-local','fw-cancel'].includes(id)
+   return panel(keepPosition||work.confirming())
+  }
   if(['build','explore','journal'].includes(id)){page=id;overlay=id==='build';alert='';return panel()}
   if(id==='season'){season=(season+1)%4;return panel()}
   if(id==='walk'||id==='flight')return enter(id==='flight')
@@ -261,7 +297,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
    alert=commission(s,selection,use,q('input').value)
    if(!alert){
     selection=f.projects.at(-1);record('Longwater · '+selection.name+' opened','project')
-    alert='Project opened.';keep()
+    alert='Project opened. See Forestry & routes → Timber for production.';staff();keep()
    }
    return panel()
   }
@@ -270,7 +306,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
   }
   if(id==='restore'&&f.projects.includes(selection)){
    f.projects.splice(f.projects.indexOf(selection),1);record('Longwater · '+selection.name+' removed')
-   reclaim(f,selection);stands=standReader(f)
+   reclaim(f,selection);staff();stands=standReader(f)
    selection=dot(selection);alert='Clearing returned to the forest. Save a pin to follow regrowth.';keep();return panel()
   }
   for(const [prefix,list] of [['site',sites],['gate',gates],['pin',f.pins],['project',f.projects]]){
@@ -281,7 +317,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
   const id=e.target.closest('[data-lw]')?.dataset.lw
   if(id)click(id)
  }
- root.onchange=e=>{if(e.target.id==='lwuse'){use=+e.target.value;alert='';panel()}}
+ root.onchange=e=>{if(work.change(e.target.id,e.target.value))return panel(true);if(e.target.id==='lwuse'){use=+e.target.value;alert='';panel()}}
  root.oncancel=e=>{e.preventDefault();view?end():exit()}
  root.onkeydown=e=>{
   e.stopPropagation()
@@ -308,6 +344,6 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
  stick.onpointerup=stick.onpointercancel=()=>{axis=[0,0];stick.firstChild.style.transform=''}
  const observer=new ResizeObserver(()=>{if(!view)map.draw(selection,overlay)})
  window.addEventListener('blur',reset);observer.observe(q('.lwmap'))
- root.showModal();panel()
+ root.showModal();if(mode==='forestry')map.focus(selection,120);panel()
  if(mode==='build')click('near')
 }

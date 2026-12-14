@@ -1,3 +1,4 @@
+import {impact} from './forestIndustry.js'
 import {dateOf} from './calendar.js'
 import {season} from './seasons.js'
 import {walkLegs,walkBody} from './streetlife.js'
@@ -36,7 +37,7 @@ export function nursery(s){
  }
  for(const [x,,,,kind] of s.region?.grid?.[4]||[])if(kind==='road'&&x<=-78)hard+=6
  const {open,wood}=s.salmon||blank()
- return max(10,28+(open?30:0)+(wood?32:0)+min(10,shade)-min(32,hard))
+ return max(10,28+(open?30:0)+(wood?32:0)+min(10,shade)-min(32,hard)-impact(s).fish)
 }
 
 export function daily(s){
@@ -101,6 +102,7 @@ export function fishery(s,btn,row){
  h+=stamp('landing','Visit the cannery',btn)+stamp('visit','Watch from West Fork Bridge',btn)+
   '<p>On 1 June '+year+', we count the young fish. After two winters in the river and a year at sea, survivors return in '+(year+3)+'.</p>'+
   row('Next fry count · forecast',nursery(s)+'/100')+
+  (impact(s).fish?row('Longwater sediment','−'+impact(s).fish+' points'):'')+
   '<p>'+ (x.open?'A small bridge keeps the spring channel open in winter.':'A steep pipe cuts off the warm spring refuge.')+' '+
   (x.wood?'Stranded cedar shelters fry in floods.':'Young fish have lost the calm pools under the roots.')+
   ' Parks and trees near the west bank help. Paving it hurts.</p>'

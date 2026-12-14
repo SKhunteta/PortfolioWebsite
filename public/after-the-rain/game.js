@@ -1,3 +1,14 @@
+import {buildTravel,travelPlan} from './travelChoices.js'
+import {drivingPose} from './roadRoutes.js'
+import {vehicleMeshes} from './carModels.js'
+import {ageCars,models,transportCost} from './ownership.js'
+import {restoreCouncil,councilDay,promiseTransport} from './roadCouncil.js'
+import {transportPanels,transportPanel} from './transportPanel.js'
+import {curbScene,curbPoint,curbConflict,curbRider,curbWalker,parkingMinimum,parkingEffects,changeParking,deckSpaces} from './parking.js'
+import {roadWeather,roadSound,barrierScene,toggleBarrier} from './roadEnvironment.js'
+import {highwayDecision,exitAt,exitScene} from './interchanges.js'
+import {garage,garageDoor,garageOptions} from './garages.js'
+import {carRecord,registry,traffic as vehicleTraffic,pipCar,plate,spaces as carSpaces} from './vehicles.js'
 import {facilities,facility,mobility} from './communitySites.js'
 import {communityPanel} from './communityPanel.js'
 import {restoreCommunity,localDay,communityNight,nextLineups,upgrade} from './community.js'
@@ -22,7 +33,9 @@ import {streetPlanner} from './streetPlanner.js'
 import {streetScene,corridors} from './streetGrid.js'
 import {advanceCalendar,skipLength,civicDate,minutesPerSecond} from './calendar.js'
 import {changeTrust,driftTrust,demolitionWarning,losesLandmark,preservationTrust,projectTrust,spaceTrust} from './trust.js'
-import {parkingRow,groundTree} from './grounds.js'
+import {roads,roadDay,roadImpact,tripRoad,stacked} from './highways.js'
+import {advanceFleet,station,uses,lotUse,setUse,useOptions,equipment,fuelPanel,stationScene} from './fuel.js'
+import {parkingRow,groundTree,parkingLifts,deckScene} from './grounds.js'
 import {streetObjects,streetMoment,eveningKit,liner} from './streetObjects.js'
 import {fieldBook,nearby} from './fieldBook.js'
 import {byWalk,localWalks,yardOptions} from './sound.js'
@@ -30,6 +43,8 @@ import {localRoll} from './locals.js'
 import {restoreTimeline,advanceTimeline,recordDailyHighlights,recordMoment,timelinePanel} from './timeline.js'
 import {cruiseKit,shoreCollision,shorePlan,shoreScene,shoreViews} from './cruise.js'
 import {restoreSeason,firstDry,season,seasons,callAt,calls} from './seasons.js'
+import {freightKit,portFreight} from './timberFreight.js'
+import {travelFactor,forestDay,regionalQuote,capacityError,startWork,retireWork,localDiscount,useBoards} from './forestIndustry.js'
 import {restoreForest} from './longwater.js'
 import {dailyBudget} from './budget.js'
 import {openForest} from './longwaterView.js'
@@ -417,7 +432,7 @@ const walkInSites=shopDoors
 const siteNames=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
 const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
 const styles=['Brick lofts','Cedar frame','Stone terraces','Glass tower','Public park','Civic plaza','Surface lot','Single-family home',...formats.map(f=>f.name),...facilities.map(f=>f.name)],mats=['Kiln brick','Red cedar','Limestone','Blue steel'],fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market','Bar']
-const designName=(p,regional=false)=>plant(p)?species[p.species].name:regional&&p.style===10?'Evergreen':p.plan?'Custom architecture':(regional?designs:styles)[p.style]
+const designName=(p,regional=false)=>lotUse(p)?uses[lotUse(p)]:plant(p)?species[p.species].name:regional&&p.style===10?'Evergreen':p.plan?'Custom architecture':(regional?designs:styles)[p.style]
 const defaults=[
  [19,-15,0,4],[19,-35,1,6],[19,15,6,0],[19,35,2,7],[19,-65,3,20],[19,-85,2,10],
  [-26,-15,1,4],[-26,-35,0,5],[-26,15,5,0],[-26,35,2,6],[-46,15,4,0],[-46,-15,1,3],
@@ -534,6 +549,8 @@ function restoreCity(s){
  initEconomy(s)
  restoreCensus(s)
  restoreCommunity(s)
+ restoreCouncil(s)
+ buildTravel(s,roster(s),coords)
  restoreTimeline(s)
  nature.restore(s)
 }
@@ -679,7 +696,11 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  seed=53+i*997
  // Local parcel coordinates keep the frontage aligned on either side of the street.
  facade(cx,z,a,()=>{
- if(!local&&i>=24&&style===6&&!p.newWork&&!p.trees){
+ if(exitAt(state.region,local?town:0,p,i)){
+  exitScene(p,{box,flat,sign,pole,asphalt})
+  return
+ }
+ if(!local&&i>=24&&style===6&&!p.newWork&&!p.trees&&!lotUse(p)){
  flat(0,.048,0,17.8,16,0x738964,0,concrete,4,4)
  pole(0,.74,5,.09,1.5,steel)
  sign(0,1.5,5.08,3.6,.66,'E A S T B A N K','#23433b')
@@ -701,7 +722,12 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  flat(0,.048,0,17.8,16,style==4?0x85ae64:white,style==6?6:style==4?0:5,style==6?asphalt:style==4?concrete:paving,4,4)
  if(style==6){
  parkingRow(p.trees,{flat,box,snow:snowCover})
- pole(-6,1.34,6,.07,2.68,steel);sign(-6,2.38,6.05,3,.57,'P    /    PUBLIC    02','#344452')
+ if(deckSpaces(p))deckScene({box,flat,sign})
+ else if(station(p))stationScene(p.fuel,{box,sign})
+ else{
+  if(stacked(p))parkingLifts({box,sign})
+  pole(-6,1.34,6,.07,2.68,steel);sign(-6,2.38,6.05,3,.57,'P    /    PUBLIC    02','#344452')
+ }
  }else{
  if(style==4){flat(0,.058,0,17.7,2.4,white,5,paving,4,1);flat(0,.06,0,2.45,16,white,5,paving,1,4)}
  bench(-4,-1.55);bench(4,-1.55)
@@ -805,13 +831,14 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  box(u,.21,F+.12,W/9,.42,.28,steel)
  }
  }
+ if(p.garage||p.extraBays)garageDoor(p,W,F,{box,sign})
  if(p.cover){
  box(0,3.24,F+1.83,w+.4,.175,3.68,trim)
  for(let j=-1;j<=1;j++)pole(j*(w*.47),1.6,F+3.42,.12,3.2,steel)
  for(let j=0;j<18;j++)box((j-8.5)*w/18,3.1,F+1.8,.05,.14,3.6,black)
  }
  if(enter&&!desk&&(seller||!labels.length||operator&&!operator.opening)){
- if(!venue){table(-w*.3,F+1.47);table(w*.31,F+1.47)}
+ if(!venue){table(-w*.3,F+1.47);if(!garage(p).spaces&&!p.extraBays)table(w*.31,F+1.47)}
  box(-2,.6,F+1.22,.86,1.2,.11,0x775338)
  sign(-2,.82,F+1.29,.8,.225,!seller&&operator?.k===6?'FRESH BREAD':shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N')
  sign(-2,.51,F+1.29,.8,.15,!seller&&operator?.k===6?'06   –   16':shop==6?'16   –   01':'08   –   22')
@@ -835,6 +862,8 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  }
  })
  if(local)return
+ if(deckSpaces(p))walls.push([cx+side*2.36,z-side*6.52,2.5,1.4])
+ if(lotUse(p))walls.push([cx-side*3,z,2.6,8])
  if(i===2&&style===5&&p.cover)walls.push([cx+3,z,.5,2.5])
  if(style==7)walls.push([cx,z,4.25*d/16,4.64*w/16])
  if(desk)walls.push(...officeWalls(bookRoom(p,coords[i])))
@@ -948,16 +977,9 @@ function buildActors(){
  let cabin=end(0,0,0,0,false)
  const ocean=harbor({end,tri,quad,box,ball,pole}),ferry=ocean.ferry
  const fleet=streetFleet({box,ball,pole,end,sign,facade}),works=kitOfParts({box,pole,ball,end}),bikes=bikeKit({box,ball,pole,end})
- let cars=[],pods=[]
- for(let i=0;i<11;i++){
- let col=pick([0xc5c6ba,0x222a31,0x76362b,0x394d4e,0xb7c0be])
- stampMesh('wagon',{paint:col})
- // A roof lidar unit and narrow light band mark autonomous vehicles.
- cars.push(end(0,0,0,0,false))
- pole(0,1.598,0,.404,.14,steel);pole(0,1.629,0,.411,.041,0xb7efed,1)
- box(0,.735,2.212,.82,.026,.04,0x93dce5,1)
- pods.push(end(0,0,0,0,false))
- }
+ const {cars,pods,lightsEV}=vehicleMeshes({box,pole,end,stampMesh})
+ // Preserve the random stream for residents' existing coat palettes.
+ for(let i=0;i<11;i++)rand()
  const gait=walkCycle({tri,end}),cup=cupMesh({tri,end}),shells=[0xc88124,0x215653,0x962f20,0x31536a,0x64704c,0xa23b28,0x294946]
  let people=[],distantHead=new T.SphereGeometry(.5,7,5)
  // The regulars have their own coat palettes. Don't put their meshes back
@@ -1019,7 +1041,7 @@ function buildActors(){
  box(0,0,0,1.43,.46,.93,0xe9a344);box(0,-.18,0,.68,.19,.99,steel)
  for(let i of [-1,1]){pole(.77*i,.08,0,.72,.32,steel);pole(.77*i,-.095,0,.54,.069,warm,1)}
  let drone=end(0,0,0,0,false)
- return {ocean,fleet,works,bikes,cars,pods,train,cabin,ferry,people,regulars,pip,eyes,signals,drone}
+ return {freight:freightKit({box,ball,end}),ocean,fleet,works,bikes,cars,pods,lightsEV,train,cabin,ferry,people,regulars,pip,eyes,signals,drone}
 }
 // Only the active district and its approach occupy the editable geometry arena.
 let hallDraft=null
@@ -1038,7 +1060,7 @@ function loadText(title,desc,progress){
 function painted(){return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))}
 function context(id=town){
  const r=state.region
- return {id,life:r.life[id],rail:r.rail[id],railPhase:railPhase(r,id),keepOpen:!!r.railMode[id],age:r.age[id],project:r.works[id],estates:r.estates[id],stage:settlement(r,id).stage,
+ return {id,parkingCurb:r.parking?.[id]?.curb,life:r.life[id],rail:r.rail[id],railPhase:railPhase(r,id),keepOpen:!!r.railMode[id],age:r.age[id],project:r.works[id],estates:r.estates[id],stage:settlement(r,id).stage,
  seconds:state.seconds,minute:state.minute,day:state.day,snow:state.weather===4,wet:[.86,.17,0,1,.12][state.weather],transit:state.transit,t:typeof t==='number'?t:0}
 }
 let parcels=[],land=[],drawing=null,sample=null,sampleBase=0,lastDesign=preset(),undoLot=null
@@ -1066,6 +1088,7 @@ function lotGeometry(p,preview=false,details=facadeDetails()){
   seat.width*=abs(cos(seat.a))>.5?scaleX:scaleZ
   seat.x=sx;seat.z=sz;seat.a+=a;seat.y+=.074
  }
+ if(lotUse(p))solid=bounds(0,-3*scaleZ,8*scaleX,2.6*scaleZ)
  if(s===7)solid=bounds(0,0,4.64*scaleX,3.84*scaleZ)
  if(high&&!bookseller(p,town)&&!venueType(p,town))solid=bounds(0,-center*scaleZ,width*.5*scaleX,depth*.5*scaleZ)
  }else if(s===9){
@@ -1099,6 +1122,7 @@ function lotGeometry(p,preview=false,details=facadeDetails()){
 }
 function makeSample(upload=true){
  ptr=sampleBase
+ parkingMinimum(state,town,drawing.p,parcels[drawing.index],capacity)
  lotGeometry(drawing.p,true)
  sample=end(0,0,0,0,false)
  actorMeshes.pop()
@@ -1108,7 +1132,7 @@ function pickProject(ray){
  let result=-1,best=Infinity
  parcels.forEach((p,i)=>{
  const [x,z,w,d]=footprint(p)
- const h=facility(p,town)?7.4:plant(p)?plantSize(p)+.45:p.style<4?p.h*3.18+4.6:[.4,.4,.4,6,4.4,.16,7.8,4.5,1,3.5,1.8,4.27,5.3][p.style-4]
+ const h=deckSpaces(p)?11:lotUse(p)?4.65:facility(p,town)?7.4:plant(p)?plantSize(p)+.45:p.style<4?p.h*3.18+4.6:[.4,.4,.4,6,4.4,.16,7.8,4.5,1,3.5,1.8,4.27,5.3][p.style-4]
  const hit=ray.intersectBox(new T.Box3(new V(x-w,0,z-d),new V(x+w,h,z+d)),new V())
  if(hit&&hit.distanceTo(pos)<best){result=i;best=hit.distanceTo(pos)}
  })
@@ -1122,7 +1146,7 @@ const siteDepth=i=>coords[i].x===19?17:14
 function relocationTarget(i){
  const original=state.lots[i]
  if(!(original.style<4||original.style===7)||original.protected||occupiedGarden(i)||state.jobs.some(job=>job.i===i))return -1
- return state.lots.findIndex((lot,j)=>j!==i&&lot.style===6&&!lot.protected&&siteDepth(j)>=original.d&&
+ return state.lots.findIndex((lot,j)=>j!==i&&lot.style===6&&!lotUse(lot)&&!lot.protected&&siteDepth(j)>=original.d&&
   !occupiedGarden(j)&&!state.jobs.some(job=>job.i===j))
 }
 function lotConflict(p,index=-1){
@@ -1146,6 +1170,7 @@ function centerLot(reset=false){
 }
 function startLot(point=null,index=-1,list=false,design=lastDesign){
  onRoof=false
+ if(index>=0&&exitAt(state.region,town,parcels[index],index))return note('Retire this highway in Map to reclaim its exit.')
  if(roadTrip||changing)return
  const here=point||(mode===0?{x:pos.x+sin(yaw)*14,z:pos.z-cos(yaw)*14}:aim.clone())
  const prev=drawing
@@ -1153,7 +1178,7 @@ function startLot(point=null,index=-1,list=false,design=lastDesign){
  else {closePanel();tour.stop();dismiss();note('')}
  let p=index<0?{...design,x:round(here.x*2)/2,z:round(here.z*2)/2}:{...parcels[index]}
  if(index<0){delete p.business;delete p.tenants;delete p.vacancy}
- if(index<0){delete p.customName;delete p.costco}
+ if(index<0){delete p.customName;delete p.costco;if(town>=6){setUse(p,0);delete p.garage}}
  if(index<0&&plant(p))Object.assign(p,fresh(p.species,p.raised))
  const shifted=index===-1&&lotConflict(p)
  if(shifted)p=freeSpot(p)||p
@@ -1202,10 +1227,11 @@ function capacityBar({used,projected,remaining}){
   '<progress aria-label="Detail capacity" aria-valuetext="'+label+' · '+status+'" value="'+min(projected,detailLimit)+'" max="'+detailLimit+'"></progress></div>'
 }
 function issue(usage=projectUsage()){
+ if(lotUse(drawing.p)&&(town>=6||drawing.p.w<16||drawing.p.d<15))return 'This equipment needs a mainland lot of at least 16 × 15 m'
  if(usage.remaining<0)return 'Detail limit · reduce floors or remove a project'
  return lotConflict(drawing.p,drawing.index)
 }
-function sameDesign(p,old){return !!old&&JSON.stringify(p.plan)===JSON.stringify(old.plan)&&Object.keys(p).every(k=>k==='customName'||k==='plan'||p[k]===old[k])}
+function sameDesign(p,old){return !!old&&garage(p)===garage(old)&&lotUse(p)===lotUse(old)&&JSON.stringify(p.plan)===JSON.stringify(old.plan)&&Object.keys(p).every(k=>k==='customName'||k==='plan'||p[k]===old[k])}
 function forecastBed(p,index){
  const site=siteClimate(town,p,parcels,state.weather,index)
  const {delta,label,reason,advice}=outlook(p,site)
@@ -1216,9 +1242,16 @@ function forecastBed(p,index){
  return '<div class="bedReport '+(!p.health||delta<0?'risk':'')+'"><strong>'+outcome+'</strong><span>'+conditions.join(' · ')+'</span>'+
  '<p>'+detail+'</p><div>'+plantStage(p)+' · Health '+p.health+'% · Growth '+p.growth+'%</div></div>'
 }
+function localPrice(p,old){
+ const required=parkingMinimum(state,town,p,old,capacity)
+ return costOf(p,old)+grant(p,old,town)+required.cost-localBoards(p,old)
+}
+function localBoards(p,old){
+ return town&&(p.style<4||p.style===7||p.style===8)?localDiscount(state,costOf(p,old)):0
+}
 function plotStatus(){
  if(!drawing||drawing.list||!$('#siteReadout'))return
- const {p,index}=drawing,old=parcels[index],cost=costOf(p,old)+grant(p,old,town),usage=projectUsage(),blockedBy=issue(usage)
+ const {p,index}=drawing,old=parcels[index],cost=localPrice(p,old),usage=projectUsage(),blockedBy=issue(usage)
  if(drawing.detail!==usage.projected){
   $('#detailUsage').innerHTML=capacityBar(usage)
   drawing.detail=usage.projected
@@ -1234,6 +1267,7 @@ function plotStatus(){
   }
  }
  action.textContent=unchanged?'No changes yet':(index<0?(plant(p)?'Plant':'Build'):'Apply changes')+' · '+money(cost)
+ if(localBoards(p,old))action.textContent+=' · timber saves '+money(localBoards(p,old))
  if(spaceTrust(old,p))action.textContent+=trustNote(projectTrust(old,p,town))
  const s=$('#siteReadout')
  s.classList.toggle('blocked',!!blockedBy||cost>state.cash)
@@ -1241,7 +1275,7 @@ function plotStatus(){
  const forecast=food&&foodForecast(state,coords,town,index,p)
  if(forecast&&$('#foodMap'))$('#foodMap').innerHTML=foodMap(forecast.report,town,forecast.index)
  const info=plant(p)?(town?'Open ground':cityName(gardenAt(p,gardenSites(state,coords))?.i)) :food?homeCount(forecast.customers)+' · '+(forecast.added>0?'+':'')+forecast.added+' net':units(p)?units(p)+(units(p)===1?' home':' homes'):''
- s.textContent=blockedBy?blockedBy+(blockedBy.startsWith('Detail')?'':' · choose another spot'):cost>state.cash?'Short by '+money(cost-state.cash):[p.w+' × '+p.d+' m',info,plant(p)?'':['Facing south','Facing east','Facing north','Facing west'][p.r]].filter(Boolean).join('  ·  ')
+ s.textContent=blockedBy?blockedBy+(blockedBy.startsWith('Detail')?'':' · choose another spot'):cost>state.cash?'Short by '+money(cost-state.cash):[p.w+' × '+p.d+' m',info,town&&town<6&&carSpaces(p,town,index)?carSpaces(p,town,index)+' bays':'',plant(p)?'':['Facing south','Facing east','Facing north','Facing west'][p.r]].filter(Boolean).join('  ·  ')
  const remove=$('[data-act="lot-remove"]')
  if($('#leaseInfo'))$('#leaseInfo').innerHTML=leaseInfo(p)
  const walk=$('[data-act=walkFlat]');if(walk)walk.disabled=!!blockedBy
@@ -1288,6 +1322,7 @@ function plotPanel(){
  if(foodType(p,town))html+=foodSummary(p)+'<div id="foodMap"></div>'
  html+=sketchLink(p)+homeControls(p)
  if(b)html+='<hr><small>Dimensions</small>'+slider('w','Width · m',b[0],b[1])+slider('d','Depth · m',b[2],b[3])
+ if(s===6&&town<6)html+=useOptions(p,'lot-parkingUse',field,choose)
  if(s<4&&!p.plan)html+=slider('h','Upper floors',1,24)
  if(!p.plan&&(s<4||s===7||s===8))html+=select('mat','Cladding',mats,p.mat)
  if(s<4||s===8)html+=select('shop','Storefront',fronts,p.shop)+fittings(p,'lot-',field,choose)+flag('cover','Covered walk')+flag('roof','Roof garden')
@@ -1318,7 +1353,9 @@ function plotInput(id,value){
  if(value===10)Object.assign(drawing.p,fresh())
  if(p.customName)drawing.p.customName=p.customName
  show();$('#panel').scrollTop=0
- }else if(['layout','offices'].includes(id)||Object.hasOwn(p,id))p[id]=value
+ }else if(id==='garage'&&p.style<4&&town<6){if(value)p.garage=value;else delete p.garage;show()}
+ else if(id==='parkingUse'&&p.style===6&&town<6){setUse(p,value);show()}
+ else if(['layout','offices'].includes(id)||Object.hasOwn(p,id))p[id]=value
  if(id==='h'&&p.offices)p.offices=upper(p)
  if(['layout','offices'].includes(id))show()
  if(['style','h','w','d'].includes(id))centerLot(id==='style')
@@ -1342,6 +1379,7 @@ function undoLocal(){
  // Undoing before the next renewal restores the original contracts as well.
  const immediate=before.cycle===m.cycle
  if(immediate){
+  state.vehicles.cars=state.vehicles.cars.filter(c=>c.d!==town).concat(before.cars)
   m.areas[town]=before.local
   for(const [id,page] of Object.entries(before.pages)){
    const now=state.people.pages[id]
@@ -1352,6 +1390,10 @@ function undoLocal(){
   }
   m.queue=m.queue.filter(h=>h.from!==town).concat(before.queue)
   m.news=m.news.filter(n=>n.id!==town||n.at!==m.cycle).concat(before.recent).sort((a,b)=>b.at-a.at)
+ }
+ if(before.boards){
+  state.longwater.timber.lumber+=before.boards
+  state.longwater.timber.used-=before.boards
  }
  changeTrust(state,(immediate?before.penalty:0)-before.reward)
  reviseLots(items,-cost,'Reversed last local project',index,immediate?'restore':op)
@@ -1391,9 +1433,10 @@ function plotAction(id){
  if(id==='undo'&&undoLot)return undoLocal()
  if(id==='apply'||id==='remove'){
  const remove=id==='remove'
+ if(old&&exitAt(state.region,town,old,index))return note('Retire this highway in Map to reclaim its exit.')
  if(remove&&!old)return
  if(remove&&!drawing.confirm){drawing.confirm=true;plotStatus();return}
- const cost=remove?0:costOf(p,old)+grant(p,old,town)
+ const cost=remove?0:localPrice(p,old)
  if(!remove&&(sameDesign(p,old)||issue()||state.cash<cost))return plotStatus()
  if(!town){
   const next=parcels.slice(),target=remove?old:p
@@ -1403,10 +1446,12 @@ function plotAction(id){
   focusAfterBuild(target);return
  }
  const m=state.housing
- const before={cycle:m.cycle,local:structuredClone(localBook()),
+ const before={cycle:m.cycle,cars:state.vehicles.cars.filter(c=>c.d===town),local:structuredClone(localBook()),
    pages:structuredClone(Object.fromEntries([...roster(state)].filter(([,p])=>p.d===town).map(([id])=>[id,state.people.pages[id]]))),queue:m.queue.filter(h=>h.from===town),recent:m.news.filter(n=>n.id===town&&n.at===m.cycle)}
  const trust=state.trust
  if(publicReview(remove?null:p,'lot-'+id))return
+ before.boards=remove?0:3*localBoards(p,old)
+ useBoards(state,before.boards/3)
  before.penalty=trust-state.trust
  before.reward=changeTrust(state,projectTrust(old,remove?null:p,town))
  const at=old?index:parcels.length
@@ -1457,6 +1502,8 @@ let streetSeason
 function furnishStreet(){
  streetSeason=streetKey()
  streetObjects(state,town,{facade,box,quad,sign,pole,wood,end})
+ if(curbScene(state,town,{flat,box,sign,facade}))end()
+ barrierScene(state,town,{box,facade,end,block:(...v)=>walls.push(v)})
 }
 function addPublicRoom(p,id,coord,opensAt=0){
  const venue=venueType(p,town)
@@ -1481,7 +1528,7 @@ function buildVillage(){
  const cleared=parcels.map(p=>footprint(p,.22)).concat(corridors(town,state.region.grid[town]))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
- settlementScene({...context(),glacierLife:state.glacierLife,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
+ settlementScene({...context(),highway:roadTrip?.highway,glacierLife:state.glacierLife,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
  tree:(x,z,...rest)=>{if(keep(x,z,.6))tree(x,z,...rest)},
  lamp:(x,z,...rest)=>{if(keep(x,z,.23))lamp(x,z,...rest)},
  bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark})
@@ -1541,7 +1588,7 @@ function reportRailProgress(i,j){
 }
 function townLife(dt){
  for(let i=2;i<=5;i++){
- let a=context(i);a.dt=dt
+ let a=context(i);a.dt=dt;a.roadDemand=metrics.roadAccess[i].demand
  pathTick(a);marketTick(a);bakeryTick(a);schoolTick(a);quietTick(a)
  if(i===town&&a.dirty)dirty=true
  }
@@ -1589,20 +1636,65 @@ function indoorProgress(x,z,y){
  }
  return 0
 }
+// Keep the body and accessories together under one vehicle ID. Meshes are
+// shared across cars. The final instance field identifies the actual car.
+function drawCar(push,c,x,y,z,a){
+ if(!c)return
+ const k=(c.model??1)*2+c.id%2
+ push(actors.cars[k],x,y,z,a,c.id)
+ if(c.owner===null)push(actors.pods[k],x,y,z,a,c.id)
+ else if(c.ev)push(actors.lightsEV[k],x,y,z,a,c.id)
+}
+function parkedCars(push){
+ const flow=vehicleTraffic(state,town)
+ if(!flow||viewing)return
+ const sites=town?state.region.plots[town]:state.lots
+ function place(c,i,visit){
+  const external=flow.visitors.get(c.id)??(i===-3?curbPoint(state,town,c.bay):null)
+  if(external){
+   const {x,y=.1,z,a,site}=external
+   if(site!==-1&&hypot(x-pos.x,z-pos.z)<95&&!(site>=0&&(town?drawing?.index===site:draft&&selected===site)))
+    drawCar(push,c,x,y,z,a)
+   return
+  }
+  if(i<0||(!town&&draft&&selected===i)||(town&&drawing?.index===i))return
+  const p=sites[i]
+  if(!p||p.style<4||!town&&state.jobs.some(job=>job.i===i&&job.p.style<4))return
+  const coord=town?p:coords[i],x=town?p.x:siteX(coord,p),z=coord.z
+  if(hypot(x-pos.x,z-pos.z)>95)return
+  const a=town?p.r*PI/2:coord.angle
+  const u=visit?-3.61:p.style===7?6.32:((c.bay-1)%6-2.5)*16/6
+  const v=p.style===7?2.8:-3,y=deckSpaces(p)?.08+3.05*floor((c.bay-1)/6):c.bay>6&&!visit?2.23:.08
+  const dx=town?u*p.w/18:u,dz=town?v*p.d/17:v
+  // Only full-sized bays can display a full-sized wagon.
+  if(town&&(p.w<15&&p.style===6||p.d<14))return
+  drawCar(push,c,x+dx*cos(a)+dz*sin(a),y+(town?.074:0),z+dz*cos(a)-dx*sin(a),a)
+ }
+ for(const c of flow.parked)place(c,c.site,false)
+ for(const c of flow.driving){
+  const trip=flow.trips.get(c.id)
+  if(!trip)continue
+  const q=drivingPose(trip,(state.minute-trip.start)/(trip.end-trip.start),state.region.grid)
+  if(q&&hypot(pos.x-q.x,pos.z-q.z)<125)drawCar(push,c,q.x,.042,q.z,q.a)
+ }
+ if(flow.visits.size)for(const c of flow.active)if(flow.visits.has(c.id))place(c,flow.visits.get(c.id),true)
+}
 function townActors(push){
  const a=context(),time=t-arrivalTime
  wildlifeActors({...a,push,wildlife:actors.wildlife,pos})
  if(town===5&&!roadTrip?.marine)airActors({t:airClock(),push:(o,x,y,z,b)=>push(o,x,y+.67,z,b),plane:actors.plane})
  trainTime=t;trainZ=12;trainStop=false
+ const available=vehicleTraffic(state,town).ambient
+ let nextCar=0
  function car(i,x,z,angle,y=.035){
- if(hypot(pos.x-x,pos.z-z)>105)return
- let k=Math.abs(i)%11
- push(actors.cars[k],x,y,z,angle)
- if(k%4<state.region.auto)push(actors.pods[k],x,y,z,angle)
+  if(roadTrip?.river&&!roadTrip.boarding)return
+  const vehicle=available[nextCar++]
+  if(hypot(pos.x-x,pos.z-z)>105)return
+  drawCar(push,vehicle,x,y,z,angle)
  }
  // Route 9. Leave the booked car's lane clear during arrivals and departures.
  if(town===4){
- const pairs=3+state.region.roads
+ const pairs=3+state.region.roads+(tripRoad(state.region,4,5)?.open?3:0)
  for(const dir of [-1,1]){
  if(roadTrip?.west&&dir===-roadTrip.dir)continue
  for(let i=0;i<pairs;i++){
@@ -1612,7 +1704,7 @@ function townActors(push){
  }
  }
  if(!roadTrip){
- let count=4+state.region.roads*2+(a.rail?0:4)
+ let count=4+state.region.roads*2+(a.rail?0:4)+Math.ceil(metrics.roadAccess[town].demand/2)
  // In the slow zone each metre takes twice as long. Space the cars by
  // travel time so that they bunch up next to the station.
  const extra=trafficRestricted(state.region,a.id)?workZone.south-workZone.north:0
@@ -1623,7 +1715,7 @@ function townActors(push){
  }
  if(time<7&&!arrivalRail){
  let z=12-(Math.max(0,time-3)**2)*2.4
- push(actors.cars[0],3.48,.03,z,PI);push(actors.pods[0],3.48,.03,z,PI)
+ drawCar(push,pipCar,3.48,.03,z,PI)
  }
  if(a.rail){
  let phase=(town===5?airClock():t)%52
@@ -1633,7 +1725,9 @@ function townActors(push){
  if(trainZ<225&&escort?.current?.how!=='train')push(actors.train,-11,0,trainZ,phase<35?0:PI)
  }
  }
+ if(town===5&&!roadTrip)portFreight(state.longwater,actors.freight,push,airClock(),ports[5].water+tideOffset(state,town),trainZ<225)
  function person(i,x,z,angle,walking=true,speed=1,y=.045,seated=false){
+ if(walking)x=curbWalker(state,town,x,z)
  let d=hypot(pos.x-x,pos.y-y-1,pos.z-z)
  if(d>69||d<(roadTrip?.walk?1.45:.68))return
  let p=actors.people[Math.abs(i)%33],u=sin(t*5.1*speed+i)*(walking?1:0)
@@ -1648,7 +1742,7 @@ function townActors(push){
  if(town===5)airportTraffic(push,person)
  if(pos.z<185){
  for(let j=0;j<(a.rail?9:5);j++){
- const id=2+j,k=j%2?1:-1,beat=sidewalkBeat(id,t),x=j%3?6.43:-6.58,z=cycle(beat.clock*1.23*k+j*23,141)-73
+ const id=2+j,k=j%2?1:-1,beat=sidewalkBeat(id,t),z=cycle(beat.clock*1.23*k+j*23,141)-73,x=curbWalker(state,town,j%3?6.43:-6.58,z)
  const d=hypot(pos.x-x,pos.y-1,pos.z-z)
  if(d>69||d<(roadTrip?.walk?1.45:.68))continue
  const rain=wet>.31&&!(town===5&&covered({x,y:.045,z}))&&!(a.life.dry&&sheltered(x,z))
@@ -1660,7 +1754,15 @@ function townActors(push){
  for(let fn of [pathActors,marketActors,bakeryActors,schoolActors,quietActors])fn(live)
  }
  if(roadTrip&&!roadTrip.train&&!roadTrip.marine&&!roadTrip.river){
- for(let j=0;j<6;j++)car(j,-2.45,cycle(16*t+j*96,618)-75,0)
+ const wide=roadTrip.road?.open,dir=wide?-roadTrip.dir:1
+ for(let j=0;j<6;j++){
+  const z=cycle(dir*16*t+j*96,618)-75
+  car(j,(wide&&z>156?-1.75:-2.45)*dir,z,dir>0?0:PI)
+  if(wide){
+   const sign=j%2?1:-1,outer=cycle(sign*20*t+j*96,618)-75
+   if(outer>178)car(j+4,-4.76*sign,outer,sign>0?0:PI)
+  }
+ }
  }
 }
 function streetPortal(z){
@@ -1853,12 +1955,12 @@ function assembleDistrict(){
  cacheKey=''
  if(town){buildVillage()}else{
  world=cityWorld.slice();ptr=base;walls=cityWalls.slice();lights=harborLights.slice();lots=[];seed=7156
- rebuildChunk('roads',streetWidth,()=>quayWorld.roads(streetWidth));rebuildChunk('station',1,quayWorld.station)
+ rebuildChunk('roads',streetWidth+'/'+state.region.parking?.[0]?.curb,()=>quayWorld.roads(streetWidth,state.region.parking?.[0]?.curb));rebuildChunk('station',1,quayWorld.station)
  for(let i=0;i<coords.length;i++){
  if(i===viewing?.index)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
- let hash=[!!job,p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
+ let hash=[!!job,p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,p.garage,p.extraBays,p.exitIndex,lotUse(p),station(p)?state.region.auto:0,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
  addPublicRoom(p,i,coords[i])
  rebuildChunk(i,hash,()=>{
   site(i,p)
@@ -2225,6 +2327,7 @@ function editGrid(){
   commit(edits,cost,count){
    if(!spend(cost))return false
    state.region.grid[town]=edits
+   buildTravel(state,roster(state),coords)
    undoLot=null
    build();metrics=survey()
    history(name+' · '+count+' street '+(count===1?'change':'changes')+' · '+money(cost))
@@ -2248,6 +2351,7 @@ function bikes(id=town){
    b.docks=b.docks.filter(d=>!drop.includes(d)).concat(add)
    if(cycling&&!b.docks.some(d=>d.id===town))cycling=false
    metrics=survey()
+   buildTravel(state,roster(state),coords)
    const n=bikeNetwork(b,id)
    history((dayTrips[id]||'Alderton')+' · Bike network · '+n.metres+' m of lane · '+n.docks+' docks')
    if(!save())note(saveMessages[saveStatus])
@@ -2374,7 +2478,7 @@ function clearTraffic(x,z,angle=0){
  for(let i=moving.length-1;i>=0;i--){
   const [mesh,u,,v]=moving[i]
   if(abs(u-x)>7.2||abs(v-z)>7.2)continue
-  if((actors.cars.includes(mesh)||actors.pods.includes(mesh))&&
+  if((actors.cars.includes(mesh)||actors.pods.includes(mesh)||actors.lightsEV.includes(mesh))&&
     abs((u-x)*cos(angle)-(v-z)*sin(angle))<2.39)moving.splice(i,1)
  }
 }
@@ -2424,6 +2528,7 @@ function bikeActors(push){
  if(id>=6)return
  const lanes=b.lanes.filter(l=>l.id===id)
  for(const l of lanes)for(const [x,z,a] of lanePaint(l)){
+  if(curbConflict(state,town,x,z,3))continue
   const d=hypot(x-pos.x,z-pos.z)
   if(d>140)continue
   push(kit.paint,x,.036,z,a)
@@ -2444,6 +2549,7 @@ function bikeActors(push){
  const riders=riderCount(b,id,state.minute,wet)
  for(let i=0;i<riders;i++){
   const p=riderAt(lanes[i%lanes.length],i,t,laneOffset)
+  curbRider(state,town,p)
   const d=hypot(p.x-pos.x,p.z-pos.z)
   if(d>110)continue
   push(kit.riders[i%kit.riders.length],p.x,0,p.z,p.angle)
@@ -2594,6 +2700,24 @@ function endEscort(back){
  if(back)journalAction(String(old.id))
 }
 function residentPose(p,a){
+ // Local services are already rendered by routeActors. Only add a coach
+ // for the person the camera follows, and keep it on a drivable street.
+ if(a.transitTrip){
+  if(p.id!==escort?.id)return null
+  const q=drivingPose(a.transitTrip,a.u,state.region.grid)
+  if(q)return {...q,shuttle:true}
+  a={...a,how:'walk'}
+ }
+ if(a.how==='drive'){
+  const flow=vehicleTraffic(state,a.d),site=flow?.visits.get(a.trip.car)
+  if(site!=null&&state.minute>=a.trip.start&&state.minute<a.trip.end){
+   const station=a.d?state.region.plots[a.d][site]:coords[site]
+   return {x:station.x,z:station.z,a:a.d?station.r*PI/2:station.angle,car:a.trip.car,walk:0}
+  }
+  const q=drivingPose(a.trip,a.u,state.region.grid)
+  if(q)return q
+ }
+
  if(a.seat&&!closedForWork(a.site)){
   // The worker and follow camera share this transform. Reject invalid
   // coordinates before either reaches the renderer.
@@ -2602,6 +2726,10 @@ function residentPose(p,a){
   return a.seat
  }
  if(!footways)footways=walkGrid(blocked,state.region.grid[town],town===0||town===4||town===5?walls:[])
+ if(a.how==='bike'){
+  const q=pose({...a,how:'walk'},p,footways)
+  return q&&{...q,bicycle:true}
+ }
  return pose(a,p,footways)
 }
 function orbitResident(dx,dy){
@@ -2648,8 +2776,8 @@ function residentCamera(dt){
   pitch=lookGoal=slope
   return
  }
- const distance=q.train?23:q.boat?hypot(14,40):q.shuttle?15:4.15
- const height=q.train?16:q.boat?11:q.shuttle?6:2.1,focus=q.train?9:q.boat?2:1.15
+ const distance=q.train?23:q.boat?hypot(14,40):q.shuttle?15:q.car?8:4.15
+ const height=q.train?16:q.boat?11:q.shuttle?6:q.car?4:2.1,focus=q.train?9:q.boat?2:1.15
  if(escort.angle)return lockedResidentCamera(q,focus,hypot(distance,height-focus))
  let dx=14,dz=40
  if(!q.boat)for(const offset of [0,1,-1,2,-2,PI]){
@@ -2745,6 +2873,17 @@ function peopleActors(push){
    focus?.desk&&focus.x===a.seat.x&&focus.z===a.seat.z&&focus.y===a.seat.y))continue
   const q=residentPose(p,a)
   if(!q)continue
+  if(q.car)continue
+  if(q.walk)q.x=curbWalker(state,town,q.x,q.z)
+  if(q.bicycle){
+   const kit=actors.bikes
+   push(kit.riders[p.model%kit.riders.length],q.x,0,q.z,q.a)
+   for(const k of [0,1]){
+    const ph=t*5+k*PI,lx=(k?1:-1)*.12,lz=.05+sin(ph)*.12
+    push(kit.legs[k],q.x+cos(q.a)*lx+sin(q.a)*lz,.92+cos(ph)*.12,q.z-sin(q.a)*lx+cos(q.a)*lz,q.a)
+   }
+   continue
+  }
   if(a.facing!==undefined){
    const spot=blocked(a.to.x,a.to.z)?footways(a.to):a.to
    if(spot)Object.assign(q,{x:spot.x,z:spot.z,a:a.facing})
@@ -2940,9 +3079,10 @@ function groceryActors(push){
 }
 function moveActors(dt){
  moving=[]
- let push=(o,x,y,z,a=0)=>moving.push([o,x,y,z,a])
+ let push=(o,x,y,z,a=0,id)=>moving.push(id?[o,x,y,z,a,id]:[o,x,y,z,a])
  if(roadTrip?.scenery&&pos.z>260){journeyActors(push);return}
- let {cars,train,ferry,people}=actors
+ let {train,ferry,people}=actors
+ if(!roadTrip&&town<6)parkedCars(push)
  if(viewing)viewing.catParts=showCat(viewing.room,actors.cats,t,push,pos)
  if(drawing&&!drawing.list&&sample)push(sample,drawing.p.x,0,drawing.p.z,drawing.p.r*PI/2)
  if(!roadTrip&&!viewing&&!drawing)streetMoment(state,town,t,pos,actors,push,dressWalker,walkLegs)
@@ -2967,13 +3107,13 @@ function moveActors(dt){
  for(let k of [-1,1])push(actors.drone,c.x+sin(c.angle)*10.25,3.9+2.1*cos(t*1.45+k),c.z+sin(t*.84)*6.9*k,t*1.45)
  }
  let carCount=roadTrip&&!roadTrip.marine&&!roadTrip.train?0:clamp(round(metrics.driving*.22),4,22)
- for(let i=0;i<carCount;i++){
- let k=i%2?1:-1,lane=floor(i/2),self=i<round(carCount*state.region.auto/4)
+ const drivers=vehicleTraffic(state,0).ambient
+ for(let i=0;i<min(carCount,drivers.length);i++){
+ let k=i%2?1:-1,lane=floor(i/2),self=drivers[i].owner===null
  let x=k<0?2.34:-2.34,pace=clamp((signal-5-(self?0:.42))/(self?12:11.58))
  let z=cycle((floor(t/17)*50+pace*50-11.7)*k+(lane%6-2)*50-floor(lane/6)*k*6.3+122,300)-122
  let a=k<0?PI:0
- push(cars[i%cars.length],x,.025,z,a)
- if(self)push(actors.pods[i%cars.length],x,.025,z,a)
+ drawCar(push,drivers[i],x,.025,z,a)
  }
  people.forEach((p,i)=>{
  if(light<.25&&i>10)return
@@ -2983,6 +3123,7 @@ function moveActors(dt){
  if(i>=4&&i<=6){let way=floor(t/17)%2?1:-1;x=way*(clamp((signal-.22*(i-4))/5.7)*14-7);z=-6.8+(i-5)*.64;a=way*PI/2;walk=signal>.22*(i-4)&&signal<5.7+.22*(i-4)?1:0}
  if(i>=26){x=-61+randStable(i)*3}
  if(i>=23&&i<26){x=-15;z=i*2-38;walk=0}
+ if(walk)x=curbWalker(state,0,x,z)
  let distance=hypot(pos.x-x,pos.z-z)
  if(distance>86)return
  if(mode===0&&pos.y<3&&distance<1.7){
@@ -3121,13 +3262,14 @@ build()
 loadText(town?dayTrips[town]:'Alderton Quay','Opening the district',100);await painted()
 
 // Civic ledger and design history
+const roadMoney=n=>!Number.isInteger(n)&&n<1000?'$'+round(n*1000).toLocaleString('en-US'):money(n)
 const money=n=>n>=1000?'$'+(n/1000).toFixed(2)+'M':'$'+round(n)+'k'
 const sum=(list,f)=>list.reduce((n,p,i)=>n+Number(f(p,i)),0)
 // Only the design forecast opts into the uncommitted street width.
-function survey(list=state.lots,roadWidth=state.street){
+function survey(list=state.lots,roadWidth=state.street,plan=travelPlan(state)){
  let rated=0,beauty=0,homes=0,walk=0,culture=0,charm=0,publicSpace=0,commerce=0
  list.forEach((p,i)=>{
- if(i>=24&&p.style===6&&!p.newWork)return
+ if(i>=24&&p.style===6&&!p.newWork&&!lotUse(p))return
  rated++
  const {x,z}=coords[i],near=list.filter((q,j)=>(j<24||q.style!==6||q.newWork)&&j!=i&&hypot(x-coords[j].x,z-coords[j].z)<25),n=max(1,near.length)
  let high=p.style<4,park=p.style===4||p.style===5,idle=p.style===6
@@ -3144,14 +3286,16 @@ function survey(list=state.lots,roadWidth=state.street){
  })
  let avg=n=>clamp(round(n/rated),0,100)
  const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,roadWidth,list)
+ const roadAccess=state.region.plots.map((_,id)=>roadImpact(state.region,id,list)),access=roadAccess[0]
  const tenants=totals(state,0),areas=state.housing.areas
  const looking=state.housing.queue.length,petitions=sum(areas,d=>sum(d.sites,r=>r.signers?1:0))
  const residentsByTown=populations(state)
  let population=residentsByTown[0],transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines)+bikeAccess(state.region.bikes),0,100)
- beauty=avg(beauty);walk=clamp(avg(walk)+(5-roadWidth)*7+(1-state.region.roads)*6,0,100);culture=avg(culture);charm=avg(charm)
+ beauty=avg(beauty);walk=clamp(avg(walk)+(5-roadWidth)*7+(1-state.region.roads)*6-3*access.open-access.lifts+parkingEffects(state.region,0).walk,0,100);culture=avg(culture);charm=avg(charm)
  const housing=market(state.region,homes,beauty,net)
  let rent=clamp(round((housing.lease-1190)/16),0,100)
- let jam=max(0,driving-48-5*state.region.auto-7*(roadWidth-5))
+ const search=plan?.towns[0]?.search||0
+ let jam=max(0,Math.min(12,Math.floor(search/10))+driving-48-5*state.region.auto-7*(roadWidth-5)-4*access.open+3*access.works)
  const districts=[0,2,3,4,5,6,7].map(id=>foodReport(state,coords,id,id?state.region.plots[id]:list))
  const railPenalty=sum(state.region.railWork,(_,id)=>disruption(state.region,id))
  let lostTax=0
@@ -3163,11 +3307,11 @@ function survey(list=state.lots,roadWidth=state.street){
  })
  const foodIncome=sum(districts,d=>d.income)
  const foodBonus=round(6*sum(districts,d=>d.served)/max(1,sum(districts,d=>d.homes)))
- let joy=clamp(round(foodBonus+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
+ let joy=clamp(round(foodBonus-access.works*2+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
- const operations=shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state,true).net+round((occupied-540)*.029-min(10,looking*.2)+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length-bikeUpkeep(state.region.bikes)+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
- const budget=dailyBudget(state,list,operations,fleet)
- return {budget,railPenalty,lostTax,populations:residentsByTown,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income:budget.income,driving,homes,housing,jam}
+ const operations=shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state,true,list).net+round((occupied-540)*.029-min(10,looking*.2)+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length-bikeUpkeep(state.region.bikes)+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
+ const budget=dailyBudget(state,list,operations,fleet,plan?.parking)
+ return {budget,roadAccess,railPenalty,lostTax,populations:residentsByTown,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income:budget.income,driving,homes,housing,jam}
 
 }
 let metrics=survey(),panel='',page=0,proposed=null,stamp=0,noticeUntil=0,actTime=0,previous=state.previous||null,photoURL='',message=$('#message')
@@ -3199,7 +3343,12 @@ function price(){
  let auto=['Pip','Robotics'].includes(preferred)
  let seconds={Self:6,Studio:39,Artist:25,Pip:4,Robotics:3}[preferred]
  cost*={Self:1,Studio:1.48,Artist:1.27,Pip:.68,Robotics:.43}[preferred]
- return {cost:round(cost/(auto?1+.12*(state.tier-1):1))+grant(p,o,0)+(p.style<4?fitCost(p):0),seconds:Math.ceil(seconds/(auto?state.tier:1)),bot:auto?1:0}
+ const required=parkingMinimum(state,0,p,o,capacity)
+ const changed=garage(p)!==garage(o)
+ const retrofit=changed&&matchesSite({...p,garage:o.garage},o)
+ const base=retrofit?(garage(p).spaces?0:15):equipment(p)+round(cost/(auto?1+.12*(state.tier-1):1))+grant(p,o,0)+(p.style<4?fitCost(p):0)
+ const discount=retrofit||p.style>=4&&p.style!==7?0:localDiscount(state,base)
+ return {cost:base+required.cost+(changed?garage(p).cost:0)-discount,discount,seconds:Math.ceil(seconds/(auto?state.tier:1)),bot:auto?1:0}
 }
 const designSignature=({customName,...design})=>JSON.stringify(design)
 function propose(source){
@@ -3232,7 +3381,7 @@ function commissionIssue({cost,bot}){
  if(state.jobs.some(j=>j.i===selected))return 'Construction is already underway.'
  if(occupiedGarden(selected))return 'Move or remove the plantings on this site first.'
  if(tutorial&&!(draft.style<4||draft.style===7))return 'Choose a residential design for practice.'
- if(matchesSite(draft,o))return 'Same design as the site. Change a feature or ask Pip.'
+ if(matchesSite(draft,o)&&!(selected>=24&&o.style===6&&!o.newWork))return 'Same design as the site. Change a feature or ask Pip.'
  if(!state.speed)return 'The clock is paused. Resume it to start construction.'
  if(tutorial&&!alderFunded()&&cost>state.cash-410)return 'Keep $410k for rail. Try a smaller design.'
  if(cost>state.cash)return 'Short by '+money(cost-state.cash)+'. Try a smaller design.'
@@ -3244,7 +3393,7 @@ function refreshDesk(){
  if(!button||!draft)return
  const quote=price(),reason=commissionIssue(quote)
  button.disabled=!!reason
- button.textContent='Commission · '+money(quote.cost)+' / '+quote.seconds+' s'
+ button.textContent='Commission · '+money(quote.cost)+' / '+quote.seconds+' s'+(quote.discount?' · local timber saves '+money(quote.discount):'')
  $('#commissionIssue').textContent=reason
  $('#forecast').innerHTML=forecast(survey(state.lots.map((v,i)=>i===selected?draft:v),streetWidth))
 }
@@ -3260,6 +3409,7 @@ function submit(){
  let j={i:selected,left:seconds,duration:seconds,bot,cost,p:{...p,author:bot?['Autonomous works','Joint studio','Unsigned','Vale Studio','Atelier of the Sound'][credit]:({Self:'Chief Architect',Studio:'Eider Architects',Artist:'Alderton Arts Trust'})[preferred],original:preferred,risk:bot?credit:0,age:0,newWork:true,value:bot?[1,4,2,8,12][credit]:5}}
  // Freeze the cost shown at commissioning. A birthday during construction must not add a penalty.
  j.losesLandmark=losesLandmark(state.lots[selected],p)
+ useBoards(state,quote.discount)
  state.cash-=cost;state.jobs.push(j);history(cityName(selected)+' · Work commissioned for '+money(cost),'detail')
  if(tutorial)lesson(4)
  closePanel(true);note('Construction started · '+seconds+' s');save()
@@ -3290,10 +3440,33 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  rainLife.trackWeather(state)
  const priorMinute=state.minute
  state.seconds+=a;state.minute=target
+ if(!skipping&&target<1440&&floor(priorMinute)!==floor(target)){
+  // Keep controls in the DOM while players scroll, tap, or edit a rate.
+  if(panel==='cars'&&town<6){
+   const fleet=vehicleTraffic(state,town),out=$('#registerFleet')
+   if(out)out.textContent=fleet.parked.length+' · '+fleet.active.length
+   for(const el of $('#panel').querySelectorAll('[data-car-record]')){
+    const car=fleet.cars.find(c=>c.id===+el.dataset.carRecord)
+    if(!car)continue
+    const html=carRecord(state,car,{row,address})
+    if(el.innerHTML!==html)el.innerHTML=html
+   }
+  }
+  if(panel==='transport'&&town<6){
+   const fleet=vehicleTraffic(state,town),out=$('#transportFleet')
+   if(out)out.textContent=fleet.active.length+' · '+fleet.parked.length
+  }
+  if(panel==='parking'&&town<6){
+   const book=travelPlan(state).parking[town].summary(state.minute),out=$('#visitorBays')
+   if(out)out.textContent=book.occupied+' / '+book.capacity
+  }
+ }
  let beforeCensus
  const midnight=target>=1440
+ const endingPlan=midnight?travelPlan(state):null
  residentMilestones(state,coords,priorMinute)
  if(midnight){
+  if(!tutorial)ageCars(state,endingPlan)
   communityNight(state,coords)
   state.minute-=1440;state.day++;advanceTimeline(state);beforeCensus=openCensusDay(state);driftTrust(state);syncPeople(state,coords)
   const f=season(state)
@@ -3327,7 +3500,8 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  for(let j of [...state.jobs])if((j.left-=a)<=0){state.jobs.splice(state.jobs.indexOf(j),1);finishJob(j)}
  if(midnight){
  const region=state.region
- metrics=survey()
+ if(!tutorial)advanceFleet(region,state.lots)
+ metrics=survey(state.lots,state.street,endingPlan)
  region.industry.charge=powerReport(state,true).next
  fleetStats(region,true)
  region.past.push(metrics.housing.lease);region.past=region.past.slice(-20)
@@ -3338,7 +3512,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   handover(state,coords,metrics.housing.lease,d,i,address(d,i),'insert')
   if(roadTrip?.staged?.town===d)roadTrip.staged=null
   if(town===d){undoLot=null;dirty=true;dirtyAt=0}
-  history(dayTrips[d]+' · '+p.customName+' · '+units(p)+' private homes opened','project')
+  history(dayTrips[d]+' · '+p.customName+' · '+(p.style===8?'Roadside shop opened':p.style===7?'Detached home opened':units(p)+' private homes opened'),'project')
  },d=>profiles[d].pull*2-1)
  renew(state,coords,metrics.housing.lease,address,migrationFor(state,profiles))
  syncPeople(state,coords)
@@ -3358,7 +3532,17 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   const text=dayTrips[i]+(held?' · Rail works paused · the treasury could not cover $'+cost+'k':' · Rail works resumed')
   history(text,held?undefined:'detail');note(text)
  }
+ if(!tutorial)roadDay(region,i=>{
+  const {a,b,number}=roads[i]
+  const text='Highway '+number+' opened · '+stopName(a)+' – '+stopName(b)
+  history(text,'project');note(text)
+ })
+ if(!tutorial)forestDay(state,(text,kind='detail')=>history(text,kind))
  closeCensusDay(state,beforeCensus,profiles)
+ if(!tutorial)councilDay(state,roster(state),coords,travelPlan(state),(d,label,met)=>{
+  const delta=changeTrust(state,met?2:-2)
+  history((dayTrips[d]||'Alderton')+' · '+label+(met?' promise kept':' promise missed')+trustNote(delta),'project')
+ })
  nextLineups(state)
  if(panel==='community')show()
  const residentCounts=populations(state)
@@ -3389,7 +3573,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  }
  if(p.newWork&&p.age==20&&p.value>=7&&!p.protected)history('Neighbors collected signatures to protect '+cityName(i)+'.')
  }
- metrics=survey();award();save();if(['commerce','economy','pip','mail','housing','yard','hydro','groceries','timeline','population','weather'].includes(panel))show()
+ metrics=survey();award();save();if(['commerce','economy','pip','mail','housing','yard','hydro','groceries','timeline','population','weather','ride','fuel','cars',...transportPanels].includes(panel))show()
  if(!review&&panel==='design')refreshDesk()
  if(!skipping&&!review&&$('#leaseInfo')&&scheme())$('#leaseInfo').innerHTML=leaseInfo(scheme())
  }
@@ -3688,7 +3872,7 @@ function status(){
   travel.querySelector('[data-act=view]').textContent=viewLabel(j)
  }else if(travel&&roadTrip&&!roadTrip.marine&&!roadTrip.boarding){
  const percent=tripProgress(roadTrip)
- travel.querySelector('small').textContent=(roadTrip.train?'Sound Line':'Pip  /  Driverless')+'  ·  '+percent+'%'
+ travel.querySelector('small').textContent=(roadTrip.train?'Sound Line':'Pip  /  Driverless EV')+'  ·  '+percent+'%'
  travel.querySelector('.distance div').style.width=percent+'%'
  travel.querySelector('button').textContent=roadTrip.fast===1?'Speed up':'Normal speed'
  }else $('#near').innerHTML=near
@@ -3719,7 +3903,7 @@ function closePanel(done=false){
  updateNav()
 }
 function updateNav(){
- const active=['plots','design','village'].includes(panel)?'buildMenu':['community','journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries'].includes(panel)?'manage':panel
+ const active=transportPanels.includes(panel)?'manage':['cars','fuel','plots','design','village'].includes(panel)?'buildMenu':['community','journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries'].includes(panel)?'manage':panel
  $('nav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===active))
 }
 function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;tone(880,.035,.23);tone(1320,.024,.17,.14)}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show();$('#panel').scrollTop=0}
@@ -3824,7 +4008,7 @@ function groceryAction(id){
   return startLot()
  }
  const free=i=>!state.lots[i].protected&&!state.jobs.some(j=>j.i===i)
- const i=id.startsWith('food-replace')?parseInt(id.slice(12),10):state.lots.findIndex((p,i)=>p.style===6&&free(i))
+ const i=id.startsWith('food-replace')?parseInt(id.slice(12),10):state.lots.findIndex((p,i)=>p.style===6&&!lotUse(p)&&free(i))
  if(i>=0&&!free(i))return openPanel('groceries')
  if(i<0){
   panel='foodSites'
@@ -3878,7 +4062,7 @@ function sketch(){
    }
    if(!q.h)return 'Draw at least one bay above the shop.'
    const old=drawing?parcels[drawing.index]:null
-   const cost=drawing?costOf(q,old)+grant(q,old,town):price().cost
+   const cost=drawing?localPrice(q,old):price().cost
    return round(floorArea(q))+' m² upstairs · '+homeCount(capacity(q,town))+' · '+money(cost)
   },
   finish(q){
@@ -3892,13 +4076,15 @@ function sketch(){
 }
 function homeControls(p){
  if(!capacity(p,town))return ''
- return (p.style<4?btn('walkFlat','Walk through apartment','action'):'')+
+ return (p.style<4&&town<6&&!tutorial?garageOptions(p,town?'lot-garage':'garage',field,choose):'')+
+ (p.style<4?btn('walkFlat','Walk through apartment','action'):'')+
  field('Affordable share',choose(town?'lot-reserve':'reserve',shares.map(v=>v+'%'),p.reserve||0))+
  '<div id="leaseInfo">'+leaseInfo(p)+'</div>'
 }
 function leaseInfo(p){
+ const required=parkingMinimum(state,town,p,original(),capacity)
  const i=currentSite(),r=localBook().sites[i],a=hearing(state,town,i,p),fee=grant(p,original(),town)
- let out=row('Reserved / total',a.quota+' / '+a.n)+row('Est. monthly asking rent',dollars(listing(p)))
+ let out=(required.notice?'<p>'+required.notice+'</p>':'')+row('Reserved / total',a.quota+' / '+a.n)+row('Est. monthly asking rent',dollars(listing(p)))
  if(a.quota)out+='<p>For incomes up to $4,800/mo. Rent capped at 30% of income or $1,200, whichever is lower. Existing leases remain until turnover. '+(fee?money(fee)+' grant included.':'')+'</p>'
  if(r?.leases.length){
   const h=[...r.leases].sort((a,b)=>b.rent/b.pay-a.rent/a.pay)[0]
@@ -3923,7 +4109,7 @@ function housingPanel(){
    out+=row('Net households',(net>0?'+':'')+net)+row('Rent then / now',dollars(start[1])+' → '+dollars(a.rent))
   }
   out+='<hr>'+row('New households',d.arrivals)+row('Displaced',d.displaced)+row('Rehoused locally',d.returned)+row('Looking for housing',d.displaced-d.left-d.returned)+row('Left the district',d.left)
-  out+=btn('hPage1','Browse homes & tenants','action')+'<p>Editable homes only. Signed rents can rise by up to '+rentCapPercent+'% each lease year. After '+stressDays+' consecutive days above 39% of income, tenants seek cheaper housing. Displaced households have first choice for eight days.</p>'
+  out+=btn('hPage1','Browse homes & tenants','action')+'<p>Editable homes only. Signed rents can rise by up to '+rentCapPercent+'% each lease year. After '+stressDays+' consecutive days above 39% of income after car costs, tenants seek cheaper housing. Displaced households have first choice for eight days.</p>'
   for(const n of m.news.filter(n=>n.id===town).slice(0,8))out+='<p><small>Period '+n.at+'</small><br>'+n.msg+'</p>'
  }else if(housingPage===1){
   if(tenantSite>=0&&d.sites[tenantSite]){
@@ -3933,7 +4119,7 @@ function housingPanel(){
    if(previous.length)out+='<hr><small>People who lived here</small>'+previous.map(p=>btn('ps-'+p.id,p.name,'action')).join('')
    out+=btn('hSite'+tenantSite,'Open design & preview','primary')+'<hr><small>Leases · highest burden first</small>'
    for(const h of r.leases.slice().sort((a,b)=>b.rent/b.pay-a.rent/a.pay)){
-    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent burden',round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk for '+h.stress+' of '+stressDays+' days':''))+
+    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent after car costs',round(100*h.rent/max(1,h.pay-transportCost(state,h)))+'%'+(h.limited?' · capped':h.stress?' · at risk for '+h.stress+' of '+stressDays+' days':''))+
      '<p>'+dollars(h.rent)+' rent / '+dollars(h.pay)+' income<br>'+h.tenure+' periods here'+(h.from===town?' · rehoused':'')+'</p>'
    }
    return out
@@ -4055,7 +4241,7 @@ function shopAction(id){
   if(id.startsWith('offer-')){offer=i;show()}
   else if(id==='shopSite'){
    if(town){lastDesign={...preset(8),layout:plannedLayout,w:16,d:14};return startLot()}
-   const free=state.lots.findIndex((p,i)=>p.style===6&&!p.protected&&!state.jobs.some(j=>j.i===i))
+   const free=state.lots.findIndex((p,i)=>p.style===6&&!lotUse(p)&&!p.protected&&!state.jobs.some(j=>j.i===i))
    if(free<0)return note('Choose a parcel in Build to add apartments.')
    editor(free);draft.style=1;draft.h=3;draft.light=true;draft.layout=plannedLayout;focusSite();build();show()
   }else if(id.startsWith('shopVisit-')){
@@ -4071,6 +4257,8 @@ function shopAction(id){
 }
 let fieldKey=''
 const censusView={town:-1,year:-1,tab:0}
+let carPage=0,inspectedCar=0
+const hubs=[...transportPanels,'cars','fuel','population','nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
 let communityTab=0
 function communityDefaults(p){
  Object.assign(p,{w:16,d:14,set:0,trees:0,light:true,cover:false,roof:false,art:false,fountain:false})
@@ -4089,12 +4277,13 @@ function communityAction(key){
  if(panel!=='community')return
  if(key.startsWith('work')){
   if(!upgrade(state,town,k))return note('Check the treasury before funding this project.')
+  buildTravel(state,roster(state),coords)
   metrics=survey();save();show()
   return
  }
  if(key.startsWith('build')){
   if(town)return startLot(null,-1,false,preset(17+k))
-  const i=state.lots.findIndex((p,j)=>p.style===6&&!p.protected&&!occupiedGarden(j)&&!state.jobs.some(job=>job.i===j))
+  const i=state.lots.findIndex((p,j)=>p.style===6&&!lotUse(p)&&!p.protected&&!occupiedGarden(j)&&!state.jobs.some(job=>job.i===j))
   if(i<0)return note('Choose a replacement site in Build → Design, then select '+facilities[k].name+'.')
   editor(i)
   draft.style=10+k;communityDefaults(draft)
@@ -4108,7 +4297,6 @@ function communityAction(key){
  const angle=spot.angle??0,r=gig?(spot.indoor?4.2:5.5):8
  walkAt(spot.x+sin(angle)*r,spot.z+cos(angle)*r,-angle,gig?.06:-.12)
 }
-const hubs=['population','nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
 let neighborIndex=-1
 function hubPanel(){
  const place=dayTrips[town]||'Alderton'
@@ -4134,13 +4322,16 @@ function hubPanel(){
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
+ if(transportPanels.includes(panel))return transportPanel(state,town,panel,{head,row,btn,field,choose,money:roadMoney,coords,address,people:roster(state)})
+ if(panel==='cars')return head('Cars & parking')+btn('transport','Daily travel & policy','storyLink')+registry(state,town,carPage,{btn,row,address,people:roster(state)},inspectedCar)
+ if(panel==='fuel')return head('EV charging & gas')+fuelPanel(state,town,{row,btn,money})
  if(panel==='buildMenu')return head('Build')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
-  link('grid',town>=6?'Paths & boardwalks':'Street grid')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
+  link('grid',town>=6?'Paths & boardwalks':'Street grid')+(!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
   link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
- if(panel==='manage')return head('Manage')+link('population','Population & migration')+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
-  notes+link('housing','Housing & residents')+firms+link('groceries','Grocery access')+bus+link('economy','Treasury & city metrics')+
+ if(panel==='manage')return head('Manage')+link('population','Population & migration')+(town<6?link('transport','Transportation & hearings'):'')+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
+  notes+link('housing','Housing & residents')+(town<6?link('cars','Cars & parking'):'')+firms+link('groceries','Grocery access')+bus+link('economy','Treasury & city metrics')+
   link('hydro','Stillwater hydropower')+link('yard','Bellhaven Shipyard')
  const people=voices(state,coords,town,address)
  if(neighborIndex>=0)people.sort((a,b)=>Number(b.i===neighborIndex)-Number(a.i===neighborIndex))
@@ -4183,6 +4374,10 @@ function show(){
  else if(panel==='people'){
   html+=peoplePanel(state,journal,{btn,row,dollars,coords,actors})
   const person=roster(state).get(journal.id)
+  if(person?.status==='housed'&&journal.view===0){
+   const car=state.vehicles.cars.find(c=>c.owner===person.id)
+   if(car)html+='<hr><small>Registered car</small>'+carRecord(state,car,{row,address})+(person.d===town?btn('cars','Cars & parking','action'):'')
+  }
   if(person?.status==='housed'&&person.d===town&&person.h&&journal.view===0){
    const request=voices(state,coords,town,address,person).find(n=>n.person===person.id)
    if(request)html+='<article class="report"><small>From my street</small><p class="quote">“'+request.text+'”</p>'+btn(request.go,request.label,'action')+'</article>'
@@ -4200,11 +4395,12 @@ function show(){
  let p=draft,busy=state.jobs.find(j=>j.i==selected)
  html+='<small>Architect’s desk &nbsp; / &nbsp; '+String(selected+1).padStart(2,'0')+'</small>'+choose('parcel',state.lots.map((_,i)=>cityName(i)),selected,'full')+nameField(siteNames[selected],true)
  if(busy)html+='<p>Construction underway. The site will reopen shortly.</p>'+btn('economy','View works','action')
+ else if(exitAt(state.region,0,p,selected))html+='<p>Active interchange · Retire this highway on the map to reclaim the land.</p>'+btn('highways','Highways & exits','action')
  else if(p.protected)html+=(p.style<4?btn('walkFlat','Walk through apartment','action'):'')+'<p>Protected address · '+designName(p)+'</p>'+btn('protect','Release protection','action')
  else{
  if(occupiedGarden(selected))html+='<p>Move or remove the plantings before redeveloping this site.</p>'+btn('plantList','Manage plantings','action')
  if(selected===2&&!tutorial)html+='<details class="yardPlans"><summary>Terminal Yard · Four proposals</summary>'+yardOptions.map(([label],i)=>btn('proposal-'+i,label,'action')).join('')+'</details>'
- if(selected>=24&&p.style===6&&!p.newWork)html+=p.trees?'<p>Surface lot preview · Trees line the back of the six spaces.</p>':'<p>Open land in Eastbank. Choose a design for this site.</p>'
+ if(selected>=24&&p.style===6&&!p.newWork&&!lotUse(p))html+=p.trees?'<p>Surface lot preview · Trees line the back of the six spaces.</p>':'<p>Open land in Eastbank. Choose a design for this site.</p>'
  if(tenantFirm(state.lots[selected],0))html+='<p>'+tenantFirm(state.lots[selected],0).name+' leases this storefront. Changing its use ends the lease.</p>'
  html+='<div class="tabs">'+['Building','Grounds','Studio'].map((s,i)=>btn('page'+i,s,page==i?'active':'')).join('')+'</div>'
  if(page===0)html+=sketchLink(p)
@@ -4220,6 +4416,7 @@ function show(){
    html+=range('w','Width · m',11,18)+range('d','Depth · m',10,maxDepth)+range('set','Setback · m',0,1)+
     range('bays',p.plan?'Shop side bays':'Window bays',3,9)+check('roof','Roof garden')+check('cover','Covered walk')
   }else if(p.style===7)html+=range('w','Lot frontage · m',11,18)+range('d','Lot depth · m',10,maxDepth)+'<p>One detached home with a covered porch and driveway.</p>'
+  else if(p.style===6&&!tutorial)html+=useOptions(p,'parkingUse',field,choose)
   else if(facility(p,0))html+='<p>'+facility(p,0).name+' · '+(facility(p,0).seats?facility(p,0).seats+' places':'Local music')+'</p>'
   else html+='<p>Adjust landscaping and amenities under Grounds.</p>'
   html+='<div class="buttons">'+btn('protect','Preserve original')+btn('demo','Demolish')+'</div>'
@@ -4246,7 +4443,13 @@ function show(){
  const forecast=railForecast(state.region,state.cash,b.income)
  html+=head('Municipal ledger','Alderton Sound')+row('Treasury',money(state.cash))+row('Midnight forecast',signed(forecast.net))+row('Operating reserve limit',money(b.reserve))
  if(b.shortfall)html+='<p>Unfunded costs of '+money(b.shortfall)+' today. Reduce service or policy costs to restore the surplus.</p>'
- html+='<details id="dailyBudget"'+(el.querySelector('#dailyBudget')?.open?' open':'')+'><summary>Daily budget breakdown</summary>'+row('Balance before upkeep',signed(b.receipts))+row('Included · Longwater',signed(b.forest))+row('Included · Coho landings',signed(b.salmon??0))+
+ html+='<details id="dailyBudget"'+(el.querySelector('#dailyBudget')?.open?' open':'')+'><summary>Daily budget breakdown</summary>'+row('Balance before upkeep',signed(b.receipts))+row('Included · Longwater',signed(b.forest))+(b.forestCare?row('Forest works & cleanup',signed(-b.forestCare)):'')+row('Included · Coho landings',signed(b.salmon??0))+
+  (b.fuel.upkeep?row('Included · Charging & gas',signed(b.fuel.fees))+row('Station upkeep',signed(-b.fuel.upkeep)):'')+
+  (b.highways?row('Highway upkeep',signed(-b.highways)):'')+(b.parking?row('Included · Parking fees',signed(b.fees))+row('Parking lift upkeep',signed(-b.parking)):'')+
+  (b.roadCare?row('Weather & noise protection','−'+roadMoney(b.roadCare)):'')+
+  (b.curb.fees?row('Included · Meters & permits','+'+roadMoney(b.curb.fees)):'')+
+  (b.curb.upkeep?row('Curbs, decks & required bays','−'+roadMoney(b.curb.upkeep)):'')+
+  (b.garages?row('Apartment garage upkeep',signed(-b.garages)):'')+
   row('Buildings & grounds',signed(-b.sites))+row('Rail upkeep',signed(-b.rail))+row('Ferry upkeep',signed(-b.ferries))+row('Public services',signed(-b.services))+row('Resident rebates',signed(-b.rebate))+
   row('Operating balance',signed(b.income))+row('Rail construction',signed(-forecast.paid))+
   '<p>Public services use 75% of the surplus after upkeep. The reserve grows with infrastructure, up to $6M. Residents receive any new surplus above the limit. Grants and shipyard payouts stay in the treasury.</p></details>'+
@@ -4367,7 +4570,8 @@ function postcardTick(){
  el.innerHTML='<small>'+icon('pip')+' Pip &nbsp; / &nbsp; Nearby</small>'+btn('tipClose','×','dismiss','aria-label="Dismiss this suggestion"')+'<p>“'+p.pip+'”</p><div class="buttons">'+btn('tipGo','Show me','action')+btn('tipLater','Maybe later')+'</div>'
  el.hidden=false
 }
-function forecast(next){return demolitionWarning(state.lots[selected],draft)+row('Homes on site · net change',(next.homes>metrics.homes?'+':'')+(next.homes-metrics.homes))+row('Monthly rent',dollars(metrics.housing.lease)+' → '+dollars(next.housing.lease))+row('Beauty &nbsp; '+metrics.beauty+' → '+next.beauty,'Walk &nbsp; '+metrics.walk+' → '+next.walk)}
+function forecast(next){const old=carSpaces(state.lots[selected],0,selected),nextBays=carSpaces({...draft,newWork:true},0,selected)
+ return demolitionWarning(state.lots[selected],draft)+(old!==nextBays?row('Parking spaces on site',old+' → '+nextBays):'')+row('Homes on site · net change',(next.homes>metrics.homes?'+':'')+(next.homes-metrics.homes))+row('Monthly rent',dollars(metrics.housing.lease)+' → '+dollars(next.housing.lease))+row('Beauty &nbsp; '+metrics.beauty+' → '+next.beauty,'Walk &nbsp; '+metrics.walk+' → '+next.walk)}
 
 // Navigation, commissioning, and local state
 let platform=0,landing=null;let aim=new V(),radius=38,azimuth=0,tilt=.43,keys={},joy={x:0,y:0},bob=0,transition=0,leaving=false
@@ -4412,6 +4616,8 @@ function focusSite(){
  landing=null;platform=0
  let c=coords[selected],p=draft||state.lots[selected],h=p.style<4?p.h*3.18+4:p.style==7?6.4:5
  aim.set(c.x,clamp(h*.37,2.2,22),c.z);mode=1;azimuth=-c.angle+.32;tilt=selected>=24?1.02:h>24?.52:.4;radius=clamp(21+h*.67,25,84)
+ // Frame Juniper Yard from the north, clear of the station canopy.
+ if(lotUse(p)&&c.x===-26&&c.z===-85){azimuth=-c.angle-.51;tilt=.54;radius=23}
  updateNav()
 }
 // Frame the built-up core rather than the outermost developable parcels.
@@ -4640,6 +4846,26 @@ function groundAt(x,y){
  const ray=screenRay(x,y)
  return ray.direction.y<-.01?ray.at(-pos.y/ray.direction.y,new V()):null
 }
+function hitCar(ray){
+ let hit=0,nearest=38
+ for(const [mesh,x,y,z,a,id] of moving){
+  if(!id||!actors.cars.includes(mesh))continue
+  const along=abs(sin(a))>.5
+  const {length,width,height}=models[floor(actors.cars.indexOf(mesh)/2)]
+  const size=along?new V(length,height,width):new V(width,height,length)
+  const point=ray.intersectBox(new T.Box3().setFromCenterAndSize(new V(x,y+height/2,z),size),new V())
+  if(!point)continue
+  const dist=point.distanceTo(pos)
+  if(dist>=nearest)continue
+  let clear=true
+  for(let step=.6;step<dist-.75;step+=.55){
+   const q=ray.at(step,new V())
+   if(blocked(q.x,q.z,walls,q.y)){clear=false;break}
+  }
+  if(clear){hit=id;nearest=dist}
+ }
+ return hit
+}
 function inspect(x,y,touch=false){
  if(viewing){
   const {room,catParts,roomMesh}=viewing
@@ -4672,6 +4898,10 @@ function inspect(x,y,touch=false){
  let hit=-1,dist=1e5
  if(mode==0&&!ride&&ray.distanceToPoint(pipPos)<.28&&pos.distanceTo(pipPos)<3.8)return openPanel('pip')
  if(review)return
+ if(town<6&&!panel&&!tutorial&&!mode&&!ride&&!landing){
+  inspectedCar=hitCar(ray)
+  if(inspectedCar)return openPanel('cars')
+ }
  if(drawing){if(dir.y<-.01)placeAt(pos.clone().addScaledVector(dir,-pos.y/dir.y));return}
  if(!panel&&!tutorial&&!ride&&!landing){
   const unit=pickFacade(ray,world,mem,[...win,catPanes],leaves,town?parcels:state.lots,town?null:coords)
@@ -4904,7 +5134,7 @@ function streamRiver(j){
  const id=[revision,town,snowCover,rail,...wanted.map(o=>o.key)].join('/')
  if(j.window===id)return
  const next=new Map(),start=ptr
- const api={quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow:snowCover,rail,s:state,forest:state.longwater}
+ const api={quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow:snowCover,rail,highway:j.road?.open,works:!!j.road&&!j.road.open,s:state,forest:state.longwater}
  try{
   const distance=o=>abs((o.i+.5)*river.span-j.s)
   wanted.sort((a,b)=>a.layer-b.layer||distance(a)-distance(b))
@@ -5009,7 +5239,9 @@ function riverStep(j,dt){
  }
  streamRiver(j)
  const fn=j.train?river.track:river.center
- const x=fn(j.s)+(j.walk?-6.61+j.offset:j.train?0:-2.6*dir)
+ const blend=j.road?.open?river.laneBlend(j.s):0
+ const sidewalk=j.road?.open?clamp((j.s-72)/48)*clamp((2268-j.s)/48):0
+ const x=fn(j.s)+(j.walk?-6.61-.49*sidewalk+j.offset:j.train?0:-(2.6-.9*blend)*dir)
  const [u,z]=river.frame(town,x,j.s)
  const angle=river.bearing(fn,j.s)
  j.spin=angle+(dir===(town?-1:1)?0:PI)
@@ -5037,16 +5269,18 @@ function riverActors(j,push){
   push(actors.observation,pos.x,0,pos.z,spin)
   // Pip floats by the sill, leaving the observation window clear.
   if(!photo)drawPip(push,pos.x+cos(spin)*1.16+sin(spin)*.23,8.96+.04*sin(t*3),pos.z-sin(spin)*1.16+cos(spin)*.23,spin-2.1)
- }else if(!j.walk)push(actors.taxi,pos.x,0,pos.z,spin)
- for(let i=0;i<18;i++){
-  const dir=i%2?1:-1
-  if(!j.train&&!j.walk&&dir===(j.to?1:-1))continue
-  const at=cycle(i*137+dir*t*(11+i%3),river.length)
-  if(abs(at-s)>160||at<64||at>river.length-120)continue
-  const [x,z]=river.frame(town,river.center(at)-2.52*dir,at)
+ }else if(!j.walk)push(actors.taxi,pos.x,0,pos.z,spin,pipCar.id)
+ const trafficAt=[vehicleTraffic(state,0).ambient,vehicleTraffic(state,4).ambient],next=[0,0]
+ for(let i=0;i<(j.road?.open?36:18);i++){
+  const dir=i%2?1:-1,outer=i>=18
+  if(!outer&&!j.train&&!j.walk&&dir===(j.to?1:-1))continue
+  const at=cycle(i*137+dir*t*(outer?16:11+i%3),river.length)
+  if(abs(at-s)>160||at<64||at>river.length-120||outer&&(at<180||at>2160))continue
+  const lane=outer?4.57:j.road?.open?2.52-.82*river.laneBlend(at):2.52
+  const [x,z]=river.frame(town,river.center(at)-lane*dir,at)
   const a=river.bearing(river.center,at)+(dir===(town?-1:1)?0:PI)
-  push(actors.cars[i%11],x,.026,z,a)
-  if(i%4<state.region.auto)push(actors.pods[i%11],x,.026,z,a)
+  const side=at<river.length/2?0:1
+  drawCar(push,trafficAt[side][next[side]++],x,.026,z,a)
  }
 }
 function boardRegion(train,kind=''){
@@ -5066,14 +5300,16 @@ function boardRegion(train,kind=''){
  let stop=town?12:train?(pos.z<-35?-65:12):clamp(pos.z,-88,41)
  if(!town&&south&&stop>18)stop=14
  let direction=town||south?1:-1
- let j=roadTrip={train,from:town,to:travelTo,leg:0,hub,elapsed:0,boarding:!train,stop,direction,fast:1}
+ const road=tripRoad(state.region,town,travelTo),delay=max(roadWeather(state,town).delay,roadWeather(state,travelTo).delay)
+ let j=roadTrip={train,road,delay,from:town,to:travelTo,leg:0,hub,elapsed:0,boarding:!train,stop,direction,fast:1}
  if(kind==='fast'){
   town=j.to>=2?j.to:0;build();arrive();return
  }
+ if(!scenic&&!train&&road?.open)j.highway=road.number
  if(scenic){
   if(train||walk)prepareStation(j)
   j.river=true;j.tiles=new Map();j.walk=walk;j.offset=0
-  j.s=town?river.length:0;j.duration=train?90:150
+  j.s=town?river.length:0;j.duration=train?round(90*travelFactor(state,town,travelTo,true)):Math.round(150*(road?.factor??1)*(walk?1:delay*travelFactor(state,town,travelTo,false)))
   if(walk){
    j.boarding=false
    if(kind==='trailhead')j.s=town?river.length-(pos.z-12):pos.z-12
@@ -5087,7 +5323,7 @@ function boardRegion(train,kind=''){
  let side=-direction
  if(town===4&&travelTo===5)walkAt(-110.75,52.17,2.06,-.235)
  else walkAt(6.28*side,j.stop+2.75,-side*.77,-.235)
- note('Pip booked a driverless car to '+stopName(travelTo)+'.')
+ note('Pip booked a driverless EV to '+stopName(travelTo)+'.')
  }else{
  yaw=turnGoal=1.48;pitch=lookGoal=-.038
  tone(554,.046,.68);tone(831,.043,.8,.24)
@@ -5108,6 +5344,8 @@ function startLeg(){
   j.origin=j.leg?-236:end;j.dest=j.leg?end:-236;j.duration=11
   if(j.train)yaw=turnGoal=.09
  }
+ if(!j.train)j.duration*=(j.road?.factor??1)*(j.delay??1)
+ j.duration*=travelFactor(state,j.from,j.to,j.train)
  j.elapsed=0;j.z=j.origin
  if(!j.train&&!j.boarding){yaw=turnGoal=j.west?-j.dir*PI/2:j.dir<0?0:PI;pitch=lookGoal=-.055}
 }
@@ -5115,7 +5353,7 @@ async function crossing(){
  const j=roadTrip
  if(!j||changing)return
  changing=true
- loadText(stopName(j.to),j.marine?(j.air?'Island Air  /  Floatplane':'Inside Passage  /  Ferry'):j.train?'Sound Line  /  '+routes[j.to||j.from]:'Autonomous car  /  Connecting road',22)
+ loadText(stopName(j.to),j.marine?(j.air?'Island Air  /  Floatplane':'Inside Passage  /  Ferry'):j.train?'Sound Line  /  '+routes[j.to||j.from]:'Autonomous EV  /  Connecting road',22)
  landingCard.classList.remove('gone')
  await new Promise(done=>setTimeout(done,280))
  try{
@@ -5124,7 +5362,7 @@ async function crossing(){
  town=j.to>=2?j.to:0;build()
  j.leg=1;if(j.marine){j.elapsed=0;j.frame=true}else{startLeg();if(j.skip)j.elapsed=1e4}
  if(j.train)yaw=turnGoal=j.west?.09:town?1.49:-1.49
- loadText(stopName(j.to),j.marine?(j.air?'Island Air  /  Floatplane':'Inside Passage  /  Ferry'):j.train?'Sound Line  /  On board':'Route '+roadBetween(j.from,j.to)+'  /  On board',100)
+ loadText(stopName(j.to),j.marine?(j.air?'Island Air  /  Floatplane':'Inside Passage  /  Ferry'):j.train?'Sound Line  /  On board':(j.road?.open?'Highway '+j.road.number:'Route '+roadBetween(j.from,j.to))+'  /  On board',100)
  await painted()
  }catch(err){
  console.error(err);town=0;state.location=0;roadTrip=null;build();walkAt(-6.38,10.4,.506,.087);note('Trip interrupted. Returned to Alderton Quay.')
@@ -5134,6 +5372,9 @@ async function crossing(){
 function arrive(){
  if(cycling&&cycling.town!==town){cycling=false;nearDock=null}
  const j=roadTrip;roadTrip=null;arrivalTime=j.west?-200:t;arrivalRail=j.train;state.location=town
+ // The rural approach is shared by several routes. Retire the trip's
+ // signs and lane layout before the next departure from this town.
+ if(town&&j.highway){dirty=true;dirtyAt=0}
  if(j.airport&&town===5){
   state.region.life[5].visits=(state.region.life[5].visits||0)+1
   arrivalTime=-200;arrivalRail=false
@@ -5174,7 +5415,7 @@ function journeyStep(dt){
  yaw+=angleDelta(turnGoal,yaw)*(1-Math.exp(-dt*19));pitch=clamp(pitch+(lookGoal-pitch)*(1-Math.exp(-dt*19)),-.49,.44)
  if(j.west&&j.train)pos.set(z,4.16,46)
  else if(j.west)pos.set(z,1.321,57-2.75*j.dir)
- else pos.set(j.train?-11:-2.65*j.dir,j.train?9.34:1.256,z)
+ else pos.set(j.train?-11:-(2.65-(town&&j.road?.open?clamp((z-150)/32):0))*j.dir,j.train?9.34:1.256,z)
  if(u===1){if(j.leg)arrive();else crossing()}
 }
 function journeyActors(push){
@@ -5184,17 +5425,17 @@ function journeyActors(push){
  if(j.river&&!j.boarding)return riverActors(j,push)
  if(j.boarding&&j.west){
  const x=-108+22*(1-clamp(j.elapsed/2.45))**2
- for(const mesh of [actors.cars[0],actors.pods[0]])push(mesh,x,.088,54.25,-PI/2)
+ drawCar(push,pipCar,x,.088,54.25,-PI/2)
  }else if(j.boarding){
  const v=clamp(j.elapsed/2.45),z=j.stop-j.direction*22*(1-v)**2,x=-3.6*j.direction
- push(actors.cars[0],x,.023,z,j.direction>0?0:PI);push(actors.pods[0],x,.023,z,j.direction>0?0:PI)
+ drawCar(push,pipCar,x,.023,z,j.direction>0?0:PI)
  }else if(j.train){
  trainStop=false;trainZ=pos.z
  if(j.west)push(actors.cabin,pos.x,-5.18,46,-j.dir*PI/2)
  else push(actors.cabin,-11,0,pos.z+1.03)
  const angle=yaw+.41
  drawPip(push,pos.x+sin(angle)*1.19,pos.y-.16+.042*sin(t*3),pos.z-cos(angle)*1.19,-angle)
- }else push(actors.taxi,pos.x,j.west?.065:0,pos.z,j.west?-j.dir*PI/2:j.dir>0?0:PI)
+ }else push(actors.taxi,pos.x,j.west?.065:0,pos.z,j.west?-j.dir*PI/2:j.dir>0?0:PI,pipCar.id)
 }
 function tripProgress(j){
  const u=clamp((j.elapsed-(j.train?1:.55))/j.duration)
@@ -5207,7 +5448,7 @@ function tripHud(){
  if(j.boarding)return btn('enterCar',j.elapsed<2.45?'Car approaching · '+stopName(j.to):'Get in · '+stopName(j.to),'',j.elapsed<2.45?'disabled':'')+btn('cancelCar','Cancel')
  if(j.river)return riverHud(j)
  let p=tripProgress(j)
- return '<div class="journey"><small>'+(j.train?'Sound Line':'Pip  /  Driverless')+' &nbsp; · &nbsp; '+p+'%</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+p+'%"></div></div>'+btn('pace',j.fast===1?'Speed up':'Normal speed')+btn('books','Read')+btn('skip','Arrive now')+'</div>'
+ return '<div class="journey"><small>'+(j.train?'Sound Line':'Pip  /  Driverless EV')+' &nbsp; · &nbsp; '+p+'%</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+p+'%"></div></div>'+btn('pace',j.fast===1?'Speed up':'Normal speed')+btn('books','Read')+btn('skip','Arrive now')+'</div>'
 }
 function railStatus(i){
  const work=railProgress(state.region,i)
@@ -5220,14 +5461,17 @@ function timetable(){
  const scenic=river.connects(town,travelTo)
  const gap=[town,travelTo].find(i=>i>=2&&!state.region.rail[i])
  const status=gap!==undefined&&railStatus(gap)
+ const road=tripRoad(state.region,town,travelTo),delay=max(roadWeather(state,town).delay,roadWeather(state,travelTo).delay),seconds=round(150*(road?.factor??1)*delay*travelFactor(state,town,travelTo,false))
  const slow=[town,travelTo].filter(i=>trafficRestricted(state.region,i))
  return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Alderton')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
  btn('fastTravel','Fast travel to '+stopName(travelTo),'primary')+
  (scenic?'<hr><small>Mill River · 2.4 km</small><p>Cross the rainforest and the Mill River valley. Tap for photo mode or choose Arrive now at any time.</p>':'')+
- (gap===undefined?btn('regionalRail',scenic?'Scenic train · 1 min 30 s':'Board train to '+stopName(travelTo),'action'):
+ (gap===undefined?btn('regionalRail',scenic?'Scenic train · '+(travelFactor(state,town,travelTo,true)===1?'1 min 30 s':round(90*travelFactor(state,town,travelTo,true))+' s'):'Board train to '+stopName(travelTo),'action'):
   status?'<p id="railStatus" data-stop="'+gap+'">'+status+'</p>'+btn('fund','View rail construction on Map','action'):btn('fund','Open Map to extend rail','action'))+
  (slow.length?'<p>Rail works · Slow traffic near '+slow.map(stopName).join(' and ')+'. Fast travel is unaffected.</p>':'')+
- btn('orderCar',scenic?'Scenic car · 2 min 30 s':'Ask Pip for an autonomous car','action')+
+ (road?'<p>Highway '+road.number+' · '+(road.open?'Car time down '+road.saving+'%':road.saving?'Roadworks · allow 15% longer':'Bypass under construction')+'.</p>':'')+
+ (delay>1?row('Weather delay','+'+round(100*(delay-1))+'%'):'')+row('Pip’s electric car',plate(pipCar.id))+
+ btn('orderCar',scenic?'Scenic EV · '+floor(seconds/60)+' min '+seconds%60+' s':'Ask Pip for an autonomous EV','action')+
  (scenic?btn('trail','Walk the whole route · 22 min','action'):'')+
  (ports[town]?btn('passage','Inside Passage · Ferries','action'):'')+btn('buses','Draw bus routes','action')+btn('bikes','Bike lanes & bike share','action')+
  '<p>Drag to look around on board. Pip can arrange a car even without rail service.</p>'+
@@ -5240,6 +5484,7 @@ const localActions={
 function villagePanel(){
  if(town>=6)return islandPanel()
  let a=context(),l=a.life,s=settlement(state.region,town)
+ a.roadDemand=metrics.roadAccess[town].demand
  let h='<small>Local planning · '+dateStr()+'</small><h2>'+dayTrips[town]+'</h2><div class="tabs">'+['Explore','Build','Daily life'].map((x,i)=>btn('vtab'+i,x,tabTown===i?'active':'')).join('')+'</div>'
  let projectButton=k=>{
  const [title,cost]=localActions[k],owned=l[k]
@@ -5323,7 +5568,7 @@ function exitTrain(){react('curious',2);let z=trainZ<-26?-65:12;walkAt(-8.32,z+2
 function spend(cost){if(cost>state.cash){note('Insufficient municipal funds');return false}state.cash-=cost;return true}
 // Regional decisions share the live ledger. Freeze time while surveying the map.
 const alderFunded=()=>state.region.rail[2]||state.region.railWork[2]!=null
-function regionChange(id,v){
+function regionChange(id,v,alignment=0){
  let r=state.region,change
  if(id==='marine'){
   const {from,to,level}=v,i=match(from,to)
@@ -5334,6 +5579,34 @@ function regionChange(id,v){
   change=stopName(from)+' — '+stopName(to)+(level?' · Ferry service scheduled':' · Sailings suspended')
   history(change);metrics=survey();save()
   return change
+ }
+ if(id==='fundHighway'||id==='removeHighway'){
+  if(tutorial)return 'Finish practice first.'
+  const index=Number.isInteger(v)?v:v.index,link='h'+index
+  const plan=id==='fundHighway'&&roads[index]?regionalQuote(state,link,alignment):null
+  if(plan){
+   const error=capacityError(state.longwater,plan)
+   if(error)return error
+   if(state.cash<plan.cost)return 'Insufficient municipal funds.'
+   state.cash-=plan.cost
+  }
+  const result=highwayDecision(state,v,id==='removeHighway',{coords,lease:metrics.housing.lease})
+  if(result.error){state.cash+=plan?.cost||0;return result.error}
+  if(plan){
+   state.cash+=plan.cost
+   startWork(state,plan)
+  }else{
+   const w=state.longwater.works.find(v=>v.link===link&&v.retired==null)
+   if(w)retireWork(state,w,true)
+  }
+  refresh(state)
+  change=result.message+(plan?.cost?' · Longwater +$'+plan.cost+'k':'')
+  if(result.changedLand){
+   previous=state.previous=null;undoLot=null
+   syncPeople(state,coords);refresh(state);build()
+  }
+  buildTravel(state,roster(state),coords)
+  history(change,'project');metrics=survey();save();return change
  }
  if(id=='roads'||id=='auto'){
  r[id]=v;change=id=='auto'?'Autonomous fleet share set to '+v*25+'%.':'Regional land use changed to '+['transit first','mixed access','car dependent'][v]+'.'
@@ -5346,16 +5619,27 @@ function regionChange(id,v){
  if(corridors(v,r.grid[v]).some(b=>overlap(b,[x,86,15,23])))return 'A street project crosses this subdivision. Reroute it first.'
  if(r.plots[v].some(p=>overlap(footprint(p),[x,86,15,23])))return 'Local projects occupy this subdivision. Move them first or keep building by hand.'
  if(state.cash<135)return 'Insufficient funds. Return to the city to earn revenue.'
+ const plan=regionalQuote(state,'e'+v+k)
+ const reason=startWork(state,plan)
+ if(reason)return reason
  state.cash-=135
  if(v===town)undoLot=null
  r.estates[v]++;settlementChange(state,v);change=name+' added 42 houses on seven hectares.'
  }else{
+ const plan=regionalQuote(state,'r'+v,alignment)
+ if(!r.rail[v]&&r.railWork[v]==null){
+  const reason=capacityError(state.longwater,plan)
+  if(reason)return reason
+  if(state.cash<cost+plan.cost)return 'Insufficient funds. Return to the city to earn revenue.'
+ }
  const error=fundRail(state,v,id==='railOpen'?1:0)
  if(error)return error
+ startWork(state,plan)
+ refresh(state)
  change=name+' rail funded · '+(id==='railOpen'?'Main Street stays open':'Shoulder closure')+' · $'+dailyDraw(r,v)+'k a day'
  }
  }
- history(change,id==='estate'?'project':undefined);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
+ history(change,id==='estate'?'project':undefined);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}else if(id==='auto'&&state.lots.some(station))build();save()
  return change
 }
 const forestWindow=$('#longwater')
@@ -5364,7 +5648,9 @@ function forestVisit(mode='explore'){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(audio&&!muted)audio.suspend()
  openForest(forestWindow,state,town,mode,{
-  save,record:history,guide:()=>openBooks(15),
+  person:id=>action('ps-'+id),
+  returnMap:(link,style)=>openMap(link[0]==='h'?roads[+link[1]].a:+link[1],false,link[0]==='h',{link,style}),
+  save,record:history,people:()=>roster(state),staff:()=>refresh(state),guide:()=>openBooks(15),
   snap:c=>download(c.toDataURL('image/jpeg',.95),'Longwater-'+Date.now()+'.jpg'),
   close:()=>{
    last=performance.now();metrics=survey();keys={}
@@ -5374,11 +5660,11 @@ function forestVisit(mode='explore'){
  })
 }
 const regionWindow=$('#region')
-function openMap(target,marine=false){
+function openMap(target,marine=false,highways=false,survey=null){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
- if(!atlas)atlas=createMap(regionWindow,()=>({region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district)=>{
+ if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district)=>{
  last=performance.now()
- if(i===-5)return forestVisit()
+ if(i===-5)return forestVisit(district||'explore')
  if(i===-4)return airportAction('airport')
  if(i===-3)return marineAction(district)
  if(i===-2)return planner(district)
@@ -5390,7 +5676,7 @@ function openMap(target,marine=false){
  }
  if(tutorial?.step===5&&alderFunded())lesson(6)
  })
- atlas(target??(tutorial?.step===5?2:town|| (pos.z<-48?1:0)),marine)
+ atlas(target??(tutorial?.step===5?2:town|| (pos.z<-48?1:0)),marine,highways,survey)
 }
 function lesson(step){
  tutorial.step=step
@@ -5591,6 +5877,7 @@ function action(id){
  }
  if(id==='enterCar'&&j.boarding&&j.elapsed>=2.45){
   if(j.river)prepareStation(j)
+  else if(town&&j.highway)build()
   j.boarding=false;startLeg()
  }
  if(id==='cancelCar'&&j.boarding){roadTrip=null;note('Car cancelled')}
@@ -5681,6 +5968,7 @@ function action(id){
   focusSite();build();show();$('#panel').scrollTop=0
   return
  }
+ if(id==='forestry')return forestVisit('forestry')
  if(id==='longwater'||id==='forestLand')return forestVisit(id==='forestLand'?'build':'explore')
  if(panel==='population'&&!tutorial){
   if(id.startsWith('zone-')){
@@ -5692,6 +5980,25 @@ function action(id){
    else censusView.town=Number(id.at(-1))
    show();$('#panel').scrollTop=0;return
   }
+ }
+ if(panel==='roadEnvironment'&&id==='soundWall'&&town<6&&!tutorial){
+  const result=toggleBarrier(state,town)
+  if(!result.startsWith('Insufficient')){build();metrics=survey();history(result,'project');save()}
+  note(result);show();return
+ }
+ if(panel==='hearing'&&id.startsWith('pledge-')&&!tutorial){
+  if(promiseTransport(state,town,+id.slice(7))){
+   history((dayTrips[town]||'Alderton')+' · Transport promise due in 45 days','project')
+   save();show();$('#panel').scrollTop=0
+  }
+  return
+ }
+ if(id==='cars'||id==='cars-all'){
+  carPage=inspectedCar=0
+  if(panel==='cars'){show();$('#panel').scrollTop=0;return}
+ }
+ if(panel==='cars'&&(id==='cars-next'||id==='cars-prev')){
+  carPage=Math.max(0,carPage+(id==='cars-next'?1:-1));show();$('#panel').scrollTop=0;return
  }
  if(id.startsWith('community-'))return communityAction(id.slice(10))
  if(id==='population')Object.assign(censusView,{town:-1,year:-1,tab:0})
@@ -5722,7 +6029,7 @@ function action(id){
  }
  if(id==='east'){
   if(town)return startLot({x:town>=6?146:174,z:12})
-  const i=state.lots.findIndex((p,i)=>i>=24&&p.style===6&&!p.protected&&!state.jobs.some(j=>j.i===i))
+  const i=state.lots.findIndex((p,i)=>i>=24&&p.style===6&&!lotUse(p)&&!p.protected&&!state.jobs.some(j=>j.i===i))
   return editor(i<0?24:i)
  }
  if(['airport','airportCar','airportTrain','airportPlane','departures','coffeeBreak','airStation','fly6','fly7','soundFlight'].includes(id)||id.startsWith('terminal-'))return airportAction(id)
@@ -5779,6 +6086,14 @@ function action(id){
  }
  if(id==='buses')return planner()
  if(id==='grid')return editGrid()
+ if((id==='placeEV'||id==='placeGas')&&!tutorial&&town<6){
+  const fuel=id==='placeEV'?1:2
+  if(town)return startLot(null,-1,false,{...preset(6),fuel})
+  const i=state.lots.findIndex((p,i)=>p.style===6&&!lotUse(p)&&!p.protected&&!occupiedGarden(i)&&!state.jobs.some(j=>j.i===i))
+  if(i<0)return note('No free lots. Choose a site in Design, then Surface lot → Lot use.')
+  editor(i);setUse(draft,fuel);focusSite();build();show();return
+ }
+ if(id==='highways'&&!tutorial)return openMap(town,false,true)
  if(id==='bikes')return bikes()
  if(id==='unlockBike'&&nearDock&&!cycling){
   if(docked(nearDock.d,state.minute)<1)return note('No bikes left at this dock. Try the next one along the lane.')
@@ -5902,6 +6217,7 @@ function action(id){
  if(id=='submit')return submit()
  if(id=='demo'){delete draft.plan;Object.assign(draft,{style:6,trees:0,roof:false,art:false,fountain:false,cover:false,light:false});focusSite();build();show();return}
  if(id=='protect'){
+ if(exitAt(state.region,0,state.lots[selected],selected))return note('Retire the highway before editing this site.')
  let o=state.lots[selected];o.protected=!o.protected;state.taste.kept[selected]=o.protected
  history(cityName(selected)+(o.protected?' entered the preservation register.':' was released from protection.')+trustNote(changeTrust(state,preservationTrust(o))));closePanel()
  }
@@ -5943,6 +6259,16 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
+ if(panel==='parking'&&id.startsWith('park-')&&!tutorial){
+  const error=changeParking(state,town,id,n)
+  if(error)note(error)
+  else{
+   syncPeople(state,coords);metrics=survey()
+   if(id==='park-curb')build()
+   history((dayTrips[town]||'Alderton')+' · Parking policy updated','detail');save()
+  }
+  show();return
+ }
  if(panel==='population'&&(id==='censusTown'||id==='censusYear')){
   censusView[id==='censusTown'?'town':'year']=n
   show();$('#panel').scrollTop=0;return
@@ -5982,13 +6308,15 @@ document.addEventListener('input',e=>{
  if(!draft)return
  if(id==='style'&&n===styles.length)return
  if(id=='street')streetWidth=n
+ else if(id==='garage'&&draft.style<4)draft.garage=n
+ else if(id==='parkingUse'&&draft.style===6)setUse(draft,n)
  else if(['layout','offices'].includes(id)||Object.hasOwn(draft,id)){
  draft[id]=a.type=='checkbox'?a.checked:n
  if(id==='h'&&draft.offices)draft.offices=upper(draft)
- if(id=='style'){delete draft.plan;draft.mat=n%4;if(foodType(draft,0))storeDefaults(draft);if(facility(draft,0))communityDefaults(draft);if(n==7)Object.assign(draft,{mat:1,w:16,d:14,set:0,trees:2,art:false,fountain:false});if(n==6)Object.assign(draft,{art:false,fountain:false,trees:0,light:false});if(n>=4){draft.cover=false;draft.roof=false}if(n!=6)draft.light=true;if(tutorial)lesson(n<4||n==7?3:2)}
+ if(id=='style'){setUse(draft,0);if(n>=4)delete draft.garage;delete draft.plan;draft.mat=n%4;if(foodType(draft,0))storeDefaults(draft);if(facility(draft,0))communityDefaults(draft);if(n==7)Object.assign(draft,{mat:1,w:16,d:14,set:0,trees:2,art:false,fountain:false});if(n==6)Object.assign(draft,{art:false,fountain:false,trees:0,light:false});if(n>=4){draft.cover=false;draft.roof=false}if(n!=6)draft.light=true;if(tutorial)lesson(n<4||n==7?3:2)}
  }
  if(!rebuildPending){rebuildPending=true;requestAnimationFrame(()=>{rebuildPending=false;build()})}
- if(id=="style"||id=="h")focusSite();if(["style","layout","offices"].includes(id))show()
+ if(id=="style"||id=="h"||id==='parkingUse')focusSite();if(["style","layout","offices","parkingUse","garage"].includes(id))show()
  else{
  if($('#leaseInfo'))$('#leaseInfo').innerHTML=leaseInfo(draft)
  refreshDesk()
@@ -6083,7 +6411,7 @@ function soundscape(){
  propNoise.setTargetAtTime(prop,a,.18)
  rainGain.setTargetAtTime((state.weather===4?0:wet)*(viewing||airportInside||insideStore()||pos.y<4&&venueRooms.some(({room})=>inBookRoom(room,pos))||ride||roadTrip?.train||roadTrip&&!roadTrip.walk&&!roadTrip.boarding?.032:pos.x<-5&&pos.x>-15?.11:.167),a,.22)
  wind.setTargetAtTime(.08+.06*sin(t*.46),a,.33)
- traffic.setTargetAtTime(.09/(1+abs(pos.x)*.08),a,.35)
+ traffic.setTargetAtTime(roadSound(state,town,pos.x,pos.z),a,.35)
  waves.setTargetAtTime(hydro?hydro*.68:town&&town!==5&&town!==6?0:(.34+.09*sin(t*1.5))*clamp((-pos.x-25)/36),a,.16)
  rail.setTargetAtTime(roadTrip?.river&&roadTrip.train ? .56 : hasTrain?(trainStop?.12:.74)/(1+hypot(trainZ-pos.z,pos.x+11)/12):0,a,.18);railPan.setTargetAtTime(roadTrip?.river?0:pan,a,.1)
  if(hasTrain&&!roadTrip&&trainStop&&t>lastAnnounce+13&&hypot(trainZ-pos.z,pos.x+11)<20){

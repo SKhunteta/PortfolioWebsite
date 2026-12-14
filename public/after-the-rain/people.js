@@ -1,3 +1,4 @@
+import {syncVehicles} from './vehicles.js'
 import {locals,localById,wants,cottageRelation} from './locals.js'
 import {serviceAt as hasService} from './housing.js'
 // Resident numbers are separate from lease numbers. The low two bits identify
@@ -241,6 +242,7 @@ export function syncPeople(s,coords,undo=false){
   all.set(id,{...personal({...s,day:e.left},id,e.origin||0,e,e.born),home:e.home,status:'away',members:[]})
  }
  population.set(s,all)
+ if(s.region.plots)syncVehicles(s,all)
 }
 export const linkKey=(a,b)=>Math.min(a,b)+'-'+Math.max(a,b)
 export function friends(s,id){
