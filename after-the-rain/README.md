@@ -289,6 +289,12 @@ Run `node after-the-rain/check-bikes.mjs` to verify lane geometry, docks, networ
 - Commission a multistory city building to watch the floors rise. In Stillwater, choose **Build → Town projects → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
 - Once Stillwater rail opens, choose **Build → Town projects → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
 
+## Humpback whale watching
+
+Choose **Explore → Whale watching** or board at the ferry terminal. Alderton Quay boats visit Lantern Bank, Port Ellis boats visit Saltwater Rips and Bellhaven boats visit Cannery Shelf. The boats also run while you watch from shore. A round trip takes 78 seconds, including a half-minute stop at the feeding ground. Look for a blow, an arched back, a fluke dive or a breach. Sightings are more frequent at the feeding grounds and from May through September. Some trips are quiet.
+
+Drag to look around. After three seconds the view turns back toward the action. Choose **Binoculars** for a closer look, **Follow boat** for an outside view or **Photo** to hide the controls. **Return to pier** ends the trip early. This local outing is independent of ferry service. Run `node after-the-rain/check-whale-watch.mjs` to check the routes, encounters and camera controls.
+
 ## Inside Passage
 
 Open **Map → Inside Passage · Ferries**. Select a departure port and destination on the chart or in the menus. A dashed line previews the route. Set the departure interval and fund the service. Each route runs in both directions. You can change service or suspend a line from anywhere.

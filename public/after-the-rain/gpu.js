@@ -217,7 +217,7 @@ export function gpuRenderer(memory,textures,shadow){
  if(g.getError()!==g.NO_ERROR)throw Error('Unable to upload geometry')
  check=true
  }
- function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false){
+ function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false,mirrorY=0){
  if(!main||surface.width!=W||surface.height!=H){
  if(main)for(let a of [main,mirror]){g.deleteFramebuffer(a.fb);g.deleteTexture(a.color);g.deleteTexture(a.z)}
  surface.width=W;surface.height=H;main=target(W,H);mirror=target(W/4,H/4);check=true
@@ -232,7 +232,8 @@ export function gpuRenderer(memory,textures,shadow){
  g.useProgram(p);g.uniform4fv(u('rect[0]'),rect)
  g.uniform1i(u('atlasTex'),0);g.uniform1i(u('shadowMap'),1);g.uniform1i(u('reflectionTex'),2)
  g.uniform1f(u('reflected'),which);g.uniform4f(u('orientation'),Math.sin(yaw),Math.cos(yaw),Math.sin(pitch),Math.cos(pitch))
- g.uniform3f(u('eye'),eye.x,eye.y,eye.z);g.uniform2f(u('scale'),2*f/W,2*f/H);g.uniform2f(u('size'),W,H)
+ // On deck the waterline can be well below the street plane.
+ g.uniform3f(u('eye'),eye.x,half?eye.y-2*mirrorY:eye.y,eye.z);g.uniform2f(u('scale'),2*f/W,2*f/H);g.uniform2f(u('size'),W,H)
  g.uniform4f(u('env'),day,wet,(.0031+.0039*wet)/(1+eye.y*.008),t)
  if(p==sky.p){g.drawArrays(g.TRIANGLES,0,3);continue}
  g.enable(g.DEPTH_TEST);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA)

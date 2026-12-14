@@ -8,6 +8,7 @@ import * as individuals from './individuals.js'
 import * as rainLife from './rainLife.js'
 import * as glacierLife from './glacierLife.js'
 import * as habitats from './habitats.js'
+import {watchGuide} from './whaleWatch.js'
 import * as encounters from './encounters.js'
 import * as journal from './journal.js'
 import {season} from './seasons.js'
@@ -52,6 +53,7 @@ export function panel(s,d,btn,pos,t,seen,book){
  return '<section class="fieldBook soundLife"><small>Field walks &nbsp; / &nbsp; '+f.name+'</small><h2>Natural history</h2>'+
   (f.view?'<p>Season preview · Return to the calendar to keep a record of passing days.</p>':'')+
   btn('naturalist',seen.length?'Pip’s field journal · '+seen.length+' nearby':'Pip’s field journal','primary')+
+  watchGuide(d,btn)+
   '<p>On foot, tap <b>Crouch</b> (C) for a lower view. Near a find, tap <b>Inspect</b> (E). Watch for <b>Observe</b> when animals appear.</p>'+
   '<details><summary>Where to watch animals together</summary><p>Alderton Quay · Watch the seals before the first fin appears.<br>Foxglove · Listen for a hawk at the feeder, then check who gets the food.<br>Bellhaven · Keep an eye on the fish and the birds above the pier.</p></details>'+
   here.map(section=>'<article>'+section+'</article>').join('')+
