@@ -2976,6 +2976,10 @@ const navigation=[['explore','walk','Explore'],['buildMenu','design','Build'],['
 $('nav').innerHTML=navigation.map(([act,key,title])=>btn(act,icon(key)+title,'','title="'+title+'"')).join('')
 $('#design').innerHTML=icon('camera')+'Views'
 $('#settings').innerHTML=icon('setup')
+if(!resumed){
+ const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? You can email feedback from ${icon('setup')} Settings.”</span>`
+ $('#letter').insertAdjacentHTML('beforeend',btn('office',hint,'pipFeedback'))
+}
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
 function status(){
  if(viewing)return
@@ -3498,6 +3502,25 @@ function pipPanel(){
  for(let a of state.gifts)html+='<hr><small>'+a.site+' · '+a.date+'</small><img alt="A photograph from Pip" src="'+a.img+'">'
  return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')
 }
+const feedbackEmail='shreysdesk@dotmail.com'
+const feedbackLinks=`<div class="feedback">
+ <a href="mailto:${feedbackEmail}?subject=After%20the%20Rain%20feedback" title="Open your email app">${icon('mail')} Email feedback</a>
+ <span>${feedbackEmail}</span>
+ ${btn('copyEmail','Copy','','aria-label="Copy feedback email address"')}
+</div>`
+
+async function copyFeedbackEmail(){
+ try{
+  await navigator.clipboard.writeText(feedbackEmail)
+  note('Feedback email address copied.')
+ }catch{
+  const address=$('.feedback span')
+  if(!address)return
+  window.getSelection().selectAllChildren(address)
+  note('Copy the selected email address.')
+ }
+}
+
 function show(){
  if(skipping)return
  review=null
@@ -3601,7 +3624,8 @@ function show(){
  (tutorial?'':btn('cruiseDay',season(state).call?'Ship day · Open itinerary':'Preview cruise day · Last Ship Day','action'))+
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
- html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
+ html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
+ '<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
  }
  const typing=el.querySelector('#buildingName:focus')
  el.innerHTML=html
@@ -4590,6 +4614,7 @@ function setSeason(view){
  build();save();show()
 }
 function action(id){
+ if(id==='copyEmail')return copyFeedbackEmail()
  if(viewing){
   if(id==='flatPhoto')capture()
   else if(id==='flatBack')leaveFlat()
