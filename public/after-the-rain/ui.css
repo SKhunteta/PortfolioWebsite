@@ -242,3 +242,27 @@ html::selection,body::selection{background:transparent}
  #hud.hiking #near{left:auto;right:var(--pad);transform:none;bottom:var(--pad);width:auto}
  #hud.hiking #near .river{min-width:0;padding:10px}
 }
+/* People of the Sound */
+#panel .peopleLink{margin:15px 0 0;background:#254843;color:#ffe1aa}
+#panel .portrait{width:46px;height:46px;stroke:none;flex-shrink:0}
+#panel .profile{margin:15px 0;display:flex;align-items:center;gap:12px}
+#panel .profile .portrait{width:64px;height:64px}
+#panel .profile h2{margin:0 0 3px}
+#panel .pages{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+#panel .pages button{padding:10px 3px;color:var(--gold)}
+#panel .neighbor{justify-content:flex-start;width:100%;border-top:var(--line);padding:10px 0;text-align:left;min-height:60px}
+#panel .neighbor b{font:19px Georgia}
+#panel .neighbor em,#panel .ritem em{display:block;color:#bdced3;font:13px/1.5 Arial,sans-serif}
+#panel .now{border-left:2px solid #dcba80;padding:10px 15px;background:#324c4d77;margin:10px 0}
+#panel .now h3{margin:4px 0}
+#panel .selected{color:var(--gold);background:#f8d59b13}
+#panel .ritem{display:flex;gap:14px;border-bottom:var(--line);padding:10px 0;font-variant-numeric:tabular-nums}
+#panel .ritem.current{color:var(--gold)}
+#residentNote,#residentSearch{width:100%;padding:11px;border:var(--line);border-radius:5px;cursor:text;user-select:text;font-size:16px;background:#ffffff0c}
+#residentNote::placeholder,#residentSearch::placeholder{color:#b4c4ca}
+#near .watching{min-width:min(374px,93vw);max-width:95vw;padding:11px 12px}
+#near .watching button{padding:10px 7px;font-size:13px;margin:7px 3px 0 0}
+#near .watching button:last-child{margin-top:7px}
+@media(max-width:430px){#near .watching button{padding:9px 5px;font-size:12px}#panel:has(.neighbor,.profile,#residentSearch){max-height:64dvh}}
+#panel button.ritem{width:100%;justify-content:start;text-align:left;min-height:42px}
+#panel:has(.neighbor,.profile,#residentSearch){background:#111c22f5}

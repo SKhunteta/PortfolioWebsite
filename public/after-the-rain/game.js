@@ -1,4 +1,8 @@
 import * as river from './millRiver.js'
+import {initPeople,syncPeople,roster,pid,former,placeName,meet,clock} from './people.js'
+import {activity,milestones as residentMilestones} from './routines.js'
+import {peoplePanel,badge,impact} from './peoplePanel.js'
+import {walkGrid,pose} from './residentPaths.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
 import {groceryScene} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
@@ -331,11 +335,12 @@ function restoreCity(s){
  const n=s.lots.reduce((a,p)=>a+capacity(p,0),0)
  initHousing(s,coords,market(s.region,n,62,network(s.region)).lease)
  initFound(s)
+ initPeople(s,coords)
 }
 restoreCity(state)
 function save(){
  if(tutorial)return true
- if(town===5&&!roadTrip&&state.location===town){
+ if(town===5&&!roadTrip&&!escort&&state.location===town){
   const l=state.region.life[5]
   if(!mode&&!excursion&&!viewing)l.airport=!!airportZone(pos.x,pos.z,onRoof)
  }
@@ -783,10 +788,19 @@ function buildActors(){
  }
  const gait=walkCycle({tri,end}),cup=cupMesh({tri,end}),shells=[0xc88124,0x215653,0x962f20,0x31536a,0x64704c,0xa23b28,0x294946]
  let people=[],distantHead=new T.SphereGeometry(.5,7,5)
- for(let j=0;j<33;j++){
+ // The regulars have their own coat palettes. Don't put their meshes back
+ // into the ambient crowd, where the player could see their double.
+ const coats=[0xf2bb32,0x39755b,0xa25148,0x366484,0x8f7694,0x5a4d43,0x9d3956,0x1d6469,
+  0x889d54,0x882f22,0x525579,0x769cb0,0xb6714a,0x2d4d6e,0x987044,0x257065]
+ const skins=[0xe5ae80,0x985a3b,0xe6b898,0xa0663e,0xca8862,0x75432c,0xd6a875,0xac7243]
+ let crowdSeed
+ for(let i=0;i<33+coats.length;i++){
+ if(i===33)crowdSeed=seed
+ const j=i<33?i:(i-33)*2
  let coat=pick([0x4f4134,0x74492f,0x202934,0x40332c,0xb08861,0x911f1b,0x153330,0x2c3940]),skin=pick([0xd2a683,0x956145,0xf5bb93]),height=rand()*.2
  const hood=!usesUmbrella(j)
  if(hood&&j%2===0)coat=shells[(j/2)%shells.length]
+ if(i>=33){coat=coats[i-33];skin=skins[(i-33)%skins.length]}
  stampMesh('walker',{coat,skin},1,1,1+height*.59)
  if(j%2)ball(0,1.19+height*.7,-.185,.355,.49,.231,0x26323a)
  ball(.211,1.144*(1+height*.59),.229,.079,.065,.084,skin)
@@ -805,8 +819,10 @@ function buildActors(){
  shape(distantHead,0,1.614+height,-.033,hood?.33:.26,hood?.38:.22,hood?.35:.26,hood?coat:0x322921)
  let farBody=end(0,0,0,0,false)
  box(0,.45,0,.16,.84+height,.18,0x282831)
- people.push({gait,body,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
+ people.push({coat,skin,gait,body,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
  }
+ seed=crowdSeed
+ const regulars=people.splice(33)
  // Ceramic shell, recessed glass, iris strips, gimbal and thrusters
  shape(orb,0,0,0,.478,.403,.414,0xfffbec,9)
  shape(orb,0,-.01,.102,.436,.347,.289,0x697982,9)
@@ -824,7 +840,7 @@ function buildActors(){
  box(0,0,0,1.43,.46,.93,0xe9a344);box(0,-.18,0,.68,.19,.99,steel)
  for(let i of [-1,1]){pole(.77*i,.08,0,.72,.32,steel);pole(.77*i,-.095,0,.54,.069,warm,1)}
  let drone=end(0,0,0,0,false)
- return {ocean,fleet,works,cars,pods,train,cabin,ferry,people,pip,eyes,signals,drone}
+ return {ocean,fleet,works,cars,pods,train,cabin,ferry,people,regulars,pip,eyes,signals,drone}
 }
 // Only the active district and its approach occupy the editable geometry arena.
 let hallDraft=null
@@ -1046,6 +1062,13 @@ function undoLocal(){
  const immediate=before.cycle===m.cycle
  if(immediate){
   m.areas[town]=before.local
+  for(const [id,page] of Object.entries(before.pages)){
+   const now=state.people.pages[id]
+   if(!now)continue
+   if(page)state.people.pages[id]={...page,star:now.star,met:now.met,memo:now.memo,muted:now.muted}
+   else if(now.star||now.met)state.people.pages[id]={events:[],star:now.star,met:now.met,memo:now.memo,muted:now.muted}
+   else delete state.people.pages[id]
+  }
   m.queue=m.queue.filter(h=>h.from!==town).concat(before.queue)
   m.news=m.news.filter(n=>n.id!==town||n.at!==m.cycle).concat(before.recent).sort((a,b)=>b.at-a.at)
   state.trust=min(100,state.trust+before.penalty)
@@ -1056,6 +1079,7 @@ function undoLocal(){
 function reviseLots(items,charge,reason,index,op){
  state.region.plots[town]=items;state.cash-=charge
  if(op!=='restore')handover(state,coords,survey().housing.lease,town,index,address(town,index),op)
+ syncPeople(state,coords,op==='restore')
  history(dayTrips[town]+' · '+reason)
  drawing=null;sample=null;$('#hud').classList.remove('placing')
  closePanel();build();metrics=survey();save()
@@ -1081,7 +1105,8 @@ function plotAction(id){
  const cost=remove?0:costOf(p,old)+grant(p,old,town)
  if(!remove&&(sameDesign(p,old)||issue()||state.cash<cost))return plotStatus()
  const m=state.housing
- const before={cycle:m.cycle,local:structuredClone(localBook()),queue:m.queue.filter(h=>h.from===town),recent:m.news.filter(n=>n.id===town&&n.at===m.cycle)}
+ const before={cycle:m.cycle,local:structuredClone(localBook()),
+   pages:structuredClone(Object.fromEntries([...roster(state)].filter(([,p])=>p.d===town).map(([id])=>[id,state.people.pages[id]]))),queue:m.queue.filter(h=>h.from===town),recent:m.news.filter(n=>n.id===town&&n.at===m.cycle)}
  const trust=state.trust
  if(publicReview(remove?null:p,'lot-'+id))return
  before.penalty=trust-state.trust
@@ -1346,6 +1371,11 @@ box(0,.76,0,1.12,.56,.06,0x285149)
 sign(0,.86,.034,1.06,.21,'A STOP HERE','#285149','#ffeed7')
 sign(0,.63,.034,1.06,.21,'SIGN TODAY','#285149','#ffcf82')
 actors.petition=end(0,0,0,0,false)
+// A folded ticket and pencil held at the walker's grip.
+box(.167,1.18,.296,.218,.014,.175,0xf2deb9)
+for(let k=0;k<4;k++)box(.15,1.189,.258+k*.024,.135,.005,.008,0x365768)
+box(.218,1.197,.274,.014,.015,.19,0xd36321)
+actors.sketch=end(0,0,0,0,false)
 makePassengerModels()
 loadText('After the Rain','Surveying the waterfront',62);await painted()
 try{gpu=gpuRenderer(mem,textures,r.shadowPtr())}catch(error){console.warn(error)}
@@ -1409,6 +1439,7 @@ function selectVisible(quick){
 }
 function drawObj(o,x=o.x,y=o.y,z=o.z,a=o.angle){r.draw(o.p,o.count??o.n,x,y,z,sin(a),cos(a))}
 function assembleDistrict(){
+ footways=null;neighbors=[]
  if(snowCover!==(state.weather===4)){chunks.clear();snowCover=state.weather===4}
  cacheKey=''
  if(town){buildVillage()}else{
@@ -1734,6 +1765,7 @@ function planner(id=town,petition=null){
    r.lines=r.lines.filter(l=>l!==old)
    if(next)r.lines.push(next)
    metrics=survey()
+   syncPeople(state,coords)
    history((dayTrips[id]||'Alderton')+' · '+routeName(next||old)+(next?' · '+stopsOf(next).length+' stops':' retired'))
    if(!save())note('Browser storage full. Export a copy of your city.')
    return true
@@ -1878,6 +1910,172 @@ function outingHud(){
 }
 
 let nearPetition=false
+// People of the Sound. Following is a reversible camera change. It never
+// changes the player's saved district, rents, trip choices or social outcomes.
+const journal={id:0,tab:0,view:0,search:'',page:0}
+let escort=null,footways=null,neighbors=[]
+function peopleSave(){
+ if(!save())note('Storage full · Export the city before leaving.')
+}
+function journalAction(key){
+ if(tutorial)return note('Leave practice to meet residents.')
+ if(ride||following)return note('Return to the street to meet residents.')
+ const book=state.people
+ if(escort){
+  if(key==='snap'){
+   if(escort.current?.how==='private')return note('At home · Wait for the next outing.')
+   if(book.photos.length>=12)return note('Album full · Remove a photo from a journal first.')
+   const shot=snapshot(),cv=document.createElement('canvas')
+   const ratio=min(512/shot.width,512/shot.height,1)
+   cv.width=round(shot.width*ratio);cv.height=round(shot.height*ratio)
+   cv.getContext('2d').drawImage(shot,0,0,cv.width,cv.height)
+   const img=cv.toDataURL('image/jpeg',.74)
+   if(img.length>=180000)return note('Photo too large. Try a different angle.')
+   book.photos.unshift({id:escort.id,img,day:state.day,place:placeName(town)})
+   if(!save()){book.photos.shift();return note('Storage full · Photo could not be saved.')}
+   return note('Photo added to the journal.')
+  }
+  if(key==='skip'){
+   if(!escort.current)return
+   const next=escort.current.next
+   if(!next){state.minute=escort.current.start+.01;return}
+   // Like the clock panel, inspect another time without accelerating budgets.
+   state.minute=next.t+.01
+   return
+  }
+  if(key==='back'||key==='stop')return endEscort(key==='back')
+  return
+ }
+ if(panel!=='people'){
+  hideTip();dismiss();closePanel();panel='people'
+  Object.assign(journal,{id:0,tab:0,view:0,page:0,search:''})
+ }
+ const p=roster(state).get(journal.id),e=book.pages[journal.id]
+ if(/^\d+$/.test(key)){
+  const q=roster(state).get(+key)
+  if(!q)return
+  journal.id=q.id;journal.view=0
+  meet(state,q.id,neighbors.some(n=>n.id===q.id)?placeName(town):'Pip’s directory')
+ }else if(key==='all'){journal.id=0;if(journal.tab===3)journal.tab=0}
+ else if(key==='service'){journal.tab=3;journal.id=0}
+ else if(key.startsWith('tab')){journal.tab=+key.at(-1);journal.page=0;journal.search=''}
+ else if(key.startsWith('view'))journal.view=+key.at(-1)
+ else if(key==='next')journal.page++
+ else if(key==='prev')journal.page=max(0,journal.page-1)
+ else if(key.startsWith('run')){book.service=+key.at(-1);book.hold=false}
+ else if(key==='hold')book.hold=!book.hold
+ else if(e&&p){
+  if(key==='star'){
+   e.star=!e.star
+   if(e.star)pipSays('I’ll keep a page for '+p.name+'.')
+  }
+  if(key==='mute'){e.muted=!e.muted;e.unread=false}
+  if(key==='memo'){e.memo=$('#residentNote').value.replace(/[<>]/g,'').slice(0,180);note('Journal note saved.')}
+  if(key==='remove'){
+   const index=book.photos.findIndex(f=>f.id===p.id)
+   if(index>=0)book.photos.splice(index,1)
+  }
+  if((key==='follow'||key.startsWith('time'))&&p.status==='housed'){
+   if(key.startsWith('time'))state.minute=+key.slice(4)+.01
+   tour.stop();closePanel();keys={};velocity.set(0,0,0)
+   escort={id:p.id,town,mode,platform,onRoof,where:pos.clone(),yaw,pitch}
+   mode=0;platform=0;onRoof=false;landing=null
+   return
+  }
+ }
+ const keep=['memo','remove','star','mute','hold'].includes(key)||key.startsWith('run')
+ if(!keep)$('#panel').scrollTop=0
+ show();peopleSave()
+}
+function endEscort(back){
+ const old=escort;escort=null
+ if(!old)return
+ if(photo)togglePhoto()
+ if(town!==old.town){town=old.town;build()}
+ mode=old.mode;platform=old.platform;onRoof=old.onRoof
+ pos.copy(old.where);yaw=turnGoal=old.yaw;pitch=lookGoal=old.pitch
+ keys={};velocity.set(0,0,0);updateNav()
+ if(back)journalAction(String(old.id))
+}
+function residentPose(p,a){
+ if(!footways)footways=walkGrid(blocked)
+ return pose(a,p,footways)
+}
+function residentCamera(dt){
+ const p=roster(state).get(escort.id),a=activity(state,p,coords)
+ if(!a){endEscort(true);return}
+ if(town!==a.d){town=a.d;build();escort.snap=true}
+ const q=residentPose(p,a)
+ if(!q){endEscort(true);return note('No accessible viewpoint here.')}
+ const vehicle=q.boat||q.shuttle
+ const distance=q.boat?43:q.shuttle?15:4.15
+ let dx,dz
+ for(const offset of [0,1,-1,2,-2,PI]){
+  const b=q.a+offset+(q.walk?-2.65:.31)
+  dx=sin(b)*distance;dz=cos(b)*distance
+  if(vehicle||[.3,.6,1].every(k=>!blocked(q.x+dx*k,q.z+dz*k)))break
+ }
+ if(q.boat){dx=14;dz=40}
+ const target=new V(q.x+dx,q.boat?11:q.shuttle?6:2.1,q.z+dz)
+ pos.lerp(target,escort.snap||!escort.current||pos.distanceTo(target)>12?1:1-Math.exp(-dt*7))
+ escort.current=a;escort.snap=false
+ yaw=turnGoal=Math.atan2(q.x-pos.x,pos.z-q.z)
+ pitch=lookGoal=Math.atan2((q.boat?2:1.15)-pos.y,hypot(q.x-pos.x,q.z-pos.z))
+}
+function residentHud(){
+ const p=roster(state).get(escort.id),a=escort.current
+ if(!a)return ''
+ return '<div class="journey watching"><small><time id="watchTime"></time> · '+placeName(town)+'</small><span>'+p.name+'</span><div>'+a.label+'</div>'+
+ btn('ps-skip',a.next?'Jump '+clock(a.next.t):'Morning')+
+ (a.how!=='private'?btn('ps-snap','Photo'):'')+btn('ps-back','Journal')+btn('ps-stop','Exit')+'</div>'
+}
+function peopleActors(push){
+ neighbors=[]
+ if(drawing||viewing||roadTrip||excursion||tutorial)return
+ const all=roster(state),ids=new Set(state.people.cast)
+ // Rotate a sample of other local leases. Favorites never affect routing.
+ for(const p of all.values()){
+  if(ids.size>=24)break
+  if(p.d===town&&p.status==='housed'&&p.id%11===floor(state.minute/60)%11)ids.add(p.id)
+ }
+ for(const id of Object.keys(state.people.pages))if(state.people.pages[id].star&&ids.size<40)ids.add(+id)
+ if(escort)ids.add(escort.id)
+ const boats=new Set()
+ for(const id of ids){
+  const p=all.get(id),a=activity(state,p,coords)
+  if(!a||a.d!==town||a.how==='private')continue
+  const q=residentPose(p,a)
+  if(!q)continue
+  const {x,z,a:angle}=q,dist=hypot(x-pos.x,z-pos.z)
+  if(q.boat){
+   if(!boats.has(x)){push(actors.ferry,x,-1.45,z,angle);boats.add(x)}
+   continue
+  }
+  if(q.shuttle){push(actors.fleet.buses[0].bus,x,.088,z,angle);continue}
+  if(dist>82)continue
+  const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
+  neighbors.push({id,x,z,dist})
+  if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
+  else{
+   dressWalker(m,j,state.minute,wet>.32,close,push,x,.075,z,angle)
+   walkLegs(m,close,push,x,.075,z,angle,(q.along||0)*4,q.walk)
+  }
+  if(p.role===0&&a.label==='Sketching the harbor')push(actors.sketch,x,.075,z,angle)
+  if(dist<42)companion(actors.fleet,push,p.pip,x,.075,z,angle,t)
+ }
+}
+function residentHit(ray){
+ let hit,nearest=40
+ for(const q of neighbors){
+  if(q.dist>=nearest)continue
+  if(![.45,1,1.48].some(y=>ray.distanceToPoint(new V(q.x,y,q.z))<.34+q.dist*.013))continue
+  let clear=true
+  for(let i=.6;i<q.dist-.35;i+=.45)if(blocked(pos.x+(q.x-pos.x)*i/q.dist,pos.z+(q.z-pos.z)*i/q.dist)){clear=false;break}
+  if(clear){hit=q.id;nearest=q.dist}
+ }
+ return hit
+}
+
 function tenantMeetings(push){
  nearPetition=false
  if(viewing||town>=6||state.minute<450||state.minute>1275)return
@@ -1988,9 +2186,9 @@ function moveActors(dt){
   }
  })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
- routeActors(push);workActors(push);tenantMeetings(push);groceryActors(push)
+ peopleActors(push);routeActors(push);workActors(push);tenantMeetings(push);groceryActors(push)
  journeyActors(push)
- let journal=panel=='pip',mood=expression()
+ let journal=panel=='pip'||panel==='people',mood=expression()
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
  let cheer=mood=='pleased'
  let dist=(journal?1.81:2.16)+.11*cos(t)+(journal?0:max(0,sin(t*.255))**6*.8)
@@ -2004,7 +2202,7 @@ function moveActors(dt){
  let goal=facing+glance+.095*sin(t*1.84)
  face+=Math.atan2(sin(goal-face),cos(goal-face))*(1-Math.exp(-dt*7))
  if(t<.3)face=goal
- if(!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
+ if(!escort&&!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
  for(let o of [pip,eyes[mood]])push(o,pipPos.x,pipPos.y,pipPos.z,face)
  }
  if(excursion?.kind==='coffee'){
@@ -2205,6 +2403,7 @@ function finishJob(j){
  previous=state.previous={i:j.i,p:o}
  state.lots[j.i]=p
  handover(state,coords,survey().housing.lease,0,j.i,name)
+ syncPeople(state,coords)
  if(j.bot&&!p.risk)state.trust=min(100,state.trust+1)
  if(o.age>=20&&o.value>=8&&p.style!=o.style){state.trust=max(0,state.trust-5);history('A petition to keep the old '+name+' arrived on the last morning.')}
  if(p.risk==4)history('Atelier of the Sound recalls six winters spent drawing the light at '+name+' from the same borrowed room. The sketches have been promised to the municipal archive.')
@@ -2219,8 +2418,10 @@ function simulate(dt){
  // Keep transport at walking scale even during accelerated city growth.
  state.region.serviceTime+=dt
  if(!roadTrip?.marine)state.region.sea.clock+=dt
+ const priorMinute=state.minute
  state.seconds+=a;state.minute+=a*.39
- if(state.minute>=1440){state.minute-=1440;state.day++;if(!state.lockWeather)state.weather=state.day%7===3?4:(state.day*7)%4}
+ residentMilestones(state,coords,priorMinute)
+ if(state.minute>=1440){state.minute-=1440;state.day++;syncPeople(state,coords);if(!state.lockWeather)state.weather=state.day%7===3?4:(state.day*7)%4}
  const launch=advanceYard(state,a)
  if(launch){
   const report='Bellhaven · '+launch.name+' complete · +'+money(launch.pay)
@@ -2243,6 +2444,7 @@ function simulate(dt){
  region.demand+=max(0,(metrics.joy-28)*.024+metrics.transit*.004)*(1-region.demand/420)
  const wins=sum(state.housing.areas,d=>d.wins),last=totals(state,town).petitions
  renew(state,coords,metrics.housing.lease,address)
+ syncPeople(state,coords)
  if(sum(state.housing.areas,d=>d.wins)>wins)note('Transit campaign won · Residents thanked the city')
  else if(!tutorial&&totals(state,town).petitions>last)note('Tenants petition for transit · See Treasury → Housing')
  state.cash+=metrics.income;state.scandal=max(0,state.scandal-1)
@@ -2262,7 +2464,7 @@ function simulate(dt){
  }
  if(p.newWork&&p.age==20&&p.value>=7)history('Neighbors collected signatures to protect '+names[i]+'.')
  }
- if(state.seconds-state.lastPip>110&&state.gifts.length<4&&mode==0&&!ride&&!state.gifts.some(g=>g.site==locationName()&&g.date==dateStr())){
+ if(!escort&&state.seconds-state.lastPip>110&&state.gifts.length<4&&mode==0&&!ride&&!state.gifts.some(g=>g.site==locationName()&&g.date==dateStr())){
  let cv=document.createElement('canvas');cv.width=460;cv.height=round(460*H/W);cv.getContext('2d').drawImage(snapshot(),0,0,cv.width,cv.height)
  state.gifts.unshift({img:cv.toDataURL('image/jpeg',.78),site:locationName(),date:dateStr()});state.lastPip=state.seconds
  history('Pip left a print in the field journal.')
@@ -2330,7 +2532,7 @@ function status(){
   $('#workFill').style.width=phase.progress*100+'%'
   $('#workPhase').textContent=phase.label
  }
- $('#landTool').hidden=!town||town===5&&pos.z< -112||!!panel||!!roadTrip||!!following||!!excursion
+ $('#landTool').hidden=!town||town===5&&pos.z< -112||!!panel||!!roadTrip||!!following||!!excursion||!!escort
  if($('#hint').dataset.town!==String(town)){
  $('#hint').dataset.town=town;$('#hint').innerHTML='WASD Walk &nbsp; / &nbsp; Drag Look<br>'+(town?'Tap land to build &nbsp; / &nbsp; B Build':'Click a building to inspect')
  }
@@ -2377,10 +2579,15 @@ function status(){
  const trailhead=!town?pos.z>44&&abs(pos.x+6.65)<3:town===4&&pos.z>100&&abs(pos.x-6.65)<3
  if(trailhead&&!panel&&!mode&&!platform&&!ride&&!tutorial&&!excursion&&!roadTrip)
   near=btn('trailhead','Walk to '+(town?'Alderton Quay':'Stillwater'))
+ if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
+  const who=neighbors.find(n=>n.dist<4.5)
+  if(who)near=btn('ps-'+who.id,'Meet '+roster(state).get(who.id).name)
+ }
+ if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
  $('#hud').classList.toggle('hiking',!!roadTrip?.walk)
  if(excursion)near=outingHud()
- $('#hud').classList.toggle('riding',!!roadTrip||!!excursion)
+ $('#hud').classList.toggle('riding',!!roadTrip||!!excursion||!!escort)
  if(lastNear!==near){
  const travel=$('#near .journey')
  if(travel&&roadTrip?.marine&&travel.querySelector('[data-act=view]')){
@@ -2398,6 +2605,7 @@ function status(){
  }else $('#near').innerHTML=near
  lastNear=near
  }
+ if(escort&&$('#watchTime'))$('#watchTime').textContent=clock
  if(excursion?.kind==='airliner'){
   const f=$('#flightProgress'),v='EA 21 · '+service(excursion.clock)+' · '+Math.ceil((period-excursion.clock)/excursion.speed)+' s'
   if(f&&f.textContent!==v)f.textContent=v
@@ -2444,7 +2652,7 @@ function listing(p){
  return asking(state,coords,base,town,currentSite(),town?p:{...p,newWork:true})
 }
 const owners=['Patel','Chen','Campos','Vega','James','Kim','Hansen','Fischer','Nakamura','Quinn','Williams','Singh','Cruz','Holm','Nguyen','Wells','Rivera','Martin','Ito','Davies','Tran','Greene','Scott','Park','Ng','Sato','Lopez','Brown','Okafor']
-const family=h=>owners[h.id%owners.length]+' · '+String(h.id).padStart(3,'0')
+const family=h=>(roster(state)?.get(pid(h))?.name||owners[h.id%owners.length])+' · '+String(h.id).padStart(3,'0')
 function homeCount(n){return n+(abs(n)===1?' home':' homes')}
 function storeDefaults(p){
  const large=p.style===9
@@ -2529,6 +2737,7 @@ function housingPanel(){
  const m=state.housing,d=localBook(),a=totals(state,town),trend=d.trend
  let out='<small>'+ (dayTrips[town]||'Alderton Quay')+' · Period '+m.cycle+'</small><h2>Housing & residents</h2>'+
  '<div class="tabs">'+['Market','Tenants','Campaigns'].map((v,i)=>btn('hPage'+i,v+(i===2&&a.petitions?' · '+a.petitions:''),housingPage===i?'active':'')).join('')+'</div>'
+ out+=btn('ps-all',badge(state),'action')
  if(housingPage===0){
   const start=trend[0],net=start?a.occupied-start[0]:0
   out+=row('Occupied / total',a.occupied+' / '+a.homes)+row('Vacant homes',a.vacant)+row('Mean monthly rent',a.occupied?dollars(a.rent):'—')+row('Affordable leases / reserved',a.restricted+' / '+a.quota)+row('Paying over 35% of income',a.strained)
@@ -2545,9 +2754,11 @@ function housingPanel(){
   if(tenantSite>=0&&d.sites[tenantSite]){
    const r=d.sites[tenantSite],n=capacity(town?parcels[tenantSite]:state.lots[tenantSite],town)
    out+=btn('hPage1','All addresses','action')+'<h3>'+address(town,tenantSite)+'</h3>'+row('Asking rent',dollars(r.ask))+row('Occupied',r.leases.length+' / '+n)
+   const previous=town?[]:former(state,town,tenantSite)
+   if(previous.length)out+='<hr><small>People who lived here</small>'+previous.map(p=>btn('ps-'+p.id,p.name,'action')).join('')
    out+=btn('hSite'+tenantSite,'Open design & preview','primary')+'<hr><small>Leases · highest burden first</small>'
    for(const h of r.leases.slice().sort((a,b)=>b.rent/b.pay-a.rent/a.pay)){
-    out+=row(family(h),round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk':''))+
+    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent burden',round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk':''))+
      '<p>'+dollars(h.rent)+' rent / '+dollars(h.pay)+' income<br>'+h.tenure+' periods here'+(h.from===town?' · rehoused':'')+'</p>'
    }
    return out
@@ -2558,7 +2769,10 @@ function housingPanel(){
   if(!a.homes)out+=btn(town?'newLot':'design','Build a home','action')
   d.sites.forEach((r,i)=>{
    const n=capacity(town?parcels[i]:state.lots[i],town)
-   if(!n)return
+   if(!n){
+    if(!town&&former(state,town,i).length)out+=btn('hLeases'+i,address(town,i)+' · Former residents','action')
+    return
+   }
    out+=btn('hSite'+i,address(town,i)+' · '+r.leases.length+'/'+n+' · '+dollars(r.ask),'action')
    const h=r.leases.slice().sort((a,b)=>b.rent/b.pay-a.rent/a.pay)[0]
    out+=h?btn('hLeases'+i,'Leases · '+family(h)+' · '+round(100*h.rent/h.pay)+'%'+(h.limited?' capped':h.stress?' at risk':''),'leaseList'):'<p>Available to let</p>'
@@ -2570,6 +2784,7 @@ function housingPanel(){
    if(!r.signers)return
    const {x,z}=town?parcels[i]:coords[i]
    out+='<hr><small>'+address(town,i)+' · '+r.signers+' signatures</small><p class="quote">“We need a stop within walking distance.”</p>'
+   for(const h of r.leases.slice(0,Math.min(r.signers,2)))out+=btn('ps-'+pid(h),'Meet tenant · '+family(h),'action')
    out+=serviceAt(state,town,x,z)?'<p>Service in place. Residents review it next period.</p>':btn('hBus'+i,'Sketch a bus stop within 32 m','action')
   })
   if(a.petitions)out+=town?btn('metro','Plan a rail connection','action'):state.transit===0?btn('transit','Increase Sound Line service · $240k','action'):''
@@ -2590,6 +2805,7 @@ function publicReview(p,command){
  const el=$('#panel')
  el.innerHTML='<small>Public hearing · '+a.signatures+' signatures · Paused</small><h2>Residents object</h2><p class="quote">“'+a.demand+'.”</p>'+
  row('Homes proposed',a.n)+row('Affordable homes',a.quota)+row('Households displaced',a.lost)+row('Trust if approved','−'+min(12,2+Math.ceil(a.signatures/12)))+
+ impact(state,localBook().sites[i],a.lost)+
  '<p>'+(a.lost?'Keep more homes on site or let tenants seek another address.':a.cut?'Restore the reserved homes to keep the agreement.':'Set aside at least 20% to meet the request.')+'</p>'+
  (!a.lost&&!a.cut?btn('hAccept','Reserve 20% and review costs','primary'):'')+
  btn('hRevise','Revise proposal','action')+btn('hProceed','Approve over objections','action')
@@ -2631,7 +2847,9 @@ function show(){
  let el=$('#panel'),scroll=el.scrollTop
  let html=btn('close','×','dismiss','aria-label="Close panel"')
  const head=(a,b)=>'<small>'+a+'</small><h2>'+b+'</h2>'
- if(panel==='groceries')html+=groceriesPanel()
+ if(panel==='pip'&&!tutorial)html+=btn('ps-all',badge(state),'action peopleLink')+'<hr>'
+ if(panel==='people')html+=peoplePanel(state,journal,{btn,row,dollars,coords,actors})
+ else if(panel==='groceries')html+=groceriesPanel()
  else if(panel==='yard'||panel==='hydro')html+=industryPanel(state,town,panel,{btn,row,money})
  else if(panel==='housing')html+=housingPanel()
  else if(panel==='airport')html+=airportPanel()
@@ -2892,6 +3110,11 @@ function inspect(x,y){
  if(excursion){togglePhoto();return}
  if(roadTrip?.marine||roadTrip?.scenery)return togglePhoto()
  if(roadTrip)return
+ if(escort)return journalAction('back')
+ if(!panel&&!mode&&!ride&&!tutorial){
+  const who=residentHit(screenRay(x,y))
+  if(who)return journalAction(String(who))
+ }
  if(town===5&&!mode&&pos.z< -112){
   if(panel)return closePanel()
   if(screenRay(x,y).distanceToPoint(pipPos)<.28)return openPanel('pip')
@@ -2988,6 +3211,11 @@ function togglePhoto(){
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
+ if(escort){
+  if(e.code==='Escape')endEscort(false)
+  if(e.code==='KeyF')journalAction('snap')
+  return
+ }
  if(viewing){
   if(e.code==='Escape')leaveFlat()
   else if(e.code==='KeyF')capture()
@@ -3019,6 +3247,7 @@ onkeydown=e=>{
  if(e.code=='KeyM')action(ride?'exit':'ride')
  if(e.code=='KeyB')editor(selected)
  if(e.code=='KeyJ')action('postcards')
+ if(e.code==='KeyU'&&!drawing&&!draft)action('ps-all')
 }
 onkeyup=e=>{keys[e.code]=false};onblur=()=>{keys={};pointers.clear();stick.onpointercancel();save()}
 onresize=resize
@@ -3034,6 +3263,7 @@ function stationSnapshot(){
   bytes:new Uint8Array(mem,base,ptr-base).slice()}
 }
 function restoreStation(station){
+ footways=null;neighbors=[]
  ;({town,world,walls,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr}=station)
  new Uint8Array(mem,base,station.bytes.length).set(station.bytes)
 }
@@ -3499,7 +3729,7 @@ function regionChange(id,v){
  if(id=='estate'){if(v===town)undoLot=null;r.estates[v]++;change=name+' added 42 houses on seven hectares.'}
  else{r.rail[v]=true;change=name+' joined the rail network.';state.scandal+=2}
  }
- history(change);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
+ history(change);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
  return change
 }
 const regionWindow=$('#region')
@@ -3572,6 +3802,8 @@ function action(id){
   return
  }
  if(changing)return
+ if(!roadTrip&&!excursion&&id.startsWith("ps-"))return journalAction(id.slice(3))
+ if(escort)return
  if(!tutorial)celebrate(discover(state,{act:id,town}))
  if(id==='tipClose')return hideTip(true)
  if(id==='tipToggle'){tipsOn=!tipsOn;try{localStorage.setItem('atr.tips',tipsOn?'on':'off')}catch{}if(!tipsOn)hideTip();return show()}
@@ -3765,6 +3997,7 @@ function action(id){
  const books=state.housing.areas[0].sites
  ;[books[selected],books[j]]=[books[j],books[selected]]
  handover(state,coords,survey().housing.lease,0,j,names[j])
+ syncPeople(state,coords)
  history(names[selected]+' moved to '+names[j]+'.');closePanel();editor(j)
  }
  if(id=='road'&&streetWidth==state.street)return note('Choose a different road width first.')
@@ -3774,7 +4007,7 @@ function action(id){
  if(id=='fleet'&&spend(210))state.fleet++
  if(id=='tier'&&state.tier<3&&spend(350))state.tier++
  if(id=='transit'&&ride)return note('Wait until you reach the platform to change service.')
- if(id=='transit'&&state.transit<2&&spend(240)){state.transit++;history('An additional train entered service.');state.scandal+=3}
+ if(id=='transit'&&state.transit<2&&spend(240)){state.transit++;syncPeople(state,coords);history('An additional train entered service.');state.scandal+=3}
  if(id=='delegate'){
  let row=state.lots.map((p,i)=>i).filter(i=>!state.lots[i].protected&&!state.jobs.find(j=>j.i==i)).sort((a,b)=>state.lots[a].trees-state.lots[b].trees).slice(0,3)
  if(available()<3||row.length<3)return note('Three available crews and three unprotected sites required.')
@@ -3787,6 +4020,13 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)
 let rebuildPending=false
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
+ if(id==='residentSearch'){
+  const caret=a.selectionStart
+  journal.search=a.value;journal.page=0;show()
+  const input=$('#residentSearch');input.focus({preventScroll:true});input.setSelectionRange(caret,caret)
+  return
+ }
+ if(id==='residentNote')return
  if(viewing){
   if(id==='floorLevel')viewing.level=n+1
   else if(id==='facing')viewing.side=n
@@ -3920,13 +4160,13 @@ function loop(now){
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
  if(t>35&&t-dt<=35)dismiss()
- if(!viewing&&!review)simulate(dt)
+ if(!viewing&&!review&&panel!=='people')simulate(dt)
  if(snowCover!==(state.weather===4))build()
  wet=[.86,.17,0,1,.12][state.weather]
  light=.13+.87*clamp(.65+.82*cos((state.minute-770)*PI/720))
  trainTime+=dt
  let before=pos.clone(),head=yaw,view=pitch
- if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)
+ if(escort)residentCamera(dt);else if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)
  if(changing){requestAnimationFrame(loop);return}
  moveActors(dt)
  if(pos.distanceTo(before)>.001||abs(head-yaw)+abs(view-pitch)>.00035)lastActive=t
@@ -3937,8 +4177,8 @@ function loop(now){
  }
  if(!trainStop)departed=true
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
- render();status();soundscape();postcardTick()
- if(!viewing&&town&&!roadTrip)tour.tick(scenicView())
+ render();status();soundscape();if(!escort)postcardTick()
+ if(!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
  if(first||!landingCard.classList.contains('gone')){landingCard.classList.add('gone');first=false}
  requestAnimationFrame(loop)
 }
