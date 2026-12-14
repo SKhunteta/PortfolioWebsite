@@ -1,7 +1,8 @@
+import {plant,species,restorePlant} from './nursery.js'
 import {floorArea,validPlan} from './architecture.js'
 import {formats,foodPrice} from './groceries.js'
 // Distances in metres. Rotation counts clockwise quarter turns on the ground.
-export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Evergreen','Street lamp','Bench','Sculpture','Fountain',...formats.map(f=>f.name)]
+export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Trees & plants','Street lamp','Bench','Sculpture','Fountain',...formats.map(f=>f.name)]
 const dimensions=[
  [16,16,4],[15,15,3],[17,17,5],[18,18,10],[16,16],[14,14],[16,15],[11,13],[11,10],[3,15],[2,2],[1,1],[3,1],[3,3],[5,5],[12,11],[22,18]
 ]
@@ -46,6 +47,7 @@ export function townStats(list=[]){
 }
 export function priceOf(p){
  const s=p.style
+ if(plant(p))return species[p.species].price+(p.raised?2:0)
  if(s>=15)return foodPrice(p,1)
  const base=s<4?57+(p.w*p.d+floorArea(p))*.082:s<9?[.18,.23,.12,.47,.52][s-4]*p.w*p.d:s===9?1+p.w*p.d*.09:[2,4,2,18,24][s-10]
  return round(base+3*p.trees+6*p.light+11*p.cover+14*p.roof+18*p.art+19*p.fountain)
@@ -53,7 +55,7 @@ export function priceOf(p){
 export const costOf=(p,old)=>!old?priceOf(p):max(1,round(.1*priceOf(old))+priceOf(p)-priceOf(old))
 // A geometry allowance leaves room for a full station, the market and a preview on mobile.
 export const detailLimit=440
-export const weight=p=>p.style>=15?(p.style===15?22:35):p.style<4?5+p.h*(p.style===3&&!p.plan ? .4 : 1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
+export const weight=p=>plant(p)&&species[p.species].height<4?3:p.style>=15?(p.style===15?22:35):p.style<4?5+p.h*(p.style===3&&!p.plan ? .4 : 1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
 export function restore(list){
  const out=[]
  if(!Array.isArray(list))return out
@@ -74,6 +76,7 @@ export function restore(list){
    if(p.style>=4||!validPlan(p.plan,p.h))continue
    q.plan=p.plan
   }
+  if(p.style===10)Object.assign(q,restorePlant(p))
   const rect=footprint(q)
   if(q.x-rect[2]< -120||q.x+rect[2]>196||abs(q.z)+rect[3]>112||out.some(o=>overlap(rect,footprint(o))))continue
   if(used+weight(q)>detailLimit)continue

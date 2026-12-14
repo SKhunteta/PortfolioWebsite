@@ -122,6 +122,16 @@ Press **M** or open **Explore → Book a car or train**. In Alderton choose Stil
 
 [Mill River](../public/after-the-rain/millRiver.js) uses 2,400 metres of route coordinates and 96-metre sections. Terrain, road, track and canopy extend 560 metres beyond the camera, with extra layers inside 285 and 117 metres. The destination is prepared at boarding. A weather or construction rebuild can invalidate that copy. The route runs in both renderers. Run `node after-the-rain/check-mill-river.mjs` to check the station coordinates, camera, speed ramps, stream size, paths, rail and scenery.
 
+## Trees and plants
+
+Choose **Build → Trees & plants**. In Alderton, jump to a park or vacant Eastbank lot with **Go to**. In mainland towns and on the islands, tap open land. Drag the 2 × 2 m outline and check the forecast before paying. A red outline means the bed would overlap something. You can still try a difficult climate.
+
+- Try Sitka spruce in sea spray, red alder along the Stillwater river or lady fern beneath a canopy. Once trees reach 50% growth they cast shade and shelter beds just east of them from the Sound. A raised bed improves drainage for $2k but can dry out a moisture-loving plant.
+- The clock advances health and growth across all districts every 180 simulation seconds. **Time lapse ×60** makes that three seconds. Snow pauses growth. Sustained stress browns plants below 45% health. Move them to recover before health reaches zero.
+- Tap a bed, or use **My plantings** in Alderton and **My projects** elsewhere, to move, copy, replace or remove it. Copies start young. Lost plants need replanting. Move or remove beds before redeveloping their Alderton parcel. Decorative trees from older saves stay as they were.
+
+Run `node after-the-rain/check-nursery.mjs` for planting and weather checks.
+
 ## Building in rural towns
 
 In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **＋ Build** or press **B**. The same tool is under **Build → Town projects → Build anywhere**. Each town supports all 17 designs, from footpaths and street furniture to shops, housing and towers.

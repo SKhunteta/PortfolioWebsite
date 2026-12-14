@@ -1,3 +1,4 @@
+import {plant} from './nursery.js'
 import {railColor} from './rail.js'
 import {tenantFirm} from './commerce.js'
 // Draw the same static scenes in plan, without switching districts, advancing
@@ -122,7 +123,8 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   if(house)houses.push(parcel.structure)
   return parcel
  })
- return {id,bounds:extent,faces:faces.sort((a,b)=>a.y-b.y),marks,parcels,houses}
+ const beds=(id?plots:state.gardens||[]).filter(plant).map(({x,z,health})=>({x,z,health}))
+ return {id,beds,bounds:extent,faces:faces.sort((a,b)=>a.y-b.y),marks,parcels,houses}
 }
 
 export function paintPlan(plan){
@@ -155,6 +157,11 @@ export function paintPlan(plan){
    block({...site,color:site.house?'#668052':paving,building:false})
    block({...site,...site.structure})
   }else block(site)
+ }
+ for(const bed of plan.beds){
+  g.beginPath();g.arc(bed.x,bed.z,.9,0,Math.PI*2)
+  g.fillStyle=!bed.health?'#806452':bed.health<45?'#ffb772':'#b3de82';g.fill()
+  g.strokeStyle='#1b4138';g.lineWidth=.36;g.stroke()
  }
  return {...plan,image:cv,faces:undefined}
 }
