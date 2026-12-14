@@ -1,3 +1,5 @@
+import {mobility,accessNames} from './communitySites.js'
+import {localDay} from './community.js'
 import {attachment} from './attachment.js'
 import {titles,byResident,favorite} from './editions.js'
 import {roster,dayLabel,clock,placeName,friends,pid,relatives,relation} from './people.js'
@@ -76,6 +78,12 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }else out+='<p class="petition">'+(p.status==='remembered'?'In memory · '+dayLabel(e.died):p.status==='away'?'Moved away · '+dayLabel(e.left):'In the housing queue · '+(8-s.housing.cycle+h.since)+' periods remaining')+'</p>'
  out+='<div class="tabs">'+['Day','Household','Journal'].map((n,i)=>button('view'+i,n,v.view===i?'active':'')).join('')+'</div>'
  if(v.view===0){
+  if(s.community&&p.status==='housed'){
+   const v=localDay(s,p.d,coords),school=v.enrollment.get(p.id),aid=mobility(p)
+   if(aid>=0)out+=row('Getting around',accessNames[aid])
+   if(school)out+=row('Education',school.place?.label||(school.blocked?'Route barrier':'Waiting for a seat'))
+   if(v.band.includes(p))out+=row('Music',v.a.band+(v.a.apart?' · on hiatus':''))
+  }
   const work=byResident(p),pick=favorite(p)
   if(work)out+=btn('read-'+work,(p.name==='Kit Rivera'?'Illustrated':'Wrote')+' · '+titles[work-1].title,'action literary')
   out+='<p class="quote">“'+pick.review+'”</p>'+btn('read-'+pick.id,'Favorite · '+pick.title,'action literary')

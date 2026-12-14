@@ -1,3 +1,4 @@
+import {publicBenefits} from './communitySites.js'
 import {coverage} from './bus.js'
 import {edges} from './passage.js'
 import {active,sectorFor} from './premises.js'
@@ -53,13 +54,14 @@ export function livability(s,d,metrics={}){
  // only updates when the player visits and would bias migration decisions.
  const valleyTraffic=d<6&&!life.filtered?5+(r.estates?.[d]||0)*2-(rail?3:0):0
  const traffic=d?valleyTraffic:Math.min(14,(metrics.jam||0)/2)
+ const [education,access,music]=publicBenefits(s,d)
  const factors={
-  Education:points(school+crossing*9+(life.rack?7:0)+(training?16:0)+bus*.4),
+  Education:points(school+education+crossing*9+(life.rack?7:0)+(training?16:0)+bus*.4),
   Healthcare:points(care+Math.min(42,clinics*25)+transit*.22),
   'Street safety':points(57+Math.min(15,lights*3)-Math.min(20,vacant*5)-traffic+crossing*9+(life.filtered?10:0)),
-  Walkability:points((d?walk:metrics.walk??walk)+crossing*10+(life.dry?8:0)+(works===2?5:0)+Math.min(14,paths*3+bike*2)-Math.min(18,parking*3)-traffic*.5),
+  Walkability:points(access+(d?walk:metrics.walk??walk)+crossing*10+(life.dry?8:0)+(works===2?5:0)+Math.min(14,paths*3+bike*2)-Math.min(18,parking*3)-traffic*.5),
   Nature:points(green+Math.min(32,trees*1.2)+(works===1?10:works===2?-5:0)-(r.estates?.[d]||0)*4),
-  Culture:points((d?culture:metrics.culture??culture)+Math.min(35,venues*8+art*4)+(life.tables?6:0)),
+  Culture:points(music+(d?culture:metrics.culture??culture)+Math.min(35,venues*8+art*4)+(life.tables?6:0)),
   Transit:transit
  }
  const scores=Object.values(factors)

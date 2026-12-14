@@ -1,3 +1,4 @@
+import {schoolPlan,eveningPlan,localDay,barriers} from './community.js'
 import {serviceDay,servicePost} from './serviceShifts.js'
 import {station,deskSeat,counterSeat,ellisOffice,point,taskFor,openShop} from './workplaces.js'
 import {bookRoom,bookseller} from './bookshop.js'
@@ -147,6 +148,7 @@ function plan(s,p,c){
  if(p.house!==undefined)return cottageDay(s,p)
  const d=p.d,role=p.role,home=p.id===1?stop(7,-24,-53,'Lantern Walk'):door(s,c,d,p.i,p.home)
  const u=p.id%11,day=[at(0,home,'At home','private')]
+ if(s.community&&p.age<18&&roster(s))return schoolPlan(s,p,c,home)
  if(p.age<6)return [...day,at(720,home,'Family time','private')]
  let here=home
  const walk=(t,end,to,activity)=>{
@@ -171,6 +173,15 @@ function plan(s,p,c){
   duty('lunch')
   walk(t+51,t+61,work,label)
   duty(task,seat)
+ }
+ if(s.community&&p.job==='Teacher'&&roster(s)){
+  const school=localDay(s,d,c).teachers.get(p.id)
+  if(school){
+   walk(450,470,school,'Preparing the classroom')
+   day.push(at(510,school,'Teaching morning classes'))
+   midday(school,packedLunch(d,p),690,'Teaching afternoon classes','teach')
+   return end(980)
+  }
  }
  const sea=s.region.sea.levels,yard=s.region.industry.yard,b=evening(s)
  if(role===2&&p.age<66){
@@ -286,6 +297,11 @@ function plan(s,p,c){
  const finish=night?1390:seat?.desk?1040+u*7:975+u*6
  const visit=cityErrand(s,p)
  const errand=visit?.[0]||destination(s,p,c)
+ if(s.community&&!night&&barriers(s,p,here,errand).length){
+  walk(finish,finish+15,home,'Home · errand route blocked')
+  day.at(-1).how='private'
+  return day
+ }
  walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')||errand.label.includes('Costco')?'Buying groceries':'Taking the long way home')
  return end(night?1415:1100+u*4)
 }
@@ -302,10 +318,10 @@ const gatherings={
 const cache=new WeakMap()
 export function itinerary(s,p,coords){
  if(!p)return []
- const k=[s.economy?.revision,s.day,s.weather,s.sound?.view,s.sound?.dry,!!s.region.industry.job,s.people.service,s.people.hold,...s.region.sea.levels,s.region.industry.yard].join('/')
+ const k=[s.community?.towns[p.d]?.access,s.community?.towns[p.d]?.festival,s.region.lines?.length,s.economy?.revision,s.day,s.weather,s.sound?.view,s.sound?.dry,!!s.region.industry.job,s.people.service,s.people.hold,...s.region.sea.levels,s.region.industry.yard].join('/')
  const last=cache.get(p)
  if(last?.k===k)return last.steps
- const steps=plan(s,p,coords).filter((a,i,day)=>day[i+1]?.t!==a.t)
+ const steps=eveningPlan(s,p,coords,plan(s,p,coords)).filter((a,i,day)=>day[i+1]?.t!==a.t)
  cache.set(p,{k,steps})
  return steps
 }

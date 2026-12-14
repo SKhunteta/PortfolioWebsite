@@ -1,11 +1,12 @@
+import {facilities,facility} from './communitySites.js'
 import {plant,species,restorePlant} from './nursery.js'
 import {firms,readSpace,fitCost,officeArea} from './premises.js'
 import {floorArea,validPlan} from './architecture.js'
 import {formats,foodPrice} from './groceries.js'
 // Distances in metres. Rotation counts clockwise quarter turns on the ground.
-export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Trees & plants','Street lamp','Bench','Sculpture','Fountain',...formats.map(f=>f.name)]
+export const designs=['Brick lofts','Cedar apartments','Stone terraces','Glass tower','Public park','Civic plaza','Parking lot','Single-family home','Street shop','Footpath','Trees & plants','Street lamp','Bench','Sculpture','Fountain',...formats.map(f=>f.name),...facilities.map(f=>f.name)]
 const dimensions=[
- [16,16,4],[15,15,3],[17,17,5],[18,18,10],[16,16],[14,14],[16,15],[11,13],[11,10],[3,15],[2,2],[1,1],[3,1],[3,3],[5,5],[12,11],[22,18]
+ [16,16,4],[15,15,3],[17,17,5],[18,18,10],[16,16],[14,14],[16,15],[11,13],[11,10],[3,15],[2,2],[1,1],[3,1],[3,3],[5,5],[12,11],[22,18],...facilities.map(()=>[16,14])
 ]
 const {abs,round,min,max}=Math
 export function preset(style=7){
@@ -49,6 +50,7 @@ export function townStats(list=[]){
 export function priceOf(p){
  const s=p.style
  if(plant(p))return species[p.species].price+(p.raised?2:0)
+ if(facility(p,1))return facility(p,1).cost
  if(s>=15)return foodPrice(p,1)
  const base=s<4?57+(p.w*p.d+floorArea(p))*.082:s<9?[.18,.23,.12,.47,.52][s-4]*p.w*p.d:s===9?1+p.w*p.d*.09:[2,4,2,18,24][s-10]
  return round(base+fitCost(p)+3*p.trees+6*p.light+11*p.cover+14*p.roof+18*p.art+19*p.fountain)
