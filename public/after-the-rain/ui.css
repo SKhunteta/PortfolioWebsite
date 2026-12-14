@@ -397,3 +397,6 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #near .streetNote{line-height:1.25;max-width:100%;overflow-wrap:anywhere}
 #panel:has(#soundSeason) label{min-height:44px}
 #panel:has(#soundSeason) select{min-height:44px;min-width:0}
+#panel .storyLink,#panel:has(.profile) button,#panel:has(#residentSearch) button,
+#panel:has(.yardPlans) :is(button,select){min-height:44px}
+.fieldBook summary{padding:13px 0;min-height:44px;cursor:pointer;color:var(--gold)}

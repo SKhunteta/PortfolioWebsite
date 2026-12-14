@@ -10,6 +10,7 @@ export function restoreSeason(s){
 }
 const dateOf=d=>new Date(Date.UTC(2042,10,13+d))
 export function firstDry(s){
+ if(s.sound.view||!season(s).springWeekend)return
  const date=dateOf(s.day)
  if(s.weather!==2||date.getUTCDay()%6||date.getUTCMonth()<2||date.getUTCMonth()>4)return
  if(s.sound.dry===undefined||dateOf(s.sound.dry).getUTCFullYear()!==date.getUTCFullYear())s.sound.dry=s.day
@@ -25,7 +26,8 @@ export function season(s){
  const ships=month>=5&&month<=9
  const call=ships&&(festival===4||n%4===0)
  const name=events[festival]||(call?'A ship’s morning':ships?'Ship season':month<3?'Winter reading':month<6?'Spring rains':'Market under cover')
- const value={day,view,dry,month,n,festival,ships,call,name,harvest:festival===3||month===9,lights:month===12}
+ const springWeekend=month>=3&&month<=5&&date.getUTCDay()%6===0
+ const value={springWeekend,day,view,dry,month,n,festival,ships,call,name,harvest:festival===3||month===9,lights:month===12}
  cache.set(s,value)
  return value
 }

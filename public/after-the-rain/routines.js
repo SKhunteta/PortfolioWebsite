@@ -63,13 +63,20 @@ function cottageDay(s,p){
  const {d,house:i}=p,f=season(s),retired=p.age>=66
  const home=d>=6?stop(d,8,-36+i*15,p.home):stop(d,6.5,64+i*7,p.home)
  const jobs=workplaces[d].split(' ')
- const work=mark(jobs[i])
+ // Leave the middle open for someone reading the board or taking a print.
+ function meetAt(key){
+  const place=mark(key),side=(i%2?1:-1)*(1.6+Math.floor(i/2)*.9)
+  place.x+=Math.cos(byWalk[key].yaw)*side
+  place.z+=Math.sin(byWalk[key].yaw)*side
+  return place
+ }
+ const work=meetAt(jobs[i])
  const lunch=d===5?stop(5,-52,8,'Pilot House'):d>=6?stop(d,-36,-14,d===6?'Drift Coffee':'Spruce Books'):stop(d,-25,30,'Station green')
  const townEvent={
   2:f.festival===3&&['berry','Picking before the next shower',780,1110],
   3:f.harvest&&['supper','Saving seats at harvest supper',1015,1210],
   4:f.ships&&['iceprint','Matching the summer photographs',815,990],
-  5:f.call&&['wings','Meeting the flightseeing party',760,965],
+  5:f.call&&['wings','Meeting the flightseeing party',780,965],
   6:s.region.industry.job?['lift','Waiting for the launch',785,1210]:f.call&&['tin','Hearing the second bell',990,1110],
   7:f.month===12||f.month<=2?['chair','Reading in the circle',1010,1210]:f.call&&['light','Counting flashes offshore',1110,1170]
  }[d]
@@ -83,8 +90,8 @@ function cottageDay(s,p){
  const boat=d===7&&edges(7).some(k=>s.region.sea.levels[k])
  leg(690+i*3,boat?pier(7):lunch,boat?'Meeting the public ferry':'Lunch outdoors')
  leg(760,work,retired?'Afternoon walk':'Back for the afternoon')
- if(townEvent)leg(townEvent[2]+i,mark(townEvent[0]),townEvent[1])
- else leg(1000+i*4,mark(jobs[(i+2)%6]),'Calling on a neighbor')
+ if(townEvent)leg(townEvent[2]+i,meetAt(townEvent[0]),townEvent[1])
+ else leg(1000+i*4,meetAt(jobs[(i+2)%6]),'Calling on a neighbor')
  leg((townEvent?.[3]||1120)+i,home,'Home for the evening')
  day.at(-1).how='private'
  return day

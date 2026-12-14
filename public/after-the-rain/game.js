@@ -1,7 +1,8 @@
+import {streetObjects,streetMoment,liner} from './streetObjects.js'
 import {fieldBook,nearby} from './fieldBook.js'
 import {byWalk,localWalks,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
-import {restoreSeason,firstDry,season,seasons,callAt} from './seasons.js'
+import {restoreSeason,firstDry,season,seasons,calls} from './seasons.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
 import {gardenSites,gardenAt,gardenConflict,gardenSpace} from './gardenSites.js'
 import {plantMesh} from './nurseryScene.js'
@@ -614,6 +615,7 @@ function site(i,p,local=false){
  }
  })
  if(local)return
+ if(i===2&&style===5&&p.cover)walls.push([cx+3,z,.5,2.5])
  if(style==7)walls.push([cx,z,4.25*d/16,4.64*w/16])
  if(high){
  let edge=cx+side*front
@@ -1152,6 +1154,11 @@ function buildCoast(){
  if(h.room===2)walls.push([p.hall+1.5,z-2.3,1.39,.85])
  rebuildChunk('channel',town,()=>skerries(kit,town))
 }
+let streetSeason
+function furnishStreet(){
+ streetSeason=season(state).month
+ streetObjects(state,town,{facade,box,quad,sign,pole,wood,end})
+}
 function buildVillage(){
  sample=null
  parcels=state.region.plots[town]
@@ -1169,6 +1176,7 @@ function buildVillage(){
   airportMarks(landmark)
   rebuildChunk('airport',1,()=>terminalScene({box,flat,quad,tri,wall,facade,sign,bench,lamp,tree,pole,table,end,wood,concrete,paving,asphalt,block,snow:snowCover}))
  }
+ furnishStreet()
  if(town<6)overhead(town,streetWidth,{pole,box,quad,end})
  buildCoast()
  industrySites(town,state.region.industry,{box,pole,sign,flat,quad,end,concrete,wood,block,landmark})
@@ -1296,7 +1304,7 @@ function townActors(push){
  if(town===5)airportTraffic(push,person)
  const crowd=barCrowd(state.minute)
  if(crowd)state.region.plots[town].forEach((p,n)=>{
-  if(!(p.style<4||p.style===8)||p.shop!==6||p.tenants&&!p.tenants.some(b=>b?.k===5&&!b.opening))return
+  if(!(p.style<4||p.style===8)||p.shop!==6||p.tenants&&!p.tenants.some(b=>b&&sectors[b.k].shop===6&&!b.opening))return
   const r=p.r*PI/2,c=cos(r),b=sin(r)
   for(let k=0;k<crowd;k++){
    const [u,v,h]=barSpots[k],du=u*p.w/18,dv=p.d/2-(p.cover?2.6:1.1)+v-1.15
@@ -1373,6 +1381,9 @@ function makePassengerModels(){
 
 
 fixedStart=texId;signMem=allocate(30*1024*1024);let actors=buildActors()
+box(0,0,0,.069,.069,.069,0x182c35)
+actors.clockPin=end(0,0,0,0,false)
+actors.liner=liner({box,pole,quad,end})
 actors.residents=residents({tri,box,stampMesh,end})
 actors.wildlife=wildlifeKit({tri,end})
 actors.plane=planeKit({box,quad,tri,end})
@@ -1489,6 +1500,7 @@ function assembleDistrict(){
  }
  if(!town){
   buildCoast()
+  furnishStreet()
   parcels=state.gardens
   for(const [i,p] of parcels.entries()){
    if(drawing?.index===i)continue
@@ -2104,7 +2116,7 @@ function peopleActors(push){
    continue
   }
   if(q.shuttle){push(actors.fleet.buses[0].bus,x,.088,z,angle);continue}
-  if(dist>82)continue
+  if(dist>82||dist<1.36&&!escort&&nearby(town,pos.x,pos.z))continue
   const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
   neighbors.push({id,x,z,dist})
   if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
@@ -2113,7 +2125,7 @@ function peopleActors(push){
    walkLegs(m,close,push,x,.075,z,angle,(q.along||0)*4,q.walk)
   }
   if(p.role===0&&a.label==='Sketching the harbor')push(actors.sketch,x,.075,z,angle)
-  if(dist<42)companion(actors.fleet,push,p.pip,x,.075,z,angle,t)
+  if(dist<42&&(dist>4||escort||!nearby(town,pos.x,pos.z)))companion(actors.fleet,push,p.pip,x,.075,z,angle,t)
  }
 }
 function residentHit(ray){
@@ -2203,6 +2215,7 @@ function moveActors(dt){
  if(roadTrip?.scenery&&pos.z>260){journeyActors(push);return}
  let {cars,train,ferry,people,pip,eyes}=actors
  if(drawing&&!drawing.list&&sample)push(sample,drawing.p.x,0,drawing.p.z,drawing.p.r*PI/2)
+ if(!roadTrip&&!viewing&&!drawing)streetMoment(state,town,t,pos,actors,push,dressWalker,walkLegs)
  if(ports[town])harborActors(push)
  if(town===4||town===6)industryMotion(town,state.region.industry,actors,push,state.seconds)
  if(town>=6)islandActors(push)
@@ -2517,8 +2530,12 @@ function simulate(dt){
  const priorMinute=state.minute
  state.seconds+=a;state.minute+=a*.39
  residentMilestones(state,coords,priorMinute)
- if(state.minute>=1440){state.minute-=1440;state.day++;syncPeople(state,coords);if(!state.lockWeather)state.weather=state.day%7===3?4:(state.day*7)%4}
- if(state.sound&&state.weather===2&&state.sound.dry!==state.day)firstDry(state)
+ if(state.minute>=1440){
+  state.minute-=1440;state.day++;syncPeople(state,coords)
+  const f=season(state)
+  if(!state.lockWeather)state.weather=f.festival===1?2:f.lights?4:!f.ships&&state.day%7===3?4:(state.day*7)%4
+ }
+ if(!state.sound.view&&state.weather===2&&state.sound.dry!==state.day)firstDry(state)
  if(floor(state.seconds/cycleSeconds)>floor((state.seconds-a)/cycleSeconds)){
   const changed=growGardens(state)
   const old=parcels[drawing?.index]
@@ -3097,6 +3114,8 @@ function shopAction(id){
  }
  $('#panel').scrollTop=0
 }
+// From a public waterfront, looking across the slips to the outer water.
+const shipViews={0:[-63,-61,-1.04,.15],5:[-99,-98,-2.65,.08],6:[-61,46,-1.93,.14],7:[-42,63,-1.58,.06]}
 let fieldKey=''
 const hubs=['field','explore','buildMenu','manage','views','journal','neighbors']
 let neighborIndex=-1
@@ -3320,7 +3339,7 @@ let velocity=new V(),pointers=new Map(),pinch=0,cinemaTime=0,turnGoal=yaw,lookGo
 function blocked(x,z){
  if(town===5&&outsidePublicArea(x,z))return true
  if(town>=6&&islandWater(x,z,town===6&&state.region.industry.yard))return true
- return (town?(x<(town===4?-224:-120)||x>196||town!==5&&z< -112||z>112):(x< -64.9&&(x< -100.4||abs(z+41)>5.45)||x>161||z< -102||z>52))||walls.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
+ return (town?(x<(town===4?-224:-120)||x>196||town!==5&&z< -112||z>112):(x< -64.9&&(x< -100.4||abs(z+41)>5.45)&&(x< -80.3||abs(z+78)>3.32||x< -68&&x> -74&&abs(z+78)>1.17)||x>161||z< -102||z>52))||walls.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
 }
 function walkAt(x,z,dir=yaw,slope=.04){
  onRoof=false
@@ -4260,13 +4279,33 @@ function action(id){
   return
  }
  if(!tutorial&&id!=='design')record(state,id)
- if(id==='field')fieldKey=''
+ if(id==='field'){
+  fieldKey=''
+  if(panel==='field'){show();$('#panel').scrollTop=0;return}
+ }
+ if(id==='watchCall'&&!tutorial&&season(state).call){
+  const [,start,end]=calls.find(row=>row[0]===town)
+  state.minute=Math.floor((start+end)/2)
+  metrics=survey()
+  const view=shipViews[town]
+  if(!view)return action('walk-'+({2:'scale',3:'cream',4:'iceprint'})[town])
+  tour.stop();following=false
+  walkAt(...view)
+  return pipSays(town===7?'Only the flashes reach the shore.':'Count the orange boats under the windows.')
+ }
  if(!tutorial&&(id.startsWith('walk-')||id.startsWith('notice-'))){
   const spot=byWalk[id.split('-')[1]]
   if(!spot||spot.d!==town)return
   if(id.startsWith('walk-')){
    tour.stop();following=false
-   walkAt(spot.x,spot.z,spot.yaw,-.04)
+   // Leave room for the counter and its customers in a portrait viewport.
+   const {x,z,yaw:dir,key}=spot
+   const side=({market:-1.1,exchange:-.95,debate:.9,music:-.8,arcade:-.82,porch:-.9,hotel:-.96,stacks:-1.1,eastbank:1,gauge:-2.05,wings:1.41,lift:1.5,light:2})[key]||0
+   const back=['pier','clock','green','basin','gauge','light','lift'].includes(key)?0:2.5
+   const dx=x-sin(dir)*back+cos(dir)*side,dz=z+cos(dir)*back+sin(dir)*side
+   const tilt=key==='iceprint'?.105:['clock','pier','green'].includes(key)?.10:-.09
+   if(blocked(dx,dz))walkAt(x,z,dir,tilt)
+   else walkAt(dx,dz,dir,tilt)
    return pipSays(spot.pip)
   }
   if(nearby(town,pos.x,pos.z)!==spot)return
@@ -4621,7 +4660,7 @@ function loop(now){
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
  if(t>35&&t-dt<=35)dismiss()
  if(!viewing&&!review&&!sketching&&panel!=='people')simulate(dt)
- if(snowCover!==(state.weather===4))build()
+ if(snowCover!==(state.weather===4)||streetSeason!==season(state).month)build()
  wet=[.86,.17,0,1,.12][state.weather]
  light=.13+.87*clamp(.65+.82*cos((state.minute-770)*PI/720))
  trainTime+=dt

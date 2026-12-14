@@ -8,7 +8,7 @@ export const walks=[
  ['walk-clock',0,-59,-6,west,'Harbormaster’s Clock','Four generations have folded the chips into boats.','Halyard’s window faces the clock. A man with two parcels has been holding the dry end of the bench for a stranger. They have done this all winter. Neither knows a name. The Alderton Freeze, they call it.'],
  ['walk-market',0,-16,-11,west,'Salt Market · Busker Board','Two names on Tuesday. There’s room for one case.','The same two families have appealed the dry pitch for thirty years. Marrow & Sons Fish throws the first fish and hands over the rest. At The Brass Kettle, twelve stools. The twelfth turns towards the music.'],
  ['walk-exchange',0,46,-85,west,'Old Exchange · Tea Room','The price board still has a space for grain.','Upstairs, the Exchange Tea Room has its own entrance. Downstairs, Second Tide Records takes trades. The brass hooks have heritage protection. The family that owns the counter has a buyer.'],
- ['walk-green',0,-56,17,east,'Ferry Green · Pier Coffee Cart','The coffee window still has a slot for tickets.','The choir leaves a rest long enough for the ferry horn. At the bandstand a bass has pencilled the sailing times between the bars.'],
+ ['walk-green',0,-61.6,17,east,'Ferry Green · Pier Coffee Cart','The coffee window still has a slot for tickets.','The choir leaves a rest long enough for the ferry horn. At the bandstand a bass has pencilled the sailing times between the bars.'],
  ['walk-debate',0,8,15,east,'Terminal Yard · Four proposals','One parking space has hosted thirty years of meetings.','A night worker has marked the last bus in red. A teacher has drawn a kitchen above the station. One card shows a west bench. The fourth has the seal of the Tourism Board.'],
  ['walk-music',0,-56,-15,east,'Aster Court · The Undertow','You can hear the drain on the first pressing.','Stay Loud sells a map to pay for a room at Arcade Rehearsal Rooms. It shows the basement drain that kept time on the first records. Dev keeps folding that part under.'],
  ['walk-arcade',0,46,15,west,'West Arcade · Lantern Room','The cooks eat after the last set.','Rain on Edwardian glass, a brushed cymbal. At Kiln & Copper the first bowl of noodles goes out when the kitchen across the court closes.'],
@@ -51,7 +51,6 @@ export function yardNews(s){
 export function localMoment(s,p){
  const f=season(s),call=callAt(s,p.d)
  const hour=s.minute/60
- const town=p.d
  const rail=s.region.rail
  switch(p.key){
  case 'pier':return call?'Six hours ashore. The crew, stores and owners all come from outside the Sound.':f.ships?'Gull & Pennant has put the postcards out.':'Gull & Pennant · See you in May. The winter stalls are under the iron roof.'
@@ -88,7 +87,7 @@ export function column(s,d){
   [call.label+' · '+call.visitors.toLocaleString('en-US')+' expected','Aurora Coastal keeps the advance bookings. Local guides and counters expect to keep $'+call.retained.toLocaleString('en-US')+' of the party’s estimated $'+(call.outside+call.retained).toLocaleString('en-US')+'.']
  if(d===6&&s.region.industry.job)return ['Dry gloves on the rail','The lift is busy. Even the coffee counter has put up a sign saying “Back after launch.”']
  if(d===0&&[1,2,4,6].includes(f.festival))return [f.name+' on the Green',localMoment(s,byWalk.green)]
- if(d===0&&s.day%3===1)return [yardNews(s),localMoment(s,byWalk.music)]
+ if(d===0&&s.day%3===1)return [yardNews(s),'The four drawings at Terminal Yard have been out in the weather so long the blue pencil has gone white.']
  if(d===0&&s.day%3===2)return ['Stay Loud passes the hat','The Undertow will cover a week of practice rooms. A month’s rent is another matter.']
  if(d===2&&f.festival===3)return ['An empty clock at the barn',localMoment(s,byWalk.scale)]
  if(d===3&&f.harvest)return ['Supper at the old packhouse',localMoment(s,byWalk.supper)]

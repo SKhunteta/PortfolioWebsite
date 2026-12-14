@@ -1,7 +1,7 @@
-import {season,callAt} from './seasons.js'
+import {season,callAt,calls} from './seasons.js'
 import {byWalk,localWalks,album,localMoment,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
-import {roster} from './people.js'
+import {roster,clock} from './people.js'
 
 const complete=(s,key)=>s.found.includes('sound-'+key)
 export function nearby(d,x,z){
@@ -38,10 +38,19 @@ export function fieldBook(s,d,key,btn){
   h+=link('walk-'+key,'Look again')+link('field','All local walks')
  }else{
   h+='<h2>On foot with Pip</h2><p>Choose a place to walk there. Open the street note beside you to see what has changed.</p>'
+  if(f.call){
+   const [id,start,end,,,stop]=calls.find(row=>row[0]===d)
+   const visit=id===7?'Watch the sail-by':id>=2&&id<=4?'Meet the excursion':'Watch the ship'
+   h+='<small>'+stop+' · '+clock(start)+' – '+clock(end)+'</small>'+
+    link('watchCall',visit+' · Set clock to '+clock((start+end)/2))
+  }
   if(call)h+='<article class="report"><small>Aurora Coastal · '+call.label+'</small>'+
    (call.visitors?'<p>'+call.visitors.toLocaleString('en-US')+' ashore · estimated spending for this stop</p><p>Stays here &nbsp; '+cash(call.retained)+'<br>Goes outside the Sound &nbsp; '+cash(call.outside)+'</p><small>Visitor spending, separate from city revenue</small>':'<p>Past the light at dusk. No landings.</p>')+'</article>'
   h+=list.map(pin).join('')+link('weather','Change season or hour')
   if(!d||d===4)h+=plate(s)
+  if(!d||d>=5)h+='<details><summary>Aurora Coastal · Route card</summary><p>“Leave the city behind.” The ink has changed twice in 130 years. The six hours have stayed the same.</p>'+
+   calls.map(([port,a,b,,,stop])=>'<p><b>'+clock(a)+' · '+['Alderton','','Alder Flats','Foxglove','Stillwater','Port Ellis','Bellhaven','Spruce Narrows'][port]+'</b><br>'+stop+(port===7?' · No landing':'')+'</p>').join('')+
+   '<p>The inland parties split at Port Ellis. Ship days run May through September. Public ferries keep their own timetable.</p></details>'
  }
  const locals=localRoll[d].filter(v=>roster(s).get(v.id)?.status==='housed')
  if(locals.length)h+='<hr><small>People here</small>'+locals.map(v=>link('ps-'+v.id,v.name+' · '+v.job)).join('')
