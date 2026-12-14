@@ -1,3 +1,4 @@
+import {locals} from './locals.js'
 import {byWalk} from './sound.js'
 import {season} from './seasons.js'
 // All resident times are minutes on the civic clock. The commuter runs are
@@ -168,7 +169,7 @@ function plan(s,p,c){
  const start=night?940:retired?560+u:role===3?332:429+u*5
  walk(start,start+14,work,night?'Opening the bar':retired?'Morning walk':employer?(employer.owner===p.id?'Opening ':'Working at ')+employer.name:p.age<18?'School day':'At work')
  if(!night){
-  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6].includes(b.k)&&b!==employer?[door(s,c,d,i,b.name)]:[]))
+  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6,25,27,29].includes(b.k)&&b!==employer?[door(s,c,d,i,b.name)]:[]))
   const lunch=cafes[p.id%cafes.length]
   walk(702+u,716+u,lunch||local,lunch?'Lunch at '+lunch.label:'Lunch outdoors')
   walk(769+u,783+u,work,retired?'Afternoon stroll':'Back for the afternoon')
@@ -178,6 +179,16 @@ function plan(s,p,c){
  const errand=visit?.[0]||destination(s,p,c)
  walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')?'Buying groceries':'Taking the long way home')
  return end(night?1415:1100+u*4)
+}
+const gatherings={
+ 'Picking before the next shower':'Picked the last row before the shower.',
+ 'Saving seats at harvest supper':'Set six apples aside for the late arrivals.',
+ 'Matching the summer photographs':'Found a second picture taken from the same nail.',
+ 'Meeting the flightseeing party':'Met the passengers at the old coal tally.',
+ 'Waiting for the launch':'Took a place by the rail at the lift.',
+ 'Hearing the second bell':'Heard both bells over the noise of the visitors.',
+ 'Reading in the circle':'Read a page at Spruce Books.',
+ 'Counting flashes offshore':'Counted the flashes until the light came round again.'
 }
 const cache=new WeakMap()
 export function itinerary(s,p,coords){
@@ -200,12 +211,21 @@ export function activity(s,p,c,minute=s.minute){
 export function milestones(s,coords,before){
  const book=s.people
  if(Math.floor(before)===Math.floor(s.minute)||s.minute<before)return
- const cast=book.cast.map(id=>roster(s).get(id)).filter(p=>p?.status==='housed')
+ const cast=[...book.cast,...locals.map(p=>p.id)].map(id=>roster(s).get(id)).filter(p=>p?.status==='housed')
  for(const p of cast){
   const page=book.pages[p.id]
   for(const a of itinerary(s,p,coords)){
    if(a.t<=before||a.t>s.minute||s.day*1440+a.t<=(page.seen??-1))continue
    page.seen=s.day*1440+a.t
+   if(p.house!==undefined){
+    // Log one observed occasion and one fellow regular, independent of camera.
+    if(a.how==='stay'&&gatherings[a.label]){
+     record(s,p.id,gatherings[a.label])
+     const other=cast.find(q=>q.house===p.house-2&&q.d===p.d&&activity(s,q,coords,a.t)?.label===a.label)
+     if(other)encounter(s,p.id,other.id)
+    }
+    continue
+   }
    if(a.label==='Community choir'){
     record(s,p.id,'Reached choir at '+clock(a.t)+'.')
     const other=cast.find(q=>q!==p&&activity(s,q,coords,a.t)?.label===a.label)
@@ -214,7 +234,7 @@ export function milestones(s,coords,before){
    if(a.how==='boat'&&p.role===0&&a.t===1090)record(s,p.id,'Took the 18:10 home and missed rehearsal.')
    if(a.label==='Home for dinner')record(s,p.id,'Got home at '+clock(a.t)+(a.t<=1080?' in time to cook.':' after dinner prep began.'))
    if(a.label==='Lunch outdoors'){
-    const other=cast.find(q=>q.id<p.id&&q.d===p.d&&activity(s,q,coords,a.t)?.label===a.label)
+    const other=cast.find(q=>q.house===undefined&&q.id<p.id&&q.d===p.d&&activity(s,q,coords,a.t)?.label===a.label)
     if(other)encounter(s,p.id,other.id)
    }
   }

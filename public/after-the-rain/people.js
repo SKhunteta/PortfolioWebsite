@@ -1,4 +1,4 @@
-import {locals,localById,wants} from './locals.js'
+import {locals,localById,wants,cottageRelation} from './locals.js'
 import {serviceAt as hasService} from './housing.js'
 // Resident numbers are separate from lease numbers. The low two bits identify
 // family members. Number 1 is an incumbent in the existing island population.
@@ -35,9 +35,11 @@ export const pid=h=>contacts.get(h)??h.id*4
 const householdKey=id=>Math.floor(id/4)
 export function relatives(s,p){
  if(p.id===1)return []
+ if(localById.has(p.id))return [...roster(s).values()].filter(q=>cottageRelation(p,q))
  return [...roster(s).values()].filter(q=>q.id!==p.id&&householdKey(q.id)===householdKey(p.id))
 }
 export function relation(a,b){
+ if(localById.has(a.id))return cottageRelation(a,b)
  const level=p=>Math.max(0,p.part-1)
  const gap=level(a)-level(b)
  return ['Grandchild','Child','Partner','Parent','Grandparent'][gap+2]

@@ -180,3 +180,14 @@ Lily Brooks sets the plates on Thursdays and wants her father to be the one who 
 | Finn Pike | Mail carrier | Holds the sack clear of the dripping branches. | Deliver a whole packet of dry prints. |
 
 Nell Ward saves a second folder for Maya and wants a boat that gets both singers to the Green. The island keeps her chair open when she goes.
+
+## Six family calendars · street notes
+
+The families keep different calendars even when they share a birthday. In the directory each of these pairs has two addresses. The person in the other house is still family.
+
+- **The Bells, Alder Flats.** In February Jo and her brother Ivo turn the picking cards over and write the names of the canes that made it. In August everyone comes through the shed empty-handed to clock out, then comes straight back in carrying a tray. A wet basket weighs more than a dry one. The first deduction on the board is always Jo’s own.
+- **The Pells, Foxglove.** In blossom week Mara shakes a branch over a dark plate for her son Nico to photograph. In September the same plate takes the first windfall. He sends a picture to the office to explain why he needs the evening off. His mother remembers when the whole office would have been at supper.
+- **The Rills, Stillwater.** On the first wet Sunday of spring Etta and her brother Cam make separate guesses at the afternoon high mark. The loser has to find a holiday print for the lodge. A passenger once sent them the same view twice, forty years apart. The camera strap hangs into the corner of both.
+- **The Salts, Port Ellis.** In May the pilots come in with their summer hours. Dina and her cousin Mo sit either side of the sugar jar at breakfast and fit the family’s pan watches around the departures. After September Mo gets the low stool back. His bag stays beneath it all winter.
+- **The Vosses, Bellhaven.** On the last tour in September Tam gives his sister Nellie a tin with a small dent in the base. She shows the visitors how to feel it. Someone on the line takes the same tin home for buttons. The round mark on the sill gets one ring wider every year.
+- **The Wicks, Spruce Narrows.** Each winter Alma and her cousin Teo exchange lists of the books the other should order. Two copies of anything constitute a reading circle. When the first ship goes past in May they count the flashes separately and give the smaller number to the paper.

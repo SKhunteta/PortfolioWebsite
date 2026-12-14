@@ -27,8 +27,8 @@ export const locals=[
  [2, 3, 27, "Ruth Valez", "Guide", "Counts clean boots on the coach steps.", "Keep one U-pick hour for local children."],
  [2, 4, 40, "Ted Marr", "Dispatcher", "Chalks the last van time on a dry crate.", "Get a roof over the wait."],
  [2, 5, 53, "Amina Pike", "School cook", "Saves the split berries for the breakfast pot.", "Walk to a grocer after the shift."],
- [3, 0, 29, "Mara Pell", "Orchardist", "Lays a windfall at each place at the long table.", "Leave the upper rows to her son."],
- [3, 1, 42, "Nico Pell", "Commuter", "Changes out of office shoes at the dairy door.", "Catch a train after milking."],
+ [3, 0, 57, "Mara Pell", "Orchardist", "Lays a windfall at each place at the long table.", "Leave the upper rows to her son."],
+ [3, 1, 32, "Nico Pell", "Commuter", "Changes out of office shoes at the dairy door.", "Catch a train after milking."],
  [3, 2, 55, "Bess Yen", "Cheesemaker", "Warms a knife in the last water from the churn.", "Bring back a covered market stall."],
  [3, 3, 31, "Arun Dey", "Surveyor", "Counts dark windows on the way from the coach.", "Find a flat below the pass."],
  [3, 4, 44, "Sol Fenn", "Cider guide", "Slices an apple across to show the star.", "Keep the press in local hands."],
@@ -60,3 +60,11 @@ export const locals=[
 ].map(([d,house,age,name,job,habit,want])=>({id:4e9+d*100+house*4,d,house,age,name,job,habit,want}))
 export const localById=new Map(locals.map(p=>[p.id,p]))
 export const localRoll=Array.from({length:8},(_,d)=>locals.filter(q=>q.d===d))
+
+// The two relatives live in separate cottages. A relation describes the other person.
+const kin=['','','Sibling','Child','Sibling','Cousin','Sibling','Cousin']
+export function cottageRelation(a,b){
+ const left=localById.get(a.id),right=localById.get(b.id)
+ if(!left||!right||left.d!==right.d||left.house+right.house!==1)return
+ return left.d===3&&left.house===1?'Parent':kin[left.d]
+}
