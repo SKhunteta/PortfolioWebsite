@@ -75,13 +75,14 @@ export function catKit({tri,ball,end}){
   tri([-.015,-.005,.121],[.015,-.005,.121],[0,-.018,.125],0xe58985,9)
   const head=finish()
   for(const s of [-1,1]){
-   oval(s*.054,.031,.098,.054,.06,.023,ink)
-   oval(s*.054,.031,.102,.048,.054,.022,iris)
-   oval(s*.054,.033,.108,.032,.046,.019,ink)
-   oval(s*.054-.007,.043,.117,.012,.012,.006,0xfffdf1)
+   // Almond eyes tilted up at the outer corner, a slit pupil and a small glint.
+   oval(s*.054,.03,.098,.05,.04,.022,ink,s*.22)
+   oval(s*.054,.03,.102,.044,.034,.021,iris,s*.22)
+   oval(s*.054,.03,.109,.012,.032,.017,ink)
+   oval(s*.054-.008,.037,.116,.007,.007,.005,0xfffdf1)
   }
   const eyes=finish()
-  for(const s of [-1,1])oval(s*.054,.025,.103,.048,.006,.009,ink,s*.14)
+  for(const s of [-1,1])oval(s*.054,.028,.103,.048,.006,.009,ink,s*.22)
   const blink=finish()
   oval(0,.107,0,.079,.171,.087,fur)
   oval(0,.036,.008,.071,.068,.078,bib)
