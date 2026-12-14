@@ -1,6 +1,8 @@
+import {diningDay,kitchenShift} from './dining.js'
+import {restaurants,restaurant,menuFor,service} from './restaurants.js'
 import {markets,balance,policies,upkeep,packages,bids,choices,suitability,founders,accounts} from './economy.js'
-import {sectors,layouts,publiclyRun,fitCost,spaces} from './premises.js'
-import {placeName,roster} from './people.js'
+import {businessFor,sectors,layouts,publiclyRun,fitCost,spaces} from './premises.js'
+import {placeName,roster,clock} from './people.js'
 import {commercePanel,trade} from './commerce.js'
 export function fittings(p,prefix,field,choose){
  const n=spaces(p).length
@@ -25,11 +27,14 @@ export function localPanel(s,d,c,view,offer,kit){
  const cash=n=>(n<0?'−':'')+money(Math.abs(n))
  const slots=f=>f.uses.map(j=>layouts[j]).join(', ')+' · '+f.min+' m² minimum'
  const build=(l=0)=>go('plan-'+l,'Plan '+layouts[l].toLowerCase())
+ const dining=go(route+'-dining','Restaurants & fast food · '+restaurants.length+' menus',true)
+ const menuLine=r=>line(r.type+' · '+(r.end===24?r.hours:'<span data-service="'+r.id+'">'+(service(r,s.minute)?'Open':'Closed')+'</span> · '+r.hours))+line(r.menu)
  const options=founders(m,towns)
  const current=trade(d?s.region.plots[d]:s.lots,c,d,m.food.points,s.region)
  const here=['overview','opportunities','businesses','policies']
  let h='<small>'+placeName(d)+' &nbsp; / &nbsp; '+money(s.cash)+'</small>'
- if(focused)h+='<h2>Recruit a business</h2>'
+ if(sub==='menus'||sub==='dining')h+='<h2>'+(sub==='menus'?'Restaurant menus':'Restaurants & fast food')+'</h2>'
+ else if(focused)h+='<h2>Recruit a business</h2>'
  else h+='<h2>Local economy</h2>'+
  '<div class="econTabs">'+here.map((id,i)=>btn('eco-'+id,['Overview','Opportunities','Businesses','Policies'][i],tab===id?'active':'')).join('')+'</div>'
  if(tab==='overview'){
@@ -49,7 +54,7 @@ export function localPanel(s,d,c,view,offer,kit){
   if(options.length)h+=card('From '+options[0].p.name,line('“I’d like to start a '+sectors[options[0].k].type.toLowerCase()+'. Can we find a space I can afford?”')+go('opportunities-founder-'+options[0].p.id,'Review proposal',true))
   if(best)h+=card('Room for a '+best.q.type.toLowerCase(),line(at(best.spot.u)+' scores '+best.spot.score+'/100. '+best.spot.reasons.filter(r=>r.n>0).slice(0,3).map(r=>r.label).join(' · '))+go('opportunities-firm-'+best.q.k+'-0','Compare proposals'))
   else h+=build(d===4?9:d===6?7:3)
-  h+=go('opportunities','Recruit a business')+go('businesses-space','Build commercial space')+btn('groceries','Groceries · '+(m.food.homes-m.food.served)+' homes beyond reach','action')
+  h+=dining+go('opportunities','Recruit a business')+go('businesses-space','Build commercial space')+btn('groceries','Groceries · '+(m.food.homes-m.food.served)+' homes beyond reach','action')
   h+='<hr><small>Regional trade</small>'+row('Freight reliability',Math.round(100*m.freight)+'%')+row('Power demand',m.power.grid+m.power.yard+' MW')
   h+=line('Produces '+(Object.keys(m.output).join(', ')||'no traded goods')+'. Needs '+(Object.keys(m.needs).join(', ')||'no traded inputs')+'.')
   for(const key of new Set([...Object.keys(m.output),...Object.keys(m.needs)])){
@@ -65,10 +70,12 @@ export function localPanel(s,d,c,view,offer,kit){
    h+='<h3>'+at(unit)+'</h3>'+line(layouts[unit.layout]+' · '+unit.area+' m²')
    if(sub)h+=go(route,'Back to candidates')
    if(!sub){
+    const canDine=restaurants.some(r=>suitability(m,unit,businessFor({k:2,cuisine:r.id})))
+    if(canDine)h+=dining
     const ideas=options.filter(v=>suitability(m,unit,sectors[v.k]))
     const fits=sectors.map(q=>({q,fit:suitability(m,unit,q),wait:m.wait[q.k]-m.cycle}))
      .filter(v=>v.fit).sort((a,b)=>Number(a.wait>0)-Number(b.wait>0)||b.fit.score-a.fit.score)
-    if(!fits.length)return h+line('No businesses fit this layout and floor area. Try another unit or redesign this building.')+go(tab,'All opportunities')
+    if(!fits.length&&!canDine)return h+line('No businesses fit this layout and floor area. Try another unit or redesign this building.')+go(tab,'All opportunities')
     if(ideas.length)h+='<details><summary>Resident proposals ('+ideas.length+')</summary>'+
      ideas.map(({p,k})=>go(route+'-founder-'+p.id,p.name+' · '+sectors[k].type)).join('')+'</details>'
     h+='<hr><small>Businesses by site score</small>'
@@ -79,6 +86,53 @@ export function localPanel(s,d,c,view,offer,kit){
    }
   }
   const forUnit=v=>!focused||v.u===unit
+  if(sub==='menus'){
+   const list=m.units.filter(u=>menuFor(u.b)&&(a==null||u.i===k))
+   if(!list.length)h+=line('No restaurant menus at this address.')
+   for(const u of list){
+    const r=menuFor(u.b)
+    const shifts=u.b.staff.map((id,n)=>({id,...kitchenShift(r,n)})).sort((a,b)=>a.start-b.start)
+    const visitors=(diningDay(s,d).bySite.get(u.i)||[]).filter(v=>v.b===u.b)
+    const person=(id,t)=>btn('ps-'+id,t+' · '+people.get(id)?.name,'storyLink')
+    const schedule=shifts.length||visitors.length?'<details class="diningDay"><summary>Today’s shifts & guests</summary>'+
+     line('Choose a resident, then tap a stop in their day to follow them.')+
+     (shifts.length?'<small>Staff</small>'+shifts.map(q=>person(q.id,clock(q.start)+'–'+clock(q.finish))).join(''):'')+
+     (visitors.length?'<small>Customers</small>'+visitors.map(q=>person(q.id,clock(q.time)+' '+q.meal)).join(''):'')+'</details>':''
+    h+=card(u.b.name,line(at(u))+(u.b.opening?line('Opening soon · '+r.type):menuLine(r))+
+     '<div class="cuisineGroups">'+btn('shopVisit-'+u.i,'Visit storefront','action')+
+     (u.b.opening?'':btn('dineIn-'+u.i,'Step inside','action'))+'</div>'+schedule)
+   }
+   return h+dining+go('businesses','Review leases')
+  }
+  if(sub==='dining'){
+   const root=route+'-dining',r=restaurant(a)
+   const groups=[...new Set(restaurants.map(q=>q.group))]
+   const fits=q=>!unit||suitability(m,unit,businessFor({k:2,cuisine:q.id}))
+   const item=q=>go(root+'-'+q.id,q.type+' · '+money(q.grant),false,!fits(q))
+   if(!r){
+    if(!focused&&m.units.some(u=>menuFor(u.b)))h+=go('opportunities-menus','Local menus & hours',true)
+    if(groups[k]){
+     h+=go(root,'All cuisines')+'<h3>'+groups[k]+'</h3>'
+     return h+restaurants.filter(q=>q.group===groups[k]).map(item).join('')
+    }
+    h+=line(focused?'Choose a menu for this unit. Dimmed options need more space.':'Choose a menu, then a location. One grant opens the kitchen immediately.')
+    h+='<div class="cuisineGroups">'+groups.map((g,i)=>go(root+'-'+i,g)).join('')+'</div>'
+    h+='<hr><small>Featured kitchens</small>'+['indian','thai','chinese','ethiopian','diner','rail','drive','vadapav'].map(id=>item(restaurant(id))).join('')
+    return h+(focused?'':go('opportunities','All business opportunities'))
+   }
+   const f=businessFor({k:2,cuisine:r.id}),sites=choices(m,f).filter(forUnit)
+   h+='<div class="cuisineGroups">'+go(root+'-'+groups.indexOf(r.group),r.group)+go(root,'All cuisines')+'</div>'
+   h+=card(r.name,menuLine(r)+row('Opening grant',money(r.grant))+row('Minimum space',r.min+' m²')+
+    row('Up to '+r.jobs+' jobs','Uses '+r.input))
+   if(!focused)h+='<div class="cuisineGroups">'+build(2)+build(11)+'</div>'
+   if(!sites.length)h+=line('No suitable space. Try a larger unit or plan a new kitchen.')
+   else h+=line('Choose a storefront. Staff start today. Sales settle next budget.'+(s.cash<r.grant?' The treasury cannot cover this grant yet.':''))
+   for(const {u,score} of sites){
+    h+=card(at(u),line(layouts[u.layout]+' · '+u.area+' m² · Site score '+score+'/100')+
+     go('kitchen-'+r.id+'-'+u.i+'-'+u.j,'Open here · '+money(r.grant),true,s.cash<r.grant))
+   }
+   return h
+  }
   if(sub==='quick')return h+commercePanel(s,d,c,m.food.points,offer,kit)
   if(sub==='founder'){
    const idea=options.find(v=>v.p.id===k)
@@ -113,7 +167,7 @@ export function localPanel(s,d,c,view,offer,kit){
    }
    return h
   }
-  h+=go(tab+'-quick','Quick invitations · storefront grants')+btn('groceries','Build a grocery or supermarket','action')
+  h+=dining+go(tab+'-quick','Quick invitations · storefront grants')+btn('groceries','Build a grocery or supermarket','action')
   if(options.length){
    const idea=({p,k})=>go(tab+'-founder-'+p.id,p.name+' · '+sectors[k].type)
    h+='<hr><small>Resident proposals</small>'+options.slice(0,3).map(idea).join('')
@@ -135,10 +189,11 @@ export function localPanel(s,d,c,view,offer,kit){
   const occupied=m.units.filter(u=>u.b).sort((a,b)=>b.b.bad-a.b.bad)
   if(!occupied.length)h+=line('No active leases yet. Any recent quick invitations enter the register at the next budget.')
   for(const u of occupied){
-   const v=u.b,q=sectors[v.k],a=accounts(m,u)
+   const v=u.b,q=businessFor(v),a=accounts(m,u)
    const label=v.opening?'Opening in '+v.opening+(v.opening===1?' budget':' budgets'):v.bad>=2?'Struggling · '+v.bad+'/6 losses':v.good>=8?'Thriving':v.age<3?'New':'Established'
    const owner=people.get(v.owner)
    h+=card(v.name,line(at(u)+' · '+label)+
+    (menuFor(v)&&!v.opening?menuLine(q)+go('opportunities-menus-'+u.i,'Menus, shifts & guests'):'')+
     (owner?btn('ps-'+owner.id,'Founder · '+owner.name,'storyLink'):'')+
     (v.opening?'':row('Jobs · local hires',v.jobs+' · '+v.staff.length)+row('Sales / costs / tax',[v.revenue,v.cost,v.tax].map(money).join(' / '))+row('Operating result',cash(v.revenue-v.cost-v.tax))+
      line([v.coop?'Worker cooperative':'',v.sponsor?'Market sponsor':'',v.local?'Local hiring':'',v.green?'Clean equipment':'',v.homes?'Housing allowance':'',v.relief?v.relief+' periods rent relief':'',v.holiday?v.holiday+' periods tax-free':'',v.loan?v.loan+' loan payments left':'',a.seasonal?'Low season':'',v.loss<0?'Station footfall +'+(-v.loss)+'%':v.loss?'Rail works −'+v.loss+'%':'',q.input?'Uses '+q.input:'',q.output?'Supplies '+q.output:''].filter(Boolean).join(' · '))+

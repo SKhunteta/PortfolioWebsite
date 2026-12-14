@@ -1,3 +1,4 @@
+import {service} from './restaurants.js'
 // The building kit is scaled to fit regional parcels. Chair spacing, drinks
 // and people stay in metres even in a narrow, rotated shop.
 import {point} from './workplaces.js'
@@ -79,18 +80,60 @@ export function pair(actors,push,pos,t,seed,seat,bar=false,seated=true,inside=tr
  }
 }
 
-export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed,live=false){
- const busy=venueHours(bar,minute)
+export function meals({box,pole,end}){
+ const finish=()=>end(0,0,0,0,false)
+ pole(0,.014,0,.33,.028,0xfff4de,9)
+ pole(0,.036,0,.25,.024,0xb75126,9)
+ for(let j=-1;j<=1;j++){
+  pole(j*.052,.066,.044,.072,.04,0xf1bd54,9)
+  pole(j*.051,.06,-.05,.061,.03,0x679e54,9)
+ }
+ const plate=finish()
+ box(0,.009,0,.34,.018,.26,0xb73625,9)
+ box(.01,.067,0,.22,.1,.17,0xffd985,9)
+ box(.01,.07,0,.06,.104,.176,0xc94825,9)
+ const tray=finish()
+ box(0,.16,0,.24,.32,.16,0xd8ab69,9)
+ box(0,.31,0,.26,.055,.18,0xf3ce88,9)
+ box(0,.16,.084,.12,.08,.01,0xa93622,9)
+ return {plate,tray,bag:finish()}
+}
+
+export function venueActors({room:r,id,bar,cafe,menus},minute,day,t,pos,actors,push,staffed,live=false,occupied=[]){
+ const dining=menus?.reduce((n,q)=>max(n,service(q,minute)),0)||0
+ const busy=max(dining,bar||cafe||!menus?.length?venueHours(bar,minute):0)
+ if(bar&&!venueHours(true,minute))bar=false
  if(!busy||hypot(pos.x-r.x,pos.z-r.z,pos.y-1)>32)return
  const {angle,w,d,sx,sz,y}=r,front=d/2,seed=id*17+day%13+1
  const seat=(u,v,a,h=y)=>({...point(r,u,v),a:angle+a,y:h})
  const table=(k)=>side=>seat(k*tableX(w)+side*.75/sx,tableZ(d),-side*PI/2)
- pair(actors,push,pos,t,seed,table(-1),bar)
- if(busy===2||bar)pair(actors,push,pos,t,seed+2,table(1),bar)
+ const fast=dining&&menus.some(q=>q.format==='fast'&&service(q,minute))
+ if(dining){
+  for(const k of [-1,1])for(const side of [-1,1]){
+   if(k===1&&busy<2&&!occupied.includes(side<0?2:3))continue
+   const q=point(r,k*tableX(w)+side*.25,tableZ(d))
+   push(fast?actors.meals.tray:actors.meals.plate,q.x,y+.73,q.z,angle)
+  }
+  if(fast){
+   const q=point(r,-w*.15,-.66)
+   push(actors.meals.bag,q.x,y+1.14,q.z,angle)
+  }
+ }
+ // Named residents already occupy their chairs with meals in hand.
+ for(const k of [-1,1]){
+  if(k===1&&busy<2&&!bar)continue
+  const n=k<0?0:2
+  if(!occupied.includes(n)&&!occupied.includes(n+1))pair(actors,push,pos,t,seed+n,table(k),bar)
+  else for(const side of [-1,1]){
+   if(occupied.includes(n+(side>0?1:0)))continue
+   const q=table(k)(side)
+   if(hypot(q.x-pos.x,q.z-pos.z)>.69)patron(actors,push,actors.people[(seed+n+7)%33],q,conversation(t,seed+n,side,bar),bar)
+  }
+ }
  if(!live&&bar&&busy===2&&w*sx>8){
   pair(actors,push,pos,t,seed+4,side=>seat(-w*.17+side*.66/sx,.27/sz,-side*1.93),true,false)
  }
- if(!bar&&busy===1){
+ if(!bar&&!dining&&busy===1){
   const q=table(1)(1)
   if(hypot(pos.x-q.x,pos.z-q.z)>.75){
    patron(actors,push,actors.people[(seed+7)%33],q,conversation(t,seed,1,false,true))
@@ -108,8 +151,8 @@ export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed
  }
  if(live)return
  // One visitor crosses the threshold, waits their turn and steps back out.
- const route=[[0,front+1.61/sz,PI,1],[0,1.5/sz,PI,1],[w*.16,.29/sz,PI,bar?8:5],[0,1.5/sz,0,1]]
- const q=browse(route,t+seed,.93,sx,sz),at=seat(q.x,q.z,q.heading)
+ const route=[[0,front+1.61/sz,PI,1],[0,1.5/sz,PI,1],[w*.16,.29/sz,PI,bar?8:fast?2:5],[0,1.5/sz,0,1]]
+ const q=browse(route,t+seed,fast?1.28:.93,sx,sz),at=seat(q.x,q.z,q.heading)
  if(hypot(at.x-pos.x,at.z-pos.z)<.78)return
  const m=actors.people[(seed+9)%33]
  if(!q.walking&&q.z<1/sz){
@@ -125,8 +168,9 @@ export function venueActors({room:r,id,bar},minute,day,t,pos,actors,push,staffed
 const melody=[1,null,3,2,null,1,0,null,2,3,null,1,null,0,null,null]
 export function venueMusic(rooms,minute,t,pos,yaw,closed,chord,tone){
  let source,volume=0
- for(const {room:r,id,bar} of rooms){
-  if(!venueHours(bar,minute)||closed(id))continue
+ for(const {room:r,id,bar,cafe,menus} of rooms){
+  const open=(bar||cafe||!menus?.length)&&venueHours(bar,minute)
+  if(closed(id)||!open&&!menus?.some(q=>service(q,minute)))continue
   const beat=(Math.floor(t/.4875)+id*13)%(bar?48:96)
   if(beat>=melody.length||melody[beat]==null)continue
   const door=point(r,0,r.d/2),dx=door.x-pos.x,dz=door.z-pos.z

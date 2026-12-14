@@ -3,11 +3,11 @@ import {stationLoss} from './growth.js'
 import {stopsOf,locate} from './bus.js'
 import {valleyStop} from './valley.js'
 // Frontage concessions stay with the premises. Editing the use ends the lease.
-import {firms,frontage,sectors,tenantList,active} from './premises.js'
+import {firms,frontage,businessFor,tenantList,active} from './premises.js'
 export {firms,frontage}
 export function tenantFirm(p,id){
  const b=tenantList(p)[0]
- if(b&&frontage(p,id))return {...sectors[b.k],name:b.name}
+ if(b&&frontage(p,id))return {...businessFor(b),name:b.name}
  const f=Number.isInteger(p?.business)&&firms[p.business-1]
  return f&&frontage(p,id)&&f.shop===p.shop?f:null
 }
@@ -47,7 +47,7 @@ export function trade(stock,coords,id,points,region){
  }
  stock.forEach((p,i)=>{
   for(const b of tenantList(p).filter(active)){
-   const f={...sectors[b.k],name:b.name}
+   const f={...businessFor(b),name:b.name}
    branches.push({i,f,at:id?p:coords[i],customers:b.customers,jobs:b.jobs,loss:b.loss})
    jobs+=b.jobs
    income+=b.tax
