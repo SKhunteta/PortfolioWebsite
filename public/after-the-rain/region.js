@@ -46,7 +46,7 @@ export function normalizeRegion(s){
  a.lines=restored(r.lines,a.grid)
  a.bikes=restoreBikes(r.bikes,a.grid)
  a.sea=restorePassage(r.sea)
- a.industry=restoreIndustry(r.industry)
+ a.industry=restoreIndustry(r.industry,s.day)
  s.region=a
 }
 export function fundRail(state,i){
