@@ -1,10 +1,10 @@
 // Island centres are layout anchors on the schematic. Landing coordinates
 // are always projected from the district berth, in metres.
 export const ports={
- 0:{name:'Alderton Quay',berth:[-101,-41],hall:-82,water:-1.45,pop:0,detail:'West Promenade · downtown and Sound Line transfers'},
- 5:{name:'Port Ellis',berth:[-119.6,-21],hall:-89,water:-.33,pop:0,detail:'Grain port · floatplane connections to both islands'},
- 6:{name:'Bellhaven',at:[217,339],berth:[-83,0],hall:-63,water:-1.1,pop:564,detail:'A fishing village built around a cedar cannery and a sheltered boat basin.'},
- 7:{name:'Spruce Narrows',at:[248,531],berth:[-83,0],hall:-63,water:-1.1,pop:219,detail:'An old light station, a general store and cabins along a spruce trail.'}
+ 0:{name:'Alderton Quay',berth:[-101,-41],hall:-82,water:-1.45,pop:0,detail:'West Promenade · downtown and Sound Line transfers · Meet under the clock'},
+ 5:{name:'Port Ellis',berth:[-119.6,-21],hall:-89,water:-.33,pop:0,detail:'Grain port · floatplane connections to both islands · Salt pans under cover in the rain'},
+ 6:{name:'Bellhaven',at:[217,339],berth:[-83,0],hall:-63,water:-1.1,pop:564,detail:'A fishing village built around a cedar cannery and a sheltered boat basin. On launch days the whole village comes down to the rail.'},
+ 7:{name:'Spruce Narrows',at:[248,531],berth:[-83,0],hall:-63,water:-1.1,pop:219,detail:'An old light station, a general store and cabins along a spruce trail. Winter reading at Spruce Books. No cruise landings.'}
 }
 export const harbors=[0,5,6,7]
 export const crossings=[

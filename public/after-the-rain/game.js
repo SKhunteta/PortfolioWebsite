@@ -1,3 +1,5 @@
+import {fieldBook,nearby} from './fieldBook.js'
+import {byWalk,localWalks,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
 import {restoreSeason,firstDry,season,seasons,callAt} from './seasons.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
@@ -499,6 +501,12 @@ function site(i,p,local=false){
  }else{
  if(style==4){flat(0,.058,0,17.7,2.4,white,5,paving,4,1);flat(0,.06,0,2.45,16,white,5,paving,1,4)}
  bench(-4,-1.55);bench(4,-1.55)
+ if(!local&&i===2&&style===5&&p.cover){
+  for(const k of [-6,6])for(const j of [-4,4])box(k,2,j,.24,4,.24,steel)
+  box(0,4,0,14,.24,10,0x315865)
+  box(0,1,-3,5,2,1,0x955735)
+  sign(0,3.52,5.01,8,.85,'CRUISE PIER   /   TICKETS','#244345')
+ }
  }
  }else{
  let wallCol=[0xf8d9c7,0xffedce,0xd1d2cf,0x4c6575][mat],trim=[0x755444,0xb97747,0xb9b3a7,0x374957][style]
@@ -2685,6 +2693,10 @@ function status(){
   if(town===4&&hypot(pos.x-40.5,pos.z+78)<19)near=btn('hydro','Stillwater Hydro')
  }
  if(!panel&&insideStore())near=btn('groceries','Grocery access')
+ if(!panel&&!mode&&!ride&&!platform&&!tutorial&&!landing&&!following&&!onRoof){
+  const spot=nearby(town,pos.x,pos.z)
+  if(spot)near=btn('notice-'+spot.key,'Street note · '+spot.name,'streetNote')
+ }
  if(!near&&!panel&&!mode&&!ride&&!platform&&!tutorial&&!landing){
   const site=state.housing.areas[town].sites.findIndex((s,i)=>{
    if(!s.leases.length)return false
@@ -3085,7 +3097,8 @@ function shopAction(id){
  }
  $('#panel').scrollTop=0
 }
-const hubs=['explore','buildMenu','manage','views','journal','neighbors']
+let fieldKey=''
+const hubs=['field','explore','buildMenu','manage','views','journal','neighbors']
 let neighborIndex=-1
 function hubPanel(){
  const place=dayTrips[town]||'Alderton'
@@ -3096,10 +3109,11 @@ function hubPanel(){
  const local=town?link('town','Explore '+place):''
  const notes=link('neighbors','Hear from neighbors')
  const firms=link('commerce','Local economy · Invite businesses')
+ if(panel==='field')return fieldBook(state,town,fieldKey,btn)
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
  if(panel==='views')return head('Camera')+['Walk','Inspect','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+btn('walk',mode?'Walk here':'Back to the street','primary')+
-  local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
+  link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(panel==='buildMenu')return head('Build')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
   link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
@@ -3163,6 +3177,7 @@ function show(){
  else if(p.protected)html+=(p.style<4?btn('walkFlat','Walk through apartment','action'):'')+'<p>Protected address · '+designName(p)+'</p>'+btn('protect','Release protection','action')
  else{
  if(occupiedGarden(selected))html+='<p>Move or remove the plantings before redeveloping this site.</p>'+btn('plantList','Manage plantings','action')
+ if(selected===2&&!tutorial)html+='<details class="yardPlans"><summary>Terminal Yard · Four proposals</summary>'+yardOptions.map(([label],i)=>btn('proposal-'+i,label,'action')).join('')+'</details>'
  if(selected>=24&&p.style===6&&!p.newWork)html+='<p>Open land in Eastbank. Choose a design for this site.</p>'
  if(tenantFirm(state.lots[selected],0))html+='<p>'+tenantFirm(state.lots[selected],0).name+' leases this storefront. Changing its use ends the lease.</p>'
  html+='<div class="tabs">'+['Building','Grounds','Studio'].map((s,i)=>btn('page'+i,s,page==i?'active':'')).join('')+'</div>'
@@ -3280,7 +3295,7 @@ function postcardTick(){
  if(t-cardCheck>1){
   cardCheck=t
   const inland=roadTrip&&!roadTrip.marine&&!roadTrip.boarding
-  celebrate(discover(state,{town,platform,ride:ride||!!(inland&&roadTrip.train),mode,photo,x:roadTrip?.river?undefined:pos.x,viewing:!!viewing,
+  celebrate(discover(state,{town,platform,ride:ride||!!(inland&&roadTrip.train),mode,photo,z:pos.z,onStreet:!mode&&!ride&&!roadTrip&&!excursion&&!viewing&&!platform&&!landing&&!onRoof&&!following,x:roadTrip?.river?undefined:pos.x,viewing:!!viewing,
    car:!!(inland&&!roadTrip.walk&&!roadTrip.train),sailing:!!roadTrip?.marine,
    crossing:roadTrip?.scenery&&river.onBridge(roadTrip.s),
    airport:town===5&&!roadTrip&&!excursion&&!!airportZone(pos.x,pos.z,onRoof),minute:state.minute,weather:state.weather}))
@@ -4245,6 +4260,30 @@ function action(id){
   return
  }
  if(!tutorial&&id!=='design')record(state,id)
+ if(id==='field')fieldKey=''
+ if(!tutorial&&(id.startsWith('walk-')||id.startsWith('notice-'))){
+  const spot=byWalk[id.split('-')[1]]
+  if(!spot||spot.d!==town)return
+  if(id.startsWith('walk-')){
+   tour.stop();following=false
+   walkAt(spot.x,spot.z,spot.yaw,-.04)
+   return pipSays(spot.pip)
+  }
+  if(nearby(town,pos.x,pos.z)!==spot)return
+  fieldKey=spot.key
+  celebrate(discover(state,{town,onStreet:true,x:pos.x,z:pos.z}))
+  return openPanel('field')
+ }
+ if(!town&&!tutorial&&id.startsWith('proposal-')){
+  const option=yardOptions[Number(id.slice(9))]
+  if(!option)return
+  closePanel();editor(2)
+  if(draft.protected||state.jobs.some(j=>j.i===2))return
+  delete draft.plan
+  Object.assign(draft,{mat:0,layout:0,offices:0,reserve:0,cover:false,art:false,fountain:false,roof:false,light:true},option[1])
+  focusSite();build();show();$('#panel').scrollTop=0
+  return
+ }
  if(hubs.includes(id)||id.startsWith('voice-')){
   if(tutorial&&id==='buildMenu')return action('design')
   if(tutorial&&id!=='views')return note('Exit practice to explore your own city.')

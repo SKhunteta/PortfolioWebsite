@@ -386,3 +386,14 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #panel .bedReport p{margin:6px 0;color:#fff7e6;font-size:14px;line-height:1.35}
 .placing #panel #lot-species,.placing #panel #lot-garden{min-width:62%}
 .placing #panel .primary:hover{color:#1a2125}
+
+/* Field journal and season controls share the ordinary scrollable desk. */
+.fieldBook,.yardPlans{overflow-wrap:anywhere}
+.fieldBook button,.yardPlans button,.yardPlans summary,#soundSeason,[data-act=nextSeason],#near .streetNote,[data-act=field]{min-height:44px;white-space:normal}
+.yardPlans summary{cursor:pointer;padding:12px 0;color:var(--gold)}
+.tracing{border-top:var(--line);margin-top:18px;padding:14px 0}
+.tracing svg{display:block;width:100%;height:auto;margin:10px 0;fill:#263d40;font:12px Georgia}
+.tracing b{color:var(--gold);font-weight:500}
+#near .streetNote{line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+#panel:has(#soundSeason) label{min-height:44px}
+#panel:has(#soundSeason) select{min-height:44px;min-width:0}

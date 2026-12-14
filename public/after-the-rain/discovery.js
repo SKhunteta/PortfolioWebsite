@@ -1,3 +1,5 @@
+import {column,requests} from './sound.js'
+import {localRoll} from './locals.js'
 import {railPhase,streetWorks} from './rail.js'
 import {roster,pid} from './people.js'
 import {postcards} from './postcards.js'
@@ -5,7 +7,7 @@ import {foodReport} from './groceries.js'
 import {tenantFirm,trade} from './commerce.js'
 import {serviceAt} from './housing.js'
 
-const topics=['design','submit','housing','commerce','groceries','buses','board','metro','walkFlat','journal','neighbors','camera','ride','passage','airport','orca','yard','hydro','mail','east','town','scenic','westWalk','protect','station']
+const topics=['field','design','submit','housing','commerce','groceries','buses','board','metro','walkFlat','journal','neighbors','camera','ride','passage','airport','orca','yard','hydro','mail','east','town','scenic','westWalk','protect','station']
 export function restoreGuide(s){
  const old=s.guide||{}
  const safe=n=>Number.isFinite(n)&&n>=0?n:0
@@ -36,6 +38,7 @@ export function recommend(s,id,recent=[]){
   add('interior','insideHome','We can check the view from an apartment before we commission it.',67+Math.min(25,h.design*6))
  if(id===4&&!s.found.includes('westfork'))add('west','westWalk','The trail across the West Fork starts just beyond the mill. I can show you the crossing.',97)
  if(id&&!h.town)add('local','town','I found a few places worth a closer look here. Let’s take a walk.',85)
+ if(!h.field&&(h.neighbors||elapsed>=360))add('streetNotes','field',id?'Someone here keeps a record of the rain. Shall we look?':'The hotel kept a photograph of the ice. I found the passenger book at the pier.',55)
  if(!h.neighbors&&(familiar||id))add('voices','neighbors','A few neighbors left notes for us. We could start with the people who live here.',78)
  if(s.people&&h.neighbors&&elapsed>=900&&!Object.values(s.people.pages).some(p=>p.star))
   add('favorites','ps-all','We could follow a neighbor through their day. Star someone to keep their journal handy.',60)
@@ -81,7 +84,7 @@ export function voices(s,coords,id,address,person){
   return [{i,x,z,n:h.id,person:person?.id||roster(s)?.get(pid(h))?.id,who:person?.name||residentName(s,h),place:address(id,i),stress:h.stress,petition:r.signers}]
  })
  const list=homes.length?homes:report.points.map(({x,z},i)=>({x,z,n:id*103+i,who:byline(id*103+i),place:'Cottage '+(i+1)}))
- return list.map(p=>{
+ const notes=list.map(p=>{
   const {x,z,i}=p
   const served=serviceAt(s,id,x,z)
   const food=report.points.find(v=>v.x===x&&v.z===z)?.covered
@@ -102,6 +105,18 @@ export function voices(s,coords,id,address,person){
   const [text,go,label]=answers[0]||topics[p.n%topics.length]
   return {...p,text,go,label}
  }).sort((a,b)=>(b.petition||0)-(a.petition||0)||Number(!!s.people?.pages?.[b.person]?.star)-Number(!!s.people?.pages?.[a.person]?.star))
+ if(!person&&s.people){
+  const candidates=id?localRoll[id].map(q=>roster(s).get(q.id)):[roster(s).get(s.people.cast[14])]
+  const who=candidates.filter(q=>q?.status==='housed')[0]
+  if(who){
+   let [text,go,label]=requests[id]
+   if(id===6&&s.region.industry.shop||id===4&&s.region.industry.storage||!id&&s.lots[2]?.newWork)
+    [text,go,label]=['Come down when you have a minute. The street looks different now.','field','Take a walk']
+   const at=notes.findIndex(n=>!n.petition)
+   notes.splice(at<0?notes.length:at,0,{text,go,label,person:who.id,who:who.name,place:who.home})
+  }
+ }
+ return notes
 }
 export function newspaper(s,coords,id,place,date,btn){
  const food=foodReport(s,coords,id),stock=id?s.region.plots[id]:s.lots
@@ -111,6 +126,8 @@ export function newspaper(s,coords,id,place,date,btn){
  const signed=area.sites.reduce((n,p)=>n+p.signers,0)
  let h='<div class="mast"><small>'+date+' &nbsp; / &nbsp; '+place+'</small><h2>The Alderton Journal</h2></div>'
  const story=(section,title,body,go,link)=>{h+='<article class="report"><small>'+section+'</small><h3>'+title+'</h3><p>'+body+'</p>'+btn(go,link+'  →','storyLink')+'</article>'}
+ const [headline,copy]=column(s,id)
+ story('From the street',headline,copy,'field','Take a field walk')
  if(streetWorks(railPhase(s.region,id)))story('Construction','Rail crews slow Main Street','Buses passing the station are running slower. '+(s.region.life[id].filtered?'Willow Lane remains closed to through traffic.':'Drivers are cutting through Willow Lane.')+' Normal speeds return when testing begins.','buses','Check bus routes')
  if(signed)story('Transport','Tenants call for a stop',signed+' signatures have been collected in '+place+'. Route planners are reviewing walking distances.','neighbors','Hear from tenants')
  else if(id<6)story('Transport',lines?'Local bus network reaches '+lines+(lines===1?' line':' lines'):'Transit planners seek a first route',area.wins?area.wins+' local transit campaigns have won service.':'Planners are comparing the homes served by different routes.','buses','Open route map')

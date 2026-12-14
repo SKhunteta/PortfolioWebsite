@@ -1,3 +1,4 @@
+import {localWalks} from './sound.js'
 import {plant} from './nursery.js'
 import {railColor} from './rail.js'
 import {tenantFirm} from './commerce.js'
@@ -97,6 +98,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   terminal(api,id,region.sea.halls[id])
   if(id<6)landmark('Ferry landing',...ports[id].berth)
  }
+ if(!corridor)for(const p of localWalks[id])landmark(p.name,p.x,p.z)
  // Project boundary and building are distinct. Rural projects use their
  // reserved footprints, including quarter-turn rotation and landscaping.
  const parcels=(id?plots:coords).map((site,i)=>{

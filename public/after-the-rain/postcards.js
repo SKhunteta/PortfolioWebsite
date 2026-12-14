@@ -1,3 +1,5 @@
+import {walks} from './sound.js'
+import {dayTrips} from './valley.js'
 // Postcards: a checklist of places and outings that are easy to miss.
 // Each card is found by doing the thing (an action id or a live state check),
 // and Pip offers hints for ones the player has not found yet.
@@ -107,6 +109,11 @@ export const postcards=[
   how:'Open the clock and set the weather to Snow.',
   pip:'It hardly ever snows on the Quay. The clock can arrange it.',
   seen:c=>c.weather===4},
+ ...walks.map(p=>({
+  id:'sound-'+p.key,dest:p.d,title:p.name,place:dayTrips[p.d]||'Alderton',here:d=>d===p.d,
+  go:p.go,how:'Explore → Field walks → '+p.name+'.',pip:p.pip,
+  seen:c=>c.town===p.d&&c.onStreet&&Math.hypot(c.x-p.x,c.z-p.z)<3.6
+ }))
 ]
 
 const byId=Object.fromEntries(postcards.map(p=>[p.id,p]))
