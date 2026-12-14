@@ -1,3 +1,5 @@
+import {kit as quayKit} from './quayKit.js'
+import {quayWorks} from './quayWorks.js'
 import {parkingRow,groundTree} from './grounds.js'
 import {streetObjects,streetMoment,eveningKit,liner} from './streetObjects.js'
 import {fieldBook,nearby} from './fieldBook.js'
@@ -137,8 +139,11 @@ tex(512,512,(c,w,h)=>{
 },0)
 function grain(c,w,h,n){let im=c.getImageData(0,0,w,h),a=im.data;for(let i=0;i<a.length;i+=4){let q=(rand()-.5)*n;a[i]+=q;a[i+1]+=q;a[i+2]+=q}c.putImageData(im,0,0)}
 const brick=tex(512,512,(c,w,h)=>{
- fill(c,'#aa9280',0,0,w,h)
- for(let y=0;y<h;y+=16)for(let x=-32;x<w;x+=64){let k=rand()*56;fill(c,'rgb('+(158+k)+','+(83+k)+','+(56+k)+')',x+(y%32),y,62,14)}
+ fill(c,'#886f5c',0,0,w,h)
+ for(let y=0;y<h;y+=16)for(let x=-32;x<w;x+=64){let k=rand()*55;const xx=x+(y%32)
+ fill(c,'rgb('+(145+k)+','+(82+k)+','+(54+k)+')',xx,y,63,15)
+ fill(c,'#ffd29039',xx,y,62,1);fill(c,'#2b160d88',xx,y+14,62,1)
+ for(let j=0;j<12;j++)fill(c,'#22140619',xx+((j*762.4+k)%49),y+((k*57+j*1.34)%15),14,1)}
  grain(c,w,h,44)
 })
 const wood=tex(256,512,(c,w,h)=>{
@@ -194,9 +199,31 @@ function windows(style){
 const win=[windows(0),windows(1)]
 const signs=new Map()
 function label(str,bg='#172427',fg='#ffe3b2',serif=false){
+ if(typeof bg==='number')bg='#'+bg.toString(16).padStart(6,'0')
+ if(typeof fg==='number')fg='#'+fg.toString(16).padStart(6,'0')
  let key=str+bg+fg;if(signs.has(key))return signs.get(key)
  if(texId-fixedStart>=170||texId>=192)return signs.values().next().value
- let id=tex(512,64,(c,w,h)=>{fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial');c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)})
+ let id=tex(512,64,(c,w,h)=>{fill(c,bg,0,0,w,h)
+ if(str==='TACTILE'){
+  fill(c,'#ce862c',0,0,w,h)
+  for(let i=0;i<32;i++)for(let j=0;j<4;j++){
+   let x=i*16+8,y=j*16+8
+   fill(c,'#703f15',x-4,y-3,10,9)
+   fill(c,'#f9c664',x-4,y-5,9,9)
+   fill(c,'#ffebac',x-4,y-5,9,3)
+  }
+  for(let i=0;i<8;i++)fill(c,'#71513a',64*i,0,1,64)
+  return
+ }
+ if(str==='QUAY · 01'||str==='BASIN · 02'){
+  const basin=str==='BASIN · 02'
+  fill(c,'#102c30',0,0,w,h);fill(c,'#f3ca7a',3,2,61,60)
+  c.fillStyle='#081c21';c.textAlign='center';c.font='bold 41px Arial';c.fillText('M',33,47)
+  c.fillStyle='#fff7da';c.textAlign='left';c.font='bold 42px Arial';c.fillText(basin?'North Basin':'Alderton Quay',89,46)
+  fill(c,'#78918e',423,10,1,44);c.font='bold 34px Arial';c.fillStyle='#ffda8c';c.fillText(basin?'02':'01',449,44)
+  return
+ }
+ c.font=(serif?'44px Georgia':'bold 38px Arial');c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)})
  signs.set(key,id);return id
 }
 function foliage(pine,palette){
@@ -205,7 +232,7 @@ function foliage(pine,palette){
  let xx=x+sin(ang)*len,yy=y-cos(ang)*len
  c.beginPath();c.moveTo(x,y);c.lineTo(xx,yy);c.lineWidth=n*n*.25+.5;c.strokeStyle='#463831';c.stroke()
  if(n<=2)for(let k=0;k<(pine?39:21);k++){
- let a=rand()*6.28,b=rand()*(pine?22:35);fill(c,pick(palette),xx+sin(a)*b,yy+cos(a)*b,rand()*8+1,rand()*9+3)
+ let a=rand()*6.28,b=rand()*(pine?22:49);fill(c,pick(palette),xx+sin(a)*b,yy+cos(a)*b,rand()*(pine?8:5)+1,rand()*(pine?9:6)+2)
  }
  if(n>0)for(let i=-1;i<2;i++)branch(xx,yy,ang+i*(.23+rand()*.66),len*(.53+rand()*.24),n-1)
  }
@@ -216,15 +243,15 @@ function foliage(pine,palette){
  let im=c.getImageData(0,0,w,h)
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
  let u=(x-256)/255,v=(y-455)/275
- let k=pine?(y*.21+12+sin(y*.124)*13-abs(x-256))/35:(1-u*u-v*v+.102*sin(y*.087)+.11*sin(x*.072))*3
+ let k=pine?(y*.21+12+sin(y*.124)*13-abs(x-256))/35:(1-u*u-v*v+.235*sin(y*.047)+.17*sin(x*.053)+.11*sin(x*.13+y*.094))*3
  if(!pine&&y>514&&abs(x-256)<(719-y)*.45)k=1
  if(pine&&y>947&&abs(x-256)>5)k=0
- if(k<rand())im.data[(x+y*w)*4+3]=0
+ if(k<rand()*(pine?1:1.44))im.data[(x+y*w)*4+3]=0
  }
  c.putImageData(im,0,0)
  })
 }
-const leaves=[foliage(true,['#183933','#345348','#426254','#2c4637','#557057']),foliage(false,['#a03e20','#cf652b','#fe9c34','#9d511c','#dd8429']),foliage(false,['#797437','#5f662d','#a48c26','#cf9a2e','#d7b234'])]
+const leaves=[foliage(true,['#183933','#345348','#426254','#2c4637','#557057']),foliage(false,['#a03e20','#cf652b','#fe9c34','#9d511c','#dd8429']),foliage(false,['#9b481e','#643018','#c66823','#f19236','#ffb840'])]
 const white=0xffffff,steel=0x34434a,black=0x1c2529,gold=0xffce80,warm=0xffe2ae
 let snowCover=false
 let data=[],offset=0,ox=0,oz=0,rot=0,materials=[brick,wood,concrete,0],geometry=new Map(),world=[],moving=[],lots=[],walls=[],lights=[]
@@ -289,7 +316,7 @@ function end(x=0,y=0,z=0,angle=0,stat=true){
  let item={p,n:data.length/20,x,y,z,angle};data=[];prepare(item,stat);if(stat)world.push(item);else actorMeshes.push(item);return item
 }
 loadText('After the Rain','Building the city',40);await painted()
-const kit=await kitRequest
+const kit=Object.assign(await kitRequest,quayKit)
 const catPanes=tex(512,64,catWindows)
 // A lit room behind the divided panes, packed alongside the storefront signs.
 const parlor=tex(512,64,(c,w,h)=>{
@@ -305,9 +332,9 @@ const parlor=tex(512,64,(c,w,h)=>{
  for(let i=0;i<10;i++)fill(c,'#82514199',455+i*6,0,3,64)
 })
 
-function stampMesh(id,palette={},scaleX=1,scaleZ=1,scaleY=1,tx=0,tz=0){
+function stampMesh(id,palette={},scaleX=1,scaleZ=1,scaleY=1,tx=0,tz=0,ty=0){
  let [points,faces]=kit[id]
- let pts=points.map(([x,y,z])=>[tx+x*scaleX,y*scaleY,tz+z*scaleZ])
+ let pts=points.map(([x,y,z])=>[tx+x*scaleX,ty+y*scaleY,tz+z*scaleZ])
  for(let [i,j,k,c,l] of faces){
  let m=c=='lamp'||c=='tail'?1:c=='glass'?3:c=='lit'?2:0
  let col=palette[c]??({glass:0x243947,lit:0xffc888,lamp:0xfff1ca,tail:0xff2820}[c]??c)
@@ -493,6 +520,7 @@ function site(i,p,local=false,seats=[]){
  const material=[0xffe4cb,0xffebd3,0xf1eada,0x526d74][mat]
  flat(0,.053,0,17.9,16,0x769065,0,concrete,3,3)
  stampMesh('house',{siding:material,mat},w/16,d/16)
+ precinct.porch(w/16,d/16,1,p.light)
  let endStep=6.475*d/16
  flat(0,.07,(8.4+endStep)/2,2,8.4-endStep,white,5,paving,1,1)
  flat(6.32,.076,2.7,3.04,10.6,white,5,concrete,1,3)
@@ -569,8 +597,18 @@ function site(i,p,local=false,seats=[]){
  }
  for(let j=0;j<=h;j++)if(style>0||j%3==0)box(0,4.14+j*3.18,F+.12,W+.23,style==2?.32:.145,.31,trim)
  }
+ if(!p.plan&&style<3){
+  if(!local&&(i===0&&(k===0||k===1)||i===6&&k===0))
+   precinct.detailing(p,F,W,count,k!==0,labels[0]||tenantFirm(p,0)?.name.toUpperCase()||shops[shop])
+  else if(!k)precinct.frontage(p,F,W,count)
+ }
  if(k){
- for(let j=0;j<count;j++)wall(-W/2+bay*(j+.5),1.95,F+.04,bay*.74,2.65,white,2,win[1],.124,.124,j/8,i/8)
+ for(let j=0;j<count;j++){
+  const x=-W/2+bay*(j+.5)
+  if(!local&&!p.plan&&i===0&&k===1&&p.light&&style<3&&j!==count-1)
+   wall(x,1.95,F+.04,bay*.74,2.65,white,2,parlor,.308,.997,j*.312%1)
+  else wall(x,1.95,F+.04,bay*.74,2.65,white,2,win[1],.124,.124,j/8,i/8)
+ }
  continue
  }
  box(0,3.79,F+.18,W,.87,.4,black)
@@ -749,6 +787,7 @@ function buildActors(){
  shape(distantHead,0,1.614+height,-.033,hood?.33:.26,hood?.38:.22,hood?.35:.26,hood?coat:0x322921)
  let farBody=end(0,0,0,0,false)
  box(0,.45,0,.16,.84+height,.18,0x282831)
+ body.pedestrian=farBody.pedestrian=true
  people.push({coat,skin,gait,body,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
  }
  seed=crowdSeed
@@ -1162,7 +1201,7 @@ function focusAfterBuild(p){
 
 function buildCoast(){
  if(!ports[town])return
- const kit={box,pole,quad,tree,tri,sign,facade,bench,wood,steel,concrete,end}
+ const kit={box,pole,quad,tree,tri,sign,facade,bench,wood,steel,concrete,end,precinct}
  const h=hallDraft||state.region.sea.halls[town],p=ports[town],z=p.berth[1]
  terminal(kit,town,h)
  // Keep a continuous, open path from the shore to the loading gate.
@@ -1189,14 +1228,14 @@ function buildVillage(){
  const cleared=parcels.map(p=>footprint(p,.22))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
- settlementScene({...context(),clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
+ settlementScene({...context(),precinct,parlor,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
  tree:(x,z,...rest)=>{if(keep(x,z,.6))tree(x,z,...rest)},
  lamp:(x,z,...rest)=>{if(keep(x,z,.23))lamp(x,z,...rest)},
  bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark})
  if(data.length)end()
  if(town===5){
   airportMarks(landmark)
-  rebuildChunk('airport',1,()=>terminalScene({box,flat,quad,tri,wall,facade,sign,bench,lamp,tree,pole,table,end,wood,concrete,paving,asphalt,block,snow:snowCover}))
+  rebuildChunk('airport',1,()=>terminalScene({precinct,box,flat,quad,tri,wall,facade,sign,bench,lamp,tree,pole,table,end,wood,concrete,paving,asphalt,block,snow:snowCover}))
  }
  furnishStreet()
  if(town<6)overhead(town,streetWidth,{pole,box,quad,end})
@@ -1445,6 +1484,7 @@ makePassengerModels()
 loadText('After the Rain','Surveying the waterfront',62);await painted()
 try{gpu=gpuRenderer(r.memory,textures,r.shadowPtr())}catch(error){console.warn(error)}
 
+const precinct=quayWorks({box,wall,flat,pole,tri,wood,concrete,stampMesh,sign,facade,end,quad,brick,label})
 const quayWorld=quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
  wood,concrete,paving,asphalt,white,steel,warm,black,gold,win,end,rand,pick,reset:n=>seed=n,block:(...p)=>walls.push(p)})
 quayWorld.environment();streetPortal(-112);streetPortal(64)
@@ -1474,7 +1514,23 @@ function rebuildChunk(key,hash,make){
  }
 }
 let visibleWorld=[],reflectedWorld=[],visibleActors=[],reflectedActors=[]
+// Keep only the four closest visible sets of feet, independent of actor order.
+const walkers=new Float32Array(4)
+function shadowAt(x,z){
+ const d=(pos.x-x)**2+(pos.z-z)**2
+ if(d>=walkers[3])return
+ let i=3
+ while(i>0&&walkers[i-1]>d){
+  walkers[i]=walkers[i-1];gpu.contacts[i]=gpu.contacts[i-1];gpu.contacts[i+4]=gpu.contacts[i+3];i--
+ }
+ walkers[i]=d;gpu.contacts[i]=x;gpu.contacts[i+4]=z
+}
 function selectVisible(quick){
+ if(gpu){walkers.fill(16*16);gpu.contacts.fill(1000)}
+ // Extend the mirror range progressively when rising above the streets.
+ const range=39+min(260,max(0,pos.y-4)*1.5)
+ const shore=!!ports[town]&&pos.x<ports[town].hall+39
+ const far=shore||town===4||roadTrip||excursion
  visibleWorld.length=reflectedWorld.length=visibleActors.length=reflectedActors.length=0
  let sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch)
  let ax=W/(2*f),ay=H/(2*f),bx=Math.sqrt(1+ax*ax),by=Math.sqrt(1+ay*ay)
@@ -1491,21 +1547,24 @@ function selectVisible(quick){
  let dist=hypot(x-pos.x,y-pos.y,z-pos.z)
  o.dist=dist
  if(visible(x,y,z,rad)){
- let cut=quick?(o.site!=null?26:18):gpu?72:59
- let lod=o.lod&&dist>cut&&(!draft||o.site!==selected)
+ let cut=quick?(o.site!=null?26:18):gpu?max(37,min(72,rad+16)):59
+ let lod=o.lod&&!(gpu&&o.street)&&dist>cut&&(!draft||o.site!==selected)
  if(lod)o.lod.dist=dist
  visibleWorld.push(lod?o.lod:o)
  if(o.seats?.length&&(!o.construction||o.count===o.n))windowActors(o.seats,windowCats,t,pos,(mesh,x,y,z,a)=>{
   if(visible(x,y,z,mesh.rad))visibleActors.push([mesh,x,y,z,a])
  })
  }
- if(!quick&&!o.base&&visible(x,-y,z,rad))reflectedWorld.push(o.lod||o)
+ if(!quick&&!o.base&&(!gpu||dist-rad<range||(far&&rad>12&&dist-rad<range+136))&&visible(x,-y,z,rad))reflectedWorld.push(o.lod||o)
  }
  visibleWorld.sort((a,b)=>a.dist-b.dist)
  for(let obj of moving){
  let [m,x,y,z]=obj
- if(visible(x,y,z,m.rad))visibleActors.push(obj)
- if(gpu&&visible(x,-y,z,m.rad))reflectedActors.push(obj)
+ if(visible(x,y,z,m.rad)){
+  visibleActors.push(obj)
+  if(gpu&&m.pedestrian&&y<.35)shadowAt(x,z)
+ }
+ if(gpu&&(hypot(x-pos.x,y,z-pos.z)<min(range+2*m.rad,6+14*m.rad+pos.y))&&visible(x,-y,z,m.rad))reflectedActors.push(obj)
  }
 }
 function drawObj(o,x=o.x,y=o.y,z=o.z,a=o.angle){r.draw(o.p,o.count??o.n,x,y,z,sin(a),cos(a))}
@@ -1515,7 +1574,7 @@ function assembleDistrict(){
  cacheKey=''
  if(town){buildVillage()}else{
  world=cityWorld.slice();ptr=base;walls=[];lights=harborLights.slice();lots=[];seed=7156
- rebuildChunk('roads',streetWidth,()=>quayWorld.roads(streetWidth));rebuildChunk('station',1,quayWorld.station)
+ rebuildChunk('roads',streetWidth,()=>{quayWorld.roads(streetWidth);precinct.corners(streetWidth)});rebuildChunk('station',1,()=>{quayWorld.station();precinct.station();precinct.station(-77)})
  for(let i=0;i<coords.length;i++){
  if(i===viewing?.index)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
@@ -1552,7 +1611,11 @@ function lightDistrict(){
 }
 function uploadScene(meshes,shadow){
  if(gpu&&roadTrip?.staged)meshes=meshes.concat(roadTrip.staged.world)
- if(gpu)try{gpu.upload(meshes,sample?[...actorMeshes,sample]:actorMeshes,shadow)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
+ if(gpu)try{
+ // A staged arrival shares the source heap. Bake only when that district
+ // actually becomes active, never during a route tile or preview upload.
+ const district=shadow?{meshes:world,lights,town,width:streetWidth}:null
+ gpu.upload(meshes,sample?[...actorMeshes,sample]:actorMeshes,shadow,district)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
 }
 let pos=new V(-6.38,1.67,10.4),yaw=.506,pitch=.087,W,H,f,t=0,wet=1,light=.59,mode=0,ride=false,sub=false
 let pipPos=pos.clone(),face=0,trainZ,trainPhase,trainStop,trainDir,trainTime=20

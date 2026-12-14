@@ -114,6 +114,7 @@ export function foxglove(api) {
   for(let j of [-4,-.2,3.6])box(0,4.96,j,14.6,.23,.22,0xc1824e,9)
   box(0,4.12,6,3.1,1.77,.28,spruce)
   gable(15,12,4.95,3.84,spruce,ivory)
+  api.precinct?.arcade(0,8.56,15.31,3.018,.83,2)
   box(0,3.26,7.5,15.75,.215,3.45,steel)
   box(0,3.09,9.15,15.75,.17,.16,cedar)
   sign(0,4.208,6.193,9.25,1.05,'F O X G L O V E    C R E A M E R Y','#203d36','#fff2d4',true)

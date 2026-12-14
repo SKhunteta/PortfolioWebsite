@@ -65,7 +65,7 @@ export function terminalScene(a){
  flat(-34,.028,-147,76,70,white,5,paving,24,22)
  flat(-33,.055,-122,76,8,white,6,asphalt,11,2)
  for(let i=-61;i<0;i+=5)flat(i,.072,-122,2.4,.12,gold)
- for(let j=-3;j<=3;j++)flat(-36+j*.98,.076,-122,.58,7.8,white)
+ for(let j=-3;j<=3;j++)flat(-36+j*.98,.076,-122,.58,7.8,white,5)
  for(let z of [-114,-127])for(let x of [-60,-50,-22,-12]){
   box(x,.28,z,4,.52,2,aluminum,0,concrete);box(x,.57,z,3.87,.07,1.88,0x44452a)
   tree(x,z,5.1+sin(x),0,.59);solid(x,z,4,2)
@@ -153,6 +153,12 @@ export function terminalScene(a){
   end()
  }
  // Front canopy, kerbside signage and boarded soffit.
+ for(const z of [-117.5,-126.5])a.precinct?.mat(-36,.051,z,6.62)
+ for(let x=-54;x<=-18;x+=6){
+  box(x,.05,-128.76,5.9,.04,.21,ink)
+  for(let j=-1;j<=1;j++)box(x,.077,-128.76+.065*j,5.88,.018,.021,aluminum)
+ }
+ for(const x of [-50,-36,-22])a.precinct?.arcade(x,-130.71,13.97,3.804,1.5,2)
  box(-36,4.09,-133,42,.32,6.43,ink)
  for(let j=0;j<14;j++)box(-36,3.91,-130.24-j*.427,41.91,.095,.34,j%4?oak:glow,j%4?9:1,j%4?wood:0)
  for(let x of [-55,-45,-27,-17]){

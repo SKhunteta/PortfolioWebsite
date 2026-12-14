@@ -27,6 +27,7 @@ export function valley(a){
  function house(x,z,angle=0,mat=1,scale=1){
  facade(x,z,angle,()=>{
  stampMesh('house',{siding:[0xd9cfbc,0xe9d2ab,0xc4d1be,0x525d66][mat],mat},scale,scale,scale)
+ a.precinct?.porch(scale,scale,scale)
  flat(0,.021,6.68*scale,1.55,5.3*scale,0xb3a99e,5,paving,1,3)
  box(4.6*scale,.56,6.45*scale,.11,1.1,.11,steel);box(4.6*scale,1.16,6.45*scale,.36,.29,.51,green)
  tree(-5.28*scale,4.9*scale,5+rand()*3,mat%3)
@@ -90,11 +91,11 @@ export function valley(a){
  flat(midpoint,.065,z,w,9,white,6,asphalt,w/5,2)
  for(let k of [-1,1]){
  flat(midpoint,.071,z+4.85*k,w,1,white,5,paving,w/4,1)
- for(let j=-4;j<=4;j++)flat(j,.081,z+3.47*k,.55,1.52,0xfff2d7)
+ for(let j=-4;j<=4;j++)flat(j,.081,z+3.47*k,.55,1.52,0xfff2d7,5)
  }
  for(let i=start+2;i<finish;i+=5)if(Math.abs(i)>7)flat(i,.075,z,2.5,.11,0xe6bd65)
  }
- for(let i=-4;i<=4;i++)flat(i,.085,13,.49,2.35,white)
+ for(let i=-4;i<=4;i++)flat(i,.085,13,.49,2.35,white,5)
  end()
  // Roads continue through the new east lots.
  flat(156,.005,0,10,224,white,6,asphalt,2,45)
@@ -127,6 +128,7 @@ export function valley(a){
  ice(a)
  a.quietScene({...a,house,field})
  // Council green, street market and the rail stop
+ a.precinct?.stationApproach(rail||phase>=2,id)
  landmark(rail?name+' station':'Coach stop',-6.7,12)
  landmark('Station green',-31,30)
  flat(-25,-.012,15,33,62,0x90a15a,0,concrete,8,17)

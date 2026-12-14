@@ -58,6 +58,7 @@ export function terminal(api,id,h){
   for(let j=0;j<5;j++)pole(x+.65+j*.25,1.11,z-1.55,.115,.196,cream)
  }
  for(let k of [-1,1])facade(x+k*(w/2+.04),z,k*PI/2,()=>{
+  api.precinct?.arcade(0,.62,6.93,3.076,1.45,h.lights?2:0)
   box(0,3.61,0,6.87,.97,.21,paint)
   sign(0,3.58,.122,6.38,.78,port.name.toUpperCase(),'#172e33','#fff1cb',true)
   for(let j of [-1,1])box(j*2.62,1.18,0,.16,2.38,.17,iron)
@@ -114,7 +115,7 @@ export function village(a){
  // Quay, boardwalk and sheltered cross streets.
  flat(-39,.015,0,10,166,cream,5,paving,3,52)
  for(let z of [0,-44,46]){
-  flat(76,.046,z,240,z?4.6:6,0xb9895f,0,wood,31,2)
+  flat(76,.046,z,240,z?4.6:6,0xb9895f,5,wood,31,2)
   for(let s of [-1,1])box(76,.07,z+s*(z?2.2:2.97),240,.113,.097,cedar)
   if(z){
    const length=z>0?28:22
@@ -148,6 +149,7 @@ export function village(a){
     tri([0,8.17,5.1],[k*(l/2),6.23,5.1],[0,6.23,5.1],color)
     pole(k*(l/2-.75),1.66,7.27,.18,3.31,cedar)
    }
+   a.precinct?.arcade(0,7.49,l+.36,3.142,.78,3)
    box(0,3.33,6.07,l+.5,.24,3.54,iron)
    box(0,3.14,6.97,l-.8,.052,.066,bulb,1)
    for(let j=-3;j<=3;j++){
@@ -157,9 +159,16 @@ export function village(a){
     box(u,4.95,5.23,.065,1.72,.076,cream)
     box(u,1.47,5.06,w,2.66,.14,iron)
     box(u,1.55,5.17,w-.15,2.09,.091,j?0xf6c78f:0x537078,j?2:0)
+    if(a.parlor&&j){
+     wall(u,1.55,5.224,w-.16,2.088,0xffffff,2,a.parlor,.232,.993,(j+3)*.16)
+     wall(u,1.55,5.26,.046,2.1,iron)
+    }
+    if(j%3&&a.parlor)wall(u,4.97,5.216,w-.18,1.686,0xffeddb,2,a.parlor,.21,.99,(3-j)*.115)
     box(u,2.17,5.25,w,.067,.06,iron)
+    box(u,.48,5.26,w+.033,.13,.34,cedar)
    }
-   sign(0,3.77,5.16,l-.8,1.19,name,'#162b31','#ffebc1',true)
+   box(0,3.44,7.88,l+.55,.708,.092,iron)
+   sign(0,3.44,7.941,Math.min(l-.8,8.7),.66,name,'#162b31','#ffebc1',true)
    for(let j=0;j<4;j++){
     box(l/2-2.31+j*.45,.31,5.82,.42,.57,.58,0x915e36,0,wood)
     ball(l/2-2.31+j*.45,.74,5.82,.34,.32,.52,j%2?red:cedar)
@@ -185,7 +194,7 @@ export function village(a){
  // Weatherboard houses, cut-throughs, gardens and porches.
  for(let k of [-1,1])for(let j=0;j<(fishing?5:3);j++){
   const x=-24+j*19,z=k*(fishing?60:61+5*sin(j*4))
-  facade(x,z,k<0?0:PI,()=>stampMesh('house',{siding:[0xbd6353,0x547368,0xe7d6b2,0x768598,0xa67849][(j+(k>0?2:0))%5],mat:1},1.19,1.1,1.1))
+  facade(x,z,k<0?0:PI,()=>{a.precinct?.porch(1.19,1.1,1.1);stampMesh('house',{siding:[0xbd6353,0x547368,0xe7d6b2,0x768598,0xa67849][(j+(k>0?2:0))%5],mat:1},1.19,1.1,1.1)})
   block(x,z,5.4,5.3)
   flat(x,.048,k*52,1.72,11,0xc1b8a9,5,paving,1,3)
   pole(x+3,.65,k*52,.105,1.3,cedar);box(x+3,1.29,k*52,.36,.31,.55,red)

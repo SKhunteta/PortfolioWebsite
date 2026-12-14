@@ -260,6 +260,7 @@ export function portellis(api){
  flat(29,.021,14,42,29,white,5,paving,7,5)
  flat(30,.022,35,5,33,white,5,paving,1,7)
  facade(26,14,-PI/2,()=>{
+  api.precinct?.arcade(0,9.8,18.68,4.144,1.65,4)
   gable(0,0,4.21,3.13,19,21,paint)
   for(let z of [-9,0,9]){
    for(let x of [-8.3,-3.5,3.5,8.3]){

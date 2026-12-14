@@ -28,8 +28,10 @@ export function alder(a){
  }
  box(0,4.42,0,15.5,.19,12,cedar,0,wood)
  gable(15,12,4.49,3.6,tin,red)
+ a.precinct?.arcade(0,8.87,15.12,3.468,.97,3)
  box(0,3.62,7.62,15.1,.22,3.56,0x40554d)
- sign(0,4.23,6.34,13.45,1.19,'A L D E R   •   F A R M   S U P P L Y','#2f463d','#ffebbc',true)
+ box(0,3.97,9.376,15.22,.974,.154,0x2f463d)
+ sign(0,3.97,9.47,12.19,.946,'A L D E R   •   F A R M   S U P P L Y','#2f463d','#ffebbc',true)
  sign(0,5.86,6.08,3.45,.87,'1 9 3 8','#943722','#fff2d3')
  for(let j of [-7,-2,2,7]){
  box(j,1.8,9.13,.16,3.6,.16,cedar)

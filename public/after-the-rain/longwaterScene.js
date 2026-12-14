@@ -25,6 +25,40 @@ function needles(snow){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
  return tex
 }
+// Tileable ripples in world metres. Scroll the texture against camera
+// motion to keep the highlights attached to the inlet during a flight.
+function ripples(){
+ const n=128,data=new Uint8Array(n*n*4)
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=i*2*PI/n,z=j*2*PI/n,k=(j*n+i)*4
+  data[k]=128+22*cos(3*x+2*z)+17*sin(11*x-7*z)+9*sin(27*x+21*z)
+  data[k+1]=128+34*sin(4*z+sin(x*3))+21*cos(9*z-2*x)+13*sin(27*z+4*x)
+  data[k+2]=244;data[k+3]=255
+ }
+ const t=new T.DataTexture(data,n,n)
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1600,3200)
+ t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true
+ return t
+}
+// Paint a seamless overcast dome once and rotate it with the distant sky.
+// The fade into the fog is driven by the same colour used for the terrain.
+function overcast(){
+ const c=document.createElement('canvas');c.width=512;c.height=128
+ const ctx=c.getContext('2d'),im=ctx.createImageData(c.width,c.height)
+ for(let y=0;y<128;y++)for(let x=0;x<512;x++){
+  let density=0
+  for(let size=64;size>=2;size/=2){
+   const u=floor(x/size),v=floor(y/size),a=x/size-u,b=y/size-v
+   const row=j=>hash(u,j,31)*(1-a)+hash((u+1)%(512/size),j,31)*a
+   density+=((1-b)*row(v)+b*row(v+1)-.5)*Math.sqrt(size)*11
+  }
+  const t=clamp((127-y)/55,0,1),k=255+(density-93)*t
+  im.data.set([k,k+7*t,k+16*t,255],4*(x+y*512))
+ }
+ ctx.putImageData(im,0,0)
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+ return map
+}
 function sceneryTexture(){
  const c=document.createElement('canvas');c.width=c.height=256
  const g=c.getContext('2d')
@@ -54,12 +88,18 @@ export function createView(canvas,state,season){
  const plain=hold(new T.MeshLambertMaterial({side:T.DoubleSide}))
  const timber=geo(new T.CylinderGeometry(.58,1,1,8)),cube=geo(new T.BoxGeometry()),stone=geo(new T.DodecahedronGeometry(1,0))
  const branch=geo(new T.PlaneGeometry(1,1)),cone=geo(new T.ConeGeometry(1,1,5))
- const water=hold(new T.MeshPhongMaterial({color:0x216074,specular:0x98d5d1,shininess:28}))
+ const waves=ripples();textures.push(waves)
+ const water=hold(new T.MeshPhongMaterial({color:0x234459,specular:0xb1c6ce,shininess:38,normalMap:waves}))
+ const pane=geo(new T.BoxGeometry()),lit=hold(new T.MeshBasicMaterial({color:0xffe2b2}))
  const sea=new T.Mesh(geo(new T.PlaneGeometry(64000,64000,64,64)),water)
  sea.rotation.x=-PI/2;scene.add(sea)
  const sky=new T.Color(0xb3cbd0),hemi=new T.HemisphereLight(0xddeaff,0x80775c,1.65)
  const sun=new T.DirectionalLight(0xffe6b6,2.05);sun.position.set(-.75,.86,.38)
  scene.background=sky;scene.fog=new T.FogExp2(sky,.00045);scene.add(hemi,sun)
+ const overcastMap=overcast();textures.push(overcastMap)
+ const dome=new T.Mesh(geo(new T.SphereGeometry(35000,32,16,0,2*PI,0,PI/2)),
+  hold(new T.MeshBasicMaterial({map:overcastMap,side:T.BackSide,depthWrite:false,fog:false})))
+ dome.renderOrder=-1;scene.add(dome)
  const dummy=new T.Object3D(),tint=new T.Color()
  const points=[...sites,...gates.filter(Boolean),...state.projects]
  // A clearing around a landing, or a level building pad blending into the slope.
@@ -102,7 +142,10 @@ export function createView(canvas,state,season){
    const ice=y>(winter?230:r===3?1350:1510)+hash(u,v)*75
    const col=onTrail?0xb89a71:ice?(r===3?0xc3e8f1:0xf1f4f9):y>1070?0x7c8585:y<3?0xa5997b:r===5?0x99804a:
     winter?0xc2d2cf:size>256?0x35584a:[0x70913d,0x55753e,0x616735][season]
-   tint.set(col).multiplyScalar(.57+hash(u,v)*.53)
+   // Bake the ground shade into existing vertices, preserving tile edges.
+   const canopy=y>3&&y<1070&&!winter&&!onTrail&&r!==5
+   const dapple=canopy?.8+.13*sin(u*.21+v*.14)+.07*cos(v*.39):1
+   tint.set(col).multiplyScalar((.57+hash(u,v)*.53)*dapple)
    colors.push(tint.r,tint.g,tint.b);vert.push(u,y,v);uv.push((u-x)/8,(v-z)/8)
    if(i&&j)indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
   }
@@ -168,8 +211,28 @@ export function createView(canvas,state,season){
     box(a,h/2-.45,b,7,h+1,6,col)
     for(const s of [-1,1]){
      box(a+2*s,h+.86,b,4.8,.32,7.5,winter?0xeaf3f6:0x36484a,-s*.46)
-     box(a+2*s,2,b+3.05,1.5,1.3,.13,0xffcf83)
+     box(a+2*s,2,b+3.05,1.68,1.51,.13,0x352d29)
+     put(pane,0xffcd87,u+a+2*s,y+2,v+b+3.13,1.48,1.3,.05,0,0,0,lit)
+     box(a+2*s,2,b+3.19,.058,1.32,.052,0x473732)
+     box(a+2*s,2.31,b+3.19,1.51,.054,.052,0x473732)
+     box(a+2*s,1.27,b+3.17,1.86,.12,.41,0xa17d53)
+     box(a+3.66*s,1.64,b+4.6,.18,2.91,.18,0x7d5340)
     }
+    // Narrow cedar battens and protected side lights facing the boardwalk.
+    if(!flight&&size<=256)for(let k of [-1,1]){
+     for(let j=-5;j<=5;j++)
+      box(a+k*3.51,h/2,b+.57*j,.073,h,.056,0x573d31)
+     box(a+k*3.54,h-.13,b,.13,.21,6.05,0x403933)
+     box(a+k*3.54,.27,b,.14,.51,6.06,0x413b36)
+     box(a+k*3.56,1.98,b, .22,1.55,1.95,0x352d29)
+     put(pane,0xffc983,u+a+k*3.69,y+1.98,v+b,.05,1.34,1.71,0,0,0,lit)
+     box(a+k*3.74,1.98,b,.058,1.41,.076,0x2e2826)
+     box(a+k*3.74,2.26,b,.058,.06,1.83,0x2e2826)
+     box(a+k*3.69,1.22,b,.51,.113,2.17,0x594131)
+    }
+    box(a,3.1,b+3.96,8.14,.21,2.35,0x2b3b40)
+    box(a,2.965,b+5.1,8.15,.089,.09,0xce905b)
+    put(pane,0xffcd83,u+a,y+2.94,v+b+4,1.41,.08,.18,0,0,0,lit)
     box(a,1.2,b+3.06,1.25,2.4,.13,0x45382d)
     box(a,.15,b+4,8,.3,2,0xb0916d);box(a+2,h+2,b,1,3,1,0x504b47)
    }
@@ -177,7 +240,17 @@ export function createView(canvas,state,season){
     const count=[1,1,3,6,8][p.use]
     for(let l=0;l<count;l++)hut(count===1?0:(l%2?9:-9),-7+floor(l/2)*10,l%2?0x9e523b:0xd9b37e,p.use===4&&l<2)
     if(p.use===1)for(let j=0;j<7;j++)put(timber,0x906646,u+8,y+.4+j%2,v-6+floor(j/2),.52,8,.52,0,0,PI/2)
-    box(0,.08,7,4,.15,33,0xa59271)
+    box(0,.08,7,4,.15,33,0x52493e)
+    if(!flight&&size<=256){
+     for(let j=0;j<88;j++)box(0,.162,-9.31+j*.375,3.94,.042,.36,j%3?0xa2876c:0x8d7258)
+     for(const s of [-1,1]){
+      box(2*s,.225,7,.116,.16,33,0x644e38)
+      for(let j=-8;j<24;j+=5){
+       box(2*s,.56,j,.19,1,.19,0x453c35)
+       put(pane,0xffd080,u+2*s,y+.909,v+j,.21,.162,.21,0,0,0,lit)
+      }
+     }
+    }
    }else if(p.r===6){
     put(timber,0xfff5d9,u+4,y+6,v-9,2.3,13,2.3)
     box(4,12,-9,4,1,4,0xa63221);box(4,13.3,-9,2.4,2,2.4,0xffdf91)
@@ -270,7 +343,16 @@ export function createView(canvas,state,season){
   eye.position.set(x,max(0,y)+(flight?1050:y<0?.86:1.74),z)
   eye.rotation.set(pitch,-yaw,0,'YXZ')
   const day=clamp(.6+.9*cos((hour-780)*PI/720),.24,1)
-  sky.set(weather===2?0x97c7e2:0xbdcdd0).multiplyScalar(day)
+  sky.set(weather===2?0x92bed9:weather===4?0xc5d4df:0x93adc2).multiplyScalar(day)
+  dome.position.copy(eye.position)
+  dome.material.color.copy(sky)
+  const wet=weather===0||weather===3
+  waves.offset.set(x/40+time*.009,-z/20+time*.028)
+  water.normalScale.setScalar(flight?.14:wet?.86:.47)
+  spruce.color.set(0xd9eafa).multiplyScalar(.21+.84*day)
+  sun.color.set(day<.66?0xffbe82:weather===2?0xffe8cd:0xdce5ee)
+  ground.color.set(wet?0xc8d2df:0xf8f5ec)
+  lit.color.set(0xffedcc).multiplyScalar(1.38-day*.69)
   scene.fog.color.copy(sky);scene.fog.density=flight?.000077:weather===2?.0016:weather===3?.0085:.0045
   sun.intensity=day*(weather===2?2.6:1.36);hemi.intensity=day*1.85
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}

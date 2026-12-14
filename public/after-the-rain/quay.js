@@ -78,8 +78,8 @@ function roads(streetWidth){
  for(let x=61;x<150;x+=6)if(abs(x-103)>6)flat(x,.019,z,3,.109,0xe5c377)
  for(let j=-9;j<=9;j++)if(abs(j)>1&&abs(j)<8)flat(j*6,.019,z,3,.109,0xe5c377)
  for(let k of [-1,1]){
- for(let x=-b+.66;x<b-.25;x+=1.09)flat(x,.033,z+k*6.78,.58,3.26,0xf4eed9)
- for(let q=-4;q<=4;q++)flat(k*(b+1.95),.034,z+q,3.05,.48,0xe2e6dd)
+ for(let x=-b+.66;x<b-.25;x+=1.09)flat(x,.033,z+k*6.78,.58,3.26,0xf4eed9,5)
+ for(let q=-4;q<=4;q++)flat(k*(b+1.95),.034,z+q,3.05,.48,0xe2e6dd,5)
  flat(k*b*.5,.018,z+k*9.05,b-.6,.28,white)
  pole(k*(b+.55),2.52,z+k*5.37,.129,5.04,steel)
  box(k*(b+.55),3.74,z+k*5.37,.46,1.26,.4,black)
@@ -92,12 +92,17 @@ function roads(streetWidth){
  flat((left+right)/2,.03,z,right-left,40,white,5,paving,(right-left)/5,8)
  for(let q of [-1,1])box((left+right)/2,.003,z+19.94*q,right-left,.127,.19,0xb5b3ac)
  }
+ }
+ // Keep cut-out trees out of the road batch so opaque asphalt gets early depth rejection.
+ end().street=true
+ for(let z of [-75,-25,25]){
  for(let k of [-1,1])for(let j of [-13,0,13]){
  let x=k*(b+1.21)
  if(j!=0)lamp(x,z+j)
  if(j!=0&&k>0){tree(x+.97,z+j+2,7+rand()*2,j>0?2:1);flat(x+.97,.057,z+j+2,1.3,1.3,black)}
  if(j==0&&k<0)bench(x-2,z+j)
  }
+ end().street=true
  }
  for(let side of [-1,1])for(let z of [-75,-25,25]){
  let x=side*(b-.36)
@@ -111,7 +116,7 @@ function roads(streetWidth){
  let x=(b+rand()*3)*(rand()<.5?1:-1),z=rand()*132-88
  flat(x,.073,z,.055+rand()*.09,.075,pick([0xc27a32,0xd89443,0xa4502b]))
  }
- end()
+ end().base=true
 }
 function station(){
  let col=0x9c9b95
@@ -160,7 +165,6 @@ function station(){
  })
  }
  box(-8.6,3.41,1.2,5.32,.78,.24,black)
- sign(-8.6,3.41,1.33,5.25,.75,'M    Alderton Quay     01','#142629','#ffedcb')
  for(let x of [-10.83,-6.37])pole(x,3.91,1.2,.039,.62,steel)
  for(let [,z] of cityStops){
  for(let u of [-7,7]){
