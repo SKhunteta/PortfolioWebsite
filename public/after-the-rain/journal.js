@@ -224,6 +224,5 @@ export function panel(s,d,btn,pos,t,observations=[]){
  j.pins.filter(p=>p!==pin).map(p=>prints(p,false,button)).join('')+
  '<h3>Across the Sound</h3>'+
  (!away.some(p=>p.d===8)?'<p>Walk to the Mill River trailhead in Lower Longwater. Look closely at the roots and come back another year.</p>'+btn('longwater','Open the forest atlas','action'):'')+
- away.map(p=>sheet(p,false)).join('')+
- '<p class="asideInk">For Richard Carstensen, Robert H. Armstrong and Rita M. O’Clair, who kept going back.</p></div>'
+ away.map(p=>sheet(p,false)).join('')+'</div>'
 }
