@@ -33,6 +33,7 @@ export function fieldBook(s,d,key,btn){
  let h='<section class="fieldBook"><small>Field walks &nbsp; / &nbsp; '+f.name+'</small>'
  if(p&&p.d===d){
   h+='<h2>'+p.name+'</h2><p class="quote">'+localMoment(s,p)+'</p><p>'+p.story+'</p>'
+  if(p.key==='porch')h+=link('seeHockey','Watch hockey · Set clock to 17:47')
   if(p.key==='debate')h+='<small>Preview at the design desk</small>'+yardOptions.map(([label],i)=>link('proposal-'+i,label)).join('')+'<p>The ticket hall is a covered plaza. Berth agreements stay with the port.</p>'
   if(album.includes(key))h+=plate(s)
   h+=link('walk-'+key,'Look again')+link('field','All local walks')
@@ -49,7 +50,7 @@ export function fieldBook(s,d,key,btn){
   h+=list.map(pin).join('')+link('weather','Change season or hour')
   if(!d||d===4)h+=plate(s)
   if(!d||d>=5)h+='<details><summary>Aurora Coastal · Route card</summary><p>“Leave the city behind.” The ink has changed twice in 130 years. The six hours have stayed the same.</p>'+
-   calls.map(([port,a,b,,,stop])=>'<p><b>'+clock(a)+' · '+['Alderton','','Alder Flats','Foxglove','Stillwater','Port Ellis','Bellhaven','Spruce Narrows'][port]+'</b><br>'+stop+(port===7?' · No landing':'')+'</p>').join('')+
+   calls.map(([port,a,,,,stop])=>'<p><b>'+clock(a)+' · '+['Alderton','','Alder Flats','Foxglove','Stillwater','Port Ellis','Bellhaven','Spruce Narrows'][port]+'</b><br>'+stop+(port===7?' · No landing':'')+'</p>').join('')+
    '<p>The inland parties split at Port Ellis. Ship days run May through September. Public ferries keep their own timetable.</p></details>'
  }
  const locals=localRoll[d].filter(v=>roster(s).get(v.id)?.status==='housed')

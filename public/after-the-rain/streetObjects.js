@@ -1,5 +1,7 @@
 // Furnish public margins, not private parcels. One batch per cluster.
 // All lettering is fixed so the texture table cannot grow each season.
+import {quietActors} from './quiet.js'
+import {childAt} from './streetlife.js'
 import {season,callAt} from './seasons.js'
 import {byWalk} from './sound.js'
 const {PI,sin,cos}=Math
@@ -84,7 +86,15 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
   })
   display('clock',4.2,()=>counter('HALYARD’S'),3.2)
   display('market',2.45,()=>bills('BUSKER BOARD',2),-1.1)
-  display('exchange',1.42,()=>{shelf();books();board(.77,.36,1.8,'SECOND TIDE')},-.95)
+  display('exchange',1.42,()=>{
+   shelf()
+   for(const x of [-.42,.42]){
+    box(x,1.35,0,.72,.7,.17,x>0?red:pine)
+    for(let i=-5;i<=5;i++)box(x,1.35+i*.05,.1,.1*Math.sqrt(31-i*i),.054,.015,ink)
+    box(x,1.35,.12,.16,.16,.02,gold)
+   }
+   board(.77,.36,1.8,'SECOND TIDE')
+  },-.95)
   display('green',5.5,()=>counter('PIER COFFEE'),-2.7)
   display('green',6,()=>{
    box(0,.14,0,3.4,.28,2.8,copper,0,wood)
@@ -101,16 +111,40 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    if(f.festival===1)for(let i=0;i<5;i++)box(-.8+i*.4,.035,2.1,.4,.04,1.2,i%2?gold:red)
   })
   display('debate',2,()=>bills('TERMINAL YARD'),.9)
-  display('music',2.05,()=>bills('STAY LOUD',3),-.8)
-  display('arcade',1.43,()=>bills('LANTERN ROOM',2),-.82)
+  display('music',2.05,()=>{
+   bills('STAY LOUD',3)
+   for(let i=0;i<8;i++)box(-.81+i*.23,1.03,.1,.16,.036*(1+i%4),.04,red,1)
+  },-.8)
+  display('arcade',1.43,()=>{
+   for(const x of [-.94,.94]){
+    box(x,1.24,0,.09,2.48,.09,copper)
+    pole(x,1.94,.22,.31,.5,gold,1)
+    pole(x,2.21,.22,.4,.05,ink)
+   }
+   box(0,1.56,0,1.89,.47,.09,ink)
+   board(1.56,.06,1.8,'LANTERN ROOM','#52202b')
+  },-.82)
   display('porch',1.78,()=>{
+   for(const x of [-17,15])for(const z of [-2,-4,-6]){
+    pole(x,.5,z,.21,1,red)
+    pole(x,.87,z,.22,.1,cream)
+   }
    shelf();books()
    for(const k of [-1,1])box(k*.85,1.37,0,.1,.75,.57,pine)
    box(0,1.75,0,2,.13,.93,red)
    board(.77,.35,1.66,'TAKE A BOOK')
   },-.9)
-  display('hotel',1.45,()=>bills('MONTANE  /  1909',2),-.96)
-  display('stacks',1.18,()=>{shelf();books();board(.77,.35,1.74,'RAIN LOANS')},-1.1)
+  display('hotel',1.45,()=>{
+   for(const x of [-.76,.76])box(x,.84,0,.08,1.68,.11,copper)
+   box(0,1.56,0,2,1.54,.08,gold)
+   box(0,1.56,.05,1.88,1.42,.04,0x88a9ad)
+   for(const [x,h] of [[-.5,1.93],[.16,2.16],[.51,1.81]]){
+    quad([x-.42,1.31,.08],[x-.03,h,.08],[x+.02,h,.08],[x+.42,1.31,.08],cream)
+   }
+   box(0,1.27,.11,1.88,.12,.04,pine)
+   board(1.03,.09,1.82,'MONTANE  /  1909')
+  },-.96)
+  display('stacks',1.18,()=>{shelf();books();board(.77,.35,1.74,'RAIN LOANS')})
   display('eastbank',2.4,()=>bills('NIGHT MARKET',3),1)
   display('basin',4,()=>{shelf();for(let i=0;i<6;i++)pole(0,1.06+i*.078,0,.67,.071,i%2?gold:copper)
    board(.73,.36,2.1,'BASIN ROPEWORKS')})
@@ -183,6 +217,37 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
  }
 }
 
+// Reuse the valley game, rotating its 26,83 centre onto the filtered
+// section of Willow St. The same transform applies to hands and puck.
+export function eveningKit({box,end}){
+ for(const z of [-1,1])box(0,.6,z,.07,1.2,.07,red)
+ box(0,1.2,0,.07,.07,2.07,red)
+ for(let i=-6;i<=6;i++)box(.47,.56,i*.15,.02,1.12,.025,cream)
+ for(let i=0;i<6;i++)box(.47,.1+i*.19,0,.02,.02,1.95,cream)
+ const net=end(0,0,0,0,false)
+ for(const z of [-1,1])box(0,1.3,z,.064,2.6,.064,ink)
+ box(0,2.54,0,1.9,.13,2.46,red)
+ box(0,.54,0,1.35,1.08,2,copper)
+ for(let i=0;i<5;i++){
+  box(0,1.15,-.8+i*.4,1.14,.15,.37,i%2?pine:gold)
+  box(.7,2.33,-.8+i*.4,.09,.19,.15,cream,1)
+ }
+ return {net,stall:end(0,0,0,0,false)}
+}
+function evenings(m,t,pos,actors,push){
+ if(m>=960&&m<1260&&Math.hypot(pos.x-28,pos.z)<42){
+  for(const k of [-1,1])push(actors.evening.net,28+k*10.75,.03,0,k<0?PI:0)
+  quietActors({t,minute:m,life:{filtered:true},hockey:actors.hockey,
+   push:(mesh,x,y,z,a)=>push(mesh,z-55,y,26-x,a+PI/2),
+   walk:(i,x,z,a,walking,speed)=>{
+    const u=t*5.1*speed+i
+    childAt(actors.residents,push,i,z-55,.04,26-x,a+PI/2,walking?sin(u):0,walking?cos(u):0)
+   }})
+ }
+ if(m>=1020&&m<1380&&Math.hypot(pos.x-97,pos.z+29)<55)
+  for(const z of [-32,-27,-24])push(actors.evening.stall,95.35,.04,z)
+}
+
 // One shared actor in the outer water, clear of public slips. The bow tapers
 // above the waterline. Continuous ribbons stand in for individual balconies.
 export function liner({box,pole,quad,end}){
@@ -214,6 +279,7 @@ export function streetMoment(s,d,t,pos,actors,push,dress,legs){
   for(const [a,n] of [[s.minute*PI/30,10],[s.minute*PI/360,6]])
    for(let i=0;i<=n;i++)push(actors.clockPin,-63.18,2.8+.055*i*cos(a),-6-.055*i*sin(a))
  }
+ if(!d)evenings(s.minute,t,pos,actors,push)
  const visit=callAt(s,d),f=season(s),m=s.minute
  if(visit&&[0,5,6,7].includes(d)){
   const [x,y,z]=d===0?[-145,-1.45,-109]:d===5?[-179,-.33,52]:d===6?[-154,-1.1,81]:[-237,-1.1,146-(m-1110)*4]
@@ -230,7 +296,10 @@ export function streetMoment(s,d,t,pos,actors,push,dress,legs){
  const {x,z,yaw}=byWalk[key]
  if(Math.hypot(pos.x-x,pos.z-z)>56)return
  for(let i=0;i<6;i++){
-  const side=(i%3-1)*(key==='green'?.83:1.43),back=key==='green'?-5.48-Math.floor(i/3)*1.1:2.38+Math.floor(i/3)*1.42
+  const row=Math.floor(i/3)
+  let side=(i%3-1)*1.43,back=2.38+row*1.42
+  if(key==='green'){side=(i%3-1)*.83;back=-5.48-row*1.1}
+  if(key==='eastbank'){side=[3,-2,-5][i%3];back=row*.83}
   const u=x+cos(yaw)*side-sin(yaw)*back,v=z+sin(yaw)*side+cos(yaw)*back
   if(Math.hypot(pos.x-u,pos.z-v)<1.5)continue
   const j=(i*5+1)%33,a=actors.people[j],angle=(key==='green'?0:PI)-yaw+.17*sin(i+t*.43)

@@ -1,4 +1,4 @@
-import {streetObjects,streetMoment,liner} from './streetObjects.js'
+import {streetObjects,streetMoment,eveningKit,liner} from './streetObjects.js'
 import {fieldBook,nearby} from './fieldBook.js'
 import {byWalk,localWalks,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
@@ -1154,9 +1154,14 @@ function buildCoast(){
  if(h.room===2)walls.push([p.hall+1.5,z-2.3,1.39,.85])
  rebuildChunk('channel',town,()=>skerries(kit,town))
 }
+// Only a change in the active district's props warrants a geometry rebuild.
+function streetKey(){
+ const f=season(state)
+ return [f.month,f.festival,town===5&&state.weather===2].join('/')
+}
 let streetSeason
 function furnishStreet(){
- streetSeason=season(state).month
+ streetSeason=streetKey()
  streetObjects(state,town,{facade,box,quad,sign,pole,wood,end})
 }
 function buildVillage(){
@@ -1383,6 +1388,7 @@ function makePassengerModels(){
 fixedStart=texId;signMem=allocate(30*1024*1024);let actors=buildActors()
 box(0,0,0,.069,.069,.069,0x182c35)
 actors.clockPin=end(0,0,0,0,false)
+actors.evening=eveningKit({box,end})
 actors.liner=liner({box,pole,quad,end})
 actors.residents=residents({tri,box,stampMesh,end})
 actors.wildlife=wildlifeKit({tri,end})
@@ -2116,7 +2122,10 @@ function peopleActors(push){
    continue
   }
   if(q.shuttle){push(actors.fleet.buses[0].bus,x,.088,z,angle);continue}
-  if(dist>82||dist<1.36&&!escort&&nearby(town,pos.x,pos.z))continue
+  if(dist>82)continue
+  // Give a photographer a little room when a regular stops at the same marker.
+  if(!escort&&dist<3.9&&nearby(town,pos.x,pos.z)&&
+    (dist<1.36||abs((x-pos.x)*cos(yaw)+(z-pos.z)*sin(yaw))<.52))continue
   const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
   neighbors.push({id,x,z,dist})
   if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
@@ -2622,6 +2631,10 @@ function locationName(){
  if(town===5&&!roadTrip&&!mode){
   const zone=airportZone(pos.x,pos.z,onRoof)
   if(zone)return zone
+ }
+ if(!roadTrip&&!mode&&!platform&&!ride&&!excursion){
+  const spot=nearby(town,pos.x,pos.z)
+  if(spot)return spot.name.split(' · ')[0]
  }
  if(roadTrip?.river)return river.district(roadTrip.s)
  if(roadTrip?.marine)return roadTrip.air?'Island Air':'Inside Passage';if(roadTrip)return roadTrip.train?'Sound Line':'On the road';if(town)return localName();return platform?(platform<0?"North Basin · Platform":"Alderton · Platform"):ride?'Sound Line':pos.x<-54?'West Promenade':pos.x>56?'Eastbank':pos.z<-48?'North Basin':pos.x>25?'Foundry Lane':pos.x<-17?'Salt Market':'Alderton Quay'}
@@ -3288,7 +3301,7 @@ function postcardPanel(){
 function goTo(p){
  hideTip();tour.stop()
  if(p.here(town)){if(panel)closePanel();return action(p.go)}
- if(town>=6)return action('passage')
+ if(town>=6||p.dest>=6)return action('passage')
  travelTo=p.dest??0
  return openPanel('ride')
 }
@@ -4283,6 +4296,12 @@ function action(id){
   fieldKey=''
   if(panel==='field'){show();$('#panel').scrollTop=0;return}
  }
+ if(id==='seeHockey'&&!town&&!tutorial){
+  state.minute=1067
+  metrics=survey()
+  walkAt(14,1.9,1.46,-.12)
+  return pipSays('The net key goes back to Hollis at nine.')
+ }
  if(id==='watchCall'&&!tutorial&&season(state).call){
   const [,start,end]=calls.find(row=>row[0]===town)
   state.minute=Math.floor((start+end)/2)
@@ -4300,7 +4319,7 @@ function action(id){
    tour.stop();following=false
    // Leave room for the counter and its customers in a portrait viewport.
    const {x,z,yaw:dir,key}=spot
-   const side=({market:-1.1,exchange:-.95,debate:.9,music:-.8,arcade:-.82,porch:-.9,hotel:-.96,stacks:-1.1,eastbank:1,gauge:-2.05,wings:1.41,lift:1.5,light:2})[key]||0
+   const side=({market:-1.1,exchange:-.95,debate:.9,music:-.8,arcade:-.82,porch:-.9,hotel:-.96,eastbank:1.38,gauge:-2.05,wings:1.41,lift:1.5,light:2})[key]||0
    const back=['pier','clock','green','basin','gauge','light','lift'].includes(key)?0:2.5
    const dx=x-sin(dir)*back+cos(dir)*side,dz=z+cos(dir)*back+sin(dir)*side
    const tilt=key==='iceprint'?.105:['clock','pier','green'].includes(key)?.10:-.09
@@ -4660,7 +4679,7 @@ function loop(now){
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
  if(t>35&&t-dt<=35)dismiss()
  if(!viewing&&!review&&!sketching&&panel!=='people')simulate(dt)
- if(snowCover!==(state.weather===4)||streetSeason!==season(state).month)build()
+ if(snowCover!==(state.weather===4)||streetSeason!==streetKey())build()
  wet=[.86,.17,0,1,.12][state.weather]
  light=.13+.87*clamp(.65+.82*cos((state.minute-770)*PI/720))
  trainTime+=dt
