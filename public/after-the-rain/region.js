@@ -13,12 +13,12 @@ import {settlement} from './growth.js'
 const inset=.45,quayAnchor=[408,457]
 const northAnchor=cityStops[1].map((v,i)=>quayAnchor[i]+inset*(v-cityStops[0][i]))
 export const towns=[
- [ports[0].name,...quayAnchor,0,0,0,'The waterfront district and the southern terminus of the Sound Line.'],
- ['North Basin',...northAnchor,0,0,0,'The northern transfer point for proposed valley trains.'],
- [dayTrips[2],621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2.'],
- [dayTrips[3],863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass.'],
- [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
- [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens.']
+ [ports[0].name,...quayAnchor,0,0,0,'The waterfront district and the southern terminus of the Sound Line. In winter the iron piers take market awnings.'],
+ ['North Basin',...northAnchor,0,0,0,'The northern transfer point for proposed valley trains. Rope makers watch the rents across the tracks.'],
+ [dayTrips[2],621,202,2860,91,410,'Berry fields, a packing shed and long stretches of detached housing along Route 2. At harvest even the café closes to pick.'],
+ [dayTrips[3],863,284,5180,88,590,'Apple orchards and dairy farms meet a growing commuter town at the foot of the pass. One long table at the packhouse seats them all.'],
+ [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis. They call a good downpour city weather.'],
+ [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens. The first shift meets for toast at the west café.']
 ]
 export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){

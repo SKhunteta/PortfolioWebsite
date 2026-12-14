@@ -8,16 +8,21 @@ export const siteX=(site,p)=>site.x-Math.sin(site.angle)*p.set
 export function quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
  wood,concrete,paving,asphalt,white,steel,warm,black,gold,win,end,rand,pick,reset,block}){
 function tower(x,z,w,d,h,s){
- let col=pick([0x728499,0x677e8d,0x495e72,0x9ea6a9,0xb3b4b3])
+ // Preserve the seeded draw count and tower footprints.
+ const basin=z< -109&&x<56,glass=x>=56
+ const col=pick(glass?[0x638799,0x6d98a5,0x496c85,0x90afba,0xb3bfc3]:
+  basin?[0x495662,0x844939,0x50585b,0x7f776f,0x726760]:[0xb68c72,0x99614b,0xab9c85,0x875441,0xb3a695])
  box(x,h/2,z,w,h,d,col)
  for(let k=0;k<4;k++)facade(x,z,k*PI/2,()=>{
  let a=k%2?d:w,b=(k%2?w:d)/2
- wall(0,h/2,b+.07,a-.48,h-.52,white,2,win[s%2],round(a/2.65)/8,round(h/3.52)/8,rand(),rand())
+ wall(0,h/2,b+.07,a-.48,h-.52,glass?white:basin?0xc1c7c9:0xead6b4,2,win[glass?1:0],round(a/2.65)/8,round(h/3.52)/8,rand(),rand())
  for(let j=0;j<=s%4;j++)box(-a/2+a*j/(s%4+1),h/2,b+.14,.48,h,.4,col)
  if(s%4==0)for(let j=2;j<h;j+=6.7)box(0,j,b+.24,a+.37,.25,.43,col)
  if(h>70&&s%3==0)box(0,h-1,b+.11,a,.21,.28,0xffdf9d,1)
  })
  box(x,h+1.6,z,w*.65,3.2,d*.73,steel)
+ if(!glass&&!basin)box(x,h-.4,z,w+1.3,1.67,d+1.27,0xd2bd98)
+ if(basin)box(x,h-2,z,w+.62,.86,d+.62,0xc27448)
  if(h>70){pole(x,h+7,z,.22,14,steel);pole(x,h+14,z,.56,.8,0xff513b,1)}
  end().tower=true
 }
@@ -35,7 +40,7 @@ function environment(){
  box(-65.91,-.87,0,.32,1.84,398,steel)
  for(let i=-40;i<=35;i++){
  let z=i*3.4
- if(abs(z+41)<5.9)continue
+ if(abs(z+41)<5.9||abs(z+78)<4.5)continue
  pole(-65.35,.53,z,.085,1.12,steel)
  for(let k=0;k<4;k++)box(-65.35,.27+k*.27,z,.043,.04,3.44,steel)
  if(i%4==0){lamp(-63,z);tree(-58,z,8+rand()*5,0)}

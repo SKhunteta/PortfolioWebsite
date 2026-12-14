@@ -1,5 +1,5 @@
 import {plant,species,restorePlant} from './nursery.js'
-import {readSpace,fitCost,officeArea} from './premises.js'
+import {firms,readSpace,fitCost,officeArea} from './premises.js'
 import {floorArea,validPlan} from './architecture.js'
 import {formats,foodPrice} from './groceries.js'
 // Distances in metres. Rotation counts clockwise quarter turns on the ground.
@@ -71,7 +71,7 @@ export function restore(list){
   if(b?p.w<b[0]||p.w>b[1]||p.d<b[2]||p.d>b[3]:p.w!==q.w||p.d!==q.d)continue
   for(const k in q)q[k]=typeof q[k]==='boolean'?p[k]===true:p[k]
   if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
-  if(Number.isInteger(p.business)&&p.business>0&&p.business<=6)q.business=p.business
+  if(Number.isInteger(p.business)&&p.business>0&&p.business<=firms.length)q.business=p.business
   readSpace(p,q,1)
   if(typeof p.customName==='string'&&p.customName)q.customName=p.customName
   if(p.plan!==undefined){
