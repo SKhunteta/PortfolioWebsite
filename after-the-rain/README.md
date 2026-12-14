@@ -51,7 +51,7 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 ## Building in rural towns
 
-In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **＋ Build** or press **B**. The same tool is under **Town → Build anywhere**. Each town supports all 15 designs, from footpaths and street furniture to shops, housing and towers.
+In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **＋ Build** or press **B**. The same tool is under **Town → Build anywhere**. Each town supports all 17 designs, from footpaths and street furniture to shops, housing and towers.
 
 - Tap to move a preview or drag inside its outline. Drag outside to pan, pinch or scroll to zoom. Use Rotate 90° or R to turn the frontage, marked with a thick line. Scroll down for dimensions, materials, storefronts, landscaping and camera angles.
 - Gold indicates a clear footprint. Red explains what overlaps. Use **Find space** to search nearby. Projects snap to half metres. They can replace crops and trees. Town edges, existing structures, reserved civic sites, transport corridors and water constrain placement. A per-town geometry limit protects rendering performance.
@@ -137,3 +137,18 @@ Run `node after-the-rain/check-industry.mjs` to check budgets, contracts, save m
 | Bellhaven • Tug on the lift | Stillwater • Spillway walk |
 | --- | --- |
 | ![Tug and lift seen from the fishing pier](bellhaven-shipyard.jpg) | ![The two generating units below the glacier](stillwater-hydro.jpg) |
+
+## Groceries
+
+Open **Treasury → Grocery stores & supermarkets**. Pick **Add grocery store** for Alder Grocery (38 m radius) or **Add supermarket** for Sound Foods (78 m). Each has a walkable interior with produce, shelves, a checkout and refrigerated cases.
+
+- **Alderton** · The shortcut previews a parking lot first. If none is available, pick a parcel to replace. You can also select either store directly under **Design → Building**. Confirm the commission and wait for handover. Replacing occupied homes can trigger a public hearing.
+- **Towns and islands** · Open **Town → Grocery stores & supermarkets** or choose a store in **Build anywhere**. Move, resize and rotate the preview. The thick edge marks the entrance. Use **Find space** to resolve overlaps. Stores can be copied, edited, removed and undone like other local projects.
+- **Access** · The diagram shows store locations, served addresses and gaps. Counts use straight-line distance between parcel centers in the same district. The model includes occupied leases and one household per mapped cottage in the town build areas. It excludes background population estimates. A household goes to its nearest store within range. Each district earns $1k per 35 served households, rounded up, every 22 simulation seconds. Regional coverage adds up to six points to satisfaction.
+- **Visits** · Choose **Walk inside** from the directory, or enter from the street through the center doors. Staff and shoppers are scenery. Inventory and individual purchases are not simulated.
+
+| Alder Grocery | Sound Foods |
+| --- | --- |
+| ![Green canopy and produce at the entrance](alder-grocery.jpg) | ![Grocery aisles and the refrigerated wall](sound-foods.jpg) |
+
+Run `node after-the-rain/check-groceries.mjs` to check placement, save compatibility, store coverage, housing objections and interior access.
