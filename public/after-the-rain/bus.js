@@ -4,8 +4,8 @@ export function roadsFor(id){
  const north=id?-103:-100,south=id?103:50
  const start=id===5?-63:id?-110:-56
  return [
-  ...(id?[0]:[0,51]).map(x=>[x,north,x,south]),
-  ...(id?[-21,57]:[-100,-50,0,50]).map(z=>[id===4&&z===57?-213:start,z,id?110:51,z])
+  ...(id?[0,156]:[0,51,103,155]).map(x=>[x,north,x,south]),
+  ...(id?[-21,57]:[-100,-50,0,50]).map(z=>[id===4&&z===57?-213:start,z,id?190:155,z])
  ]
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -27,7 +27,13 @@ export function sketch(id,stroke){
  let current
  for(const pt of stroke){
   const score=r=>dist(pt,project(pt,r))-(r===current?3:0)
-  const best=roads.reduce((a,b)=>score(a)<=score(b)?a:b)
+  let best=roads.reduce((a,b)=>score(a)<=score(b)?a:b)
+  // A quick swipe can yield just the two junctions. Break ties in
+  // favor of the street connecting them rather than a parallel street.
+  if(path.length&&best!==current){
+   const shared=roads.find(r=>on(path.at(-1),r)&&score(r)<=score(best))
+   if(shared)best=shared
+  }
   if(score(best)>14)continue
   const p=project(pt,best).map(Math.round)
   if(current&&best!==current){
@@ -96,8 +102,8 @@ export function coverage(lines,id){
 export function curb(l,s,width){
  const q=locate(l.path,s),side=Math.cos(q.angle),perp=-Math.sin(q.angle)
  let offset=-((Math.abs(side)>.5?(l.id?5:width):l.id?4.5:5)+.68)
- if(!l.id&&(q.z<=-99||q.z>=49||q.x>=50)&&
-   (q.z+perp*offset>51||q.z+perp*offset< -101||q.x+side*offset>56))offset=-offset
+ if(!l.id&&(q.z<=-99||q.z>=49||q.x>=154)&&
+   (q.z+perp*offset>51||q.z+perp*offset< -101||q.x+side*offset>161))offset=-offset
  return {x:q.x+side*offset,z:q.z+perp*offset,angle:q.angle+(offset>0?0:Math.PI)}
 }
 const cache=new WeakMap()

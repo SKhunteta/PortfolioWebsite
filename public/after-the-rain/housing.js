@@ -38,6 +38,7 @@ export function initHousing(s,coords,lease){
    if(!n)return
    if(Array.isArray(old?.leases)&&valid(old.ask)&&old.leases.every(okTenant)){
     r.leases=old.leases.slice(0,n)
+    if(valid(old.addressId))r.addressId=old.addressId
     for(const k of ['ask','wait','signers'])if(valid(old[k]))r[k]=old[k]
     return
    }
@@ -151,8 +152,10 @@ export function renew(s,coords,base,label){
     h.tenure++
     if(!h.limited)h.rent=round(max(h.rent-85,min(h.rent+min(36,h.rent*.018),r.ask)))
     h.stress=h.rent>h.pay*.39?h.stress+1:0
-    // Stagger ordinary moves so protected vacancies can open up over time.
-    if(h.stress<3)return h.limited||h.tenure<12||(m.cycle*73+h.id)%397!==0
+    // About 168 budget periods fit into one civic day. The original 397
+    // period rotation emptied whole streets in two days. Spread voluntary
+    // moves over about a year. Eviction and rent stress retain their cadence.
+    if(h.stress<3)return h.limited||h.tenure<12||(m.cycle*73+Math.imul(h.id,2053))%65537!==0
     displace(s,id,h);pricedOut++;return false
    })
    const {x,z}=point(p,id,i,coords)

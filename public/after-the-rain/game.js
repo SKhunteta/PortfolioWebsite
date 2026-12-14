@@ -1,11 +1,18 @@
+import {recommend,restoreGuide,record,voices,newspaper,residentName} from './discovery.js'
+import {trade,invite,tenantFirm,commercePanel,firms} from './commerce.js'
+import {demand} from './demand.js'
 import * as river from './millRiver.js'
+import {initPeople,syncPeople,roster,pid,former,placeName,meet,clock} from './people.js'
+import {activity,milestones as residentMilestones} from './routines.js'
+import {peoplePanel,badge,impact} from './peoplePanel.js'
+import {walkGrid,pose} from './residentPaths.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
 import {groceryScene} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
 import {industryPanel} from './industryPanel.js'
 import {movingKit,shipyard,powerhouse,industryMotion} from './industryScene.js'
 import {apartment} from './apartment.js'
-import {postcards,postcard,initFound,discover,nextHint,progress} from './postcards.js'
+import {postcards,postcard,initFound,discover,progress} from './postcards.js'
 import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
 import {outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
 import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair.js'
@@ -39,15 +46,23 @@ let seed=888,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const r=(await WebAssembly.instantiate(await(await fetch('city.wasm')).arrayBuffer())).instance.exports
 r.memory.grow(2050)
 loadText("After the Rain","Preparing materials",14);await painted()
-let fixedStart=512,signMem;let mem=r.memory.buffer,ptr=Number(r.__heap_base),texId=0
-const allocate=n=>{let p=ptr;ptr+=n;if(ptr>mem.byteLength)throw Error("Scene memory full");return p}
+let frameImage,fixedStart=512,signMem;let mem=r.memory.buffer,ptr=Number(r.__heap_base),texId=0
+// Large builds grow the WASM heap in 16 MiB increments. Growth detaches
+// old typed arrays, so both renderers must read the current backing store.
+function reserveScene(end){
+ if(end<=mem.byteLength)return
+ r.memory.grow(Math.ceil((end-mem.byteLength)/16777216)*256)
+ mem=r.memory.buffer
+ if(frameImage)frameImage=new ImageData(new Uint8ClampedArray(mem,r.frame(),W*H*4),W,H)
+}
+const allocate=n=>{let p=ptr;reserveScene(ptr+n);ptr+=n;return p}
 function tex(w,h,paint,mips=5){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d',{willReadFrequently:true})
  paint(c,w,h)
  let backup=ptr;if(texId>=fixedStart)ptr=signMem;let p=ptr,id=texId++;mips=min(mips,Math.log2(min(w,h))-1)
  r.texture(id,p,w,h,mips);textures[id]=[p,w,h]
  c.globalCompositeOperation="copy";for(let i=0;i<=mips;i++){if(i)c.drawImage(cv,0,0,w*2,h*2,0,0,w,h)
- new Uint8Array(mem,allocate(w*h*4),w*h*4).set(c.getImageData(0,0,w,h).data);w/=2;h/=2}
+ const target=allocate(w*h*4);new Uint8Array(mem,target,w*h*4).set(c.getImageData(0,0,w,h).data);w/=2;h/=2}
  if(id>=fixedStart){signMem=ptr;ptr=backup}return id
 }
 function fill(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
@@ -304,7 +319,12 @@ const defaults=[
  [19,-15,0,4],[19,-35,1,6],[19,15,6,0],[19,35,2,7],[19,-65,3,20],[19,-85,2,10],
  [-26,-15,1,4],[-26,-35,0,5],[-26,15,5,0],[-26,35,2,6],[-46,15,4,0],[-46,-15,1,3],
  [37,-15,2,8],[37,-35,0,4],[37,15,1,7],[37,35,0,4],[-46,-35,2,5],[-46,35,1,4],[-26,-65,3,14],[-26,-85,6,0],[-46,-65,1,5],[-46,-85,4,0],[37,-65,3,23],[37,-85,0,6]]
-const coords=defaults.map(([x,z],i)=>({x,z,angle:x==19||x==-46?-PI/2:PI/2,id:i}))
+// Preserve every original parcel index, including in jobs and tenant records.
+for(const x of [68,86,120,138])for(const z of [-85,-65,-35,-15,15,35]){
+ siteNames.push('Eastbank · '+(siteNames.length-23))
+ defaults.push([x,z,6,0])
+}
+const coords=defaults.map(([x,z],i)=>({x,z,angle:x==19||x==-46||x===68||x===120?-PI/2:PI/2,id:i,name:siteNames[i]}))
 const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i===11||i===14?6:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:1860,trust:71,fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
 // Restore previous cities and imported journals without touching embedded photographs.
 const saveKey='atr.alderton.1',legacyCity='Meridian',legacyKey='atr.'+legacyCity.toLowerCase()+'.1'
@@ -317,7 +337,7 @@ function parseCity(raw){
 // Shared by startup and file import. A save that fails these checks is never loaded.
 function validCity(s){
  const valid=p=>p&&(p.customName===undefined||typeof p.customName==='string')&&[['style',0,9],['mat',0,3],['shop',0,6],['trees',0,6],['bays',3,9],['h',1,24],['w',11,18],['d',10,17],['set',0,1]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
- return !!s&&typeof s=='object'&&!/[<>]/.test(JSON.stringify(s))&&Array.isArray(s.lots)&&s.lots.length==24&&s.lots.every(valid)&&Array.isArray(s.gifts)&&s.gifts.every(g=>g&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))&&[s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)&&[0,1,5,60].includes(s.speed)&&[0,1,2,3,4].includes(s.weather)&&[4,5,6].includes(s.street)&&!!s.taste&&typeof s.taste=='object'&&Array.isArray(s.taste.built)&&s.taste.built.every(valid)&&!!s.taste.kept&&!!s.taste.visits&&!!s.taste.photos&&Array.isArray(s.awards)&&Array.isArray(s.log)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&Number.isInteger(j.i)&&s.lots[j.i]&&valid(j.p))&&(!s.previous||valid(s.previous.p))
+ return !!s&&typeof s=='object'&&!/[<>]/.test(JSON.stringify(s))&&Array.isArray(s.lots)&&[24,defaults.length].includes(s.lots.length)&&s.lots.every(valid)&&Array.isArray(s.gifts)&&s.gifts.every(g=>g&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))&&[s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)&&[0,1,5,60].includes(s.speed)&&[0,1,2,3,4].includes(s.weather)&&[4,5,6].includes(s.street)&&!!s.taste&&typeof s.taste=='object'&&Array.isArray(s.taste.built)&&s.taste.built.every(valid)&&!!s.taste.kept&&!!s.taste.visits&&!!s.taste.photos&&Array.isArray(s.awards)&&Array.isArray(s.log)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&Number.isInteger(j.i)&&s.lots[j.i]&&valid(j.p))&&(!s.previous||valid(s.previous.p))
 }
 let tutorial=null,atlas=null;let state=init(),resumed=false,unreadableSave=false
 try{
@@ -330,16 +350,18 @@ try{
  }
 }catch{}
 function restoreCity(s){
+ if(s.lots.length===24)s.lots.push(...init().lots.slice(24))
  s.cityName='Alderton'
  normalizeRegion(s)
  const n=s.lots.reduce((a,p)=>a+capacity(p,0),0)
  initHousing(s,coords,market(s.region,n,62,network(s.region)).lease)
- initFound(s)
+ initFound(s);restoreGuide(s)
+ initPeople(s,coords)
 }
 restoreCity(state)
 function save(){
  if(tutorial)return true
- if(town===5&&!roadTrip&&state.location===town){
+ if(town===5&&!roadTrip&&!escort&&state.location===town){
   const l=state.region.life[5]
   if(!mode&&!excursion&&!viewing)l.airport=!!airportZone(pos.x,pos.z,onRoof)
  }
@@ -354,7 +376,7 @@ function table(x,z){
  for(let v of [-.17,.17])box(x+a*.76,.23,z+v,.07,.46,.05,black)}
  pole(x+.22,.86,z,.105,.16,white)
 }
-function interior(w,d,shop){
+function interior(w,d,shop,brand){
  flat(0,.062,0,w,d,0xb88962,9,wood,3,3)
  for(let j of [-1,1]){
  for(let k=-2;k<=2;k++){
@@ -408,7 +430,7 @@ function interior(w,d,shop){
  for(let k=-1;k<=1;k++){pole(xx+.19*k,1.76,-1,.132,.16,0xefe2d1,9);pole(xx+.19*k,1.84,-1,.108,.012,black)}
  }
  for(let i=-2;i<=2;i++){pole(i*1.5,.68,.39,.53,.13,0xdf9550,9);pole(i*1.5,.32,.39,.09,.64,black)}
- sign(0,2.67,-d/2+1.4,w*.55,.72,shops[shop],'#432712','#ffe0a9',true)
+ sign(0,2.67,-d/2+1.4,w*.55,.72,brand||shops[shop],'#432712','#ffe0a9',true)
 }
 function groceryGeometry(p,id,coord,preview=false){
  const f=storeFrame(p,coord)
@@ -426,6 +448,12 @@ function site(i,p,local=false){
  seed=53+i*997
  // Local parcel coordinates keep the frontage aligned on either side of the street.
  facade(cx,z,a,()=>{
+ if(!local&&i>=24&&style===6&&!p.newWork){
+ flat(0,.048,0,17.8,16,0x738964,0,concrete,4,4)
+ pole(0,.74,5,.09,1.5,steel)
+ sign(0,1.5,5.08,3.6,.66,'E A S T B A N K','#23433b')
+ return
+ }
  if(style==7){
  const material=[0xffe4cb,0xffebd3,0xf1eada,0x526d74][mat]
  flat(0,.053,0,17.9,16,0x769065,0,concrete,3,3)
@@ -458,7 +486,7 @@ function site(i,p,local=false){
  box(-w*.39+j*w*.19,ht+.68,front-2,2.05,.59,2,0xaca693)
  tree(-w*.39+j*w*.19,front-2,3+rand()*3,j%3,ht+.97)
  }
- if(enter)interior(w,d,shop)
+ if(enter)interior(w,d,shop,tenantFirm(p,0)?.name.toUpperCase())
  else box(0,1.95,0,w-.2,4,d-.2,0xb08a62,9,wood)
  for(let k=0;k<4;k++){
  rot=a+k*PI/2
@@ -492,7 +520,7 @@ function site(i,p,local=false){
  }
  box(0,3.79,F+.18,W,.87,.4,black)
  box(0,3.29,F+.29,W,.09,.64,trim)
- sign(0,3.79,F+.397,min(8,W*.77),.78,shops[shop],'#1c2424','#ffe0ac',true)
+ sign(0,3.79,F+.397,min(8,W*.77),.78,tenantFirm(p,local?town:0)?.name.toUpperCase()||shops[shop],'#1c2424','#ffe0ac',true)
  for(let j=-4;j<=4;j++){
  let u=j*W/9
  for(let l of [-1,1])box(u+l*W/18,1.64,F+.07,.085,3.28,.17,black)
@@ -566,7 +594,7 @@ function environment(){
  let x=i*30+rand()*11,z=-130-j*32+rand()*8
  tower(x,z,17+rand()*11,18+rand()*10,19+rand()*(j?148:54),i+8+j)
  }
- for(let j=0;j<10;j++)for(let k=0;k<4;k++)tower(73+k*31,-92+j*26,17+rand()*8,16+rand()*6,12+rand()*(k?84:36),j+k)
+ for(let j=0;j<10;j++)for(let k=0;k<4;k++)tower(180+k*31,-92+j*26,17+rand()*8,16+rand()*6,12+rand()*(k?84:36),j+k)
  for(let j=-2;j<3;j++)for(let k=0;k<3;k++)tower(j===0?14:31*j,76+k*33,(j===0?7:19)+rand()*8,16+rand()*11,14+rand()*56,j+4+k)
  flat(135,-.13,0,402,650,white,6,asphalt,20,28)
  flat(-580,-1.45,0,1028,1900,0x364e59,7)
@@ -596,7 +624,7 @@ function environment(){
 function roads(){
  overhead(0,streetWidth,{pole,box,quad,end})
  let b=streetWidth
- for(let x of [0,51]){
+ for(let x of [0,51,103,155]){
  for(let z of [-75,-25,25]){
  flat(x,0,z,b*2,50,white,6,asphalt,2,10)
  for(let i=-3;i<=3;i++)flat(x,.015,z+i*4.8,.087,2.6,0xe1be68)
@@ -608,7 +636,8 @@ function roads(){
  }
  }
  for(let z of [-100,-50,0,50]){
- flat(0,-.02,z,123,10,white,6,asphalt,21,2)
+ flat(50,-.02,z,223,10,white,6,asphalt,38,2)
+ for(let x=61;x<150;x+=6)if(abs(x-103)>6)flat(x,.019,z,3,.109,0xe5c377)
  for(let j=-9;j<=9;j++)if(abs(j)>1&&abs(j)<8)flat(j*6,.019,z,3,.109,0xe5c377)
  for(let k of [-1,1]){
  for(let x=-b+.66;x<b-.25;x+=1.09)flat(x,.033,z+k*6.78,.58,3.26,0xf4eed9)
@@ -621,7 +650,7 @@ function roads(){
  }
  }
  for(let z of [-75,-25,25]){
- for(let [left,right] of [[-66,-b],[b,51-b],[51+b,70]]){
+ for(let [left,right] of [[-66,-b],[b,51-b],[51+b,103-b],[103+b,155-b]]){
  flat((left+right)/2,.03,z,right-left,40,white,5,paving,(right-left)/5,8)
  for(let q of [-1,1])box((left+right)/2,.003,z+19.94*q,right-left,.127,.19,0xb5b3ac)
  }
@@ -787,10 +816,19 @@ function buildActors(){
  }
  const gait=walkCycle({tri,end}),cup=cupMesh({tri,end}),shells=[0xc88124,0x215653,0x962f20,0x31536a,0x64704c,0xa23b28,0x294946]
  let people=[],distantHead=new T.SphereGeometry(.5,7,5)
- for(let j=0;j<33;j++){
+ // The regulars have their own coat palettes. Don't put their meshes back
+ // into the ambient crowd, where the player could see their double.
+ const coats=[0xf2bb32,0x39755b,0xa25148,0x366484,0x8f7694,0x5a4d43,0x9d3956,0x1d6469,
+  0x889d54,0x882f22,0x525579,0x769cb0,0xb6714a,0x2d4d6e,0x987044,0x257065]
+ const skins=[0xe5ae80,0x985a3b,0xe6b898,0xa0663e,0xca8862,0x75432c,0xd6a875,0xac7243]
+ let crowdSeed
+ for(let i=0;i<33+coats.length;i++){
+ if(i===33)crowdSeed=seed
+ const j=i<33?i:(i-33)*2
  let coat=pick([0x4f4134,0x74492f,0x202934,0x40332c,0xb08861,0x911f1b,0x153330,0x2c3940]),skin=pick([0xd2a683,0x956145,0xf5bb93]),height=rand()*.2
  const hood=!usesUmbrella(j)
  if(hood&&j%2===0)coat=shells[(j/2)%shells.length]
+ if(i>=33){coat=coats[i-33];skin=skins[(i-33)%skins.length]}
  stampMesh('walker',{coat,skin},1,1,1+height*.59)
  if(j%2)ball(0,1.19+height*.7,-.185,.355,.49,.231,0x26323a)
  ball(.211,1.144*(1+height*.59),.229,.079,.065,.084,skin)
@@ -809,8 +847,10 @@ function buildActors(){
  shape(distantHead,0,1.614+height,-.033,hood?.33:.26,hood?.38:.22,hood?.35:.26,hood?coat:0x322921)
  let farBody=end(0,0,0,0,false)
  box(0,.45,0,.16,.84+height,.18,0x282831)
- people.push({gait,body,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
+ people.push({coat,skin,gait,body,umbrella,leg,farBody,cup,grip:1.153*(1+height*.59),farLeg:end(0,0,0,0,false)})
  }
+ seed=crowdSeed
+ const regulars=people.splice(33)
  // Ceramic shell, recessed glass, iris strips, gimbal and thrusters
  shape(orb,0,0,0,.478,.403,.414,0xfffbec,9)
  shape(orb,0,-.01,.102,.436,.347,.289,0x697982,9)
@@ -828,7 +868,7 @@ function buildActors(){
  box(0,0,0,1.43,.46,.93,0xe9a344);box(0,-.18,0,.68,.19,.99,steel)
  for(let i of [-1,1]){pole(.77*i,.08,0,.72,.32,steel);pole(.77*i,-.095,0,.54,.069,warm,1)}
  let drone=end(0,0,0,0,false)
- return {ocean,fleet,works,cars,pods,train,cabin,ferry,people,pip,eyes,signals,drone}
+ return {ocean,fleet,works,cars,pods,train,cabin,ferry,people,regulars,pip,eyes,signals,drone}
 }
 // Only the active district and its approach occupy the editable geometry arena.
 let hallDraft=null
@@ -935,6 +975,7 @@ function startLot(point=null,index=-1,list=false){
  if(prev){drawing=null;sample=null}
  else {closePanel();tour.stop();dismiss();note('')}
  let p=index<0?{...lastDesign,x:round(here.x*2)/2,z:round(here.z*2)/2}:{...parcels[index]}
+ if(index<0)delete p.business
  if(index<0)delete p.customName
  const shifted=index===-1&&conflict(p,land,parcels)
  if(shifted)p=freeSpot(p)||p
@@ -1013,6 +1054,7 @@ function plotPanel(){
  '<div class="buttons">'+btn('lot-turn','Rotate 90°')+btn('lot-find','Find space')+btn('lot-center','Center')+'</div>'+
  '<div role="status" id="siteReadout"></div>'+btn('lot-apply','Build','primary')+'</div>'
  html+='<p class="directions">Tap land or drag the outline to move. Drag elsewhere to pan. Pinch or scroll to zoom. The thick edge marks the front.</p>'
+ if(tenantFirm(parcels[index],town))html+='<p>'+tenantFirm(parcels[index],town).name+' leases this storefront. Changing its use ends the lease.</p>'
  if(index>=0)html+='<div class="buttons">'+btn('lot-copy','Copy')+btn('lot-walk','Visit')+btn('lot-remove','Remove')+'</div>'
  html+='<div class="buttons">'+btn('lot-list','My projects · '+parcels.length)+(undoLot?btn('lot-undo','Undo last'):'' )+'</div>'
  if(foodType(p,town))html+=foodSummary(p)+'<div id="foodMap"></div>'
@@ -1052,6 +1094,13 @@ function undoLocal(){
  const immediate=before.cycle===m.cycle
  if(immediate){
   m.areas[town]=before.local
+  for(const [id,page] of Object.entries(before.pages)){
+   const now=state.people.pages[id]
+   if(!now)continue
+   if(page)state.people.pages[id]={...page,star:now.star,met:now.met,memo:now.memo,muted:now.muted}
+   else if(now.star||now.met)state.people.pages[id]={events:[],star:now.star,met:now.met,memo:now.memo,muted:now.muted}
+   else delete state.people.pages[id]
+  }
   m.queue=m.queue.filter(h=>h.from!==town).concat(before.queue)
   m.news=m.news.filter(n=>n.id!==town||n.at!==m.cycle).concat(before.recent).sort((a,b)=>b.at-a.at)
   state.trust=min(100,state.trust+before.penalty)
@@ -1065,6 +1114,7 @@ function reviseLots(items,charge,reason,index,op){
   const label=op==='remove'?parcels[index]?.customName||dayTrips[town]+' · '+(index+1):address(town,index)
   handover(state,coords,survey().housing.lease,town,index,label,op)
  }
+ syncPeople(state,coords,op==='restore')
  history(dayTrips[town]+' · '+reason)
  drawing=null;sample=null;$('#hud').classList.remove('placing')
  closePanel();build();metrics=survey();save()
@@ -1090,11 +1140,13 @@ function plotAction(id){
  const cost=remove?0:costOf(p,old)+grant(p,old,town)
  if(!remove&&(sameDesign(p,old)||issue()||state.cash<cost))return plotStatus()
  const m=state.housing
- const before={cycle:m.cycle,local:structuredClone(localBook()),queue:m.queue.filter(h=>h.from===town),recent:m.news.filter(n=>n.id===town&&n.at===m.cycle)}
+ const before={cycle:m.cycle,local:structuredClone(localBook()),
+   pages:structuredClone(Object.fromEntries([...roster(state)].filter(([,p])=>p.d===town).map(([id])=>[id,state.people.pages[id]]))),queue:m.queue.filter(h=>h.from===town),recent:m.news.filter(n=>n.id===town&&n.at===m.cycle)}
  const trust=state.trust
  if(publicReview(remove?null:p,'lot-'+id))return
  before.penalty=trust-state.trust
  const at=old?index:parcels.length
+ if(!tenantFirm(p,town))delete p.business
  const next=parcels.slice()
  if(remove)next.splice(index,1)
  else if(old)next[index]={...p}
@@ -1355,9 +1407,14 @@ box(0,.76,0,1.12,.56,.06,0x285149)
 sign(0,.86,.034,1.06,.21,'A STOP HERE','#285149','#ffeed7')
 sign(0,.63,.034,1.06,.21,'SIGN TODAY','#285149','#ffcf82')
 actors.petition=end(0,0,0,0,false)
+// A folded ticket and pencil held at the walker's grip.
+box(.167,1.18,.296,.218,.014,.175,0xf2deb9)
+for(let k=0;k<4;k++)box(.15,1.189,.258+k*.024,.135,.005,.008,0x365768)
+box(.218,1.197,.274,.014,.015,.19,0xd36321)
+actors.sketch=end(0,0,0,0,false)
 makePassengerModels()
 loadText('After the Rain','Surveying the waterfront',62);await painted()
-try{gpu=gpuRenderer(mem,textures,r.shadowPtr())}catch(error){console.warn(error)}
+try{gpu=gpuRenderer(r.memory,textures,r.shadowPtr())}catch(error){console.warn(error)}
 
 environment();streetPortal(-112);streetPortal(64)
 // The west sidewalk continues between the two covered approaches.
@@ -1375,6 +1432,7 @@ function rebuildChunk(key,hash,make){
  chunks.set(key,entry)
  }else{
  const delta=ptr-entry.start
+ reserveScene(ptr+entry.bytes.length)
  new Uint8Array(mem,ptr,entry.bytes.length).set(entry.bytes)
  for(let mesh of entry.meshes){
  mesh.p+=delta;if(mesh.lod)mesh.lod.p+=delta
@@ -1418,6 +1476,7 @@ function selectVisible(quick){
 }
 function drawObj(o,x=o.x,y=o.y,z=o.z,a=o.angle){r.draw(o.p,o.count??o.n,x,y,z,sin(a),cos(a))}
 function assembleDistrict(){
+ footways=null;neighbors=[]
  if(snowCover!==(state.weather===4)){chunks.clear();snowCover=state.weather===4}
  cacheKey=''
  if(town){buildVillage()}else{
@@ -1427,7 +1486,7 @@ function assembleDistrict(){
  if(viewing&&i===selected)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
- let hash=[!!job,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain].join('/')
+ let hash=[!!job,p.business,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain].join('/')
  rebuildChunk(i,hash,()=>{
   site(i,p)
   if(job)stage(world.at(-1),mem,coords[i].x-sin(coords[i].angle)*p.set,coords[i].z,p.d,p.w)
@@ -1451,7 +1510,7 @@ function uploadScene(meshes,shadow){
  if(gpu&&roadTrip?.staged)meshes=meshes.concat(roadTrip.staged.world)
  if(gpu)try{gpu.upload(meshes,sample?[...actorMeshes,sample]:actorMeshes,shadow)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
 }
-let pos=new V(-6.38,1.67,10.4),yaw=.506,pitch=.087,W,H,f,frameImage,t=0,wet=1,light=.59,mode=0,ride=false,sub=false
+let pos=new V(-6.38,1.67,10.4),yaw=.506,pitch=.087,W,H,f,t=0,wet=1,light=.59,mode=0,ride=false,sub=false
 let pipPos=pos.clone(),face=0,trainZ,trainPhase,trainStop,trainDir,trainTime=20
 let excursion=null,planning=false,stopLine=null
 const forkAge=()=>Number.isFinite(state.region.life[4].viaduct)?state.seconds-state.region.life[4].viaduct:-1
@@ -1733,7 +1792,7 @@ function planner(id=town,petition=null){
  const blocks=id?state.region.plots[id].map(p=>footprint(p)):coords.map(({x,z},i)=>{
   let p=state.lots[i];return [x,z,p.d,p.w,p.style===4]
  })
- dispatch({state,id,petition,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===town,blocks,
+ dispatch({state,id,data:demand(state,coords,id,petition),petition,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===town,blocks,
   leave(){planning=false;last=performance.now()},
   board:line=>startOuting('bus',line),
   commit(old,next){
@@ -1743,6 +1802,7 @@ function planner(id=town,petition=null){
    r.lines=r.lines.filter(l=>l!==old)
    if(next)r.lines.push(next)
    metrics=survey()
+   syncPeople(state,coords)
    history((dayTrips[id]||'Alderton')+' · '+routeName(next||old)+(next?' · '+stopsOf(next).length+' stops':' retired'))
    if(!save())note('Browser storage full. Export a copy of your city.')
    return true
@@ -1788,7 +1848,7 @@ function leaveOuting(){
  if(e.line){
   const b=busAt(e.line,busClock(),streetWidth),q=curb(e.line,b.stop,streetWidth)
   const side=q.z>47?-1:1
-  const x=clamp(q.x+sin(q.angle)*side*3.8,town===4?-223:town?-118:-64,town?118:56)
+  const x=clamp(q.x+sin(q.angle)*side*3.8,town===4?-223:town?-118:-64,town?195:160)
   const z=clamp(q.z+cos(q.angle)*side*3.8,town?-111:-101,town?111:51)
   walkAt(x,z,Math.atan2(b.x-x,z-b.z),-.08)
  }else if(e.kind==='shuttle')walkAt(pos.x<-164?-199:-118,51.59,0,.1)
@@ -1887,6 +1947,172 @@ function outingHud(){
 }
 
 let nearPetition=false
+// People of the Sound. Following is a reversible camera change. It never
+// changes the player's saved district, rents, trip choices or social outcomes.
+const journal={id:0,tab:0,view:0,search:'',page:0}
+let escort=null,footways=null,neighbors=[]
+function peopleSave(){
+ if(!save())note('Storage full · Export the city before leaving.')
+}
+function journalAction(key){
+ if(tutorial)return note('Leave practice to meet residents.')
+ if(ride||following)return note('Return to the street to meet residents.')
+ const book=state.people
+ if(escort){
+  if(key==='snap'){
+   if(escort.current?.how==='private')return note('At home · Wait for the next outing.')
+   if(book.photos.length>=12)return note('Album full · Remove a photo from a journal first.')
+   const shot=snapshot(),cv=document.createElement('canvas')
+   const ratio=min(512/shot.width,512/shot.height,1)
+   cv.width=round(shot.width*ratio);cv.height=round(shot.height*ratio)
+   cv.getContext('2d').drawImage(shot,0,0,cv.width,cv.height)
+   const img=cv.toDataURL('image/jpeg',.74)
+   if(img.length>=180000)return note('Photo too large. Try a different angle.')
+   book.photos.unshift({id:escort.id,img,day:state.day,place:placeName(town)})
+   if(!save()){book.photos.shift();return note('Storage full · Photo could not be saved.')}
+   return note('Photo added to the journal.')
+  }
+  if(key==='skip'){
+   if(!escort.current)return
+   const next=escort.current.next
+   if(!next){state.minute=escort.current.start+.01;return}
+   // Like the clock panel, inspect another time without accelerating budgets.
+   state.minute=next.t+.01
+   return
+  }
+  if(key==='back'||key==='stop')return endEscort(key==='back')
+  return
+ }
+ if(panel!=='people'){
+  hideTip();dismiss();closePanel();panel='people'
+  Object.assign(journal,{id:0,tab:0,view:0,page:0,search:''})
+ }
+ const p=roster(state).get(journal.id),e=book.pages[journal.id]
+ if(/^\d+$/.test(key)){
+  const q=roster(state).get(+key)
+  if(!q)return
+  journal.id=q.id;journal.view=0
+  meet(state,q.id,neighbors.some(n=>n.id===q.id)?placeName(town):'Pip’s directory')
+ }else if(key==='all'){journal.id=0;if(journal.tab===3)journal.tab=0}
+ else if(key==='service'){journal.tab=3;journal.id=0}
+ else if(key.startsWith('tab')){journal.tab=+key.at(-1);journal.page=0;journal.search=''}
+ else if(key.startsWith('view'))journal.view=+key.at(-1)
+ else if(key==='next')journal.page++
+ else if(key==='prev')journal.page=max(0,journal.page-1)
+ else if(key.startsWith('run')){book.service=+key.at(-1);book.hold=false}
+ else if(key==='hold')book.hold=!book.hold
+ else if(e&&p){
+  if(key==='star'){
+   e.star=!e.star
+   if(e.star)pipSays('I’ll keep a page for '+p.name+'.')
+  }
+  if(key==='mute'){e.muted=!e.muted;e.unread=false}
+  if(key==='memo'){e.memo=$('#residentNote').value.replace(/[<>]/g,'').slice(0,180);note('Journal note saved.')}
+  if(key==='remove'){
+   const index=book.photos.findIndex(f=>f.id===p.id)
+   if(index>=0)book.photos.splice(index,1)
+  }
+  if((key==='follow'||key.startsWith('time'))&&p.status==='housed'){
+   if(key.startsWith('time'))state.minute=+key.slice(4)+.01
+   tour.stop();closePanel();keys={};velocity.set(0,0,0)
+   escort={id:p.id,town,mode,platform,onRoof,where:pos.clone(),yaw,pitch}
+   mode=0;platform=0;onRoof=false;landing=null
+   return
+  }
+ }
+ const keep=['memo','remove','star','mute','hold'].includes(key)||key.startsWith('run')
+ if(!keep)$('#panel').scrollTop=0
+ show();peopleSave()
+}
+function endEscort(back){
+ const old=escort;escort=null
+ if(!old)return
+ if(photo)togglePhoto()
+ if(town!==old.town){town=old.town;build()}
+ mode=old.mode;platform=old.platform;onRoof=old.onRoof
+ pos.copy(old.where);yaw=turnGoal=old.yaw;pitch=lookGoal=old.pitch
+ keys={};velocity.set(0,0,0);updateNav()
+ if(back)journalAction(String(old.id))
+}
+function residentPose(p,a){
+ if(!footways)footways=walkGrid(blocked)
+ return pose(a,p,footways)
+}
+function residentCamera(dt){
+ const p=roster(state).get(escort.id),a=activity(state,p,coords)
+ if(!a){endEscort(true);return}
+ if(town!==a.d){town=a.d;build();escort.snap=true}
+ const q=residentPose(p,a)
+ if(!q){endEscort(true);return note('No accessible viewpoint here.')}
+ const vehicle=q.boat||q.shuttle
+ const distance=q.boat?43:q.shuttle?15:4.15
+ let dx,dz
+ for(const offset of [0,1,-1,2,-2,PI]){
+  const b=q.a+offset+(q.walk?-2.65:.31)
+  dx=sin(b)*distance;dz=cos(b)*distance
+  if(vehicle||[.3,.6,1].every(k=>!blocked(q.x+dx*k,q.z+dz*k)))break
+ }
+ if(q.boat){dx=14;dz=40}
+ const target=new V(q.x+dx,q.boat?11:q.shuttle?6:2.1,q.z+dz)
+ pos.lerp(target,escort.snap||!escort.current||pos.distanceTo(target)>12?1:1-Math.exp(-dt*7))
+ escort.current=a;escort.snap=false
+ yaw=turnGoal=Math.atan2(q.x-pos.x,pos.z-q.z)
+ pitch=lookGoal=Math.atan2((q.boat?2:1.15)-pos.y,hypot(q.x-pos.x,q.z-pos.z))
+}
+function residentHud(){
+ const p=roster(state).get(escort.id),a=escort.current
+ if(!a)return ''
+ return '<div class="journey watching"><small><time id="watchTime"></time> · '+placeName(town)+'</small><span>'+p.name+'</span><div>'+a.label+'</div>'+
+ btn('ps-skip',a.next?'Jump '+clock(a.next.t):'Morning')+
+ (a.how!=='private'?btn('ps-snap','Photo'):'')+btn('ps-back','Journal')+btn('ps-stop','Exit')+'</div>'
+}
+function peopleActors(push){
+ neighbors=[]
+ if(drawing||viewing||roadTrip||excursion||tutorial)return
+ const all=roster(state),ids=new Set(state.people.cast)
+ // Rotate a sample of other local leases. Favorites never affect routing.
+ for(const p of all.values()){
+  if(ids.size>=24)break
+  if(p.d===town&&p.status==='housed'&&p.id%11===floor(state.minute/60)%11)ids.add(p.id)
+ }
+ for(const id of Object.keys(state.people.pages))if(state.people.pages[id].star&&ids.size<40)ids.add(+id)
+ if(escort)ids.add(escort.id)
+ const boats=new Set()
+ for(const id of ids){
+  const p=all.get(id),a=activity(state,p,coords)
+  if(!a||a.d!==town||a.how==='private')continue
+  const q=residentPose(p,a)
+  if(!q)continue
+  const {x,z,a:angle}=q,dist=hypot(x-pos.x,z-pos.z)
+  if(q.boat){
+   if(!boats.has(x)){push(actors.ferry,x,-1.45,z,angle);boats.add(x)}
+   continue
+  }
+  if(q.shuttle){push(actors.fleet.buses[0].bus,x,.088,z,angle);continue}
+  if(dist>82)continue
+  const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
+  neighbors.push({id,x,z,dist})
+  if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
+  else{
+   dressWalker(m,j,state.minute,wet>.32,close,push,x,.075,z,angle)
+   walkLegs(m,close,push,x,.075,z,angle,(q.along||0)*4,q.walk)
+  }
+  if(p.role===0&&a.label==='Sketching the harbor')push(actors.sketch,x,.075,z,angle)
+  if(dist<42)companion(actors.fleet,push,p.pip,x,.075,z,angle,t)
+ }
+}
+function residentHit(ray){
+ let hit,nearest=40
+ for(const q of neighbors){
+  if(q.dist>=nearest)continue
+  if(![.45,1,1.48].some(y=>ray.distanceToPoint(new V(q.x,y,q.z))<.34+q.dist*.013))continue
+  let clear=true
+  for(let i=.6;i<q.dist-.35;i+=.45)if(blocked(pos.x+(q.x-pos.x)*i/q.dist,pos.z+(q.z-pos.z)*i/q.dist)){clear=false;break}
+  if(clear){hit=q.id;nearest=q.dist}
+ }
+ return hit
+}
+
 function tenantMeetings(push){
  nearPetition=false
  if(viewing||town>=6||state.minute<450||state.minute>1275)return
@@ -1997,9 +2223,9 @@ function moveActors(dt){
   }
  })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
- routeActors(push);workActors(push);tenantMeetings(push);groceryActors(push)
+ peopleActors(push);routeActors(push);workActors(push);tenantMeetings(push);groceryActors(push)
  journeyActors(push)
- let journal=panel=='pip',mood=expression()
+ let journal=panel=='pip'||panel==='people',mood=expression()
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
  let cheer=mood=='pleased'
  let dist=(journal?1.81:2.16)+.11*cos(t)+(journal?0:max(0,sin(t*.255))**6*.8)
@@ -2013,7 +2239,7 @@ function moveActors(dt){
  let goal=facing+glance+.095*sin(t*1.84)
  face+=Math.atan2(sin(goal-face),cos(goal-face))*(1-Math.exp(-dt*7))
  if(t<.3)face=goal
- if(!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
+ if(!escort&&!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
  for(let o of [pip,eyes[mood]])push(o,pipPos.x,pipPos.y,pipPos.z,face)
  }
  if(excursion?.kind==='coffee'){
@@ -2111,9 +2337,11 @@ loadText(town?dayTrips[town]:'Alderton Quay','Opening the district',100);await p
 const money=n=>n>=1000?'$'+(n/1000).toFixed(2)+'M':'$'+round(n)+'k'
 const sum=(list,f)=>list.reduce((n,p,i)=>n+Number(f(p,i)),0)
 function survey(list=state.lots){
- let beauty=0,homes=0,walk=0,culture=0,charm=0,publicSpace=0,commerce=0
+ let rated=0,beauty=0,homes=0,walk=0,culture=0,charm=0,publicSpace=0,commerce=0
  list.forEach((p,i)=>{
- const {x,z}=coords[i],near=list.filter((_,j)=>j!=i&&hypot(x-coords[j].x,z-coords[j].z)<25),n=max(1,near.length)
+ if(i>=24&&p.style===6&&!p.newWork)return
+ rated++
+ const {x,z}=coords[i],near=list.filter((q,j)=>(j<24||q.style!==6||q.newWork)&&j!=i&&hypot(x-coords[j].x,z-coords[j].z)<25),n=max(1,near.length)
  let high=p.style<4,park=p.style===4||p.style===5,idle=p.style===6
  let fit=sum(near,v=>v.style>=4||!high?8:max(-9,12-abs(v.h-p.h)*1.76))/n
  let mix=sum(near,v=>v.mat==p.mat&&v.style!=p.style?9:v.style==p.style?1:5)/n
@@ -2126,7 +2354,7 @@ function survey(list=state.lots){
  charm+=25+mix*3+(p.style<2?13:0)+(p.shop==6&&high?10:0)+(p.protected?24:0)+p.value+min(p.age*.24,11)+park*13
  publicSpace+=park?1:0;commerce+=high?(p.cover?1.28:1)+p.light*.16+(p.shop==6?.2:0):park?.68:0
  })
- let avg=n=>clamp(round(n/list.length),0,100)
+ let avg=n=>clamp(round(n/rated),0,100)
  const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,streetWidth,list)
  const tenants=totals(state,0),areas=state.housing.areas
  const looking=state.housing.queue.length,petitions=sum(areas,d=>sum(d.sites,r=>r.signers?1:0))
@@ -2136,11 +2364,15 @@ function survey(list=state.lots){
  let rent=clamp(round((housing.lease-1190)/16),0,100)
  let jam=max(0,driving-48-5*state.region.auto-7*(streetWidth-5))
  const districts=[0,2,3,4,5,6,7].map(id=>foodReport(state,coords,id,id?state.region.plots[id]:list))
+ const shopsTax=sum(districts,(d,k)=>{
+  const id=k?k+1:0
+  return trade(id?state.region.plots[id]:list,coords,id,d.points).income
+ })
  const foodIncome=sum(districts,d=>d.income)
  const foodBonus=round(6*sum(districts,d=>d.served)/max(1,sum(districts,d=>d.homes)))
  let joy=clamp(round(foodBonus+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
- let income=foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
+ let income=shopsTax+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
  return {vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income,driving,homes,housing,jam}
 
 }
@@ -2213,8 +2445,10 @@ function finishJob(j){
  react('pleased',1.25)
  let p=j.p,o=state.lots[j.i],name=p.customName||siteNames[j.i]
  previous=state.previous={i:j.i,p:o}
+ if(!tenantFirm(p,0)||o.business!==p.business)delete p.business
  state.lots[j.i]=p
  handover(state,coords,survey().housing.lease,0,j.i,name)
+ syncPeople(state,coords)
  if(j.bot&&!p.risk)state.trust=min(100,state.trust+1)
  if(o.age>=20&&o.value>=8&&p.style!=o.style){state.trust=max(0,state.trust-5);history('A petition to keep the old '+name+' arrived on the last morning.')}
  if(p.risk==4)history('Atelier of the Sound recalls six winters spent drawing the light at '+name+' from the same borrowed room. The sketches have been promised to the municipal archive.')
@@ -2225,12 +2459,15 @@ function finishJob(j){
  if(panel)show()
 }
 function simulate(dt){
+ if(!tutorial&&!document.hidden)state.guide.elapsed+=dt
  let a=dt*state.speed
  // Keep transport at walking scale even during accelerated city growth.
  state.region.serviceTime+=dt
  if(!roadTrip?.marine)state.region.sea.clock+=dt
+ const priorMinute=state.minute
  state.seconds+=a;state.minute+=a*.39
- if(state.minute>=1440){state.minute-=1440;state.day++;if(!state.lockWeather)state.weather=state.day%7===3?4:(state.day*7)%4}
+ residentMilestones(state,coords,priorMinute)
+ if(state.minute>=1440){state.minute-=1440;state.day++;syncPeople(state,coords);if(!state.lockWeather)state.weather=state.day%7===3?4:(state.day*7)%4}
  const launch=advanceYard(state,a)
  if(launch){
   const report='Bellhaven · '+launch.name+' complete · +'+money(launch.pay)
@@ -2253,8 +2490,9 @@ function simulate(dt){
  region.demand+=max(0,(metrics.joy-28)*.024+metrics.transit*.004)*(1-region.demand/420)
  const wins=sum(state.housing.areas,d=>d.wins),last=totals(state,town).petitions
  renew(state,coords,metrics.housing.lease,address)
+ syncPeople(state,coords)
  if(sum(state.housing.areas,d=>d.wins)>wins)note('Transit campaign won · Residents thanked the city')
- else if(!tutorial&&totals(state,town).petitions>last)note('Tenants petition for transit · See Treasury → Housing')
+ else if(!tutorial&&totals(state,town).petitions>last)note('Tenants petition for transit · See Manage → Housing')
  state.cash+=metrics.income;state.scandal=max(0,state.scandal-1)
  for(let [i,p] of state.lots.entries()){
  p.age++
@@ -2272,7 +2510,7 @@ function simulate(dt){
  }
  if(p.newWork&&p.age==20&&p.value>=7)history('Neighbors collected signatures to protect '+cityName(i)+'.')
  }
- if(state.seconds-state.lastPip>110&&state.gifts.length<4&&mode==0&&!ride&&!state.gifts.some(g=>g.site==locationName()&&g.date==dateStr())){
+ if(!escort&&state.seconds-state.lastPip>110&&state.gifts.length<4&&mode==0&&!ride&&!state.gifts.some(g=>g.site==locationName()&&g.date==dateStr())){
  let cv=document.createElement('canvas');cv.width=460;cv.height=round(460*H/W);cv.getContext('2d').drawImage(snapshot(),0,0,cv.width,cv.height)
  state.gifts.unshift({img:cv.toDataURL('image/jpeg',.78),site:locationName(),date:dateStr()});state.lastPip=state.seconds
  history('Pip left a print in the field journal.')
@@ -2299,7 +2537,7 @@ function locationName(){
   if(zone)return zone
  }
  if(roadTrip?.river)return river.district(roadTrip.s)
- if(roadTrip?.marine)return roadTrip.air?'Island Air':'Inside Passage';if(roadTrip)return roadTrip.train?'Sound Line':'On the road';if(town)return localName();return platform?(platform<0?"North Basin · Platform":"Alderton · Platform"):ride?'Sound Line':pos.x<-54?'West Promenade':pos.z<-48?'North Basin':pos.x>25?'Foundry Lane':pos.x<-17?'Salt Market':'Alderton Quay'}
+ if(roadTrip?.marine)return roadTrip.air?'Island Air':'Inside Passage';if(roadTrip)return roadTrip.train?'Sound Line':'On the road';if(town)return localName();return platform?(platform<0?"North Basin · Platform":"Alderton · Platform"):ride?'Sound Line':pos.x<-54?'West Promenade':pos.x>56?'Eastbank':pos.z<-48?'North Basin':pos.x>25?'Foundry Lane':pos.x<-17?'Salt Market':'Alderton Quay'}
 
 const icons={
  walk:'M14 5a2 2 0 1 1 0-4 2 2 0 1 1 0 4M6 13l2-4 4-2 4 5 4 1M12 7l-2 8 6 3 1 4M10 15l-3 6',
@@ -2327,9 +2565,10 @@ const field=(title,s)=>'<label>'+title+s+'</label>'
 const range=(name,title,min,max,n=draft?.[name])=>field(title,'<input id="'+name+'" type="range" min="'+min+'" max="'+max+'" value="'+n+'"><output>'+n+'</output>')
 const check=(id,title)=>field(title,'<input type="checkbox" id="'+id+'" '+(draft[id]?'checked':'')+'>')
 const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
-const modes=['Walk','Inspect','Plan','Cinema','Photo','Pip','Letters','Metro'],navActs=['walk','orbit','plan','film','camera','pip','mail','metro']
-$('nav').innerHTML=modes.map((s,i)=>btn(navActs[i],icon(navActs[i])+s,'','title="'+s+(i<4?' · '+(i+1):'')+'"')).join('')
-$('#design').innerHTML=icon('design')+'Design'
+const navActs=['walk','orbit','plan','film','camera']
+const navigation=[['explore','walk','Explore'],['buildMenu','design','Build'],['manage','treasury','Manage'],['metro','plan','Map'],['pip','pip','Pip']]
+$('nav').innerHTML=navigation.map(([act,key,title])=>btn(act,icon(key)+title)).join('')
+$('#design').innerHTML=icon('camera')+'Views'
 $('#settings').innerHTML=icon('setup')
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
 function status(){
@@ -2340,13 +2579,13 @@ function status(){
   $('#workFill').style.width=phase.progress*100+'%'
   $('#workPhase').textContent=phase.label
  }
- $('#landTool').hidden=!town||town===5&&pos.z< -112||!!panel||!!roadTrip||!!following||!!excursion
+ $('#landTool').hidden=!town||town===5&&pos.z< -112||!!panel||!!roadTrip||!!following||!!excursion||!!escort
  if($('#hint').dataset.town!==String(town)){
  $('#hint').dataset.town=town;$('#hint').innerHTML='WASD Walk &nbsp; / &nbsp; Drag Look<br>'+(town?'Tap land to build &nbsp; / &nbsp; B Build':'Click a building to inspect')
  }
  let txt=money(state.cash),b=(town?(town>=6?ports[town].pop:towns[town][3])+settlement(state.region,town).people-round(metrics.vacancies[town]*2.3):metrics.population).toLocaleString()
  if($('#design').dataset.area!==String(town)){
- canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Alderton Quay'));$('#design').dataset.area=town;$('#design').innerHTML=icon('design')+(town?'Town':'Design')
+ canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Alderton Quay'));$('#design').dataset.area=town
  }
  if(moneyLabel!=txt+b){$('#balance').innerHTML=icon('treasury')+txt+'<span>'+icon('people')+b+'</span>';moneyLabel=txt+b}
  let hour=floor(state.minute/60),clock=String(hour).padStart(2,'0')+':'+String(floor(state.minute%60)).padStart(2,'0')
@@ -2383,14 +2622,27 @@ function status(){
   if(town===4&&hypot(pos.x-40.5,pos.z+78)<19)near=btn('hydro','Stillwater Hydro')
  }
  if(!panel&&insideStore())near=btn('groceries','Grocery access')
+ if(!near&&!panel&&!mode&&!ride&&!platform&&!tutorial&&!landing){
+  const site=state.housing.areas[town].sites.findIndex((s,i)=>{
+   if(!s.leases.length)return false
+   const c=town?parcels[i]:coords[i]
+   return c&&hypot(c.x-pos.x,c.z-pos.z)<13
+  })
+  if(site>=0)near=btn('voice-'+site,'Note from '+residentName(state,state.housing.areas[town].sites[site].leases[0]))
+ }
  if(nearPetition&&!panel&&!mode&&!ride)near=btn('petition','Read transit petition')
  const trailhead=!town?pos.z>44&&abs(pos.x+6.65)<3:town===4&&pos.z>100&&abs(pos.x-6.65)<3
  if(trailhead&&!panel&&!mode&&!platform&&!ride&&!tutorial&&!excursion&&!roadTrip)
   near=btn('trailhead','Walk to '+(town?'Alderton Quay':'Stillwater'))
+ if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
+  const who=neighbors.find(n=>n.dist<4.5)
+  if(who)near=btn('ps-'+who.id,'Meet '+roster(state).get(who.id).name)
+ }
+ if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
  $('#hud').classList.toggle('hiking',!!roadTrip?.walk)
  if(excursion)near=outingHud()
- $('#hud').classList.toggle('riding',!!roadTrip||!!excursion)
+ $('#hud').classList.toggle('riding',!!roadTrip||!!excursion||!!escort)
  if(lastNear!==near){
  const travel=$('#near .journey')
  if(travel&&roadTrip?.marine&&travel.querySelector('[data-act=view]')){
@@ -2408,6 +2660,7 @@ function status(){
  }else $('#near').innerHTML=near
  lastNear=near
  }
+ if(escort&&$('#watchTime'))$('#watchTime').textContent=clock
  if(excursion?.kind==='airliner'){
   const f=$('#flightProgress'),v='EA 21 · '+service(excursion.clock)+' · '+Math.ceil((period-excursion.clock)/excursion.speed)+' s'
   if(f&&f.textContent!==v)f.textContent=v
@@ -2431,9 +2684,13 @@ function closePanel(done=false){
  if(draft){if(proposed&&!done)state.taste.declined++;draft=null;proposed=null;streetWidth=state.street;build()}
  updateNav()
 }
-function updateNav(){$('nav').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===mode||panel===navActs[i]))}
-function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;tone(880,.035,.23);tone(1320,.024,.17,.14)}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show()}
+function updateNav(){
+ const active=['plots','design','village'].includes(panel)?'buildMenu':['journal','neighbors','economy','mail','commerce','housing','yard','hydro','groceries'].includes(panel)?'manage':panel
+ $('nav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===active))
+}
+function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;tone(880,.035,.23);tone(1320,.024,.17,.14)}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show();$('#panel').scrollTop=0}
 function editor(i,assist=false){
+ if(!tutorial)record(state,'design')
  if(town)return startLot()
  if(tutorial){if(tutorial.step>=4)return note('Follow Pip or exit practice to edit the city.');i=2;lesson(2)}
  if(ride)exitTrain()
@@ -2482,7 +2739,7 @@ function listing(p){
  return asking(state,coords,base,town,currentSite(),town?p:{...p,newWork:true})
 }
 const owners=['Patel','Chen','Campos','Vega','James','Kim','Hansen','Fischer','Nakamura','Quinn','Williams','Singh','Cruz','Holm','Nguyen','Wells','Rivera','Martin','Ito','Davies','Tran','Greene','Scott','Park','Ng','Sato','Lopez','Brown','Okafor']
-const family=h=>owners[h.id%owners.length]+' · '+String(h.id).padStart(3,'0')
+const family=h=>(roster(state)?.get(pid(h))?.name||owners[h.id%owners.length])+' · '+String(h.id).padStart(3,'0')
 function homeCount(n){return n+(abs(n)===1?' home':' homes')}
 function storeDefaults(p){
  const large=p.style===9
@@ -2567,6 +2824,7 @@ function housingPanel(){
  const m=state.housing,d=localBook(),a=totals(state,town),trend=d.trend
  let out='<small>'+ (dayTrips[town]||'Alderton Quay')+' · Period '+m.cycle+'</small><h2>Housing & residents</h2>'+
  '<div class="tabs">'+['Market','Tenants','Campaigns'].map((v,i)=>btn('hPage'+i,v+(i===2&&a.petitions?' · '+a.petitions:''),housingPage===i?'active':'')).join('')+'</div>'
+ out+=btn('ps-all',badge(state),'action')
  if(housingPage===0){
   const start=trend[0],net=start?a.occupied-start[0]:0
   out+=row('Occupied / total',a.occupied+' / '+a.homes)+row('Vacant homes',a.vacant)+row('Mean monthly rent',a.occupied?dollars(a.rent):'—')+row('Affordable leases / reserved',a.restricted+' / '+a.quota)+row('Paying over 35% of income',a.strained)
@@ -2583,9 +2841,11 @@ function housingPanel(){
   if(tenantSite>=0&&d.sites[tenantSite]){
    const r=d.sites[tenantSite],n=capacity(town?parcels[tenantSite]:state.lots[tenantSite],town)
    out+=btn('hPage1','All addresses','action')+'<h3>'+address(town,tenantSite)+'</h3>'+row('Asking rent',dollars(r.ask))+row('Occupied',r.leases.length+' / '+n)
+   const previous=town?[]:former(state,town,tenantSite)
+   if(previous.length)out+='<hr><small>People who lived here</small>'+previous.map(p=>btn('ps-'+p.id,p.name,'action')).join('')
    out+=btn('hSite'+tenantSite,'Open design & preview','primary')+'<hr><small>Leases · highest burden first</small>'
    for(const h of r.leases.slice().sort((a,b)=>b.rent/b.pay-a.rent/a.pay)){
-    out+=row(family(h),round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk':''))+
+    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent burden',round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk':''))+
      '<p>'+dollars(h.rent)+' rent / '+dollars(h.pay)+' income<br>'+h.tenure+' periods here'+(h.from===town?' · rehoused':'')+'</p>'
    }
    return out
@@ -2596,7 +2856,10 @@ function housingPanel(){
   if(!a.homes)out+=btn(town?'newLot':'design','Build a home','action')
   d.sites.forEach((r,i)=>{
    const n=capacity(town?parcels[i]:state.lots[i],town)
-   if(!n)return
+   if(!n){
+    if(!town&&former(state,town,i).length)out+=btn('hLeases'+i,address(town,i)+' · Former residents','action')
+    return
+   }
    out+=btn('hSite'+i,address(town,i)+' · '+r.leases.length+'/'+n+' · '+dollars(r.ask),'action')
    const h=r.leases.slice().sort((a,b)=>b.rent/b.pay-a.rent/a.pay)[0]
    out+=h?btn('hLeases'+i,'Leases · '+family(h)+' · '+round(100*h.rent/h.pay)+'%'+(h.limited?' capped':h.stress?' at risk':''),'leaseList'):'<p>Available to let</p>'
@@ -2608,6 +2871,7 @@ function housingPanel(){
    if(!r.signers)return
    const {x,z}=town?parcels[i]:coords[i]
    out+='<hr><small>'+address(town,i)+' · '+r.signers+' signatures</small><p class="quote">“We need a stop within walking distance.”</p>'
+   for(const h of r.leases.slice(0,Math.min(r.signers,2)))out+=btn('ps-'+pid(h),'Meet tenant · '+family(h),'action')
    out+=serviceAt(state,town,x,z)?'<p>Service in place. Residents review it next period.</p>':btn('hBus'+i,'Sketch a bus stop within 32 m','action')
   })
   if(a.petitions)out+=town?btn('metro','Plan a rail connection','action'):state.transit===0?btn('transit','Increase Sound Line service · $240k','action'):''
@@ -2628,6 +2892,7 @@ function publicReview(p,command){
  const el=$('#panel')
  el.innerHTML='<small>Public hearing · '+a.signatures+' signatures · Paused</small><h2>Residents object</h2><p class="quote">“'+a.demand+'.”</p>'+
  row('Homes proposed',a.n)+row('Affordable homes',a.quota)+row('Households displaced',a.lost)+row('Trust if approved','−'+min(12,2+Math.ceil(a.signatures/12)))+
+ impact(state,localBook().sites[i],a.lost)+
  '<p>'+(a.lost?'Keep more homes on site or let tenants seek another address.':a.cut?'Restore the reserved homes to keep the agreement.':'Set aside at least 20% to meet the request.')+'</p>'+
  (!a.lost&&!a.cut?btn('hAccept','Reserve 20% and review costs','primary'):'')+
  btn('hRevise','Revise proposal','action')+btn('hProceed','Approve over objections','action')
@@ -2664,12 +2929,95 @@ function leaveFlat(){
  $('#hud').classList.remove('viewing');$('#flat').innerHTML=''
  panel=v.panel;build();show();$('#panel').scrollTop=v.scroll
 }
+let offer=-1
+function shopAction(id){
+ if(tutorial)return note('Exit practice to invite a business.')
+ if(id==='commerce'){
+  offer=-1
+  if(panel!=='commerce')openPanel('commerce')
+  else show()
+ }else if(panel==='commerce'){
+  const i=Number(id.split('-')[1])
+  if(id.startsWith('offer-')){offer=i;show()}
+  else if(id==='shopSite'){
+   if(town){lastDesign=preset(8);return startLot()}
+   const free=state.lots.findIndex((p,i)=>p.style===6&&!p.protected&&!state.jobs.some(j=>j.i===i))
+   if(free<0)return note('Choose a parcel in Build to add apartments.')
+   editor(free);draft.style=1;draft.h=3;draft.light=true;focusSite();build();show()
+  }else if(id.startsWith('shopVisit-')){
+   if(town)return visitLot(parcels[i])
+   const c=coords[i];return walkAt(c.x+sin(c.angle)*12,c.z,-c.angle,.06)
+  }else if(id.startsWith('invite-')&&invite(state,town,i,offer)){
+   undoLot=null
+   const line=firms[offer].name+' opened at '+address(town,i)
+   history(line);offer=-1;build();metrics=survey();save();show();note(line)
+  }
+ }
+ $('#panel').scrollTop=0
+}
+const hubs=['explore','buildMenu','manage','views','journal','neighbors']
+let neighborIndex=-1
+function hubPanel(){
+ const place=dayTrips[town]||'Alderton'
+ const link=(id,title)=>btn(id,title,'action')
+ const head=title=>'<small>'+place+' &nbsp; / &nbsp; '+dateStr()+'</small><h2>'+title+'</h2>'
+ const paper=link('journal','The Alderton Journal')
+ const bus=town<6?link('buses','Plan bus routes'):''
+ const local=town?link('town','Explore '+place):''
+ const notes=link('neighbors','Hear from neighbors')
+ const firms=link('commerce','Invite businesses')
+ if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
+ if(panel==='views')return head('Camera')+['Walk','Inspect','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
+ if(panel==='explore')return head('Explore')+btn('walk',mode?'Walk here':'Back to the street','primary')+
+  local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
+  link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
+ if(panel==='buildMenu')return head('Build')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
+  link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
+  (town?link('town','Town projects')+link('lots','My projects'):'')+
+  link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
+ if(panel==='manage')return head('Manage')+paper+link('mail','Letters & commissions')+
+  notes+link('housing','Housing & residents')+firms+link('groceries','Grocery access')+bus+link('economy','Treasury & city metrics')+
+  link('hydro','Stillwater hydropower')+link('yard','Bellhaven Shipyard')
+ const people=voices(state,coords,town,address)
+ if(neighborIndex>=0)people.sort((a,b)=>Number(b.i===neighborIndex)-Number(a.i===neighborIndex))
+ const unique=people.filter((p,i)=>p.petition||people.findIndex(q=>q.text===p.text)===i)
+ return head('Neighborhood notes')+link('ps-all',badge(state))+unique.slice(0,6).map(p=>'<article class="report"><small>'+p.who+' · '+p.place+'</small><p class="quote">“'+p.text+'”</p>'+link(p.go,p.label)+(p.person?btn('ps-'+p.person,'Meet '+p.who+' →','storyLink'):'')+'</article>').join('')+link('housing','All households & petitions')
+}
+function pipPanel(){
+ const v=state.taste,last=v.built.at(-1)
+ const fav=Object.keys(v.visits).sort((a,b)=>v.visits[b]-v.visits[a])[0]
+ const i=state.lots.findIndex((p,i)=>!p.protected&&!state.jobs.some(j=>j.i===i)&&(p.style===6||!p.trees))
+ const idea=recommend(state,town)
+ let html='<small>Field journal</small><h2>Pip</h2>'
+ if(idea)html+='<p class="quote">“'+idea.pip+'”</p>'+btn(idea.go,'Show me','primary')+
+  '<div class="buttons">'+btn('deferIdea','Maybe later')+btn('dismissIdea','Dismiss')+'</div>'
+ html+=btn('ps-all',badge(state),'action peopleLink')+btn('neighbors','Notes from neighbors','action')+postcardButton()+btn('explore','Outings & travel','action')
+ if(!town&&i>=0)html+=btn('pipsite'+i,'Preview Pip’s proposal','action')
+ if(!town)html+=btn('lesson','Start practice walkthrough','action')
+ html+='<details><summary>Memories & photographs</summary>'
+ if(last)html+='<p class="quote">“I kept your '+mats[last.mat].toLowerCase()+' sample.”</p>'
+ if(town)html+=row('Visits',state.region.life[town].visits||1)+row('Saved viewpoints',state.region.life[town].memories?.length||0)
+ html+=row('Most visited',fav!=null?cityName(+fav):'—')+row('Shared designs',v.accepted+v.edited)+row('Photographs',sum(Object.values(v.photos),n=>n))
+ if(previous&&!town)html+='<hr><p>'+cityName(previous.i)+' used to be '+styles[previous.p.style].toLowerCase()+'.</p>'+btn('previous','Preview the former design','action')
+ for(let a of state.gifts)html+='<hr><small>'+a.site+' · '+a.date+'</small><img alt="A photograph from Pip" src="'+a.img+'">'
+ return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')
+}
 function show(){
  review=null
  let el=$('#panel'),scroll=el.scrollTop
  let html=btn('close','×','dismiss','aria-label="Close panel"')
  const head=(a,b)=>'<small>'+a+'</small><h2>'+b+'</h2>'
- if(panel==='groceries')html+=groceriesPanel()
+ if(hubs.includes(panel))html+=hubPanel()
+ else if(panel==='commerce')html+=commercePanel(state,town,coords,foodReport(state,coords,town).points,offer,{row,btn,money,address})
+ else if(panel==='people'){
+  html+=peoplePanel(state,journal,{btn,row,dollars,coords,actors})
+  const person=roster(state).get(journal.id)
+  if(person?.status==='housed'&&person.d===town&&person.h&&journal.view===0){
+   const request=voices(state,coords,town,address,person).find(n=>n.person===person.id)
+   if(request)html+='<article class="report"><small>From my street</small><p class="quote">“'+request.text+'”</p>'+btn(request.go,request.label,'action')+'</article>'
+  }
+ }
+ else if(panel==='groceries')html+=groceriesPanel()
  else if(panel==='yard'||panel==='hydro')html+=industryPanel(state,town,panel,{btn,row,money})
  else if(panel==='housing')html+=housingPanel()
  else if(panel==='airport')html+=airportPanel()
@@ -2683,6 +3031,8 @@ function show(){
  if(busy)html+='<p>Construction underway. The site will reopen shortly.</p>'+btn('economy','View works','action')
  else if(p.protected)html+=(p.style<4?btn('walkFlat','Walk through apartment','action'):'')+'<p>Protected address · '+styles[p.style]+'</p>'+btn('protect','Release protection','action')
  else{
+ if(selected>=24&&p.style===6&&!p.newWork)html+='<p>Open land in Eastbank. Choose a design for this site.</p>'
+ if(tenantFirm(state.lots[selected],0))html+='<p>'+tenantFirm(state.lots[selected],0).name+' leases this storefront. Changing its use ends the lease.</p>'
  html+='<div class="tabs">'+['Building','Grounds','Studio'].map((s,i)=>btn('page'+i,s,page==i?'active':'')).join('')+'</div>'
  if(page===0&&foodType(p,0))html+=field('Design',choose('style',styles,p.style))+foodSummary(p)+'<div class="buttons">'+btn('protect','Preserve original')+btn('demo','Demolish')+'</div>'
  else if(page==0)html+=field('Design',choose('style',styles,p.style))+homeControls(p)+(p.style<4?field('Cladding',choose('mat',mats,p.mat))+field('Storefront',choose('shop',fronts,p.shop))+range('h','Upper floors',1,24)+range('w','Width · m',11,18)+range('d','Depth · m',10,coords[selected].x==19?17:14)+range('set','Setback · m',0,1)+range('bays','Window bays',3,9)+check('roof','Roof garden')+check('cover','Covered walk'):p.style==7?field('Cladding',choose('mat',mats,p.mat))+range('w','Lot frontage · m',11,18)+range('d','Lot depth · m',10,coords[selected].x==19?17:14)+'<p>One detached home with a covered porch and driveway.</p>':'<p>Adjust landscaping and amenities under Grounds.</p>')+'<div class="buttons">'+btn('protect','Preserve original')+btn('demo','Demolish')+'</div>'
@@ -2711,25 +3061,14 @@ function show(){
  }else if(panel=='mail'){
  let a=briefs[state.awards.length]
  html+=head('Office of the First Minister',a?a[0]:'Open commission')+(a?'<p class="quote">'+a[1]+'</p><i>E. Vale</i><hr><p>'+a[2]+'</p>'+row('Municipal grant',money(a[3])):'<p>All five briefs are complete. You retain full authority over Alderton Quay.</p>')+'<hr><small>District record</small>'+state.log.map(l=>'<p>'+l.s+'<br><small>'+l.when+'</small></p>').join('')+(state.log.length?'':'<p>Your appointment began on 13 November 2042.</p>')
- }else if(panel==='pip'&&town>=6){
- html+=head('Field journal','Pip')+'<p class="quote">“We can catch a floatplane to Port Ellis from the little dock. I’ll check the ferries, too.”</p>'+btn('passage','Inside Passage · Ferries','primary')+btn('airport','Port Ellis Airport','action')+btn('airHome','Fly to Port Ellis','action')+btn('town','Explore '+dayTrips[town],'action')+postcardButton()
- }else if(panel==='pip'&&town){
- html+=btn('airport',town===5?'Explore Port Ellis Airport':'Port Ellis Airport','action')
- if(town===5)html+=btn('passage','Inside Passage · Ferries','action')
- html+=head('Field journal','Pip')+'<p class="quote">“I saved a few places we could walk to. We can finish at the station.”</p>'+btn('scenic','Take the long way','primary')+btn('ride','Book a car or train','action')+btn('town','Local projects','action')+postcardButton()+row('Visits',state.region.life[town].visits||1)+row('Saved viewpoints',state.region.life[town].memories?.length||0)
- }else if(panel=='pip'){
- let v=state.taste,fav=Object.keys(v.visits).sort((a,b)=>v.visits[b]-v.visits[a])[0],last=v.built.at(-1)
- let i=state.lots.findIndex((p,i)=>!p.protected&&!state.jobs.find(j=>j.i==i)&&(p.style==6||!p.trees))
- if(i<0)i=selected
- html+=head('Field journal','Pip')+btn('ride','Book a car or train','primary')+postcardButton()+btn('airport','Port Ellis Airport','action')+btn('buses','Draw bus routes','action')+(!town?btn('passage','Inside Passage · Ferries','action')+btn('orca','Orca watch · Alderton Sound','action')+btn('ferry','Scenic harbor circuit','action'):'')+btn('lesson','Start practice walkthrough','action')+'<p class="quote">'+(last?'“I kept your '+mats[last.mat].toLowerCase()+' sample.'+(last.cover?' I left room for the covered walk, too.':'')+'”':'“I found a dry spot under the platform. You can see the whole crossing from there.”')+'</p>'+row('Most visited',cityName(fav)||'—')+row('Shared designs',v.accepted+v.edited)+row('Photographs',sum(Object.values(v.photos),n=>n))+'<hr><p>'+cityName(i)+(state.lots[i].style==6?' has room for a public garden.':' could use some shade.')+'</p>'+btn('pipsite'+i,'Preview Pip’s proposal','primary')+btn('ride','Sound Line service','action')
- if(previous)html+='<hr><small>Remembered address</small><p>'+cityName(previous.i)+' used to be '+styles[previous.p.style].toLowerCase()+'.</p>'+btn('previous','Preview the former design','action')
- for(let a of state.gifts)html+='<hr><small>'+a.site+' · '+a.date+'</small><img alt="A photograph from Pip" src="'+a.img+'">'
+ }else if(panel==='pip'){
+ html+=pipPanel()
  }else if(panel=='ride'){
  html+=timetable()
  }else if(panel=='weather'){
  html+=head('City clock',dateStr())+field('Weather',choose('weather',['November rain','Low cloud','Clear','Heavy rain','Snow'],state.weather))+field('Simulation',choose('speed',['Paused','Normal','Fast ×5','Time lapse ×60'],[0,1,5,60].indexOf(state.speed)))+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
- html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 24 sites by tapping a building or opening Design.</p><p>1 Walk · 2 Inspect · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p>Autosaves in this browser. Export a copy to carry your city to another device.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
+ html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 Inspect · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p>Autosaves in this browser. Export a copy to carry your city to another device.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
  }
  const typing=el.querySelector('#buildingName:focus')
  el.innerHTML=html;el.scrollTop=scroll;updateNav();if(drawing)plotStatus()
@@ -2742,20 +3081,20 @@ function show(){
  if(town&&panel==='office'){
  for(let k of ['water','lesson'])el.querySelector('[data-act="'+k+'"]')?.remove()
  el.querySelector('[data-act="station"]').textContent='Travel to Alderton'
- el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Town opens local projects and landmarks. Pip can arrange the ride home.'
+ el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Explore opens local projects and landmarks. Pip can arrange the ride home.'
  }
  if(town&&panel==='economy')el.querySelector('[data-act="delegate"]')?.remove()
 }
 const postcardButton=()=>{const {found,total}=progress(state);return btn('postcards','Postcards · '+found+' of '+total,'action')}
 function postcardPanel(){
  const {found,total}=progress(state),have=new Set(state.found)
- const open=postcards.filter(p=>!have.has(p.id)),near=open.filter(p=>p.here(town)),far=open.filter(p=>!p.here(town))
+ const open=postcards.filter(p=>!have.has(p.id)&&p.id!=='hockey'),near=open.filter(p=>p.here(town)),far=open.filter(p=>!p.here(town))
  const card=p=>'<div class="postcard"><b>'+p.title+'</b><small>'+p.place+'</small><p>'+p.how+'</p>'+btn('card-'+p.id,p.here(town)?'Show me':'Take me there','action')+'</div>'
  let h='<small>Field journal &nbsp; / &nbsp; Pip</small><h2>Postcards</h2><p>Places and outings around Alderton Sound. Find one by visiting it.</p>'+
   '<div class="postbar" role="progressbar" aria-label="Postcards found" aria-valuemin="0" aria-valuemax="'+total+'" aria-valuenow="'+found+'"><i style="width:'+round(found/total*100)+'%"></i></div>'+row('Found',found+' of '+total)
  if(near.length)h+='<hr><small>Near you</small>'+near.map(card).join('')
  if(far.length)h+='<hr><small>Further afield</small>'+far.map(card).join('')
- if(!open.length)h+='<p class="quote">“That’s every postcard. I’ll keep looking for more.”</p>'
+ if(!open.length&&found===total)h+='<p class="quote">“That’s every postcard. I’ll keep looking for more.”</p>'
  if(found)h+='<hr><small>Found</small><ul class="found">'+postcards.filter(p=>have.has(p.id)).map(p=>'<li>'+p.title+' <small>'+p.place+'</small></li>').join('')+'</ul>'
  return h+'<hr>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Turn on Pip’s hints','action')
 }
@@ -2766,7 +3105,7 @@ function goTo(p){
  travelTo=p.dest??0
  return openPanel('ride')
 }
-let tip=null,tipAt=75,tipSeen=[],cardCheck=0,cardQueue=[]
+let tip=null,tipAt=48,tipSeen=[],cardCheck=0,cardQueue=[]
 let tipsOn=true;try{tipsOn=localStorage.getItem('atr.tips')!=='off'}catch{}
 function celebrate(fresh){
  if(!fresh.length)return
@@ -2793,15 +3132,16 @@ function postcardTick(){
    crossing:roadTrip?.scenery&&river.onBridge(roadTrip.s),
    airport:town===5&&!roadTrip&&!excursion&&!!airportZone(pos.x,pos.z,onRoof),minute:state.minute,weather:state.weather}))
  }
- const busy=panel||roadTrip||excursion||viewing||photo||ride||drawing||review||!$('#letter').classList.contains('hide')
+ const busy=panel||escort||roadTrip||excursion||viewing||photo||ride||drawing||review||!$('#letter').classList.contains('hide')
  if(tip){if(busy||t>tip.until)hideTip();return}
- if(!tipsOn||busy||t<tipAt)return
- const p=nextHint(state,town,tipSeen)
- if(!p){tipAt=Infinity;return}
+ if(!tipsOn||busy||t<tipAt||state.guide.elapsed<state.guide.resume)return
+ const p=recommend(state,town,tipSeen.filter(k=>k!==state.guide.later))
+ if(!p){tipAt=t+90;tipSeen=[];return}
+ if(p.id===state.guide.later)state.guide.later=''
  tipSeen=[...tipSeen.slice(-5),p.id]
- tip={id:p.id,until:t+20}
- const {found,total}=progress(state),el=$('#tip')
- el.innerHTML='<small>'+icon('pip')+' Pip &nbsp; / &nbsp; Postcard '+(found+1)+' of '+total+'</small>'+btn('tipClose','×','dismiss','aria-label="Dismiss hint"')+'<p>“'+p.pip+'”</p><div class="buttons">'+btn('tipGo',p.here(town)?'Show me':'Take me there','action')+btn('postcards','All postcards')+'</div>'
+ tip={...p,until:t+24}
+ const el=$('#tip')
+ el.innerHTML='<small>'+icon('pip')+' Pip &nbsp; / &nbsp; Nearby</small>'+btn('tipClose','×','dismiss','aria-label="Dismiss this suggestion"')+'<p>“'+p.pip+'”</p><div class="buttons">'+btn('tipGo','Show me','action')+btn('tipLater','Maybe later')+'</div>'
  el.hidden=false
 }
 function forecast(next){return row('Homes on site · net change',(next.homes>metrics.homes?'+':'')+(next.homes-metrics.homes))+row('Monthly rent',dollars(metrics.housing.lease)+' → '+dollars(next.housing.lease))+row('Beauty &nbsp; '+metrics.beauty+' → '+next.beauty,'Walk &nbsp; '+metrics.walk+' → '+next.walk)}
@@ -2812,7 +3152,7 @@ let velocity=new V(),pointers=new Map(),pinch=0,cinemaTime=0,turnGoal=yaw,lookGo
 function blocked(x,z){
  if(town===5&&outsidePublicArea(x,z))return true
  if(town>=6&&islandWater(x,z,town===6&&state.region.industry.yard))return true
- return (town?(x<(town===4?-224:-120)||x>120||town!==5&&z< -112||z>112):(x< -64.9&&(x< -100.4||abs(z+41)>5.45)||x>57||z< -102||z>52))||walls.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
+ return (town?(x<(town===4?-224:-120)||x>196||town!==5&&z< -112||z>112):(x< -64.9&&(x< -100.4||abs(z+41)>5.45)||x>161||z< -102||z>52))||walls.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
 }
 function walkAt(x,z,dir=yaw,slope=.04){
  onRoof=false
@@ -2820,7 +3160,7 @@ function walkAt(x,z,dir=yaw,slope=.04){
  closePanel();mode=0;ride=false;platform=0;landing=null;leaving=false;updateNav()
  pos.set(6.54,1.67,14)
  for(let i=0;i<160;i++){
- let xx=clamp(x+cos(i*2.4)*i*.11,town===4?-223:town?-119:-100.4,town?119:56),zz=clamp(z+sin(i*2.4)*i*.11,town===5?-177:town?-111:-101,town?111:51)
+ let xx=clamp(x+cos(i*2.4)*i*.11,town===4?-223:town?-119:-100.4,town?195:160),zz=clamp(z+sin(i*2.4)*i*.11,town===5?-177:town?-111:-101,town?111:51)
  if(!blocked(xx,zz)){pos.set(xx,1.67,zz);break}
  }
  if(descent){
@@ -2832,7 +3172,7 @@ function walkAt(x,z,dir=yaw,slope=.04){
 function focusSite(){
  landing=null;platform=0
  let c=coords[selected],p=draft||state.lots[selected],h=p.style<4?p.h*3.18+4:p.style==7?6.4:5
- aim.set(c.x,clamp(h*.37,2.2,22),c.z);mode=1;azimuth=-c.angle+.32;tilt=h>24?.52:.4;radius=clamp(21+h*.67,25,84)
+ aim.set(c.x,clamp(h*.37,2.2,22),c.z);mode=1;azimuth=-c.angle+.32;tilt=selected>=24?1.02:h>24?.52:.4;radius=clamp(21+h*.67,25,84)
  updateNav()
 }
 function setMode(k){
@@ -2902,7 +3242,7 @@ function camera(dt){
  }else{
  if(mode==3){cinemaTime+=dt;let e=cinemaTime*.069;aim.set(town?22*sin(e):-8+10*sin(e),7+4*cos(e),town?14+34*cos(e):-15+27*cos(e));radius=74+27*sin(e*.7);tilt=.48+.25*cos(e*.9);azimuth=e+.57}
  else{
- aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town===4?-224:town?-120:-101,town?120:57);aim.z=clamp(aim.z,town===5?-267:-112,town?112:58)
+ aim.addScaledVector(dir,dt*max(5,radius*.32));aim.x=clamp(aim.x,town===4?-224:town?-120:-101,town?196:161);aim.z=clamp(aim.z,town===5?-267:-112,town?112:58)
  aim.y=clamp(aim.y+k*dt*15,0,94)
  }
  let desired=aim.clone().add(new V(-sin(azimuth)*radius*cos(tilt),radius*sin(tilt),cos(azimuth)*radius*cos(tilt)))
@@ -2937,6 +3277,11 @@ function inspect(x,y){
  if(excursion){togglePhoto();return}
  if(roadTrip?.marine||roadTrip?.scenery)return togglePhoto()
  if(roadTrip)return
+ if(escort)return journalAction('back')
+ if(!panel&&!mode&&!ride&&!tutorial){
+  const who=residentHit(screenRay(x,y))
+  if(who)return journalAction(String(who))
+ }
  if(town===5&&!mode&&pos.z< -112){
   if(panel)return closePanel()
   if(screenRay(x,y).distanceToPoint(pipPos)<.28)return openPanel('pip')
@@ -2953,7 +3298,7 @@ function inspect(x,y){
  if(target>=0)return startLot(null,target)
  if(mode!==3&&dir.y<-.01){
  const ground=pos.clone().addScaledVector(dir,-pos.y/dir.y)
- if(abs(ground.x)<=120&&abs(ground.z)<=112&&!land.some(rect=>overlap(rect,[ground.x,ground.z,.05,.05])))return startLot(ground)
+ if(ground.x>=-120&&ground.x<=196&&abs(ground.z)<=112&&!land.some(rect=>overlap(rect,[ground.x,ground.z,.05,.05])))return startLot(ground)
  }
  let focus=pos.clone().addScaledVector(dir,dir.y<-.02?min(170,-pos.y/dir.y):12)
  focusIndex=marks.reduce((idx,m,i)=>hypot(focus.x-m.x,focus.z-m.z)<hypot(focus.x-marks[idx].x,focus.z-marks[idx].z)?i:idx,0)
@@ -2968,7 +3313,7 @@ function inspect(x,y){
  if(hit>=0)editor(hit)
  else if(panel)closePanel()
  else if(mode==0&&abs(pos.x+10)<9)openPanel('ride')
- else note('Select a frontage in Alderton Quay, or open Design.')
+ else note('Select a frontage in Alderton Quay, or open Build.')
 }
 for(const surface of [canvas,$('#stick')]){
  for(const type of ['contextmenu','selectstart','dragstart','dblclick','gesturestart'])
@@ -3002,7 +3347,7 @@ canvas.onpointermove=e=>{
  return
  }
  const scale=radius*W/(innerWidth*f),a=azimuth
- aim.x=clamp(aim.x-scale*(dx*cos(a)-dy*sin(a)/sin(tilt)),-120,120)
+ aim.x=clamp(aim.x-scale*(dx*cos(a)-dy*sin(a)/sin(tilt)),-120,196)
  aim.z=clamp(aim.z-scale*(dx*sin(a)+dy*cos(a)/sin(tilt)),-112,112)
  return
  }
@@ -3033,6 +3378,11 @@ function togglePhoto(){
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
+ if(escort){
+  if(e.code==='Escape')endEscort(false)
+  if(e.code==='KeyF')journalAction('snap')
+  return
+ }
  if(e.target.id==='buildingName'){
   if(e.isComposing)return
   if(e.key==='Enter'){e.preventDefault();e.target.blur();renameBuilding()}
@@ -3073,6 +3423,7 @@ onkeydown=e=>{
  if(e.code=='KeyM')action(ride?'exit':'ride')
  if(e.code=='KeyB')editor(selected)
  if(e.code=='KeyJ')action('postcards')
+ if(e.code==='KeyU'&&!drawing&&!draft)action('ps-all')
 }
 onkeyup=e=>{keys[e.code]=false};onblur=()=>{keys={};pointers.clear();stick.onpointercancel();save()}
 onresize=resize
@@ -3088,6 +3439,7 @@ function stationSnapshot(){
   bytes:new Uint8Array(mem,base,ptr-base).slice()}
 }
 function restoreStation(station){
+ footways=null;neighbors=[]
  ;({town,world,walls,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr}=station)
  new Uint8Array(mem,base,station.bytes.length).set(station.bytes)
 }
@@ -3369,7 +3721,7 @@ function arrive(){
  walkAt(-6.46,z-1,.63,.06)
  }
  react('pleased',1.4)
- note(stopName(j.to)+(town?' · Open Town for local projects and walks.':' · Welcome back.'))
+ note(stopName(j.to)+(town?' · Open Explore for local projects and walks.':' · Welcome back.'))
  save();updateNav()
 }
 function journeyStep(dt){
@@ -3553,7 +3905,7 @@ function regionChange(id,v){
  if(id=='estate'){if(v===town)undoLot=null;r.estates[v]++;change=name+' added 42 houses on seven hectares.'}
  else{r.rail[v]=true;change=name+' joined the rail network.';state.scandal+=2}
  }
- history(change);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
+ history(change);syncPeople(state,coords);metrics=survey();if(town){dirty=true;dirtyAt=0}save()
  return change
 }
 const regionWindow=$('#region')
@@ -3578,11 +3930,11 @@ function lesson(step){
  tutorial.step=step
  let [text,button,target]=[
  ['I’ve made a practice copy of the Quay. Drag across the sky to look around. Your own city is safe.','Show me the site','site'],
- ['See that parking lot across the road? Open Design to work on Terminal Yard.','Open Design','site'],
- ['Choose a residential design from the Design menu. A detached house works, too.','Preview cedar lofts','cedar'],
+ ['See that parking lot across the road? Select Build to work on Terminal Yard.','Open Design','site'],
+ ['Choose a residential design. A detached house works, too.','Preview cedar lofts','cedar'],
  ['The forecast shows homes and rent. Adjust the design, then scroll down and choose Commission.','Commission this design','build'],
  ['The crew is on site. When the work is done, we’ll walk over together.','',''],
- ['Now try Metro. Select Alder Flats and extend rail. Watch its car share change, then return to the city.','Open Metro','map'],
+ ['Now try Map. Select Alder Flats and extend rail. Watch its car share change, then return to the city.','Open Map','map'],
  ['That’s the trip from a front door to a rail line. I’ll leave the practice plans here.','Return to my city','end']
  ][step]
  let guide=$('#guide')
@@ -3626,13 +3978,35 @@ function action(id){
   return
  }
  if(changing)return
+ if(!roadTrip&&!excursion&&id.startsWith("ps-"))return journalAction(id.slice(3))
+ if(escort)return
  if(!tutorial)celebrate(discover(state,{act:id,town}))
- if(id==='tipClose')return hideTip(true)
+ if(id==='deferIdea'||id==='dismissIdea'){
+  const idea=recommend(state,town)
+  if(!idea)return
+  const g=state.guide
+  if(id==='deferIdea'){g.later=idea.id;g.resume=g.elapsed+300}
+  else g.muted.push(idea.id)
+  save();return show()
+ }
+ if(id==='tipClose'||id==='tipLater'){
+  if(tip){
+   const g=state.guide
+   if(id==='tipLater'){g.later=tip.id;g.resume=g.elapsed+300}
+   else g.muted.push(tip.id)
+   hideTip(true);save()
+  }
+  return
+ }
+ if(id==='tipGo'&&tip){
+  const go=tip.go
+  hideTip();tour.stop();return action(go)
+ }
  if(id==='tipToggle'){tipsOn=!tipsOn;try{localStorage.setItem('atr.tips',tipsOn?'on':'off')}catch{}if(!tipsOn)hideTip();return show()}
  if(id==='postcards'){if(tutorial)return note('Finish practice to open your postcards.');if(roadTrip||excursion)return note('Postcards open when you arrive.');return panel==='postcards'?show():openPanel('postcards')}
- if(id==='tipGo'||id.startsWith('card-')){
+ if(id.startsWith('card-')){
   if(tutorial||roadTrip||excursion)return
-  const p=postcard(id==='tipGo'?tip?.id:id.slice(5))
+  const p=postcard(id.slice(5))
   return p&&goTo(p)
  }
  if(roadTrip){
@@ -3684,6 +4058,25 @@ function action(id){
   }
   return
  }
+ if(!tutorial&&id!=='design')record(state,id)
+ if(hubs.includes(id)||id.startsWith('voice-')){
+  if(tutorial&&id==='buildMenu')return action('design')
+  if(tutorial&&id!=='views')return note('Exit practice to explore your own city.')
+  neighborIndex=id.startsWith('voice-')?Number(id.slice(6)):-1
+  return openPanel(neighborIndex>=0?'neighbors':id)
+ }
+ if(id==='firstSite')return editor(2)
+ if(id==='insideHome'&&!town){
+  const free=i=>state.lots[i].style<4&&!state.jobs.some(j=>j.i===i)
+  const i=free(selected)?selected:state.lots.findIndex((_,i)=>free(i))
+  if(i<0)return action('design')
+  editor(i);return action('walkFlat')
+ }
+ if(id==='east'){
+  if(town)return startLot({x:town>=6?146:174,z:12})
+  const i=state.lots.findIndex((p,i)=>i>=24&&p.style===6&&!p.protected&&!state.jobs.some(j=>j.i===i))
+  return editor(i<0?24:i)
+ }
  if(['airport','airportCar','airportTrain','airportPlane','departures','coffeeBreak','airStation','fly6','fly7','soundFlight'].includes(id)||id.startsWith('terminal-'))return airportAction(id)
  if(id==='passage'||town>=6&&['ride','station','regionalRail','orderCar','buses'].includes(id))return tutorial?note('Finish practice first.'):openMetro(null,true)
  if(id==='wharf'&&ports[town])return beginHall()
@@ -3698,6 +4091,7 @@ function action(id){
    return walkAt(m.x,m.z,m.x< -45||m.x>0?PI/2:-1.48,.04)
   }
  }
+ if(id==='commerce'||id==='shopSite'||/^(offer|shopVisit|invite)-/.test(id))return shopAction(id)
  if(id==='groceries'||id.startsWith('food-'))return groceryAction(id)
  if(id==='yard'||id==='hydro'){
   if(tutorial)return note('Finish practice to manage regional works.')
@@ -3820,6 +4214,7 @@ function action(id){
  const books=state.housing.areas[0].sites
  ;[books[selected],books[j]]=[books[j],books[selected]]
  handover(state,coords,survey().housing.lease,0,j,cityName(j))
+ syncPeople(state,coords)
  history((p.customName||siteNames[selected])+' moved to '+siteNames[j]+'.');closePanel();editor(j)
  }
  if(id=='road'&&streetWidth==state.street)return note('Choose a different road width first.')
@@ -3829,7 +4224,7 @@ function action(id){
  if(id=='fleet'&&spend(210))state.fleet++
  if(id=='tier'&&state.tier<3&&spend(350))state.tier++
  if(id=='transit'&&ride)return note('Wait until you reach the platform to change service.')
- if(id=='transit'&&state.transit<2&&spend(240)){state.transit++;history('An additional train entered service.');state.scandal+=3}
+ if(id=='transit'&&state.transit<2&&spend(240)){state.transit++;syncPeople(state,coords);history('An additional train entered service.');state.scandal+=3}
  if(id=='delegate'){
  let row=state.lots.map((p,i)=>i).filter(i=>!state.lots[i].protected&&!state.jobs.find(j=>j.i==i)).sort((a,b)=>state.lots[a].trees-state.lots[b].trees).slice(0,3)
  if(available()<3||row.length<3)return note('Three available crews and three unprotected sites required.')
@@ -3842,6 +4237,13 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)
 let rebuildPending=false
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
+ if(id==='residentSearch'){
+  const caret=a.selectionStart
+  journal.search=a.value;journal.page=0;show()
+  const input=$('#residentSearch');input.focus({preventScroll:true});input.setSelectionRange(caret,caret)
+  return
+ }
+ if(id==='residentNote')return
  if(id==='buildingName')return editName(a)
  if(viewing){
   if(id==='floorLevel')viewing.level=n+1
@@ -3976,13 +4378,13 @@ function loop(now){
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
  if(t>35&&t-dt<=35)dismiss()
- if(!viewing&&!review)simulate(dt)
+ if(!viewing&&!review&&panel!=='people')simulate(dt)
  if(snowCover!==(state.weather===4))build()
  wet=[.86,.17,0,1,.12][state.weather]
  light=.13+.87*clamp(.65+.82*cos((state.minute-770)*PI/720))
  trainTime+=dt
  let before=pos.clone(),head=yaw,view=pitch
- if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)
+ if(escort)residentCamera(dt);else if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)
  if(changing){requestAnimationFrame(loop);return}
  moveActors(dt)
  if(pos.distanceTo(before)>.001||abs(head-yaw)+abs(view-pitch)>.00035)lastActive=t
@@ -3993,8 +4395,8 @@ function loop(now){
  }
  if(!trainStop)departed=true
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
- render();status();soundscape();postcardTick()
- if(!viewing&&town&&!roadTrip)tour.tick(scenicView())
+ render();status();soundscape();if(!escort)postcardTick()
+ if(!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
  if(first||!landingCard.classList.contains('gone')){landingCard.classList.add('gone');first=false}
  requestAnimationFrame(loop)
 }

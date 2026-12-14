@@ -66,19 +66,19 @@ export function terminal(api,id,h){
 }
 // Reserve buildings, landing, public paths and the undeveloped rocky foreshore.
 export function islandLand(walls){
- return [...walls.map(b=>[...b,'Village landmark']),[-87,0,54,113,'Waterfront'],[105,0,28,113,'Forest ridge'],[0,98,120,25,'South point'],[0,-98,120,25,'North point'],[18,0,74,3.3,'Crossing'],[8,0,2.4,81,'Forest walk'],[0,46,54,2.4,'Pier trail'],[0,-44,54,2.4,'Lantern walk']]
+ return [...walls.map(b=>[...b,'Village landmark']),[-87,0,54,113,'Waterfront'],[90,110,140,4,'South point'],[90,-110,140,4,'North point'],[76,0,124,3.3,'Crossing'],[8,0,2.4,112,'Forest walk'],[126,0,2.4,112,'Cedar walk'],[76,46,124,2.4,'Pier trail'],[76,-44,124,2.4,'Lantern walk']]
 }
 export const islandWater=(x,z,yard=false)=>{
  // The two lift arms join the fishing pier on the long edge.
  if(yard&&abs(abs(x+56)-3.75)<1.07&&z>27.87&&z<44.3)return false
- return x>83||abs(z)>81||(x< -43.6&&!(x> -82.55&&abs(z)<5.45||x> -71&&abs(z-46)<2.1||x> -65&&abs(z+44)<2.1))
+ return x>198||abs(z)>111||(x< -43.6&&!(x> -82.55&&abs(z)<5.45||x> -71&&abs(z-46)<2.1||x> -65&&abs(z+44)<2.1))
 }
 export function village(a){
  const {id,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,wood,concrete,paving,stampMesh,end,block,landmark,rand,clears,snow}=a
  const port=ports[id],fishing=id===6,side=fishing?1:-1
  flat(0,port.water,0,2600,2500,0x304e59,7)
- box(21,-1.36,0,130,2.57,166,0x606967,0,concrete)
- flat(21,-.034,0,130,166,snow?0xdbe5e5:fishing?0x677350:0x4b6253,0,concrete,26,33)
+ box(78,-1.36,0,244,2.57,228,0x606967,0,concrete)
+ flat(78,-.034,0,244,228,snow?0xdbe5e5:fishing?0x677350:0x4b6253,0,concrete,26,33)
  end().base=true
  // Folded bedrock ridge behind the tree line, with a snow cap and lower rock fans.
  for(let band=0;band<2;band++){
@@ -87,7 +87,7 @@ export function village(a){
    const z=i*7,high=(band?91:49)+26*sin(i*.14+id)+8*sin(i*.42)+10*rand()
    const strip=[]
    for(let j=0;j<=8;j++){
-    const x=78+band*63+j*9+6*rand()
+    const x=199+band*63+j*9+6*rand()
     const y=-2+Math.pow(j/8,1.4)*high+(rand()-.55)*j
     strip.push([x,y,z])
     if(i>-50&&j){
@@ -104,7 +104,8 @@ export function village(a){
  for(let i=0;i<12;i++){
   let angle=(i+.52)*PI/6
   for(let j=0;j<25;j++){
-   const b=angle+j*.021,x=22+cos(b)*(67+rand()*3),z=sin(b)*(86+rand()*3)
+   const b=angle+j*.021,x=78+cos(b)*(123+rand()*3),z=sin(b)*(115+rand()*3)
+   if(x> -44&&abs(z)<114)continue
    if(x< -40&&(abs(z)<8||abs(z+44)<6||abs(z-46)<6))continue
    ball(x,-1+rand()*.58,z,1.6+rand()*3,1+rand()*1.56,2.2+rand()*4,0x46565a)
   }
@@ -113,17 +114,24 @@ export function village(a){
  // Quay, boardwalk and sheltered cross streets.
  flat(-39,.015,0,10,166,cream,5,paving,3,52)
  for(let z of [0,-44,46]){
-  flat(16,.046,z,120,z?4.6:6,0xb9895f,0,wood,31,2)
-  for(let s of [-1,1])box(16,.07,z+s*(z?2.2:2.97),120,.113,.097,cedar)
+  flat(76,.046,z,240,z?4.6:6,0xb9895f,0,wood,31,2)
+  for(let s of [-1,1])box(76,.07,z+s*(z?2.2:2.97),240,.113,.097,cedar)
   if(z){
    const length=z>0?28:22
    box(-44-length/2,-.23,z,length,.57,4.66,0xa47a4e,0,wood)
    for(let i=0;i<length;i+=3.6)for(let s of [-1,1])pole(-45-i,-.33,z+s*2.19,.31,2.33,0x483634)
   }
-  for(let x=-30;x<78;x+=15)lamp(x,z+2.1,3.7)
+  for(let x=-30;x<196;x+=15)lamp(x,z+2.1,3.7)
   end()
  }
- flat(8,.041,0,4.1,164,cream,5,paving,1.5,42)
+ for(const x of [8,126])flat(x,.041,0,4.1,220,cream,5,paving,1.5,55)
+ for(let z=-100;z<=100;z+=10){
+  if([0,40,-40,50,-50].includes(z))continue
+  tree(124,z,8+rand()*6,0)
+  tree(199,z,14+rand()*7,0)
+  lamp(128,z,3.7)
+ }
+ landmark('Cedar walk',126,12)
  for(let j=-7;j<=7;j++){
   if(!j||abs(j)===4)continue
   const z=j*10.65

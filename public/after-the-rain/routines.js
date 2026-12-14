@@ -1,0 +1,156 @@
+// All resident times are minutes on the civic clock. The commuter runs are
+// scheduled extras on funded lines, independent of the player's travel clock.
+import {roster,record,encounter,placeName,clock} from './people.js'
+import {foodType} from './groceries.js'
+import {ports} from './passage.js'
+const {sin,cos,hypot,PI}=Math
+const stop=(d,x,z,label)=>({d,x,z,label})
+function door(s,coords,d,i,label){
+ const q=d?s.region.plots[d][i]:s.lots[i],c=d?q:coords[i],a=d?q.r*PI/2:c.angle
+ const off=q.d/2+1.25-(d?0:q.set)
+ return stop(d,c.x+sin(a)*off,c.z+cos(a)*off,label)
+}
+const green=d=>d>=6?stop(d,8,0,'Forest walk'):d?stop(d,7,6,'Town center'):stop(0,-59,12,'West Promenade')
+const pier=d=>stop(d,ports[d].berth[0]+4,ports[d].berth[1],placeName(d)+' ferry')
+const hall=stop(0,-57,15,'Ferry Green · choir')
+const bus=stop(0,-59,-44,'Quay shuttle stop')
+const quay=stop(0,-60,-21,'Quayside workshop')
+const corner=stop(0,-6.6,6,'Alderton Quay station')
+const at=(t,to,label,how='stay')=>({t,to,label,how})
+export const serviceNames=['17:10 · Spare to Spruce','17:20 · Spare to Spruce','Both · Spare to Bellhaven']
+export function evening(s,policy=s.people.service,hold=s.people.hold){
+ const early=policy!==1,late=policy!==0
+ const maya=late?1040:1090,leon=early?1030:1040,nell=policy===2?null:1035
+ const coach=leon+23+4<=1059?1059:hold?1067:1089
+ return {maya,leon,nell,coach,home:coach+12,choir:maya+32,wait:coach===1067?64:0}
+}
+function destination(s,p,c){
+ const d=p.d,stock=d?s.region.plots[d]:s.lots
+ let best=Infinity,to=null
+ for(const [i,q] of stock.entries()){
+  const f=foodType(q,d)
+  if(!f)continue
+  const a=d?q:c[i],source=d?stock[p.i]:c[p.i]
+  if(!source)continue
+  const dist=hypot(a.x-source.x,a.z-source.z)
+  if(dist<=f.radius&&dist<best){best=dist;to=door(s,c,d,i,f.brand)}
+ }
+ if(to)return to
+ if(!d&&p.role===5)return stop(0,-60,-8,'Waterfront railings')
+ if(!d&&p.role===7)return corner
+ if(!d&&s.weather!==2){
+  const i=stock.findIndex(q=>q.cover&&q.style<4)
+  if(i>=0)return door(s,c,0,i,c[i].name+' · covered walk')
+ }
+ return green(d)
+}
+function plan(s,p,c){
+ if(p.status!=='housed')return []
+ const d=p.d,role=p.role,home=p.id===1?stop(7,-24,-53,'Lantern Walk'):door(s,c,d,p.i,p.home)
+ const u=p.id%11,day=[at(0,home,'At home','private')]
+ let here=home
+ const walk=(t,end,to,activity)=>{
+  day.push(at(t,here,'Walking to '+to.label,'walk'),at(end,to,activity))
+  here=to
+ }
+ function sail(t,dest,duration){
+  const to=pier(dest)
+  day.push(at(t,here,'Ferry to '+placeName(dest),'boat'),at(t+duration,to,'At the landing'))
+  here=to
+ }
+ function end(t){
+  walk(t,t+13,home,'Home for the evening')
+  day.at(-1).how='private'
+  return day
+ }
+ const sea=s.region.sea.levels,yard=s.region.industry.yard,b=evening(s)
+ if(role===2&&p.age<66){
+  walk(485,500,stop(7,-32,-14,'Spruce Books'),'Opening the bookshop')
+  if(!sea[1]||!b.nell)return end(1020)
+  walk(1020,1029,pier(7),'Waiting with the sheet music')
+  sail(b.nell,0,28)
+  walk(b.nell+28,b.nell+37,hall,'Community choir')
+  walk(1120,1132,pier(0),'Waiting to go home')
+  sail(1140,7,28)
+  return end(1168)
+ }
+ if((role===1||role===0&&yard)&&sea[0]&&p.age<66){
+  walk(425,445,pier(0),'Waiting for the morning boat')
+  sail(455,6,23)
+  walk(478,490,role===0?stop(6,-62,46,'Bellhaven Shipyard'):stop(6,-33,15,'Bellhaven Cannery'),'Working in Bellhaven')
+  walk(role===0?1030:1010,role===0?1037:1023,pier(6),'Waiting for the Quay ferry')
+  const boat=role===0?b.maya:b.leon
+  sail(boat,0,23)
+  if(role===0){
+   if(b.choir>1080)return end(boat+23)
+   walk(boat+23,b.choir,hall,'Community choir')
+   return end(1120)
+  }
+  walk(boat+23,boat+27,bus,'Waiting for the shuttle')
+  day.push(at(b.coach,bus,'Quay shuttle home','bus'),at(b.home,home,'Home for dinner','private'))
+  return day
+ }
+ if((role===0||role===1)&&p.age<66){
+  walk(449,465,quay,'Working on the mainland')
+  if(role===1)return end(1040)
+  walk(1030,1050,green(0),'Sketching the harbor')
+  walk(1069,1077,hall,'Community choir')
+  return end(1120)
+ }
+ const retired=p.age>=66,night=role===13,local=green(d)
+ const options=d?s.region.plots[d]:s.lots
+ const sites=options.flatMap((q,i)=>q.style<4&&i!==p.i?[i]:[])
+ const index=sites[p.id%sites.length]
+ const work=retired?local:index===undefined?(d?local:corner):door(s,c,d,index,d?placeName(d)+' · '+(index+1):c[index].name)
+ const start=night?940:retired?560+u:role===3?332:429+u*5
+ walk(start,start+14,work,night?'Opening the bar':retired?'Morning walk':p.age<18?'School day':'At work')
+ if(!night){
+  walk(702+u,716+u,local,'Lunch outdoors')
+  walk(769+u,783+u,work,retired?'Afternoon stroll':'Back for the afternoon')
+ }
+ const finish=night?1390:975+u*6
+ const errand=destination(s,p,c)
+ walk(finish,finish+15,errand,errand.label.includes('Foods')||errand.label.includes('Grocery')?'Buying groceries':'Taking the long way home')
+ return end(night?1415:1100+u*4)
+}
+const cache=new WeakMap()
+export function itinerary(s,p,coords){
+ if(!p)return []
+ const k=[s.day,s.weather,s.people.service,s.people.hold,s.region.sea.levels[0],s.region.sea.levels[1],s.region.industry.yard].join('/')
+ const last=cache.get(p)
+ if(last?.k===k)return last.steps
+ const steps=plan(s,p,coords).filter((a,i,day)=>day[i+1]?.t!==a.t)
+ cache.set(p,{k,steps})
+ return steps
+}
+export function activity(s,p,c,minute=s.minute){
+ const steps=itinerary(s,p,c),i=steps.findLastIndex(a=>a.t<=minute)
+ if(i<0)return null
+ const a=steps[i],next=steps[i+1],u=next?(minute-a.t)/(next.t-a.t):0
+ return {...a,next,u,start:steps[1].t,d:a.how==='boat'&&u>=.5?next.to.d:a.to.d}
+}
+// Process only crossed boundaries. Clock previews cannot mint trips, friendships
+// or a second set of milestones by repeatedly scrubbing back and forth.
+export function milestones(s,coords,before){
+ const book=s.people
+ if(Math.floor(before)===Math.floor(s.minute)||s.minute<before)return
+ const cast=book.cast.map(id=>roster(s).get(id)).filter(p=>p?.status==='housed')
+ for(const p of cast){
+  const page=book.pages[p.id]
+  for(const a of itinerary(s,p,coords)){
+   if(a.t<=before||a.t>s.minute||s.day*1440+a.t<=(page.seen??-1))continue
+   page.seen=s.day*1440+a.t
+   if(a.label==='Community choir'){
+    record(s,p.id,'Reached choir at '+clock(a.t)+'.')
+    const other=cast.find(q=>q!==p&&activity(s,q,coords,a.t)?.label===a.label)
+    if(other)encounter(s,p.id,other.id)
+   }
+   if(a.how==='boat'&&p.role===0&&a.t===1090)record(s,p.id,'Took the 18:10 home and missed rehearsal.')
+   if(a.label==='Home for dinner')record(s,p.id,'Got home at '+clock(a.t)+(a.t<=1080?' in time to cook.':' after dinner prep began.'))
+   if(a.label==='Lunch outdoors'){
+    const other=cast.find(q=>q.id<p.id&&q.d===p.d&&activity(s,q,coords,a.t)?.label===a.label)
+    if(other)encounter(s,p.id,other.id)
+   }
+  }
+ }
+}
