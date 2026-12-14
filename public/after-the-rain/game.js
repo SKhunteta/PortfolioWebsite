@@ -5,7 +5,7 @@ import {workerKit,working} from './workerScene.js'
 import {streetPlanner} from './streetPlanner.js'
 import {streetScene,corridors} from './streetGrid.js'
 import {advanceCalendar,skipLength,civicDate,minutesPerSecond} from './calendar.js'
-import {changeTrust,driftTrust,demolitionWarning,losesLandmark,preservationTrust,projectTrust} from './trust.js'
+import {changeTrust,driftTrust,demolitionWarning,losesLandmark,preservationTrust,projectTrust,spaceTrust} from './trust.js'
 import {parkingRow,groundTree} from './grounds.js'
 import {streetObjects,streetMoment,eveningKit,liner} from './streetObjects.js'
 import {fieldBook,nearby} from './fieldBook.js'
@@ -32,7 +32,7 @@ import {quay,siteX} from './quay.js'
 import {districtPlan} from './cartography.js'
 import {settlementScene,industrySites,sceneSeed} from './district.js'
 import {initPeople,syncPeople,roster,pid,former,placeName,meet,clock} from './people.js'
-import {encodeCity,decodeCity,storageLow} from './save.js'
+import {encodeCity,decodeCity,storageLow,claimCitySlot} from './save.js'
 import {activity,milestones as residentMilestones} from './routines.js'
 import {peoplePanel,badge,impact} from './peoplePanel.js'
 import {walkGrid,pose} from './residentPaths.js'
@@ -51,7 +51,7 @@ import {pickApartment,apartmentBays} from './apartmentEntry.js'
 import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
-import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
+import {rentCapPercent,stressDays,shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
 import {outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
 import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair.js'
 import {ports,match,edges,plans,paints,rooms,lineCost,setService,fleetStats,hallCost,duration,nextBoat,berthTime,arrivalAges} from './passage.js'
@@ -96,14 +96,18 @@ function reserveScene(end){
  if(frameImage)frameImage=new ImageData(new Uint8ClampedArray(mem,r.frame(),W*H*4),W,H)
 }
 const allocate=n=>{let p=ptr;reserveScene(ptr+n);ptr+=n;return p}
-function tex(w,h,paint,mips=5){
+function tex(w,h,paint,mips=5,reuse){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d',{willReadFrequently:true})
  paint(c,w,h)
- let backup=ptr;if(texId>=fixedStart)ptr=signMem;let p=ptr,id=texId++;mips=min(mips,Math.log2(min(w,h))-1)
+ const backup=ptr,id=reuse??texId++
+ // Only equal-size sign textures are recycled, including their mip chains.
+ if(id>=fixedStart)ptr=reuse===undefined?signMem:textures[id][0]
+ const p=ptr
+ mips=min(mips,Math.log2(min(w,h))-1)
  r.texture(id,p,w,h,mips);textures[id]=[p,w,h]
  c.globalCompositeOperation="copy";for(let i=0;i<=mips;i++){if(i)c.drawImage(cv,0,0,w*2,h*2,0,0,w,h)
  const target=allocate(w*h*4);new Uint8Array(mem,target,w*h*4).set(c.getImageData(0,0,w,h).data);w/=2;h/=2}
- if(id>=fixedStart){signMem=ptr;ptr=backup}return id
+ if(id>=fixedStart){if(reuse===undefined)signMem=ptr;ptr=backup}return id
 }
 function fill(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
 function grad(c,h,...colors){let g=c.createLinearGradient(0,0,0,h);colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g}
@@ -209,12 +213,28 @@ function windows(style){
  })
 }
 const win=[windows(0),windows(1)]
-const signs=new Map()
+// Pin the current scene and any prepared destination until the next full build.
+// Repaint only an unused slot. Actor textures are shared for the entire game.
+const signs=new Map(),liveSigns=new Set()
+let chunkSigns=null
 function label(str,bg='#172427',fg='#ffe3b2',serif=false){
- let key=str+bg+fg;if(signs.has(key))return signs.get(key)
- if(texId-fixedStart>=170||texId>=192)return signs.values().next().value
- let id=tex(512,64,(c,w,h)=>{fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial');c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)})
- signs.set(key,id);return id
+ const key=JSON.stringify([str,bg,fg,serif])
+ let id=signs.get(key)
+ if(id===undefined){
+  if(texId-fixedStart>=170||texId>=192){
+   for(const [old,slot] of signs){
+    if(liveSigns.has(slot))continue
+    signs.delete(old);id=slot;break
+   }
+   // A single overfull scene must never display someone else's business.
+   if(id===undefined)return 0
+  }
+  id=tex(512,64,(c,w,h)=>{fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial');c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)},5,id)
+  signs.set(key,id)
+ }
+ liveSigns.add(id)
+ chunkSigns?.set(id,textures[id])
+ return id
 }
 function foliage(pine,palette){
  return tex(512,1024,(c,w,h)=>{
@@ -344,7 +364,24 @@ function tree(x,z,height,type=1,y=0){
  for(let j=0;j<4;j++){let a=j*PI/4,w=height*(type?.41:.24)
  quad([x-w*cos(a),y+height,z-w*sin(a)],[x+w*cos(a),y+height,z+w*sin(a)],[x+w*cos(a),y,z+w*sin(a)],[x-w*cos(a),y,z-w*sin(a)],white,0,leaves[type])}
 }
-function sign(x,y,z,w,h,str,bg,fg,serif){wall(x,y,z,w,h,white,9,label(str,bg,fg,serif))}
+// Exceptionally dense scenes can fill every slot at once. Draw remaining
+// names from a shared 32 × 4 type sheet rather than replacing a live sign.
+const alphabet=Array.from({length:95},(_,i)=>String.fromCharCode(32+i)).join('')+'’“”·–—•…→←éÉáÁöÖüÜñÑåÅøØçÇ'
+const typeSheet=tex(512,64,c=>{
+ fill(c,'#172427',0,0,512,64)
+ c.fillStyle='#ffe3b2';c.font='bold 13px Arial';c.textAlign='center';c.textBaseline='middle'
+ for(let i=0;i<alphabet.length;i++)c.fillText(alphabet[i],i%32*16+8,floor(i/32)*16+8,14)
+})
+function sign(x,y,z,w,h,str,bg,fg,serif){
+ const id=label(str,bg,fg,serif)
+ if(id)return wall(x,y,z,w,h,white,9,id)
+ const text=Array.from(str),cell=w/text.length
+ for(const [i,ch] of text.entries()){
+  let j=alphabet.indexOf(ch)
+  if(j<0)j=alphabet.indexOf('?')
+  wall(x-w/2+(i+.5)*cell,y,z,cell,h,white,9,typeSheet,15/512,15/64,(j%32*16+.5)/512,(floor(j/32)*16+.5)/64)
+ }
+}
 function lamp(x,z,h=4.7){
  pole(x,h/2,z,.098,h,steel);pole(x,.28,z,.21,.56,black);pole(x,h-.12,z,.38,.46,warm,1);pole(x,h+.13,z,.51,.07,steel)
  lights.push([ox+x*cos(rot)+z*sin(rot),h,oz+z*cos(rot)-x*sin(rot)])
@@ -382,11 +419,13 @@ function parseCity(raw){
 const saveMessages={
  ok:'Autosaves in this browser. Export a copy to carry your city to another device.',
  low:'Browser storage may be nearly full. Export your city before adding more photos.',
+ session:'Session only. Autosave is off. Export your city before leaving or reloading.',
+ conflict:'Saving is off in this tab. Another tab has the city open or the saved copy changed. Export this copy to keep it. Close the other tab before reloading.',
  failed:'City not saved. Storage is full or unavailable. Export your city before leaving.'
 }
 let saveStatus='ok'
 function reportStorage(status){
- if(status===saveStatus)return
+ if(status===saveStatus||saveStatus==='conflict'||saveStatus==='session')return
  saveStatus=status
  const settings=$('#settings'),warning=$('#storageNotice')
  settings.dataset.storage=status
@@ -394,10 +433,23 @@ function reportStorage(status){
  settings.setAttribute('aria-label','Controls and saves'+(status==='ok'?'':' · '+saveMessages[status]))
  if(warning)warning.textContent=saveMessages[status]
 }
+// Never advance the baseline on a failed write or in response to a storage
+// event. An old tab must reload before it can replace another tab's city.
+let savedRaw=null,releaseSlot=await claimCitySlot(saveKey,document.defaultView)
+if(!releaseSlot)reportStorage('conflict')
+function slotCurrent(){
+ if(!releaseSlot||saveStatus==='conflict')return false
+ if(localStorage.getItem(saveKey)===savedRaw)return true
+ reportStorage('conflict')
+ return false
+}
 function storeCity(s,importing=false){
+ if(saveStatus==='conflict'||saveStatus==='session'||!releaseSlot)return false
  try{
   const raw=encodeCity(s),low=storageLow(localStorage,saveKey,raw)
+  if(!slotCurrent())return false
   localStorage.setItem(saveKey,raw)
+  savedRaw=raw
   reportStorage(low?'low':'ok')
   return true
  }catch{
@@ -413,6 +465,7 @@ function validCity(s){
 let tutorial=null,atlas=null;let state=init(),resumed=false,unreadableSave=false
 try{
  const current=localStorage.getItem(saveKey),key=current===null?legacyKey:saveKey,raw=current??localStorage.getItem(legacyKey)
+ savedRaw=current
  if(raw!==null){
   let s=null;try{s=parseCity(raw)}catch{}
   if(validCity(s)){
@@ -421,9 +474,19 @@ try{
    else if(storageLow(localStorage,saveKey,raw))reportStorage('low')
   }
   // Keep the unreadable save for recovery instead of failing to load on every visit.
-  else{unreadableSave=true;try{localStorage.setItem(key+'.unreadable',raw);if(key===saveKey)localStorage.removeItem(saveKey)}catch{}}
+  else{
+   unreadableSave=true
+   if(slotCurrent()){
+    localStorage.setItem(key+'.unreadable',raw)
+    if(key===saveKey&&slotCurrent()){localStorage.removeItem(saveKey);savedRaw=null}
+   }
+  }
  }
 }catch{reportStorage('failed')}
+function checkSlot(){
+ try{slotCurrent()}catch{reportStorage('failed')}
+}
+addEventListener('storage',e=>{if(e.key===saveKey||e.key===null)checkSlot()})
 function restoreCity(s){
  if(s.lots.length===24)s.lots.push(...init().lots.slice(24))
  restoreSeason(s)
@@ -970,6 +1033,14 @@ function pickProject(ray){
 function occupiedGarden(i){
  return state.gardens.some(p=>Math.abs(p.x-coords[i].x)<=8&&Math.abs(p.z-coords[i].z)<=7.5)
 }
+const siteDepth=i=>coords[i].x===19?17:14
+// A move takes the existing building and its leases, never the Studio preview.
+function relocationTarget(i){
+ const original=state.lots[i]
+ if(!(original.style<4||original.style===7)||original.protected||occupiedGarden(i)||state.jobs.some(job=>job.i===i))return -1
+ return state.lots.findIndex((lot,j)=>j!==i&&lot.style===6&&!lot.protected&&siteDepth(j)>=original.d&&
+  !occupiedGarden(j)&&!state.jobs.some(job=>job.i===j))
+}
 function lotConflict(p,index=-1){
  return town?conflict(p,land,parcels,index):gardenConflict(p,gardenSites(state,coords),parcels,index)
 }
@@ -1079,6 +1150,7 @@ function plotStatus(){
   }
  }
  action.textContent=unchanged?'No changes yet':(index<0?(plant(p)?'Plant':'Build'):'Apply changes')+' · '+money(cost)
+ if(spaceTrust(old,p))action.textContent+=trustNote(projectTrust(old,p,town))
  const s=$('#siteReadout')
  s.classList.toggle('blocked',!!blockedBy||cost>state.cash)
  const food=foodType(p,town)
@@ -1089,7 +1161,7 @@ function plotStatus(){
  const remove=$('[data-act="lot-remove"]')
  if($('#leaseInfo'))$('#leaseInfo').innerHTML=leaseInfo(p)
  const walk=$('[data-act=walkFlat]');if(walk)walk.disabled=!!blockedBy
- if(remove)remove.textContent=drawing.confirm?'Confirm removal':'Remove'
+ if(remove)remove.textContent=(drawing.confirm?'Confirm removal':'Remove')+trustNote(spaceTrust(old,null))
 }
 function plotPanel(){
  const {p,index,list}=drawing,s=p.style,b=limits(s)
@@ -1215,7 +1287,7 @@ function reviseLots(items,charge,reason,index,op,kind){
 function reviseGardens(items,charge,report){
  state.gardens=items;state.cash-=charge
  drawing=null;sample=null;$('#hud').classList.remove('placing')
- closePanel();build();history(report);note(save()?report:'Storage full. Export a copy of your city.')
+ closePanel();build();history(report);note(save()?report:saveMessages[saveStatus])
 }
 function plotAction(id){
  if(!drawing)return
@@ -1593,18 +1665,23 @@ const quayWorld=quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
 quayWorld.environment();streetPortal(-112);streetPortal(64)
 // The west sidewalk continues between the two covered approaches.
 flat(-6.68,.054,63.5,1.86,17,white,5,paving,1,5);end()
-const cityWorld=world.slice()
+const cityWorld=world.slice(),permanentSigns=[...liveSigns]
 let base=ptr,baseLen=world.length,harborLights=lights.slice()
 const chunks=new Map()
 function rebuildChunk(key,hash,make){
  let entry=chunks.get(key)
- if(!entry||entry.hash!==hash){
+ // A cached mesh contains texture IDs. Rebuild if a slot was repainted
+ // while this chunk was away, and pin its signs again on a cache hit.
+ if(!entry||entry.hash!==hash||entry.labels.some(([id,tex])=>textures[id]!==tex)){
  const start=ptr,l=lights.length,b=walls.length,j=world.length
- make()
+ const labels=new Map()
+ chunkSigns=labels
+ try{make()}finally{chunkSigns=null}
  let meshes=world.slice(j)
- entry={hash,start,meshes,lights:lights.slice(l),walls:walls.slice(b),bytes:new Uint8Array(mem,start,ptr-start).slice()}
+ entry={hash,start,labels:[...labels],meshes,lights:lights.slice(l),walls:walls.slice(b),bytes:new Uint8Array(mem,start,ptr-start).slice()}
  chunks.set(key,entry)
  }else{
+ for(const [id] of entry.labels)liveSigns.add(id)
  const delta=ptr-entry.start
  reserveScene(ptr+entry.bytes.length)
  new Uint8Array(mem,ptr,entry.bytes.length).set(entry.bytes)
@@ -1692,6 +1769,11 @@ function assembleDistrict(){
 function build(){
  if(skipping)return
  if(roadTrip?.staged)roadTrip.staged=null
+ // Streamed route tiles also bake sign IDs. A new build replaces both
+ // stations and their scenery, whereas prepareStation keeps both sets live.
+ roadTrip?.tiles?.clear()
+ liveSigns.clear()
+ for(const id of permanentSigns)liveSigns.add(id)
  assembleDistrict()
  lightDistrict()
  if(roadTrip?.scenery)streamRiver(roadTrip)
@@ -2008,7 +2090,7 @@ function planner(id=town,petition=null){
    metrics=survey()
    syncPeople(state,coords)
    history((dayTrips[id]||'Alderton')+' · '+routeName(next||old)+(next?' · '+stopsOf(next).length+' stops':' retired'))
-   if(!save())note('Browser storage full. Export a copy of your city.')
+   if(!save())note(saveMessages[saveStatus])
    return true
   }
  })
@@ -2025,7 +2107,7 @@ function editGrid(){
    undoLot=null
    build();metrics=survey()
    history(name+' · '+count+' street '+(count===1?'change':'changes')+' · '+money(cost))
-   if(!save())note('Browser storage full. Export a copy of your city.')
+   if(!save())note(saveMessages[saveStatus])
    else note(name+' · Street plan built')
    return true
   }
@@ -2047,7 +2129,7 @@ function bikes(id=town){
    metrics=survey()
    const n=bikeNetwork(b,id)
    history((dayTrips[id]||'Alderton')+' · Bike network · '+n.metres+' m of lane · '+n.docks+' docks')
-   if(!save())note('Browser storage full. Export a copy of your city.')
+   if(!save())note(saveMessages[saveStatus])
    return true
   }
  })
@@ -2261,7 +2343,7 @@ let nearPetition=false
 const journal={id:0,tab:0,view:0,search:'',page:0}
 let escort=null,footways=null,neighbors=[]
 function peopleSave(){
- if(!save())note('Storage full · Export the city before leaving.')
+ if(!save())note(saveMessages[saveStatus])
 }
 function journalAction(key){
  if(tutorial)return note('Leave practice to meet residents.')
@@ -2278,7 +2360,7 @@ function journalAction(key){
    const img=cv.toDataURL('image/jpeg',.74)
    if(img.length>=180000)return note('Photo too large. Try a different angle.')
    book.photos.unshift({id:escort.id,img,day:state.day,place:placeName(town)})
-   if(!save()){book.photos.shift();return note('Storage full · Photo could not be saved.')}
+   if(saveStatus!=='session'&&!save()){book.photos.shift();return note('Photo not saved. '+saveMessages[saveStatus])}
    return note('Photo added to the journal.')
   }
   if(key==='skip'){
@@ -2344,7 +2426,13 @@ function endEscort(back){
  if(back)journalAction(String(old.id))
 }
 function residentPose(p,a){
- if(a.seat&&!closedForWork(a.site))return a.seat
+ if(a.seat&&!closedForWork(a.site)){
+  // The worker and follow camera share this transform. Reject invalid
+  // coordinates before either reaches the renderer.
+  const {x,y,z,a:angle,camera}=a.seat
+  if(![x,y,z,angle].every(Number.isFinite)||camera&&![camera.x,camera.z].every(Number.isFinite))return null
+  return a.seat
+ }
  if(!footways)footways=walkGrid(blocked,state.region.grid[town],town===4||town===5?walls:[])
  return pose(a,p,footways)
 }
@@ -2768,7 +2856,8 @@ loadText(town?dayTrips[town]:'Alderton Quay','Opening the district',100);await p
 // Civic ledger and design history
 const money=n=>n>=1000?'$'+(n/1000).toFixed(2)+'M':'$'+round(n)+'k'
 const sum=(list,f)=>list.reduce((n,p,i)=>n+Number(f(p,i)),0)
-function survey(list=state.lots){
+// Only the design forecast opts into the uncommitted street width.
+function survey(list=state.lots,roadWidth=state.street){
  let rated=0,beauty=0,homes=0,walk=0,culture=0,charm=0,publicSpace=0,commerce=0
  list.forEach((p,i)=>{
  if(i>=24&&p.style===6&&!p.newWork)return
@@ -2787,14 +2876,14 @@ function survey(list=state.lots){
  publicSpace+=park?1:0;commerce+=high?(p.cover?1.28:1)+p.light*.16+(p.shop==6?.2:0):park?.68:0
  })
  let avg=n=>clamp(round(n/rated),0,100)
- const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,streetWidth,list)
+ const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,roadWidth,list)
  const tenants=totals(state,0),areas=state.housing.areas
  const looking=state.housing.queue.length,petitions=sum(areas,d=>sum(d.sites,r=>r.signers?1:0))
  let population=1862+tenants.occupied,transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines)+bikeAccess(state.region.bikes),0,100)
- beauty=avg(beauty);walk=clamp(avg(walk)+(5-streetWidth)*7+(1-state.region.roads)*6,0,100);culture=avg(culture);charm=avg(charm)
+ beauty=avg(beauty);walk=clamp(avg(walk)+(5-roadWidth)*7+(1-state.region.roads)*6,0,100);culture=avg(culture);charm=avg(charm)
  const housing=market(state.region,homes,beauty,net)
  let rent=clamp(round((housing.lease-1190)/16),0,100)
- let jam=max(0,driving-48-5*state.region.auto-7*(streetWidth-5))
+ let jam=max(0,driving-48-5*state.region.auto-7*(roadWidth-5))
  const districts=[0,2,3,4,5,6,7].map(id=>foodReport(state,coords,id,id?state.region.plots[id]:list))
  const railPenalty=sum(state.region.railWork,(_,id)=>disruption(state.region,id))
  let lostTax=0
@@ -2824,7 +2913,7 @@ const history=(s,kind)=>{
 const dateStr=()=>civicDate(state.day)
 const briefs=[
  ['Alderton Quay','Welcome, Chief Architect. I took the train home last night. No one lingered outside Alderton Quay. Give them a reason to stay.','Improve a site near the station with a public space, trees, art, water or shelter.',280,()=>[0,1,2,3,6,7,8,9,10].some(i=>{let p=state.lots[i];return p.newWork&&p.style!=6&&(p.art||p.fountain||p.cover||p.trees>=3||p.style===4||p.style===5)})],
- ['A long way home','The harbor is fifty steps from the tracks. How is it that the rain always finds my collar on the way?','Add two covered frontages west of the tracks, or narrow the roadway and increase rail service.',410,()=>sum(state.lots,(p,i)=>coords[i].x<0&&p.cover&&p.style<4)>=2||streetWidth<5&&state.transit>0],
+ ['A long way home','The harbor is fifty steps from the tracks. How is it that the rain always finds my collar on the way?','Add two covered frontages west of the tracks, or narrow the roadway and increase rail service.',410,()=>sum(state.lots,(p,i)=>coords[i].x<0&&p.cover&&p.style<4)>=2||state.street<5&&state.transit>0],
  ['An old address','My first flat was above a grocer. The shop has moved three times. I still give directions by it.','Protect two buildings and reach 50 neighborhood character.',470,()=>sum(state.lots,p=>p.protected)>=2&&metrics.charm>=50],
  ['Room for Sunday','Find me somewhere I can hear water and a quartet at the same time.','Create a park or plaza with a fountain, art and at least three trees.',560,()=>state.lots.some(p=>[4,5].includes(p.style)&&p.art&&p.trees>=3&&p.fountain)],
  ['The view from the train','There is a certain hour when every window on the hill catches the last light. Take care of the whole street.','Reach 76 beauty, 73 walkability and 65 public trust.',750,()=>metrics.beauty>=76&&metrics.walk>=73&&state.trust>=65]]
@@ -2887,7 +2976,7 @@ function refreshDesk(){
  button.disabled=!!reason
  button.textContent='Commission · '+money(quote.cost)+' / '+quote.seconds+' s'
  $('#commissionIssue').textContent=reason
- $('#forecast').innerHTML=forecast(survey(state.lots.map((v,i)=>i===selected?draft:v)))
+ $('#forecast').innerHTML=forecast(survey(state.lots.map((v,i)=>i===selected?draft:v),streetWidth))
 }
 function submit(){
  if(!draft)return
@@ -2914,7 +3003,7 @@ function finishJob(j){
  handover(state,coords,survey().housing.lease,0,j.i,name)
  syncPeople(state,coords);refresh(state)
  delete p.recognized
- const reward=changeTrust(state,projectTrust(o,p,0)+(j.bot&&!p.risk?1:0))
+ const reward=changeTrust(state,projectTrust(o,p,0,j.bot&&!p.risk))
  if(j.losesLandmark??losesLandmark(o,p))history('Residents mourn the loss of '+(o.customName||siteNames[j.i])+trustNote(changeTrust(state,-5)))
  if(p.risk==4)history('Atelier of the Sound recalls six winters spent drawing the light at '+name+' from the same borrowed room. The sketches have been promised to the municipal archive.')
  history(name+' · '+designName(p)+' / '+p.author+trustNote(reward),p.style===6?'detail':'project')
@@ -3295,7 +3384,7 @@ function renameBuilding(){
  else delete target.customName
  syncPeople(state,coords)
  show()
- note(!save()?'Name changed, but browser storage is full.':p.customName?'Renamed to '+nameText(p.customName):'Default name restored.')
+ note(!save()?saveMessages[saveStatus]:p.customName?'Renamed to '+nameText(p.customName):'Default name restored.')
 }
 const original=()=>town?parcels[currentSite()]:state.lots[selected]
 function listing(p){
@@ -3308,7 +3397,7 @@ function homeCount(n){return n+(abs(n)===1?' home':' homes')}
 function storeDefaults(p){
  delete p.plan
  const large=p.style===9
- Object.assign(p,{w:large?18:12,d:large?(coords[selected].x===19?17:14):11,set:0,
+ Object.assign(p,{w:large?18:12,d:large?siteDepth(selected):11,set:0,
   art:false,trees:0,light:true,cover:false,fountain:false,roof:false})
 }
 function foodSummary(p){
@@ -3452,7 +3541,7 @@ function housingPanel(){
    out+=row('Net households',(net>0?'+':'')+net)+row('Rent then / now',dollars(start[1])+' → '+dollars(a.rent))
   }
   out+='<hr>'+row('New households',d.arrivals)+row('Displaced',d.displaced)+row('Rehoused locally',d.returned)+row('Looking for housing',d.displaced-d.left-d.returned)+row('Left the district',d.left)
-  out+=btn('hPage1','Browse homes & tenants','action')+'<p>Editable homes only. Leases renew at midnight. After three renewals above 39% of income, tenants seek cheaper housing. Displaced households have first choice for eight periods.</p>'
+  out+=btn('hPage1','Browse homes & tenants','action')+'<p>Editable homes only. Signed rents can rise by up to '+rentCapPercent+'% each lease year. After '+stressDays+' consecutive days above 39% of income, tenants seek cheaper housing. Displaced households have first choice for eight days.</p>'
   for(const n of m.news.filter(n=>n.id===town).slice(0,8))out+='<p><small>Period '+n.at+'</small><br>'+n.msg+'</p>'
  }else if(housingPage===1){
   if(tenantSite>=0&&d.sites[tenantSite]){
@@ -3462,7 +3551,7 @@ function housingPanel(){
    if(previous.length)out+='<hr><small>People who lived here</small>'+previous.map(p=>btn('ps-'+p.id,p.name,'action')).join('')
    out+=btn('hSite'+tenantSite,'Open design & preview','primary')+'<hr><small>Leases · highest burden first</small>'
    for(const h of r.leases.slice().sort((a,b)=>b.rent/b.pay-a.rent/a.pay)){
-    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent burden',round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk':''))+
+    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent burden',round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk for '+h.stress+' of '+stressDays+' days':''))+
      '<p>'+dollars(h.rent)+' rent / '+dollars(h.pay)+' income<br>'+h.tenure+' periods here'+(h.from===town?' · rehoused':'')+'</p>'
    }
    return out
@@ -3691,7 +3780,7 @@ function show(){
  else if(page===0){
   const choices=p.plan?[...styles,'Custom architecture']:styles
   html+=field('Design',choose('style',choices,p.plan?styles.length:p.style))+homeControls(p)
-  const maxDepth=coords[selected].x===19?17:14
+  const maxDepth=siteDepth(selected)
   if(!p.plan&&(p.style<4||p.style===7))html+=field('Cladding',choose('mat',mats,p.mat))
   if(p.style<4){
    html+=field('Storefront',choose('shop',fronts,p.shop))+fittings(p,'',field,choose)
@@ -3710,8 +3799,9 @@ function show(){
  if(preferred!='Self')html+=btn('proposal',preferred=='Artist'?'Commission a sculpture preview':'Generate a proposal','action')
  if(price().bot)html+=field('Public record',choose('credit',credits,credit))+'<p>'+(credit>=2?'The original plans will remain in the municipal archive.':'The design team will be listed in the public register.')+'</p>'
  html+='<hr>'+row('Current record',state.lots[selected].author)+row('Crews available',available()+' / '+state.fleet)
- let free=state.lots.map((p,i)=>p.style==6&&!p.protected&&!occupiedGarden(i)&&!occupiedGarden(selected)&&i!=selected&&!state.jobs.some(j=>j.i==i)?i:-1).filter(i=>i>=0)
- if(free.length&&(p.style<4||p.style==7))html+=btn('move'+free[0],'Relocate original to '+cityName(free[0])+' · $160k','action')
+ const original=state.lots[selected],target=relocationTarget(selected)
+ if(target>=0)html+=btn('move'+target,'Relocate original to '+cityName(target)+' · $160k','action')
+ else if(original.style<4||original.style===7)html+='<p>Relocation needs an available surface lot at least '+original.d+' m deep. No matching site is free.</p>'
  }
  html+='<hr><div id="forecast"></div><div class="buttons">'+btn('suggest','Ask Pip')+btn('resetDraft','Revert preview')+'</div>'+
   '<div id="commissionIssue" role="status"></div>'+(!state.speed?btn('resumeDesk','Resume clock','action'):'')+
@@ -3755,7 +3845,7 @@ function show(){
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
+ '<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
  const typing=el.querySelector('#buildingName:focus')
  el.innerHTML=html
@@ -4046,6 +4136,7 @@ for(const surface of [canvas,$('#stick')]){
 canvas.onpointerdown=e=>{
  e.preventDefault();if(e.button!==0)return
  if(window.getSelection()?.rangeCount)window.getSelection().removeAllRanges()
+ dismiss()
  canvas.setPointerCapture(e.pointerId)
  const pointer={x:e.clientX,y:e.clientY,d:0,start:performance.now()}
  if(drawing&&!review&&!viewing&&!drawing.list&&!pointers.size){
@@ -4085,7 +4176,7 @@ function steer(e){
  joy.x=clamp((e.clientX-a.left-a.width/2)/35,-1,1);joy.y=clamp((e.clientY-a.top-a.height/2)/35,-1,1)
  stick.firstChild.style.transform='translate('+joy.x*29+'px,'+joy.y*29+'px)'
 }
-stick.onpointerdown=e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);steer(e)}
+stick.onpointerdown=e=>{e.preventDefault();dismiss();stick.setPointerCapture(e.pointerId);steer(e)}
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))steer(e)}
 stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=()=>{joy={x:0,y:0};stick.firstChild.style.transform=''}
 function togglePhoto(){
@@ -4140,6 +4231,7 @@ onkeydown=e=>{
  return
  }
  keys[e.code]=true;if(e.repeat)return
+ if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code))dismiss()
  if(/^Digit[1-4]$/.test(e.code))setMode(Number(e.key)-1)
  if(e.code=='KeyP')togglePhoto()
  if(e.code=='KeyF')capture()
@@ -4666,7 +4758,7 @@ function forestVisit(mode='explore'){
   close:()=>{
    last=performance.now();metrics=survey();keys={}
    if(audio&&!muted)audio.resume()
-   if(!save())note('Storage full. Export the city before leaving.')
+   if(!save())note(saveMessages[saveStatus])
   }
  })
 }
@@ -5053,7 +5145,11 @@ function action(id){
   setTimeout(()=>URL.revokeObjectURL(url),60000)
   return
  }
- if(id=='import')return $('#file').click()
+ if(id==='reloadCity'&&saveStatus==='conflict'){
+  if(confirm('Reload the saved city? Any changes in this tab will be lost. Export first to keep them.'))location.reload()
+  return
+ }
+ if(id=='import')return saveStatus==='conflict'?note(saveMessages.conflict):$('#file').click()
  if(id=='water')return walkAt(-60,12,-1.09,.08)
  if(id=='station')return walkAt(-6.38,10.4,.506,.087)
  if(id=='ride'){if(town&&travelTo===town)travelTo=town<4?1:0;if(ride)return action('exit');return openPanel('ride')}
@@ -5084,8 +5180,13 @@ function action(id){
  let o=state.lots[selected];o.protected=!o.protected;state.taste.kept[selected]=o.protected
  history(cityName(selected)+(o.protected?' entered the preservation register.':' was released from protection.')+trustNote(changeTrust(state,preservationTrust(o))));closePanel()
  }
- if(id.startsWith('move')&&spend(160)){
- let j=+id.slice(4),p=state.lots[selected];state.lots[selected]=state.lots[j];state.lots[j]={...p,d:min(14,p.d)}
+ if(id.startsWith('move')){
+ const j=relocationTarget(selected),p=state.lots[selected]
+ if(j<0||j!==+id.slice(4))return note('This site is no longer available for the original building.')
+ if(!spend(160))return
+ const vacant=state.lots[j]
+ state.lots[selected]={...vacant,d:min(siteDepth(selected),vacant.d)}
+ state.lots[j]=p
  const books=state.housing.areas[0].sites
  ;[books[selected],books[j]]=[books[j],books[selected]]
  handover(state,coords,survey().housing.lease,0,j,cityName(j))
@@ -5173,8 +5274,17 @@ document.addEventListener('change',async e=>{
  if(!validCity(s))throw 0
  if(tutorial){note('Leave practice before loading a city file.');return}
  restoreCity(s)
- if(!storeCity(s,true))return note('Storage full or unavailable. Import cancelled. Current city unchanged.')
- state=s;tour.stop();following=false;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087);note('Saved city loaded')
+ if(!storeCity(s,true)){
+  if(saveStatus==='conflict')return note(saveMessages.conflict)
+  const why=saveStatus==='session'?'This tab is in session-only mode.':'Browser storage is full or unavailable.'
+  if(!confirm(why+' Open the file for this session only? This replaces your current game in this tab. Your browser save stays unchanged. Export before leaving to keep progress.'))
+   return note('Import cancelled. Current city unchanged.')
+  // Keep this tab isolated even after a quota or permission change.
+  reportStorage('session')
+  releaseSlot?.();releaseSlot=null
+ }
+ state=s;tour.stop();following=false;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087)
+ note(saveStatus==='session'?saveMessages.session:'Saved city loaded')
  }catch{note('This city file could not be read.')}
 })
 
@@ -5265,7 +5375,6 @@ function loop(now){
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
- if(t>35&&t-dt<=35)dismiss()
  if(!viewing&&!review&&!sketching&&panel!=='people')simulate(dt)
  if(snowCover!==(state.weather===4)||streetSeason!==streetKey())build()
  wet=[.86,.17,0,1,.12][state.weather]
@@ -5292,6 +5401,18 @@ if(town>=6){pos.set(-73,1.67,0);turnGoal=yaw=PI/2;pitch=lookGoal=.04}
 else if(town===5&&state.region.life[5].airport)airportVisit('entry')
 else if(town){pos.set(6.56,1.67,20);turnGoal=yaw=.67;pitch=lookGoal=.058}
 if(resumed)dismiss()
-if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
+if(saveStatus==='conflict')note(saveMessages.conflict)
+else if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
+// A page restored from the back-forward cache may have missed storage events.
+addEventListener('pagehide',()=>{
+ if(!document.hidden)save()
+ releaseSlot?.();releaseSlot=null
+})
+addEventListener('pageshow',async e=>{
+ if(!e.persisted||saveStatus==='conflict'||saveStatus==='session')return
+ releaseSlot=await claimCitySlot(saveKey,document.defaultView)
+ if(!releaseSlot)reportStorage('conflict')
+ else checkSlot()
+})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio?.suspend()}else if(!muted&&!forestWindow.open)audio?.resume()})
 resize();updateNav();requestAnimationFrame(loop)

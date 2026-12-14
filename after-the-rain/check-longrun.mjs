@@ -30,6 +30,10 @@ assert.equal(s.cash,openingCash)
 assert.equal(s.housing.cycle,0)
 const {minute}=s
 
+// A full neighborhood can still have lost all its original households.
+const leaseIds=()=>s.housing.areas[0].sites.flatMap(r=>r.leases.map(h=>h.id))
+const original=new Set(leaseIds())
+assert.ok(original.size>0)
 const seen=new Set(),openings=new Map()
 let peak=s.cash,largest=0
 for(let day=1;day<=days;day++){
@@ -42,6 +46,13 @@ for(let day=1;day<=days;day++){
  assert.ok(s.trust>=0&&s.trust<=100)
  if(day===7305)assert.ok([...roster(s).values()].some(p=>p.status==='housed'&&p.part===3),'No third generation after 20 years')
  if(day===365)assert.ok(s.trust>=60,'Trust did not recover within the first year')
+ if(day===365||day===730){
+  const retained=leaseIds().filter(id=>original.has(id)).length
+  const minimum=day===365?.85:.75
+  assert.ok(retained>=original.size*minimum,'Excessive turnover on day '+day+': '+retained+'/'+original.size)
+  if(day===730)assert.ok(retained<original.size,'No original households moved in two years')
+  console.log('Day '+day+' · '+retained+'/'+original.size+' original Alderton households remain')
+ }
  // Observe each new UID, including branches. A relocation keeps its UID.
  for(const d of districts)for(const site of stock(s,d))for(const b of tenantList(site)){
   if(seen.has(b.uid))continue

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {islandWater} from "../public/after-the-rain/islands.js"
 import {normalizeRegion} from '../public/after-the-rain/region.js'
 import {advanceYard,order,powerReport,restoreIndustry,yardPhase} from '../public/after-the-rain/industry.js'
+import {industryPanel} from '../public/after-the-rain/industryPanel.js'
 import {industryMotion,movingKit,shipyard,powerhouse} from '../public/after-the-rain/industryScene.js'
 
 for(const x of [-59.75,-52.25]){
@@ -44,6 +45,41 @@ assert.ok(order(resumed,'tug'))
 assert.equal(powerReport(resumed).yard,8)
 assert.equal(advanceYard(resumed,65).pay,122)
 assert.equal(resumed.region.industry.done,2)
+
+// Orders are per calendar day, independent of the displayed hour and speed.
+const panel=state=>industryPanel(state,0,'yard',{btn:id=>id,row:(k,v)=>k+' '+v,money:String})
+const paid=resumed.cash
+const loaded=JSON.parse(JSON.stringify(resumed))
+normalizeRegion(loaded)
+for(const speed of [0,1,5,60]){
+ loaded.speed=speed
+ loaded.minute=0
+ for(const key of ['trawler','tug'])assert.equal(order(loaded,key),undefined)
+}
+assert.equal(loaded.cash,paid)
+assert.doesNotMatch(panel(loaded),/invest-(trawler|tug)/)
+assert.match(panel(loaded),/Harbor tug rebuild Next at midnight/)
+loaded.day=1
+assert.match(panel(loaded),/invest-tug/)
+assert.equal(order({...loaded,cash:0},'tug'),undefined)
+assert.ok(order(loaded,'tug'))
+assert.equal(advanceYard(loaded,63),undefined)
+loaded.day=2
+normalizeRegion(loaded)
+assert.equal(order(loaded,'tug'),undefined) // yesterday's vessel still on lift
+assert.equal(advanceYard(loaded,1).pay,122)
+assert.ok(order(loaded,'tug'))
+assert.equal(advanceYard(loaded,64).pay,122)
+for(let i=0;i<50;i++)assert.equal(order(loaded,'tug'),undefined)
+assert.equal(loaded.cash,paid+2*(122-38))
+assert.ok(order(loaded,'trawler'))
+
+const legacy=JSON.parse(JSON.stringify(loaded))
+delete legacy.region.industry.bookedOn
+normalizeRegion(legacy)
+assert.equal(advanceYard(legacy,36).pay,59)
+assert.equal(order(legacy,'trawler'),undefined)
+assert.ok(order(legacy,'tug'))
 
 for(const k of ['shop','plant','second','storage'])assert.ok(order(city,k))
 city.weather=3

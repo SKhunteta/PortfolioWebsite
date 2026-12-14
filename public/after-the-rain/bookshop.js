@@ -5,7 +5,7 @@ import {walkLegs} from './streetlife.js'
 
 const {PI,sin,cos,hypot,atan2,min}=Math
 const covers=[0x943d34,0x28605a,0xe3ad4c,0x364b69,0xf5d5a2]
-export const spruce={x:-25,z:-14,w:13,d:10,angle:-PI/2}
+export const spruce={x:-25,z:-14,w:13,d:10,angle:-PI/2,sx:1,sz:1}
 
 // A publishing office can share the Books sign, but isn't a retail shop.
 export function bookseller(p,town){

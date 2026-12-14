@@ -188,7 +188,7 @@ export function gpuRenderer(memory,textures,shadow){
  return t
  }
  let atlas=g.createTexture();bind(0,atlas);g.texStorage2D(TT,6,g.RGBA8,4096,4096);g.texParameteri(TT,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(TT,g.TEXTURE_MAX_LEVEL,5)
- let sun=texture(1536,1536,g.R32UI,false),rect=new Float32Array(192*4),loaded=0
+ let sun=texture(1536,1536,g.R32UI,false),rect=new Float32Array(192*4),loaded=[]
  function target(w,h){
  let fb=g.createFramebuffer(),color=texture(w,h),z=texture(w,h,g.DEPTH_COMPONENT24,false)
  g.bindFramebuffer(FB,fb);g.framebufferTexture2D(FB,g.COLOR_ATTACHMENT0,TT,color,0);g.framebufferTexture2D(FB,g.DEPTH_ATTACHMENT,TT,z,0)
@@ -198,9 +198,13 @@ export function gpuRenderer(memory,textures,shadow){
  let main,mirror,check=true
  function upload(world,actors,refreshShadow=true){
  bind(0,atlas)
- let changed=loaded!=textures.length
- for(;loaded<textures.length;loaded++){
- let i=loaded,[p,w,h]=textures[i],x=i==0?0:i<7?(i-1)*512:i<9?(i-7)*1024:i<12?2048+(i-9)*512:(i-12)%8*512,y=i==0?0:i<7?512:i<12?1024:2048+Math.floor((i-12)/8)*64
+ // Recycled labels have new descriptors even when the same slot and
+ // WebAssembly address are reused. Update only changed atlas regions.
+ let changed=false
+ for(let i=0;i<textures.length;i++){
+ if(loaded[i]===textures[i])continue
+ loaded[i]=textures[i];changed=true
+ let [p,w,h]=textures[i],x=i==0?0:i<7?(i-1)*512:i<9?(i-7)*1024:i<12?2048+(i-9)*512:(i-12)%8*512,y=i==0?0:i<7?512:i<12?1024:2048+Math.floor((i-12)/8)*64
  rect.set([x,y,w,h],i*4)
  g.texSubImage2D(TT,0,x,y,w,h,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(memory.buffer,p,w*h*4))
  }
