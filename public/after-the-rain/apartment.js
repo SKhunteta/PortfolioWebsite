@@ -136,7 +136,9 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
    }
    furnish(home,{X,Z,B,O,L,solid,corner:!unit||unit.corner})
   })
-  end().base=true
+  const mesh=end()
+  mesh.base=true
+  return mesh
  }
  return {x,y,z,a,X,Z,world,draw,step,windowU,cat,home}
 }
