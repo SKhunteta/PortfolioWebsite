@@ -52,11 +52,15 @@ export function valley(a){
  }
  if(id===5)flat(-1372,-.33,0,2600,3600,0x304956,7)
  if(id===4){
- terrain(left,32,-112,63);terrain(49,900,-112,63);terrain(left,900,-900,-112);terrain(left,900,63,1100)
+ terrain(left,32,-112,63);terrain(49,900,-112,63);terrain(left,900,-900,-112);terrain(left,900,63,132)
  terrain(-940,-180,-900,1100)
  terrain(-180,left,-900,-520);terrain(-180,left,520,1100)
  }else terrain(left,199,-310,665)
  end().base=true
+ if(id===4){
+  terrain(left,900,132,1100)
+  const extra=end();extra.approach=extra.base=true
+ }
  for(let z=-144;z<128;z+=24){
  road(z)
  for(let k of [-1,1]){
@@ -180,6 +184,6 @@ export function valley(a){
  ball(52,14,z,7,3,7,steel)
  }else flat(k*53,0,z,56,23,0x94a35c,0,concrete,15,6)
  }
- end()
+ end().approach=true
  }
 }

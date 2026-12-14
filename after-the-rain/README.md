@@ -24,7 +24,7 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 
 ## Postcards
 
-Pip keeps a checklist of 24 places and outings that are easy to miss: the platform lift, orca watch, the glacier, the floatplane pier, Friday market, a night walk and more. Open it from **Pip → Postcards**, **Controls and saves** or press **J**.
+Pip keeps a checklist of 25 places and outings that are easy to miss: the platform lift, orca watch, the glacier, the floatplane pier, Friday market, a night walk and more. Open it from **Pip → Postcards**, **Controls and saves** or press **J**.
 
 - A postcard is found by visiting the place or taking the outing. A short notice confirms each one.
 - **Near you** lists postcards reachable from the current district, with **Show me**. **Further afield** offers **Take me there**, which opens regional travel to the right town, or the ferries from an island.
@@ -50,7 +50,7 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 ## The valley and the Sound
 
-- Choose Pip → Book a car or train, or select a destination in Metro. A car can reach any town. Wait at the curb and choose Get in. Fund both endpoints of a rail journey in Metro to take the train. Drag to look out, speed up the trip or choose Arrive now. Routes use two short animated sections and a covered scene change. The distances are compressed.
+- Choose Pip → Book a car or train, or select a destination in Metro. Choose **Fast travel** for an immediate trip between mainland districts, or call a car and choose Get in at the curb. Fund both endpoints of a rail journey in Metro to take the train. Drag to look out, speed up the trip or choose Arrive now. Outside the Alderton Quay–Stillwater route, overland trips use two short approaches and a covered scene change.
 - In Stillwater, choose **Town → Explore → Walk the West Fork Bridge**. Cross Route 9 on foot, take the west bank trail past the houses and return via the mill road. A driverless trip between Stillwater and Port Ellis uses the bridge on the Stillwater side. The rest of the journey still changes districts at a loading screen. The west bank is walking scenery outside the build area.
 - Town → Explore lists landmarks and field trips. Use Walk to descend from an inspection. Try moose watching at Alder Flats, the glacier at Stillwater or Foxglove, or the walkable floatplane airport and follow camera at Port Ellis. The flight is a scenic circuit. Use the clock to try Snow. Only the active district is rendered. The simulation keeps running in other towns.
 - Town → Build changes the green, shelter, bike parking, school crossing and Willow Lane. A shortcut appears where people walk. Divert them to let grass reclaim it. A filtered street makes room for evening hockey.
@@ -58,6 +58,20 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 - Choose Bar under Storefront in the city or a town. Bars open at 16:00 and close at 01:00, and regulars gather outside, most of all after the evening trains. A bar adds a little neighborhood character and trade. New cities open with bars at Aster Court and West Arcade; Aster Court's can be walked into.
 - Station upgrades arrive at 44, 110 and 198 simulated seconds. Take street-level photographs, then start a walk with Pip to revisit places. The autosave includes local changes and the last town reached. Reloading starts at the town center. Metro pauses the simulation.
 
+
+## Mill River from Alderton Quay to Stillwater
+
+Press **M** or open **Pip → Book a car or train**. In Alderton choose Stillwater. For the reverse journey choose Alderton Quay. Fast travel is available from the first trip and leaves the city clock unchanged. Reach the bridge on a scenic ride or walk to collect the **Raven Crossing** postcard.
+
+- **Scenic train** takes about 90 seconds. Fund Stillwater rail in Metro first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
+- **Scenic car** takes about 2½ minutes and uses the same valley. Both rides offer 3× speed. Tap the view or press P for photo mode. Use **Arrive now** whenever you want to finish a trip.
+- **Walk the whole route** takes about 22 minutes at normal speed. Follow the paved path with WASD or the touch stick. Hold Shift to run, or select **Auto-walk**. Stop, look around or turn back anywhere. You can also join the path from the south end of the west sidewalk in Alderton or the east sidewalk in Stillwater. The scenery off the path is outside the build area. Reloading during a journey resumes in the last district reached.
+
+| Cedar Heights | Approaching Stillwater |
+| --- | --- |
+| ![Suburban homes through the side window](mill-river-cedar.jpg) | ![Glacier framed by the observation window](mill-river-glacier.jpg) |
+
+[Mill River](../public/after-the-rain/millRiver.js) uses 2,400 metres of route coordinates and 96-metre sections. Terrain, road, track and canopy extend 560 metres beyond the camera, with extra layers inside 285 and 117 metres. The destination is prepared at boarding. A weather or construction rebuild can invalidate that copy. The route runs in both renderers. Run `node after-the-rain/check-mill-river.mjs` to check the station coordinates, camera, speed ramps, stream size, paths, rail and scenery.
 
 ## Building in rural towns
 
