@@ -137,7 +137,7 @@ const street=city()
 street.region.plots[2]=[store(0,20,12)]
 restore(street)
 assert(invite(street,2,0,0))
-street.region.railWork[2]=120
+street.region.railWork[2]=30 // civic days: foundations and piers
 advance(street)
 const cafe=street.region.plots[2][0].tenants[0]
 assert.equal(cafe.loss,40)
@@ -147,6 +147,18 @@ assert.equal(cafe.loss,15)
 street.region.railWork[2]=null
 advance(street)
 assert.equal(cafe.loss,0)
+street.region.rail[2]=true
+street.region.age[2]=365
+advance(street)
+assert.equal(cafe.loss,-12)
+for(const city of [street,clone(street)]){
+ const saved=city.region.plots[2][0].tenants[0]
+ assert.equal(saved.loss,-12)
+ assert.equal(saved.lost,cafe.lost)
+ const html=localPanel(city,2,coords,'businesses',-1,kit)
+ assert.match(html,/Station footfall \+12%/)
+ assert.doesNotMatch(html,/Rail works −-/)
+}
 const multiple=city()
 multiple.lots[0].layout=3
 restore(multiple)

@@ -1,4 +1,4 @@
-import {railPhase,streetWorks} from './rail.js'
+import {trafficRestricted} from './rail.js'
 // Distances match the tenants' petition radius. Counts are occupied homes,
 // never passenger forecasts. Each address contributes once per network.
 import {locate,stopsOf,roadsFor,closest,valid,lengthOf,looped,busAt,cost} from './bus.js'
@@ -17,7 +17,7 @@ export function demand(state,coords,id,petition){
  ;(id?stock:state.lots).forEach((p,i)=>{
   if(tenantFirm(p,id))hubs.push({...stock[i],label:'Work'})
  })
- return {homes,hubs,works:streetWorks(railPhase(state.region,id))}
+ return {homes,hubs,works:trafficRestricted(state.region,id)}
 }
 const positions=l=>stopsOf(l).map(s=>locate(l.path,s))
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<=32

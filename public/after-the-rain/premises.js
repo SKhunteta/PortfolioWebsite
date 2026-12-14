@@ -81,7 +81,10 @@ export function readSpace(p,q,d){
   const b=p.tenants?.[j],f=Number.isInteger(b?.k)&&sectors[b.k]
   if(!f||area<f.min||!f.uses.includes(layout)||!bounded(b.uid)||typeof b.name!=='string'||!b.name.trim()||/[<>]/.test(b.name))continue
   const v={k:b.k,uid:b.uid,name:b.name.slice(0,72)}
-  for(const key of ['owner','age','bad','good','opening','relief','loan','holiday','jobs','tax','rent','customers','revenue','cost','loss','lost','sponsor'])v[key]=bounded(b[key])
+  for(const key of ['owner','age','bad','good','opening','relief','loan','holiday','jobs','tax','rent','customers','revenue','cost','sponsor'])v[key]=bounded(b[key])
+  // Station bonuses are signed reductions in lost sales and tax.
+  v.loss=Number.isSafeInteger(b.loss)&&b.loss>=-12&&b.loss<=100?b.loss:0
+  v.lost=Number.isSafeInteger(b.lost)&&b.lost>=-v.tax&&b.lost<=1e9?b.lost:0
   for(const key of ['local','green','homes','coop','small','branch'])v[key]=b[key]===true
   v.jobs=Math.min(v.jobs,f.jobs)
   v.staff=Array.isArray(b.staff)?b.staff.filter(n=>bounded(n)).slice(0,v.jobs):[]

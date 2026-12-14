@@ -133,7 +133,15 @@ export function valley(a){
  flat(-16,.039,12,17,8.7,white,5,paving,4,2)
  for(let j=0;j<5;j++)tree(-40,-7+j*13,8+rand()*6,j%3)
  for(let z of [-6,27,44])lamp(-19.5,z,4)
- if(streetWorks(phase)){
+ if(streetWorks(phase)&&a.keepOpen){
+  // Fence the excavation on the station side of the footway.
+  for(const [from,to] of [[-6,9],[16,30]]){
+   for(let z=from;z<=to;z+=3)box(-9,.62,z,.12,1.24,.12,steel)
+   box(-9,.64,(from+to)/2,.08,1,to-from,0x207564)
+   box(-9,1.13,(from+to)/2,.1,.08,to-from,white)
+  }
+  facade(-8.9,5,PI/2,()=>sign(0,.68,0,3.8,.6,'SHOPS OPEN','#175444'))
+ }else if(streetWorks(phase)){
   // Keep the crosswalk and both running lanes clear.
   for(let z=workZone.north;z<=workZone.south;z+=4){
    if(Math.abs(z-13)<2)continue

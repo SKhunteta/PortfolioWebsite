@@ -6,7 +6,7 @@ const playing=a=>a.life.filtered&&a.minute>=960&&a.minute<1260
 const load=a=>{
  const peak=(a.minute>=405&&a.minute<570)||(a.minute>=935&&a.minute<1125)
  const overnight=a.minute<340||a.minute>1330
- return Math.max(12,(overnight?18:peak?138:77)+a.estates*16-(a.rail?14:0)+(streetWorks(a.railPhase)?56:0))
+ return Math.max(12,(overnight?18:peak?138:77)+a.estates*16-(a.rail?14:0)+(streetWorks(a.railPhase)&&!a.keepOpen?56:0))
 }
 
 export function quietTick(a){
@@ -18,7 +18,7 @@ export function quietTick(a){
 }
 
 export function quietInfo(a){
- if(!a.life.filtered)return 'Willow Lane · '+round(a.life.traffic??load(a))+' through trips per hour. '+(streetWorks(a.railPhase)?'Rail crews are diverting traffic. Filter the shortcut to keep cars off this street.':'Filter the shortcut for evening hockey.')
+ if(!a.life.filtered)return 'Willow Lane · '+round(a.life.traffic??load(a))+' through trips per hour. '+(streetWorks(a.railPhase)&&!a.keepOpen?'Rail crews are diverting traffic. Filter the shortcut to keep cars off this street.':'Filter the shortcut for evening hockey.')
  if(playing(a))return 'Willow Lane · Hockey until 21:00. The shortcut is closed to through traffic.'
  return 'Willow Lane · No through traffic. Street hockey runs from 16:00 to 21:00.'
 }

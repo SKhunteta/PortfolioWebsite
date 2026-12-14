@@ -10,7 +10,7 @@ const shortDate=day=>dateOf(day).toLocaleDateString('en-GB',{timeZone:'UTC',day:
 const count=n=>Number.isSafeInteger(n)&&n>=0
 const limit=3
 const clip=text=>text.length<=140?text:text.slice(0,139)+'…'
-const samples=v=>Array.isArray(v)?v.filter(t=>typeof t==='string'&&!/[<>]/.test(t)).slice(0,limit).map(clip):[]
+const samples=(v,max=limit)=>Array.isArray(v)?v.filter(t=>typeof t==='string'&&!/[<>]/.test(t)).slice(0,max).map(clip):[]
 const arrivals=s=>s.housing.areas.reduce((n,d)=>n+d.arrivals,0)
 
 // Match the district HUDs. North Basin is part of Alderton, not another town.
@@ -20,12 +20,12 @@ function population(s){
  return n
 }
 function start(s){
- return {year:yearOf(s.day),from:s.day,population:population(s),trust:s.trust,built:0,arrivals:0,projects:[],newcomers:[],moments:[]}
+ return {year:yearOf(s.day),from:s.day,population:population(s),trust:s.trust,built:0,arrivals:0,projects:[],newcomers:[],moments:[],ridership:[]}
 }
 function read(v){
  if(!count(v?.from)||yearOf(v.from)!==v.year||!count(v.population)||!Number.isFinite(v.trust)||!count(v.built)||!count(v.arrivals))return null
  return {year:v.year,from:v.from,population:v.population,trust:v.trust,built:v.built,arrivals:v.arrivals,
-  projects:samples(v.projects),newcomers:samples(v.newcomers),moments:samples(v.moments)}
+  projects:samples(v.projects),newcomers:samples(v.newcomers),moments:samples(v.moments),ridership:samples(v.ridership,12)}
 }
 export function restoreTimeline(s){
  const old=s.timeline,current=read(old?.current),year=yearOf(s.day),years=[]
@@ -77,12 +77,14 @@ export function recordDailyHighlights(s){
 export function recordMoment(s,text,kind){
  const y=s.timeline.current
  if(kind==='detail')return
- const list=kind==='project'?y.projects:y.moments
+ // Four stations can each earn three permanent milestones. Do not count
+ // these as building projects or evict them from a busy year's highlights.
+ const list=kind==='ridership'?y.ridership:kind==='project'?y.projects:y.moments
  if(kind==='project')y.built++
  const line=clip(shortDate(s.day)+' · '+text)
  if(!list.includes(line)){
   // Keep the first two highlights and the most recent one.
-  if(list.length===limit)list.pop()
+  if(kind!=='ridership'&&list.length===limit)list.pop()
   list.push(line)
  }
 }
@@ -95,6 +97,7 @@ export function timelinePanel(s,btn,row){
   return '<article class="report"><small>'+dates+'</small><h3>'+title+'</h3>'+
    row('Regional population',y.population.toLocaleString())+row('Public trust',Math.round(y.trust)+' / 100')+
    row('Projects completed',y.built)+lines(y.projects)+row('New households',y.arrivals)+lines(y.newcomers)+
+   (y.ridership.length?'<hr><small>Rail ridership</small>'+lines(y.ridership):'')+
    (y.moments.length?'<hr><small>In the news</small>'+lines(y.moments):'')+'</article>'
  }
  const last=years.at(-1)
