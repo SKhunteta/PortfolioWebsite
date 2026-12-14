@@ -1,3 +1,5 @@
+import {diningDay,guestSeat,serviceSeat,kitchenShift} from './dining.js'
+import {menuFor,service} from './restaurants.js'
 import {travelPlan} from './travelChoices.js'
 import {schoolPlan,eveningPlan,localDay,barriers} from './community.js'
 import {serviceDay,servicePost} from './serviceShifts.js'
@@ -277,6 +279,27 @@ function plan(s,p,c){
  // Approach the chair through the open ground floor. Upper-floor
  // commuters use the street entrance, the same as apartment residents.
  if(seat?.entry)Object.assign(work,seat.entry)
+ const kitchen=menuFor(employer)
+ if(kitchen){
+  const {start,finish}=kitchenShift(kitchen,employer.staff.indexOf(p.id))
+  const counter=serviceSeat(q,d?null:c[site],employer)
+  walk(start-14,start,work,'Serving at '+employer.name)
+  duty('serve',counter,site)
+  if(finish-start>=240){
+   const rest=Math.floor((start+finish)/2)+u
+   walk(rest,rest+6,packedLunch(d,p),'Meal break')
+   duty('lunch')
+   walk(rest+30,rest+36,work,'Back at '+employer.name)
+   duty('serve',counter,site)
+  }
+  return end(finish)
+ }
+ const booking=diningDay(s,d).guests.get(p.id)
+ function dine(){
+  const {b,i,time,meal,chair}=booking
+  walk(time-14,time,door(s,c,d,i,b.name),meal+' at '+b.name)
+  duty('lunch',guestSeat(options[i],d?null:c[i],chair),i)
+ }
  const task=taskFor(p,employer)
  const start=night?940:retired?560+u:seat?.desk?480+u*5:role===3?332:429+u*5
  const shift=()=>{if(adult)duty(task,seat,site)}
@@ -292,17 +315,26 @@ function plan(s,p,c){
   walk(t+10,t+13,work,'Back on shift')
   shift()
  }
- {
-  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6,25,27,29].includes(b.k)&&b!==employer?[door(s,c,d,i,b.name)]:[]))
+ if(booking?.meal==='Lunch'){
+  dine()
+  walk(booking.time+36,booking.time+50,work,'Back for the afternoon')
+  shift()
+ }else{
+  const time=night?1030+u:adult?690+(p.id*13)%64:702+u
+  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6,25,27,29].includes(b.k)&&b!==employer&&(!menuFor(b)||service(menuFor(b),time+14))?[door(s,c,d,i,b.name)]:[]))
   const lunch=p.id%3!==0&&cafes[p.id%cafes.length]
   const outdoors=packedLunch(d,p)
-  const time=night?1030+u:adult?690+(p.id*13)%64:702+u
   walk(time,time+14,lunch||outdoors,night?'Dinner break':lunch?'Lunch at '+lunch.label:'Lunch outdoors')
   day.at(-1).task='lunch'
   walk(time+55,time+69,work,night?'Back on shift':retired?'Afternoon stroll':'Back for the afternoon')
   shift()
  }
  const finish=night?1390:seat?.desk?1040+u*7:975+u*6
+ if(booking&&booking.meal!=='Lunch'){
+  walk(finish,finish+15,local,'Off work at '+local.label)
+  dine()
+  return end(booking.time+36)
+ }
  const visit=cityErrand(s,p)
  const errand=visit?.[0]||destination(s,p,c)
  if(s.community&&!night&&barriers(s,p,here,errand).length){

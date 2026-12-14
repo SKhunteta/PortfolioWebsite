@@ -94,6 +94,17 @@ Run `node after-the-rain/check-longrun.mjs` to simulate ten years with the game'
 
 Run `node after-the-rain/check-discovery.mjs` alongside the other checks.
 
+## Restaurants & fast food
+
+Open **Build → Restaurants & fast food**, or tap a compatible **FOR LEASE** sign to fill that exact unit. Browse 60 menus, review dishes, opening hours, space, jobs and the one-time grant, then select **Open here** at the address you want. If you need a new building, plan a commercial kitchen or a three-kitchen food hall and return to its sign when construction finishes.
+
+- The 12 fast-food counters start at 16 m² and cost $36k each. Try Pav Express, Boxcar Teriyaki or Green Buoy. The Night Owl Diner, vegetarian Third Shift and Beacon Burger serve customers 24 hours a day.
+- **Local menus & hours** lists your restaurants. **Step inside** takes you through the door. On foot, choose **Restaurant menu** to see all the kitchens at that address. A mixed market shares one interior. A bookstore keeps its book displays and reading controls.
+- Expand **Today’s shifts & guests** to meet local employees and customers. Pick a resident and tap a stop in their day to see them serve at the counter, take a break or eat at a table. Overnight kitchens use staggered shifts. A relief server covers gaps, including the change of day. Communities with few available residents rely more on background workers and customers.
+- The grant opens the lease and starts hiring immediately. Sales settle next budget. Regional produce, provisions or catch affect costs. Different menus compete less directly than duplicate branches. Kitchens under one roof share nearby household visits. Check **Manage → Local economy → Businesses** for staffing and finances.
+
+Run `node after-the-rain/check-restaurants.mjs` to check menu choices, placement, overnight service, shared traffic and save recovery.
+
 ## Local economy
 
 Each of the seven editable districts has its own commercial market. Your treasury, electricity and supply chains are regional. Open **Manage → Local economy** in the town you want to develop.

@@ -1,3 +1,5 @@
+import {diningDay} from './dining.js'
+import {menusAt,menuFor,restaurant,service as restaurantService} from './restaurants.js'
 import {buildTravel,travelPlan} from './travelChoices.js'
 import {drivingPose} from './roadRoutes.js'
 import {vehicleMeshes} from './carModels.js'
@@ -27,7 +29,7 @@ import {circuits,walkingLoop,reel,frameShot} from './sightseeing.js'
 import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
 import {seedOffices,office,officeWalls,venueType,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
 import {officeRoom} from './officeScene.js'
-import {drinks,tableX,tableZ,venueActors,venueMusic,conversation,patron,pair} from './venue.js'
+import {drinks,meals,tableX,tableZ,venueActors,venueMusic,conversation,patron,pair} from './venue.js'
 import {workerKit,working} from './workerScene.js'
 import {streetPlanner} from './streetPlanner.js'
 import {streetScene,corridors} from './streetGrid.js'
@@ -577,8 +579,14 @@ function table(x,z,sx=1,venue=false){
   pole(x,.915,z,.067,.062,0xffdb91,1)
  }else pole(x+.22,.86,z,.105,.16,white)
 }
-function interior(w,d,shop,brand,bakery=false,venue=false,sx=1){
+function interior(w,d,shop,brand,bakery=false,venue=false,sx=1,menus=[]){
+ const diner=menus.some(q=>q.format==='diner'),fast=menus.some(q=>q.format==='fast')
  flat(0,.062,0,w,d,0xb88962,9,wood,3,3)
+ if(diner){
+  // Checkerboard tile in the aisle between the counter and the street.
+  for(let i=-3;i<3;i++)for(let j=0;j<8;j++)
+   flat((i+.5)*.55,.065,(j+.5)*d/16,.55,d/16,(i+j)%2?0x283e41:0xf9e7c5,9)
+ }
  for(let j of [-1,1]){
  for(let k=-2;k<=2;k++){
  if(shop===1&&k===0)continue
@@ -623,6 +631,10 @@ function interior(w,d,shop,brand,bakery=false,venue=false,sx=1){
   flat(x,.07,z,2.39/sx,1.81,shop===6?0x813f35:0x376459,9)
   for(const edge of [-1,1])flat(x,.073,z+.78*edge,2.37/sx,.045,0xd99155,9)
   table(x,z,sx,true)
+  if(diner)for(const side of [-1,1]){
+   box(x+side*.75/sx,.51,z,.49,.09,.52,0x9f3024,9)
+   box(x+side*.93/sx,.81,z,.11,.6,.52,0xb53729,9)
+  }
  }
  for(let j=0;j<6;j++){let x=(j-2.5)*w/6.4
  box(x,1.5,-d/2+.6,2.21,3,.43,shop==6?0x22191a:0x733c20,9)
@@ -660,7 +672,19 @@ function interior(w,d,shop,brand,bakery=false,venue=false,sx=1){
  }
  if(!venue)for(let i=-2;i<=2;i++){pole(i*1.5,.68,.39,.53,.13,0xdf9550,9);pole(i*1.5,.32,.39,.09,.64,black)}
  }
- sign(0,2.67,-d/2+1.4,w*.55,.72,brand||shops[shop],'#432712','#ffe0a9',true)
+ if(menus.length){
+  if(fast||diner){
+   box(0,.62,-.44,w*.58,.82,.04,fast?0x942f21:0x226365,9)
+   for(const y of [.3,.94])box(0,y,-.41,w*.58,.05,.025,0xffd295,1)
+   if(fast)sign(-w*.15,.64,-.41,w*.19,.33,'PICK UP','#8a3425','#fff0aa')
+  }
+  const span=min(8,w*.88/menus.length)
+  menus.forEach((r,j)=>{
+   const x=span*(j-(menus.length-1)/2)
+   sign(x,2.86,-d/2+1.4,span*.96,.6,r.type.toUpperCase(),r.color,'#ffedbe',true)
+   sign(x,2.31,-d/2+1.4,span*.96,.42,r.hours,'#202d30','#ffd991')
+  })
+ }else sign(0,2.67,-d/2+1.4,w*.55,.72,brand||shops[shop],'#432712','#ffe0a9',true)
 }
 function groceryGeometry(p,id,coord,preview=false){
  const f=storeFrame(p,coord)
@@ -762,7 +786,7 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
  }
  for(let level=1;level<=floors;level++)officeRoom(w,d,{box,flat,wood},level)
  if(desk)officeRoom(w,d,{box,flat,wood})
- else if(enter)interior(w,d,shop,(!labels.length&&name)||seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6,venue,sx)
+ else if(enter)interior(w,d,shop,(!labels.length&&name)||seller?.name?.toUpperCase()||tenantFirm(p,local?town:0)?.name.toUpperCase(),!seller&&operator?.k===6,venue,sx,venue?menusAt(p):[])
  else box(0,1.95,0,w-.2,4,d-.2,0xb08a62,9,wood)
  for(let k=0;k<4;k++){
  rot=a+k*PI/2
@@ -819,13 +843,13 @@ function site(i,p,local=false,details=facadeDetails(),sx=1){
   labels.forEach((text,j)=>{
    const x=(j-(labels.length-1)/2)*span,b=p.tenants?.[j]
    const first=data.length/20
-   sign(x,3.79,F+.397,min(10,span*.93),.78,text.toUpperCase(),!b?'#51453a':b.bad>=2?'#723d32':b.owner?'#154d49':'#1c2424','#ffe0ac',true)
+   sign(x,3.79,F+.397,min(10,span*.93),.78,text.toUpperCase(),!b?'#51453a':b.bad>=2?'#723d32':b.owner?'#154d49':menuFor(b)?.color||'#1c2424','#ffe0ac',true)
    // Tag the actual sign triangles, including the per-letter fallback.
    if(!b)for(let t=first;t<data.length/20;t++)details.leases.set(t,j)
    if(!b||b.opening){
     // A vacant neighbour's shutter must not cover the shared entrance.
-    const half=span*.43,gap=seller?W/6:0
-    const left=seller&&x>=0?max(x-half,gap):x-half,right=seller&&x<=0?min(x+half,-gap):x+half
+    const half=span*.43,gap=seller||venue?W/6:0
+    const left=gap&&x>=0?max(x-half,gap):x-half,right=gap&&x<=0?min(x+half,-gap):x+half
     if(right>left)for(let n=0;n<6;n++)box((left+right)/2,1.03+n*.29,F+.2,right-left,.26,.05,0x687574)
    }else if(sectors[b.k].mw&&(!seller||abs(x+span*.32)>W/6+.5)){
     for(let n=0;n<2;n++)box(x+span*.32,.31+n*.61,F+.58,.9,.6,.82,0xaa7952,0,wood)
@@ -1526,13 +1550,13 @@ function addPublicRoom(p,id,coord,opensAt=0){
   const fixtures=[[0,-1,w*.3,.62],[0,.6-d/2,w/2,.55]]
   for(const k of [-1,1])fixtures.push([k*tableX(w),tableZ(d),.75/sx+.21,.5])
   walls.push(...bookWalls(room,fixtures))
-  venueRooms.push({room,id,bar:venue==='bar'})
+  venueRooms.push({room,id,bar:venue==='bar',cafe:venue==='cafe',menus:menusAt(p)})
   return
  }
  if(!bookseller(p,town))return
  const room=bookRoom(p,coord)
  walls.push(...bookWalls(room))
- bookRooms.push({room,id,opensAt})
+ bookRooms.push({room,id,opensAt,menus:menusAt(p)})
 }
 function buildVillage(){
  sample=null
@@ -1854,6 +1878,7 @@ actors.hockey=quietKit({box,pole,quad,end})
 actors.ellis=airportModels({box,quad,tri,pole,ball,end})
 actors.book=openBook({quad,end})
 actors.drinks=drinks({quad,end})
+actors.meals=meals({box,pole,end})
 actors.work=workerKit(actors,{walker:kit.walker,box,quad,tri,wall,end})
 Object.assign(actors,errands({box,ball,pole,end}))
 actors.industry=movingKit({box,pole,end})
@@ -1974,7 +1999,7 @@ function assembleDistrict(){
  if(i===viewing?.index)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
- let hash=[!!job,JSON.stringify(p.customName),p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,p.garage,p.extraBays,p.exitIndex,lotUse(p),station(p)?state.region.auto:0,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
+ let hash=[!!job,JSON.stringify(p.customName),p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,b.cuisine,!!b.opening,b.bad>=2])),p.layout,p.offices,p.garage,p.extraBays,p.exitIndex,lotUse(p),station(p)?state.region.auto:0,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
  addPublicRoom(p,i,coords[i])
  rebuildChunk(i,hash,()=>{
   site(i,p)
@@ -2865,12 +2890,14 @@ function peopleActors(push){
  // Keep the same staff in view through their shifts and breaks, even
  // when the ambient street sample changes at the top of the hour.
  const stock=town?parcels:state.lots
+ const bookings=diningDay(state,town).bySite
  stock.forEach((p,i)=>{
   if(!p.tenants||closedForWork(i))return
   const c=town?p:coords[i]
   if(hypot(c.x-pos.x,c.z-pos.z)>48&&!(state.minute>=680&&state.minute<830))return
+  for(const visit of bookings.get(i)||[])if(state.minute>=visit.time-14&&state.minute<visit.time+50)ids.add(visit.id)
   for(const b of tenantList(p)){
-   const count=office(p)||upper(p)?6:2
+   const count=menuFor(b)?b.staff.length:office(p)||upper(p)?6:2
    for(const id of b.staff.slice(0,count))ids.add(id)
   }
  })
@@ -2879,10 +2906,15 @@ function peopleActors(push){
  const focus=escort&&activity(state,all.get(escort.id),coords)?.seat
  // Reserve the followed resident's spot first when eating together.
  if(escort)ids.delete(escort.id)
- const boats=new Set(),lunchSpots=[]
+ const boats=new Set(),lunchSpots=[],posts=new Set()
  for(const id of escort?[escort.id,...ids]:ids){
   const p=all.get(id),a=activity(state,p,coords)
   if(!a||a.d!==town||a.how==='private'||closedForWork(a.site))continue
+  if(a.seat?.post!=null){
+   const key=a.site+'-'+a.seat.post
+   if(posts.has(key))continue
+   posts.add(key)
+  }
   if(a.seat?.desk&&id!==escort?.id&&(a.seat.reserve||
    focus?.desk&&focus.x===a.seat.x&&focus.z===a.seat.z&&focus.y===a.seat.y))continue
   const q=residentPose(p,a)
@@ -2902,7 +2934,7 @@ function peopleActors(push){
    const spot=blocked(a.to.x,a.to.z)?footways(a.to):a.to
    if(spot)Object.assign(q,{x:spot.x,z:spot.z,a:a.facing})
   }
-  if(a.task==='lunch'){
+  if(a.task==='lunch'&&!a.seat){
    const taken=(x,z)=>lunchSpots.some(v=>hypot(x-v.x,z-v.z)<1.08)
    for(let k=1;k<=16&&taken(q.x,q.z);k++){
     const x=q.x+cos(k*2.4)*1.35,z=q.z+sin(k*2.4)*1.35
@@ -2925,7 +2957,7 @@ function peopleActors(push){
   if(a.music===undefined&&!escort&&dist<3.9&&nearby(town,pos.x,pos.z)&&
     (dist<1.36||abs((x-pos.x)*cos(yaw)+(z-pos.z)*sin(yaw))<.52))continue
   const j=p.model,m=actors.regulars[p.role]||actors.people[j],close=dist<23
-  neighbors.push({id,x,z,dist,y:q.y||0,desk:q.desk,room:q.room,counter:q.counter&&p.post})
+  neighbors.push({id,x,z,dist,y:q.y||0,desk:q.desk,room:q.room,chair:q.chair,counter:q.counter&&(p.post||q.post!=null||q.chair!=null)})
   let inside=a.seat?1:indoorProgress(x,z,q.y??.075)
   if(p.post&&!inside)for(const lot of parcels)if(lot.costco){
    const r=storeFrame(lot)
@@ -3031,7 +3063,7 @@ function storefrontActors(push){
     walkLegs(model,true,push,q.x-2.2*sin(a),.09,q.z-2.2*cos(a),a,0,false)
    }
   }
-  if(open.some(b=>b.k===2)&&minute>=1060&&minute<1290&&wet<.3){
+  if(open.some(b=>b.k===2&&!menuFor(b))&&minute>=1060&&minute<1290&&wet<.3){
    for(const k of [-1,1])put(actors.seated,k*1.38,.53,front+1.12,-k*PI/2)
   }
  })
@@ -3048,9 +3080,10 @@ function socialScenes(push){
  }
  for(const v of venueRooms){
   if(closedForWork(v.id))continue
-  const staffed=neighbors.some(q=>q.room&&q.room.x===v.room.x&&q.room.z===v.room.z&&!q.desk)
+  const present=neighbors.filter(q=>q.room&&q.room.x===v.room.x&&q.room.z===v.room.z&&!q.desk)
+  const staffed=present.some(q=>q.chair==null)
   const show=state.minute>=1260&&state.minute<1320&&localDay(state,town,coords)
-  venueActors(v,state.minute,state.day,t,pos,actors,push,staffed,show?.live&&show.venue.i===v.id)
+  venueActors(v,state.minute,state.day,t,pos,actors,push,staffed,show?.live&&show.venue.i===v.id,present.map(q=>q.chair))
  }
  // These two cafés are permanent parts of the station and mill scenes.
  const airport=town===5&&state.minute>=350&&hypot(pos.x+56,pos.z+162)<26
@@ -3805,6 +3838,13 @@ function status(){
  }
  if(moneyLabel!=txt+b){$('#balance').innerHTML=icon('treasury')+txt+'<span>'+icon('people')+b+'</span>';moneyLabel=txt+b}
  let hour=floor(state.minute/60),clock=String(hour).padStart(2,'0')+':'+String(floor(state.minute%60)).padStart(2,'0')
+ // Update service labels without collapsing a shift list being read.
+ if(panel==='commerce'&&timeLabel.slice(0,2)!==clock.slice(0,2)){
+  for(const el of document.querySelectorAll('#panel [data-service]')){
+   const menu=restaurant(el.dataset.service)
+   if(menu)el.textContent=restaurantService(menu,state.minute)?'Open':'Closed'
+  }
+ }
  if(timeLabel!=clock+state.weather+state.speed){$('#clock').innerHTML=icon(state.weather===4?'snow':wet>.18?'rain':'sun')+clock+(state.speed==1?'':state.speed?' ×'+state.speed:' Ⅱ');timeLabel=clock+state.weather+state.speed}
  if(lastSound!==muted){$('#sound').innerHTML=icon(muted?'silent':'sound');$('#sound').title=muted?'Enable sound':'Mute';lastSound=muted}
  let m=nameText(locationName());if($('#place').textContent!=m)$('#place').textContent=m
@@ -3869,6 +3909,11 @@ function status(){
   if(ride)near+=btn('books','Read')
   else if(spot?.park&&!near)near=btn('books','Read on the bench')
   else if(spot?.venue)near=(near.includes('notice-')||spot.venue==='air'?near:'')+btn('books',spot.venue==='library'?'Library · Read':'Browse books')
+  if(!ride&&!viewing&&pos.y<4){
+   const inside=v=>v.menus?.length&&!closedForWork(v.id)&&inBookRoom(v.room,pos)
+   const kitchen=venueRooms.find(inside)||bookRooms.find(inside)
+   if(kitchen)near=(spot?.venue?near:'')+btn('menus-'+kitchen.id,'Restaurant menu')
+  }
  }
  if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
@@ -4234,19 +4279,22 @@ function leaveFlat(){
 let offer=-1,econView='overview',plannedLayout=0
 function shopAction(id){
  if(tutorial)return note('Exit practice to invite a business.')
- if(id==='commerce'){
-  offer=-1;econView='overview';plannedLayout=0
+ if(id==='commerce'||id==='dining'||id.startsWith('menus-')){
+  offer=-1;econView=id==='commerce'?'overview':'opportunities-'+id;plannedLayout=0
   if(panel!=='commerce')openPanel('commerce')
   else show()
  }else if(panel==='commerce'){
   if(id.startsWith('eco-')){
    const key=id.slice(4)
    if(key.startsWith('plan-')){plannedLayout=+key.split('-')[1];return shopAction('shopSite')}
-   if(/^(policy|bid|pass|start|relief)-/.test(key)){
+   if(/^(policy|bid|pass|start|relief|kitchen)-/.test(key)){
     const text=economicDecision(state,coords,town,key)
     if(!text){show();return note('Offer changed. Check the vacancy, terms and treasury.')}
     undoLot=null;history(text);note(text)
-    if(!key.startsWith('policy-')){econView=key.startsWith('pass-')?'opportunities':'businesses';build()}
+    if(!key.startsWith('policy-')){
+     econView=key.startsWith('kitchen-')?'opportunities-menus-'+key.split('-')[2]:key.startsWith('pass-')?'opportunities':'businesses'
+     build()
+    }
     metrics=survey();save()
    }else{econView=key;offer=-1;plannedLayout=0}
    show();if(!key.startsWith('policy-'))$('#panel').scrollTop=0
@@ -4259,6 +4307,12 @@ function shopAction(id){
    const free=state.lots.findIndex((p,i)=>p.style===6&&!lotUse(p)&&!p.protected&&!state.jobs.some(j=>j.i===i))
    if(free<0)return note('Choose a parcel in Build to add apartments.')
    editor(free);draft.style=1;draft.h=3;draft.light=true;draft.layout=plannedLayout;focusSite();build();show()
+  }else if(id.startsWith('dineIn-')){
+   const matches=v=>v.id===i&&v.menus?.length
+   const r=(venueRooms.find(matches)||bookRooms.find(matches))?.room
+   if(!r||closedForWork(i))return note('The dining room is unavailable.')
+   const door=point(r,0,r.d/2-1/r.sz)
+   return walkAt(door.x,door.z,-r.angle,.04)
   }else if(id.startsWith('shopVisit-')){
    if(town)return visitLot(parcels[i])
    const c=coords[i];return walkAt(c.x+sin(c.angle)*12,c.z,-c.angle,.06)
@@ -4340,7 +4394,7 @@ function hubPanel(){
  if(transportPanels.includes(panel))return transportPanel(state,town,panel,{head,row,btn,field,choose,money:roadMoney,coords,address,people:roster(state)})
  if(panel==='cars')return head('Cars & parking')+btn('transport','Daily travel & policy','storyLink')+registry(state,town,carPage,{btn,row,address,people:roster(state)},inspectedCar)
  if(panel==='fuel')return head('EV charging & gas')+fuelPanel(state,town,{row,btn,money})
- if(panel==='buildMenu')return head('Build')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
+ if(panel==='buildMenu')return head('Build')+link('dining','Restaurants & fast food')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
   link('grid',town>=6?'Paths & boardwalks':'Street grid')+(!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
@@ -6061,7 +6115,7 @@ function action(id){
    return walkAt(m.x,m.z,m.x< -45||m.x>0?PI/2:-1.48,.04)
   }
  }
- if(id.startsWith('eco-')||id==='commerce'||id==='shopSite'||/^(offer|shopVisit|invite)-/.test(id))return shopAction(id)
+ if(id.startsWith('eco-')||id==='dining'||id.startsWith('menus-')||id==='commerce'||id==='shopSite'||/^(offer|shopVisit|invite|dineIn)-/.test(id))return shopAction(id)
  if(id==='groceries'||id.startsWith('food-'))return groceryAction(id)
  if(id==='yard'||id==='hydro'){
   if(tutorial)return note('Finish practice to manage regional works.')
