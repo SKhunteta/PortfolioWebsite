@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import {loadGame,storage} from './headless-game.mjs'
 
 const changes=[],events={}
+const query=document.querySelector
+let replace=false,dialogCount=0
+const dialog={showModal(){
+ dialogCount++
+ this.returnValue=replace?'replace':'cancel'
+ this.onclose()
+}}
+document.querySelector=name=>name==='#importDialog'?dialog:query(name)
 document.addEventListener=(name,fn)=>{if(name==='change')changes.push(fn)}
 globalThis.addEventListener=(name,fn)=>{events[name]=fn}
 const api='stick.firstChild={style:{}}; export {state,save,saveStatus,saveKey,parseCity,validCity,advanceDays}'
@@ -15,6 +23,12 @@ const importFile=async text=>{
  for(const change of changes)await change({target})
 }
 
+// Cancelling an ordinary valid import never touches the sole browser save.
+await importFile(file)
+assert.equal(dialogCount,1)
+assert.equal(storage.get(key),baseline)
+assert.equal(game.state,original)
+replace=true
 const write=localStorage.setItem,read=localStorage.getItem
 localStorage.setItem=()=>{throw new DOMException('Full','QuotaExceededError')}
 let answer=false
@@ -22,6 +36,7 @@ const prompts=[]
 globalThis.confirm=question=>{prompts.push(question);return answer}
 await importFile('{}')
 assert.equal(prompts.length,0)
+assert.equal(dialogCount,1)
 await importFile(file)
 assert.match(prompts[0],/session only/)
 assert.equal(game.state,original)
@@ -70,3 +85,33 @@ assert.equal(stale.state.day,1)
 assert.equal(prompts.length,3)
 assert.equal(storage.get(key),baseline)
 console.log('Session-only imports, cancellation, recovery, exported progress and tab conflicts passed')
+
+// When the browser can fit a new city but cannot duplicate damaged data,
+// background saves and even an explicitly selected import must leave it alone.
+changes.length=0
+const corrupt='unreadable city'
+storage.set(key,corrupt)
+localStorage.setItem=(k,v)=>{
+ if(k===key+'.unreadable')throw new DOMException('Full','QuotaExceededError')
+ write(k,v)
+}
+const protectedCity=await loadGame(api+'; export {action} // recovery')
+assert.equal(protectedCity.saveStatus,'recovery')
+localStorage.setItem=write
+onblur()
+await importFile(file)
+assert.equal(protectedCity.save(),false)
+assert.equal(storage.get(key),corrupt)
+answer=false
+protectedCity.action('resetSlot')
+assert.equal(storage.get(key),corrupt)
+answer=true
+localStorage.setItem=()=>{throw new Error('full')}
+protectedCity.action('resetSlot')
+assert.equal(storage.get(key),corrupt)
+assert.equal(protectedCity.saveStatus,'recovery')
+localStorage.setItem=write
+protectedCity.action('resetSlot')
+assert.equal(protectedCity.saveStatus,'ok')
+assert(protectedCity.validCity(protectedCity.parseCity(storage.get(key))))
+console.log('Damaged city survives quota failure, blur, import and reset cancellation')

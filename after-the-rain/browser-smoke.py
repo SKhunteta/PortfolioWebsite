@@ -112,7 +112,7 @@ def test_game(browser, url):
         other.locator('#storageNotice').wait_for()
         assert other.locator('[data-act=save]').is_hidden()
         assert other.locator('[data-act=import]').is_hidden()
-        assert other.locator('[data-act=export]').is_visible()
+        assert other.locator('#panel [data-act=export]').is_visible()
         assert saved(other)['day'] == 7
         assert other.locator('#settings').get_attribute('data-storage') == 'conflict'
         owner.locator('#settings').click()
@@ -134,6 +134,7 @@ def test_game(browser, url):
         file = {'name': 'city.json', 'mimeType': 'application/json', 'buffer': data}
         page.once('dialog', lambda prompt: prompt.accept())
         page.locator('#file').set_input_files(file)
+        page.locator('#importDialog [value=replace]').click()
         page.wait_for_selector('#settings[data-storage=session]')
         page.evaluate("""() => {
             Storage.prototype.setItem = window.originalWrite
@@ -196,6 +197,102 @@ def test_game(browser, url):
         page.keyboard.press('Escape')
         reader.wait_for(state='hidden')
         print('Reader bookmarks, night mode, reloading and Escape passed')
+
+    with browser.new_context() as context:
+        page = load(context)
+        page.locator('#settings').click()
+        act(page, 'save')
+        page.locator('#file').set_input_files(file)
+        page.locator('#importDialog').wait_for()
+        assert page.locator('#currentDate').inner_text() == '13 Nov 2042'
+        assert page.locator('#incomingDate').inner_text() == '20 Nov 2042'
+        with page.expect_download() as download:
+            page.locator('#importDialog [data-act=export]').click()
+        assert json.loads(download.value.path().read_bytes())['day'] == 0
+        page.keyboard.press('Escape')
+        page.locator('#importDialog').wait_for(state='hidden')
+        assert saved(page)['day'] == 0
+        page.locator('#file').set_input_files(file)
+        page.locator('#importDialog [value=replace]').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('atr.alderton.1')).day===7")
+        page.reload()
+        page.wait_for_selector('#loading.gone', state='attached')
+        assert saved(page)['day'] == 7
+        print('Import comparison, backup, cancellation and explicit replacement passed')
+
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.add_init_script("""if (location.protocol === 'http:') {
+            localStorage.setItem('atr.alderton.1','damaged save')
+            const write = Storage.prototype.setItem
+            Storage.prototype.setItem = function(k,v) {
+                if(k.endsWith('.unreadable')) throw new DOMException('Full','QuotaExceededError')
+                return write.call(this,k,v)
+            }
+        }""")
+        page.goto(url)
+        page.wait_for_selector('#loading.gone', state='attached')
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        assert page.evaluate("localStorage.getItem('atr.alderton.1')") == 'damaged save'
+        page.locator('#settings').click()
+        with page.expect_download() as download:
+            act(page, 'rawCity')
+        assert download.value.path().read_bytes() == b'damaged save'
+        page.once('dialog', lambda prompt: prompt.accept())
+        act(page, 'resetSlot')
+        assert saved(page)['day'] == 0
+        print('Recovery protects the original, allows downloading it and requires reset')
+
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 375, 'height': 667}) as context:
+        page = load(context)
+        act(page, 'firstSite')
+        page.select_option('#style', label='Cedar frame')
+        act(page, 'submit')
+        page.wait_for_selector('.hearingActions')
+        for width, height in [(375, 667), (320, 568), (568, 320), (844, 390)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            page.wait_for_function("""() => {
+                const hits = el => {
+                    const r=el.getBoundingClientRect()
+                    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+                }
+                return [...document.querySelectorAll('.hearingActions button, nav button, #design')].every(hits)
+            }""")
+        act(page, 'hRevise')
+        act(page, 'close')
+        # Exercise the hint layout without waiting for the guide timer.
+        page.evaluate("""() => {
+            const el=document.querySelector('#tip')
+            el.innerHTML='<small>Pip · Nearby</small><button class="dismiss">×</button><p>Let’s start on foot. From the station we can see where the evening crowd goes.</p><div class="buttons"><button>Show me</button><button>Maybe later</button></div>'
+            el.hidden=false
+        }""")
+        for width, height in [(667, 375), (568, 320)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            page.wait_for_function("""() => [...document.querySelectorAll('#tip button,#stick,#walkSpeed,#crouch')].every(el=>{
+                const r=el.getBoundingClientRect()
+                return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            })""")
+        print('Small phone hearing decisions, navigation and walking controls are reachable')
+
+    with browser.new_context() as context:
+        page = context.new_page()
+        for script in ('game.js', 'streetlife.js'):
+            pattern = '**/' + script
+            page.route(pattern, lambda route: route.abort())
+            page.goto(url)
+            page.locator('#retryLoad').wait_for()
+            assert 'Unable to load' in page.locator('#loadDesc').inner_text()
+            page.unroute(pattern)
+        page.locator('#retryLoad').click()
+        page.wait_for_selector('#loading.gone', state='attached')
+        downloads = []
+        page.on('download', lambda d: downloads.append(d.suggested_filename))
+        page.keyboard.press('Control+f')
+        page.keyboard.press('Meta+f')
+        with page.expect_download():
+            page.keyboard.press('f')
+        assert len(downloads) == 1
+        print('Failed modules show retry, retry succeeds and only bare F downloads a photo')
 
     assert not errors, errors
 

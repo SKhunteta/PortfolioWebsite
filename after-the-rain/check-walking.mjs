@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {loadGame,storage} from './headless-game.mjs'
 
 const game=await loadGame(`
- export {action,walkPace,walkSpeed}
+ export {action,walkPace,walkSpeed,adapt,autoBudget}
  export function distance(input,stick={x:0,y:0},obstacles=[],bike=false){
   pos.set(0,1.67,0);velocity.set(0,0,0);yaw=turnGoal=0
   keys=input;joy=stick;walls=obstacles;cycling=bike
@@ -41,3 +41,13 @@ close(distance(forward),normal)
 assert.equal(game.trail(),false)
 assert.equal(walkPace(),'Pace 2×')
 console.log('Walking speeds, Shift, touch, cycling, walls and independent auto-walk passed')
+
+// Sustained slow frames must reduce quality. Hidden tabs are not performance samples.
+const budget=game.autoBudget
+document.hidden=true
+for(let n=1;n<=6;n++)game.adapt(n*320,.32,true)
+assert.equal(game.autoBudget,budget)
+document.hidden=false
+for(let n=7;n<=12;n++)game.adapt(n*320,.32,true)
+assert.ok(game.autoBudget<budget)
+console.log('Automatic resolution responds to sustained slow frames')

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#111a1e">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111a1e">
 <title>After the Rain · Alderton Quay</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="longwater.css"><link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="rainLife.css">
 <link rel="stylesheet" href="bookReader.css"></head><body>
 <canvas id="game" aria-label="Three-dimensional view of Alderton Quay"></canvas>
@@ -21,6 +21,15 @@
 <section class="glass" id="flat"></section><section class="glass" id="guide" hidden></section><section class="glass" id="tip" hidden aria-live="polite" aria-label="Hint from Pip"></section><aside id="panel" class="glass"></aside>
 </div>
 <dialog id="bookReader" aria-label="Books of the Sound"></dialog>
+<dialog class="glass" id="importDialog" aria-labelledby="importTitle" aria-describedby="importDetail">
+<form method="dialog">
+<small>Import city</small><h2 id="importTitle">Replace your city?</h2>
+<div class="row">Current city <b id="currentDate"></b></div>
+<div class="row">Imported city <b id="incomingDate"></b></div>
+<p id="importDetail"></p>
+<button class="action" type="button" data-act="export">Export current city</button>
+<div class="buttons"><button autofocus value="cancel">Cancel</button><button class="primary" value="replace">Replace city</button></div>
+</form></dialog>
 <dialog class="glass" id="calendarDialog" aria-labelledby="advanceTitle">
 <small>City clock</small><h2 id="advanceTitle"></h2>
 <p id="advanceDetail" aria-live="polite"></p><progress hidden id="advanceBar" aria-label="Days advanced"></progress>
@@ -33,8 +42,32 @@
 <path fill="#243e43" d="M0 75L142 86 218 71 283 85 364 64 402 78 480 63V95H0Z"/>
 <g fill="#10252b"><path d="M0 91h480v15H0zM29 91V57h13v34h6V42h10v49h4V65h19v26h7V51h8v40h10V76h28v15M389 93V72l12-9 12 9v19h11V78l10-7 10 7v15"/></g>
 <path d="M0 92H480" stroke="#ddca9c"/><g class="express"><path d="M0 90v-6h45l7 6" fill="#f4dfb9"/><path stroke="#1b3038" stroke-dasharray="4 2" stroke-width="3" d="M2 87h44"/></g></svg>
-<div id="loadTitle">After the Rain</div><div id="loadDesc">Preparing Alderton Quay</div><div id="loadTrack"></div></div></div>
-<script>function showFailure(){let e=document.getElementById('loading'); if(e&&!e.classList.contains('gone')){document.getElementById('loadDesc').textContent='Unable to load. Refresh to try again.'}}
-window.addEventListener('error',showFailure);window.addEventListener('unhandledrejection',showFailure)</script>
+<div id="loadTitle">After the Rain</div><div id="loadDesc">Preparing Alderton Quay</div><div id="loadTrack"></div><button id="retryLoad" class="action" hidden>Try again</button></div></div>
+<script>
+{
+ const screen=document.getElementById('loading'),retry=document.getElementById('retryLoad')
+ retry.onclick=()=>location.reload()
+ function warn(text){
+  if(screen.classList.contains('gone'))return
+  document.getElementById('loadDesc').textContent=text
+  retry.hidden=false
+ }
+ const slow=setTimeout(()=>warn('Loading is taking longer than usual. You can wait or try again.'),20000)
+ function failed(event){
+  if(event.target!==window && event.target.tagName!=='SCRIPT')return
+  clearTimeout(slow)
+  warn('Unable to load. Check your connection and try again.')
+ }
+ // Module download failures fire on the script element and do not bubble.
+ window.addEventListener('error',failed,true)
+ window.addEventListener('unhandledrejection',failed)
+ window.addEventListener('atr-ready',()=>{
+  clearTimeout(slow)
+  retry.hidden=true
+  window.removeEventListener('error',failed,true)
+  window.removeEventListener('unhandledrejection',failed)
+ },{once:true})
+}
+</script>
 <script type="module" src="game.js"></script>
 </body></html>

@@ -12,6 +12,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { versionGameAssets } from "../after-the-rain/version-assets.mjs";
 
 const SITE = "https://builtbyshrey.com";
 
@@ -75,6 +76,7 @@ export function renderRouteHtml(shellHtml, route) {
 
 async function main() {
   const distDir = path.resolve(process.cwd(), "dist");
+  await versionGameAssets(path.join(distDir, "after-the-rain"));
   const shellHtml = await fs.readFile(path.join(distDir, "index.html"), "utf8");
 
   for (const route of ROUTES) {

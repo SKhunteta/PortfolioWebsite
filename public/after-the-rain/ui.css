@@ -3,6 +3,8 @@
 #game{cursor:grab}#game:active{cursor:grabbing}#hud{pointer-events:none;background:linear-gradient(#05111b70,transparent 17%,transparent 74%,#07111a8f)}
 #loading{display:grid;place-items:center;background:#14222a;text-align:center;font:23px Georgia;letter-spacing:.26em;transition:opacity .6s;pointer-events:none}
 #loading small{margin-top:22px}
+#retryLoad[hidden]{display:none}
+#retryLoad{max-width:190px;font:600 15px system-ui;margin-top:14px}
 button,select,input{font:inherit;color:inherit;border:0;cursor:pointer;background:none;outline-offset:2px;touch-action:manipulation;pointer-events:auto}
 button{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0;transition:color .2s,background .2s}
 button:hover{color:var(--gold);background:#ffffff10}button:disabled{opacity:.46;cursor:default}
@@ -58,13 +60,13 @@ input{accent-color:#e5c58b}input[type=range]{width:43%;margin-left:auto}input[ty
 #panel .tabs{margin-bottom:8px}
 #message{top:61px}
 }
-@media(pointer:coarse) and (orientation:landscape){#panel{max-height:calc(100% - 102px);top:66px;bottom:auto}#hud:has(#panel:not(:empty)) #status{visibility:visible}}
+@media(pointer:coarse) and (orientation:landscape){#panel{max-height:calc(100% - 154px);top:66px;bottom:auto}#hud:has(#panel:not(:empty)) #status{visibility:visible}}
 #scene{position:fixed;inset:0;width:100%;height:100%;pointer-events:none} .glass{backdrop-filter:none}
 html,body{overscroll-behavior:none}
 body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-user-drag:none}
 body ::selection{background:transparent}
 #game,#stick,#cartography{touch-action:none;outline:none}
-#panel,#regionInfo{touch-action:pan-y}
+#panel,#regionInfo{touch-action:pan-y pinch-zoom}
 .trend{width:100%;height:44px;color:#a4d6c5}
 #guide{position:absolute;top:calc(var(--pad) + 68px);left:var(--pad);width:min(306px,43vw);padding:17px 19px;border-left:2px solid var(--gold)}
 #guide small{display:flex;gap:9px;align-items:center}
@@ -103,7 +105,7 @@ body ::selection{background:transparent}
  .mapHeading small{font-size:9px}.mapHeading h2{font-size:20px}
  .layers{margin:8px 0 13px}
  .zoomLine button{width:36px;height:32px}
- #guide{top:65px;width:calc(100% - 2 * var(--pad));max-height:29dvh;overflow:auto;touch-action:pan-y}
+ #guide{top:65px;width:calc(100% - 2 * var(--pad));max-height:29dvh;overflow:auto;touch-action:pan-y pinch-zoom}
  #guide p{font-size:14px}
  #hud:has(#guide:not([hidden])) #panel{max-height:42dvh;bottom:78px;top:auto}
 }
@@ -232,7 +234,7 @@ html::selection,body::selection{background:transparent}
 #panel ul.found li:before{content:'✓ ';color:var(--gold)}
 #panel ul.found small{display:inline;margin-left:4px}
 @media(max-width:735px) and (orientation:portrait){
- #tip{top:65px;width:calc(100% - 2 * var(--pad));max-height:34dvh;overflow:auto;touch-action:pan-y}
+ #tip{top:65px;width:calc(100% - 2 * var(--pad));max-height:34dvh;overflow:auto;touch-action:pan-y pinch-zoom}
  #tip p{font-size:14px;margin:6px 0 8px}
 }
 @media(max-height:540px){#tip{max-height:60dvh;overflow:auto;touch-action:pan-y;width:36vw}#tip p{font-size:14px}}
@@ -245,7 +247,7 @@ nav button[data-act=buildMenu]{color:var(--gold)}
 #design{background:#10191fe8;color:#eee6d5;border:var(--line)}
 #design:hover{background:#23363b}
 nav button{min-width:78px}
-#letter{max-height:calc(100dvh - 192px);overflow:auto;touch-action:pan-y}
+#letter{max-height:calc(100dvh - 192px);overflow:auto;touch-action:pan-y pinch-zoom}
 #letter .action{margin-top:7px}
 #letter .primary{margin-top:15px}
 .pipFeedback{width:100%;margin-top:12px;padding:12px 0 0;border-top:var(--line);text-align:left;align-items:flex-start;color:#dee2e3}
@@ -357,7 +359,7 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #architect section{position:relative;display:flex;flex-direction:column;width:min(374px,48vw);max-height:100%;overflow:hidden;background:#101a20f7}
 #architect .orbitPad{position:absolute;inset:0;touch-action:none;cursor:grab}
 #architect .orbitPad span{position:absolute;top:var(--pad);left:var(--pad);background:#10202ac9;font-size:12px;padding:7px 12px;border-radius:4px;pointer-events:none}
-#architect .sketchBody{padding:18px 20px 8px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y}
+#architect .sketchBody{padding:18px 20px 8px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y pinch-zoom}
 #architect h2{margin:3px 0 13px;font:25px Georgia}
 #architect .tools,#architect .swatches,#architect .details{display:flex;gap:5px;align-items:center;margin:7px 0}
 #architect button,#architect select,#architect input[type=text]{flex:1;min-width:0;min-height:34px;border-radius:3px;border:var(--line);font-size:13px}
@@ -443,15 +445,17 @@ body:has(#architect[open]) #hud{visibility:hidden}
 .detailGauge.over b{color:#ffb19c}
 .detailGauge.over progress{accent-color:#ffb19c}
 
-#calendarDialog{width:min(366px,92vw);padding:23px;color:inherit}
-#calendarDialog::backdrop{background:#081217aa}
+#importDialog,#calendarDialog{width:min(366px,92vw);padding:23px;color:inherit}
+#importDialog::backdrop,#calendarDialog::backdrop{background:#081217aa}
 #calendarDialog progress{width:100%;accent-color:var(--gold)}
-#calendarDialog button{min-height:44px;margin:0}
+#importDialog .buttons button,#calendarDialog button{min-height:44px;margin:0}
 #calendarDialog [hidden]{display:none}
-#settings:is([data-storage="low"],[data-storage="failed"],[data-storage="conflict"],[data-storage="session"])::after{
+#settings:is([data-storage="low"],[data-storage="failed"],[data-storage="conflict"],[data-storage="session"],[data-storage="recovery"])::after{
  content:"Storage low";position:absolute;right:0;top:100%;padding:2px 8px;
  color:#21180a;background:var(--gold);font:bold 12px/1.3 Arial,sans-serif;border-radius:3px;white-space:nowrap
 }
+#settings[data-storage="recovery"]::after{content:"Save protected";background:#ffb39d}
+#hud:has(#settings[data-storage="recovery"]) :is([data-act="save"],[data-act="import"]){display:none}
 #settings[data-storage="session"]::after{content:"Session only"}
 #settings[data-storage="conflict"]::after{content:"Saving off · Other tab";background:#ffb39d}
 #hud:has(#settings[data-storage="session"]) [data-act="save"],
@@ -514,3 +518,39 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #watchBar button:last-child{color:var(--gold);font-weight:600}
 #panel [data-act^="loop-"]{white-space:normal;text-align:left;justify-content:flex-start}
 @media(max-width:420px){#watchBar button{padding:0 10px}#watchBar small{font-size:9px;letter-spacing:.03em}}
+
+/* Keep hearing decisions on screen while the player reads the impact statement. */
+#panel:has(.hearingActions){display:flex;flex-direction:column;gap:10px}
+.hearingInfo{overflow:auto;overscroll-behavior:contain;min-height:64px}
+.hearingActions{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+.hearingActions button{white-space:normal;margin:0;padding:6px;min-height:44px}
+.hearingActions .primary{grid-column:1/-1}
+@media(max-width:680px) and (orientation:portrait){
+ #panel:has(.hearingActions){max-height:calc(100dvh - 158px)}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:540px){
+ #panel:has(.hearingActions){padding:10px;top:8px;max-height:calc(100dvh - 96px)}
+ #hud:has(.hearingActions) #status{visibility:hidden}
+}
+@media(pointer:coarse),(max-width:900px){
+ #status button{min-width:40px;min-height:44px}
+ #status{min-height:44px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ /* Reserve the left side for the stick and the bottom row for travel. */
+ #tip{left:216px;top:62px;width:min(400px,calc(100vw - 232px));max-height:calc(100dvh - 215px);
+  padding:8px 12px;display:flex;flex-direction:column;overflow:auto;touch-action:pan-y pinch-zoom}
+ #tip small{min-height:22px}
+ #tip p{font:14px/1.25 Georgia;margin:4px 26px 6px 0;min-height:20px;overflow:auto}
+ #tip .buttons{margin:0;flex-wrap:nowrap}
+ #tip .buttons button{padding-inline:6px}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #tip{padding:6px 10px;max-height:calc(100dvh - 207px)}
+ #tip small{display:none}
+ #tip p{margin:0 29px 6px 0}
+}
+@media(max-width:360px) and (max-height:600px) and (orientation:portrait){
+ #observe{max-width:calc(100vw - 132px);bottom:228px}
+ #crouch{left:22px;bottom:217px}
+}
