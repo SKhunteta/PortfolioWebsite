@@ -34,6 +34,7 @@ import {movingKit,industryMotion} from './industryScene.js'
 import {windowKit,windowActors} from './windowCats.js'
 import {catAt,catKit,catWindows,showCat} from './cats.js'
 import {pickApartment,apartmentBays} from './apartmentEntry.js'
+import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
 import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
@@ -2342,9 +2343,11 @@ function moveActors(dt){
  if(ride){pos.set(-11,9.33,trainZ+1.3);pitch=clamp(pitch,-.75,.68)}
 }
 function randStable(i){return cycle(sin(i*38.2)*982,1)}
+// Widen portrait interiors to show the furnishings beside the aisle.
+function focalLength(){return max(H*(viewing&&W<H?.56:.785),W*.428)}
 function resize(){
  let ratio=min(1920/innerWidth,1200/innerHeight,Math.sqrt(pixelBudget()/innerWidth/innerHeight))
- W=canvas.width=max(8,round(innerWidth*ratio/8)*8);H=canvas.height=max(8,round(innerHeight*ratio/8)*8);f=max(H*.785,W*.428)
+ W=canvas.width=max(8,round(innerWidth*ratio/8)*8);H=canvas.height=max(8,round(innerHeight*ratio/8)*8);f=focalLength()
  frameImage=new ImageData(new Uint8ClampedArray(mem,r.frame(),W*H*4),W,H)
 }
 function project(x,y,z){
@@ -3089,6 +3092,7 @@ function enterFlat(hit=null){
  viewing={p,mode,pos:pos.clone(),yaw,pitch,turnGoal,lookGoal,panel,scroll:$('#panel').scrollTop,level:max(upper(p)+1,Math.ceil(p.h/2)),side:0,index:currentSite(),...hit}
  if(hit){dismiss();hideTip();tour.stop()}
  panel='';mode=0;keys={};velocity.set(0,0,0);stick.onpointercancel()
+ f=focalLength()
  $('#hud').classList.add('viewing')
  updateFlat()
 }
@@ -3097,9 +3101,10 @@ function updateFlat(){
  const site=town?null:coords[v.index],direct=v.bay!=null
  const units=direct?apartmentBays(p,site,level,side):[]
  if(direct)v.bay=min(v.bay,units.length-1)
- const room=v.room=apartment(p,site,level,side,town,units[v.bay])
+ const home=homeAt(state,town,v.index,p,site,level,side,v.bay)
+ const room=v.room=apartment(p,site,level,side,town,units[v.bay],home)
  const direction=k=>['South','East','North','West'][(round(room.a*2/PI)+4-side+k)%4]
- $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'Apartment tour':'Apartment preview')+'</small><div>'+
+ $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+'</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
  btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
@@ -3107,11 +3112,12 @@ function updateFlat(){
 }
 function standInFlat(window){
  const r=viewing.room,[x,z]=r.world(window?r.windowU:.14,window?r.Z-.57:-r.Z+1.33)
- pos.set(x,r.y+1.59,z);yaw=turnGoal=PI-r.a-(window?0:.025);pitch=lookGoal=window?-.17:-.085
+ const look=W<H?(r.home.reverse?-.17:.16):.025
+ pos.set(x,r.y+1.59,z);yaw=turnGoal=PI-r.a-(window?0:look);pitch=lookGoal=window?-.17:-.135
  velocity.set(0,0,0)
 }
 function leaveFlat(){
- const v=viewing;viewing=null
+ const v=viewing;viewing=null;f=focalLength()
  mode=v.mode;pos.copy(v.pos);yaw=v.yaw;pitch=v.pitch;turnGoal=v.turnGoal;lookGoal=v.lookGoal
  keys={};stick.onpointercancel();velocity.set(0,0,0)
  $('#hud').classList.remove('viewing');$('#flat').innerHTML=''
