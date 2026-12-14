@@ -45,7 +45,7 @@ function fallback(canvas,f,season){
   return y
  }}
 }
-export function openForest(root,s,town,mode,{save,close,record,snap}){
+export function openForest(root,s,town,mode,{save,close,record,snap,guide}){
  const {sites,zone,height,gates,land}=surveyForest(),f=s.longwater
  const month=citySeason(s).month,civic=month<3||month===12?3:month<6?0:month<9?1:2
  let season=civic
@@ -156,7 +156,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
  }
  function controls(){
   const paddling=height(pos.x,pos.z)<0
-  q('.lwstrip').innerHTML=btn('back','Atlas','')+btn('flying',flight?'Land':'Fly','')+btn('auto',auto?'Stop':flight?'Auto-fly':paddling?'Auto-paddle':'Auto-walk','')+(flight||paddling?'':btn('walkPace',walkPace(),''))+btn('weather',['Rain','Cloud','Clear','Storm','Snow'][weather],'')+btn('time',['Dawn','Noon','Dusk','Night'][hour<540?0:hour<990?1:hour<1230?2:3],'')+btn('picture','Photo','')
+  q('.lwstrip').innerHTML=btn('back','Atlas','')+btn('guide','Read guide','')+btn('flying',flight?'Land':'Fly','')+btn('auto',auto?'Stop':flight?'Auto-fly':paddling?'Auto-paddle':'Auto-walk','')+(flight||paddling?'':btn('walkPace',walkPace(),''))+btn('weather',['Rain','Cloud','Clear','Storm','Snow'][weather],'')+btn('time',['Dawn','Noon','Dusk','Night'][hour<540?0:hour<990?1:hour<1230?2:3],'')+btn('picture','Photo','')
  }
  function say(message){
   tip.textContent='Pip  /  '+message;tip.hidden=false;timer=performance.now()+7500
@@ -190,6 +190,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
   frame=requestAnimationFrame(step)
  }
  function step(now){
+  if(document.querySelector('#bookReader')?.open){last=now;frame=requestAnimationFrame(step);return}
   const dt=min(.2,(now-last)*.001),time=(now-started)*.001;last=now
   yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.6
   const forward=(keys.KeyW||keys.ArrowUp||auto?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-axis[1]
@@ -223,6 +224,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
   keep();panel()
  }
  function click(id){
+  if(id==='guide'){reset();controls();return guide()}
   if(id==='exit')return exit()
   if(id==='back')return end()
   if(id==='flying')return toggleFly()

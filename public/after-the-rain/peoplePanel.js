@@ -1,3 +1,4 @@
+import {titles,byResident,favorite} from './editions.js'
 import {roster,dayLabel,clock,placeName,friends,pid,relatives,relation} from './people.js'
 import {activity,itinerary,serviceNames,evening} from './routines.js'
 const escapeText=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -74,6 +75,9 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }else out+='<p class="petition">'+(p.status==='remembered'?'In memory · '+dayLabel(e.died):p.status==='away'?'Moved away · '+dayLabel(e.left):'In the housing queue · '+(8-s.housing.cycle+h.since)+' periods remaining')+'</p>'
  out+='<div class="tabs">'+['Day','Household','Journal'].map((n,i)=>button('view'+i,n,v.view===i?'active':'')).join('')+'</div>'
  if(v.view===0){
+  const work=byResident(p),pick=favorite(p)
+  if(work)out+=btn('read-'+work,(p.name==='Kit Rivera'?'Illustrated':'Wrote')+' · '+titles[work-1].title,'action literary')
+  out+='<p class="quote">“'+pick.review+'”</p>'+btn('read-'+pick.id,'Favorite · '+pick.title,'action literary')
   out+=row(a?'Home':'Last home',escapeText(plain(p.home))||'Unknown')+row('Companion',['Gold','Mint','Coral','Lavender','Blue','Pink'][p.pip]+(p.pip%2?' · flying':' · wheels'))
   if(p.role>=0&&p.role<=2)out+=button('service','The 17:10 · Coordinate ferries')
   if(!steps.length)return out+'<p>Daily trips are on hold. Your saved memories stay in the journal.</p>'

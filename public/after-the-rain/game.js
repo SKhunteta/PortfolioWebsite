@@ -47,6 +47,8 @@ import {sculpt,validPlan,floorArea,N} from './architecture.js'
 import {matchesSite,varyConcept} from './commission.js'
 import {openDesk} from './architectDesk.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
+import {libraryReader} from './bookReader.js'
+import {tenantShelf,walkShelf,localShelf} from './editions.js'
 import {bookshopActors,bookCounter,bookseller,bookRoom,bookWalls,inBookRoom,openBook,spruce} from './bookshop.js'
 import {groceryScene,warehouseSign} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
@@ -2045,7 +2047,7 @@ function seaHud(j){
  const pct=seaProgress(j)
  return '<div class="journey"><small>'+seaLabel(j)+'</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+pct+'%"></div></div>'+
  (j.wait?btn('depart','Depart now'):btn('pace',j.fast===1?'Speed up':'Normal'))+
- btn('view',viewLabel(j))+btn('skip','Arrive now')+'</div>'
+ btn('view',viewLabel(j))+btn('books','Read')+btn('skip','Arrive now')+'</div>'
 }
 function harborActors(push){
  const p=ports[town],[x,z]=p.berth,a=actors.marine
@@ -3183,6 +3185,32 @@ function advanceDays(days){
   advanceCalendar(state,days,(seconds,target)=>simulate(0,seconds,target))
  }finally{skipping=false}
 }
+const bookDialog=$('#bookReader'),readBooks=libraryReader(bookDialog)
+function readingSpot(){
+ if(mode||ride||viewing||roadTrip||platform||onRoof||pos.y>3)return
+ if(town===7&&inBookRoom(spruce,pos))return {venue:'spruce'}
+ if(town===4&&stageAt(state.region.age[4])>=2&&hypot(pos.x-60,pos.z)<9)return {venue:'print'}
+ if(town===5&&airportZone(pos.x,pos.z,onRoof))return {venue:'air'}
+ for(const {room,id,opensAt} of bookRooms){
+  if(state.seconds<opensAt||!town&&state.jobs.some(j=>j.i===id)||!inBookRoom(room,pos))continue
+  const p=town?parcels[id]:state.lots[id],seller=bookseller(p,town)
+  if(!seller)continue
+  const name=nameText(seller.name||p.customName||(!town&&id===1?'Rainier Books':'Neighborhood bookshop'))
+  return {venue:tenantShelf(seller.name,town,id),name}
+ }
+ const spot=nearby(town,pos.x,pos.z)
+ if(spot&&walkShelf[spot.key])return {venue:walkShelf[spot.key]}
+ if(!town&&coords.some((c,i)=>[4,5].includes(state.lots[i]?.style)&&hypot(c.x-pos.x,c.z-pos.z)<8))return {park:true}
+}
+function openBooks(id){
+ if(bookDialog.open||changing||review||tutorial||drawing||sightseeing||photo)return
+ const spot=readingSpot()
+ dismiss();keys={};pointers.clear();stick.onpointercancel();velocity.set(0,0,0)
+ readBooks({state,metrics,id,venue:spot?.venue,name:spot?.name,
+  initial:spot?.venue||(town&&!ride&&!roadTrip&&!viewing?localShelf[town]:'library'),
+  place:forestWindow.open?'Longwater':viewing?'At home':spot?.park?'Park bench':locationName(),
+  meet:!forestWindow.open&&!viewing&&!roadTrip&&!ride&&!escort&&!excursion&&!draft?pid=>journalAction(String(pid)):null})
+}
 const calendarDialog=$('#calendarDialog')
 function planAdvance(choice){
  if(tutorial||roadTrip||escort||excursion||ride||viewing||changing)return note('Finish the current journey or practice first.')
@@ -3395,6 +3423,12 @@ function status(){
  if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing&&!viewing&&!drawing&&!following){
   const call=callAt(state,town)
   if(call?.visitors)near=btn('field','Ship day · '+call.label+' · '+call.visitors.toLocaleString('en-US')+' visitors')
+ }
+ if(!panel&&!tutorial&&!mode&&!landing&&!following&&!cycling&&!drawing&&!excursion&&!roadTrip&&!escort){
+  const spot=readingSpot()
+  if(ride)near+=btn('books','Read')
+  else if(spot?.park&&!near)near=btn('books','Read on the bench')
+  else if(spot?.venue)near=(near.includes('notice-')||spot.venue==='air'?near:'')+btn('books',spot.venue==='library'?'Library · Read':'Browse books')
  }
  if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
@@ -3735,7 +3769,7 @@ function updateFlat(){
  $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
- btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
+ btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+btn('books','Read')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
  build();standInFlat(false)
 }
 function standInFlat(window){
@@ -3812,7 +3846,7 @@ function hubPanel(){
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
  if(panel==='views')return head('Camera')+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ if(panel==='explore')return head('Explore')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
@@ -4456,7 +4490,8 @@ function togglePhoto(){
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
- if(calendarDialog.open||document.querySelector('#rainLens')?.open)return
+ if(bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open)return
+ if(e.code==='KeyR'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!drawing&&!planning&&!regionWindow.open&&!forestWindow.open&&!e.target.matches('input,select,textarea'))return openBooks()
  if(sightseeing){
   if(e.code==='KeyF')return capture()
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){keys[e.code]=true;return}
@@ -4621,7 +4656,7 @@ function riverHud(j){
   return lastNear
  }
  return '<div class="journey river"><small>'+detail+'</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+pct+'%"></div></div>'+
-  btn('pace',pace)+(j.walk?btn('walkPace',walkPace())+btn('reverseTrail','Turn back'):btn('lookAhead',view))+btn('skip','Arrive now')+'</div>'
+  btn('pace',pace)+(j.walk?btn('walkPace',walkPace())+btn('reverseTrail','Turn back'):btn('lookAhead',view))+(j.train?btn('books','Read'):'')+btn('skip','Arrive now')+'</div>'
 }
 function finishRiver(j,back=false){
  if(photo)togglePhoto()
@@ -4873,7 +4908,7 @@ function tripHud(){
  if(j.boarding)return btn('enterCar',j.elapsed<2.45?'Car approaching · '+stopName(j.to):'Get in · '+stopName(j.to),'',j.elapsed<2.45?'disabled':'')+btn('cancelCar','Cancel')
  if(j.river)return riverHud(j)
  let p=tripProgress(j)
- return '<div class="journey"><small>'+(j.train?'Sound Line':'Pip  /  Driverless')+' &nbsp; · &nbsp; '+p+'%</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+p+'%"></div></div>'+btn('pace',j.fast===1?'Speed up':'Normal speed')+btn('skip','Arrive now')+'</div>'
+ return '<div class="journey"><small>'+(j.train?'Sound Line':'Pip  /  Driverless')+' &nbsp; · &nbsp; '+p+'%</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+p+'%"></div></div>'+btn('pace',j.fast===1?'Speed up':'Normal speed')+btn('books','Read')+btn('skip','Arrive now')+'</div>'
 }
 function railStatus(i){
  const work=railProgress(state.region,i)
@@ -5030,7 +5065,7 @@ function forestVisit(mode='explore'){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(audio&&!muted)audio.suspend()
  openForest(forestWindow,state,town,mode,{
-  save,record:history,
+  save,record:history,guide:()=>openBooks(15),
   snap:c=>download(c.toDataURL('image/jpeg',.95),'Longwater-'+Date.now()+'.jpg'),
   close:()=>{
    last=performance.now();metrics=survey();keys={}
@@ -5172,6 +5207,7 @@ function natureAction(id){
  }
 }
 function action(id){
+ if(id==='books'||id.startsWith('read-'))return openBooks(+id.slice(5)||undefined)
  if(id==='walkPace')return cycleWalkPace()
  if(sightseeing){
   if(id==='watchStop')stopSightseeing()
@@ -5730,7 +5766,7 @@ function adapt(now,dt,active){
 }
 let lastFrameDuration=0,last=0,fps=0,frameCount=0,timer=0,departed=false,first=true
 function loop(now){
- if(changing||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
+ if(changing||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
