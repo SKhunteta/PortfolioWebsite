@@ -101,11 +101,11 @@ export function useOptions(p,id,field,choose){
 }
 
 // Inside the same six-bay footprint as the surface lot, clear of its planting strip.
-export function stationScene(kind,{box,sign}){
+export function stationScene(kind,{box,sign,name}){
  const ev=kind===1,trim=ev?0x287d75:0xb64e34,ink=ev?'#13635c':'#96341f',dark=0x28383e
  box(0,4.05,-2.78,16.6,.32,6.32,0xe7e3d6)
  box(0,4.32,-2.78,16.64,.32,6.36,trim)
- sign(0,4.25,.43,8.5,.82,ev?'SOUND   /   EV CHARGING':'SOUND   /   GAS',ink)
+ sign(0,4.25,.43,8.5,.82,name||(ev?'SOUND   /   EV CHARGING':'SOUND   /   GAS'),ink)
  for(const x of [-5.33,0,5.33]){
   box(x,2,-4.65,.28,4,.28,dark)
   box(x,3.85,-2.4,2.8,.08,.33,0xffe4ae,1)

@@ -1,7 +1,7 @@
 import {facilities} from './communitySites.js'
 const {sin,cos,PI}=Math
 const ink=0x233441,brass=0xe2ab55,milk=0xf5edd1
-export function civicBuilding(f,{box,wall,flat,sign,win,wood,paving,bench}){
+export function civicBuilding(f,{name,box,wall,flat,sign,win,wood,paving,bench}){
  const k=facilities.indexOf(f),levels=k===2||k===4?2:1,top=levels*3.5
  flat(0,.075,0,15,13,0xbcbbaa,5,paving,4,4)
  box(0,top/2,-1,13,top,9,k<3?0xd9c5a5:0x784e42,0,wood)
@@ -21,7 +21,7 @@ export function civicBuilding(f,{box,wall,flat,sign,win,wood,paving,bench}){
   else for(let i=0;i<4;i++)box(j*(2.9+i),3.21,3.72,.16,.16,.19,brass,1)
  }
  box(0,3.14,4.21,5.6,.2,1.86,f.color)
- sign(0,3.47,5.17,5.68,.69,f.name.toUpperCase(),'#203a40','#ffe9b8')
+ sign(0,3.47,5.17,5.68,.69,name||f.name.toUpperCase(),'#203a40','#ffe9b8')
  if(k===0)for(let i=0;i<7;i++)flat(i-3,.088,5.77,.77,.76,[brass,0x47947e,0xbb6546][i%3])
  if(k===4)for(let i=-3;i<=3;i++)box(i*.4,5,3.65,.18,1.3+.8*cos(i*2),.23,brass,1)
 }

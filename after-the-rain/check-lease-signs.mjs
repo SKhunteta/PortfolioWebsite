@@ -15,7 +15,7 @@ const game=await loadGame(`
  }
  export function stageMarket(){
   town=3
-  const p={...preset(8),layout:3,r:1,x:95,z:60,w:16,d:14,vacancy:4}
+  const p={...preset(8),customName:'Pier Market',layout:3,r:1,x:95,z:60,w:16,d:14,vacancy:4}
   state.region.plots[town]=[p]
   Object.assign(state.region.life[town],{worksX:p.x,worksZ:p.z,worksStart:state.seconds})
   build()
@@ -26,7 +26,7 @@ const game=await loadGame(`
  }
 `)
 const lot=game.state.lots[0],cash=game.state.cash
-Object.assign(lot,{layout:1,tenants:[],vacancy:1,cover:false})
+Object.assign(lot,{layout:1,tenants:[],vacancy:1,cover:false,customName:'Harbor Arcade'})
 game.build()
 game.build() // Reuse the cached mesh
 const tap=j=>game.inspectFront(19-lot.d/2-.397,3.79,-15+(j-.5)*lot.w/2,-Math.PI/2)
