@@ -154,10 +154,14 @@ export function renew(s,coords,base,label){
     h.tenure++
     if(!h.limited)h.rent=round(max(h.rent-85,min(h.rent+min(36,h.rent*.018),r.ask)))
     h.stress=h.rent>h.pay*.39?h.stress+1:0
-    // About 168 budget periods fit into one civic day. The original 397
-    // period rotation emptied whole streets in two days. Spread voluntary
-    // moves over about a year. Eviction and rent stress retain their cadence.
-    if(h.stress<3)return h.limited||h.tenure<12||(m.cycle*73+Math.imul(h.id,2053))%65537!==0
+    // Stagger voluntary moves across a roughly annual renewal window.
+    // Only a fraction leave each time, so some families can span generations.
+    if(h.stress<3){
+     if(h.limited||h.tenure<12||(m.cycle+h.id*73)%390!==0)return true
+     const review=Math.floor(m.cycle/390)
+     const draw=Math.imul(h.id^Math.imul(review,0x9e3779b1),0x85ebca6b)>>>0
+     return draw/2**32>=.08
+    }
     displace(s,id,h);pricedOut++;return false
    })
    const {x,z}=point(p,id,i,coords)

@@ -238,7 +238,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap}){
   if(id==='place'){
    alert=commission(s,selection,use,q('input').value)
    if(!alert){
-    selection=f.projects.at(-1);record('Longwater · '+selection.name+' opened')
+    selection=f.projects.at(-1);record('Longwater · '+selection.name+' opened','project')
     alert='Project opened.';keep()
    }
    return panel()

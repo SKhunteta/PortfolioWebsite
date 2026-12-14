@@ -1,3 +1,4 @@
+import {dateOf} from './calendar.js'
 // The date of the civic ledger never jumps when looking in on another season.
 // Index zero follows the calendar. The other entries are repeatable festival days.
 export const seasons=['Follow calendar','Spring · First Dry Day','Summer · Choir Festival','Late summer · Berry harvest','Autumn · Last Ship Day','Late autumn · Empty berths','Winter · Winter Lights']
@@ -8,7 +9,6 @@ export function restoreSeason(s){
  s.sound={view:Number.isInteger(old?.view)&&seasons[old.view]?old.view:0}
  if(Number.isSafeInteger(old?.dry)&&old.dry>=0&&old.dry<=s.day)s.sound.dry=old.dry
 }
-const dateOf=d=>new Date(Date.UTC(2042,10,13+d))
 export function firstDry(s){
  if(s.sound.view||!season(s).springWeekend)return
  const date=dateOf(s.day)
@@ -39,13 +39,20 @@ export const calls=[
  [4,780,990,1500,7,'Glacier lodge'],[6,990,1110,850,8,'Cannery tour'],
  [7,1110,1170,0,0,'Dusk passage']
 ]
-export function callAt(s,d,minute=s.minute){
+// Daily accounts include all scheduled visits, even when settled at midnight.
+// Street scenes and the live power monitor still follow the ship by the hour.
+export function dailyCall(s,d){
  const slot=calls.find(row=>row[0]===d)
- if(!slot||!season(s).call||minute<slot[1]||minute>=slot[2])return null
- const [,,end,visitors,share,label]=slot
+ if(!slot||!season(s).call)return null
+ const [,start,end,visitors,share,label]=slot
  const retained=visitors*share
- return {visitors,retained,outside:visitors*40-retained,label,end,shore:(d===0||d===5)&&s.region.industry.plant?3:0}
+ return {start,visitors,retained,outside:visitors*40-retained,label,end,shore:(d===0||d===5)&&s.region.industry.plant?3:0}
 }
-export function shoreLoad(s){
- return callAt(s,0)?.shore||callAt(s,5)?.shore||0
+export function callAt(s,d,minute=s.minute){
+ const call=dailyCall(s,d)
+ return call&&minute>=call.start&&minute<call.end?call:null
+}
+export function shoreLoad(s,daily=false){
+ const visit=daily?dailyCall:callAt
+ return visit(s,0)?.shore||visit(s,5)?.shore||0
 }

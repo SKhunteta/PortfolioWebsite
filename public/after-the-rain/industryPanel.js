@@ -41,6 +41,6 @@ export function industryPanel(state,town,tab,{row,btn,money}){
  }
  if(s.plant&&s.yard&&!s.cable)h+=buy('cable')+'<p>Use spare mainland power at the shipyard instead of diesel.</p>'
  else if(s.cable)h+=row('Bellhaven cable','Connected')
- h+='<hr><small>Operating budget · 22 seconds</small>'+row('Service fees',signed(p.maintenance))+row('Power savings less new loads',signed(p.savings))+row('Grid upkeep',signed(-p.upkeep))+row('Net effect',signed(p.net))
+ h+='<hr><small>Daily operating budget</small>'+row('Service fees',signed(p.maintenance))+row('Power savings less new loads',signed(p.savings))+row('Grid upkeep',signed(-p.upkeep))+row('Net effect',signed(p.net))
  return h+btn('economy','Municipal ledger','action')
 }

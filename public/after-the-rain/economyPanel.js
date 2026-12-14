@@ -28,7 +28,7 @@ export function localPanel(s,d,c,view,offer,kit){
  if(tab==='overview'){
   const pay=m.jobs?Math.round(m.busy.reduce((n,u)=>n+sectors[u.b.k].pay*u.b.jobs,0)/m.jobs):0
   const risk=m.busy.filter(u=>u.b.bad>=2)
-  const best=sectors.filter(q=>!m.counts[q.k]).map(q=>({q,spot:choices(m,q)[0]})).filter(v=>v.spot).sort((a,b)=>b.spot.score-a.spot.score)[0]
+  const best=sectors.filter(q=>!m.counts[q.k]&&m.wait[q.k]<=m.cycle).map(q=>({q,spot:choices(m,q)[0]})).filter(v=>v.spot).sort((a,b)=>b.spot.score-a.spot.score)[0]
   h+=row('Jobs · average annual pay',current.jobs+' · '+(pay?money(pay):'—'))+
    row('Available units',m.free.length+' / '+m.units.length)+row('Sectors represented',m.counts.filter(Boolean).length)+
    row('Net per budget',cash(current.income+balance(s,d)))+row('Housing rent pressure','+'+m.pressure+'%')+
@@ -90,7 +90,8 @@ export function localPanel(s,d,c,view,offer,kit){
   h+='<hr><small>Recruit across the Sound</small>'+line('Compare suitable units, negotiate terms and check competing towns before signing.')
   for(const q of sectors.slice().sort((a,b)=>Number(b.towns.includes(d))-Number(a.towns.includes(d)))){
    const best=choices(m,q)[0]
-   h+=go(tab+'-firm-'+q.k+'-0',q.type+' · '+(best?best.score+'/100':'Needs space'))
+   const wait=m.wait[q.k]-m.cycle
+   h+=go(tab+'-firm-'+q.k+'-0',q.type+' · '+(wait>0?'Returns in '+wait+' budgets':best?best.score+'/100':'Needs space'))
   }
  }else if(tab==='businesses'){
   if(sub==='space'){

@@ -54,7 +54,7 @@ export function advanceYard(state,seconds){
  s.job=null
  return c
 }
-export function powerReport(state){
+export function powerReport(state,daily=false){
  const r=state.region,s=r.industry
  const routes=r.sea.levels.filter(Boolean).length
  const homes=state.housing.areas.reduce((n,d)=>n+d.sites.reduce((a,b)=>a+b.leases.length,0),0)
@@ -63,7 +63,7 @@ export function powerReport(state){
  const commercial=(list=[])=>list.reduce((n,p)=>n+(p.tenants||[]).reduce((v,b)=>v+powerFor(b),0),0)
  const mainland=commercial(state.lots)+r.plots.slice(2,6).reduce((n,a)=>n+commercial(a),0)
  const island=commercial(r.plots[6]),remote=commercial(r.plots[7])
- const shore=shoreLoad(state)
+ const shore=shoreLoad(state,daily)
  const load=grid+shore+mainland+(s.cable?yard+island:0)
  const flow=[13,7,4,21,5][state.weather]
  const capacity=s.plant?(s.second?20:11):0

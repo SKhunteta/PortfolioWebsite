@@ -157,3 +157,64 @@ assert.equal(tenantList(clone(multiple).lots[0]).length,2)
 assert.equal(signs(multiple.lots[0]).length,4)
 assert.equal(balance(multiple,0),tenantList(multiple.lots[0]).reduce((n,v)=>n+v.rent,-2))
 console.log('Losing bids, sustained losses, closure, rescue, rail disruption and split public leases passed')
+
+// Isolate outfitters in Alderton. A strong summer site score alone used
+// to bring the same two stores back after every off-season collapse.
+const winter=restore(city())
+winter.economy.wait[0].fill(999)
+winter.economy.wait[0][10]=0
+const ideas=s=>{const towns=simulate(s);return founders(towns[0],towns)}
+const applicant=ideas(winter)[0].p.id
+advance(winter,35)
+assert.equal(winter.lots.flatMap(tenantList).length,2)
+advance(winter,6)
+assert.equal(winter.lots.flatMap(tenantList).length,0)
+assert.equal(winter.economy.wait[0][10],winter.housing.cycle+24)
+const cooled=clone(winter)
+advance(cooled,23)
+assert.equal(ideas(cooled).length,0)
+assert(!act(cooled,0,'start-10-0-0-'+applicant+'-2'))
+advance(cooled)
+assert.equal(ideas(cooled)[0].k,10)
+advance(cooled,96)
+assert.equal(cooled.economy.serial,winter.economy.serial)
+assert(act(cooled,0,'start-10-0-0-'+ideas(cooled)[0].p.id+'-2'))
+// The expansion path must respect the same wait, then allow a sound lease.
+const branch=restore(city())
+assert(act(branch,0,'start-6-1-0-'+anika+'-1'))
+branch.economy.wait[0].fill(999)
+branch.economy.wait[0][6]=24
+advance(branch,23)
+assert.equal(branch.lots.flatMap(tenantList).length,1)
+advance(branch)
+assert(branch.lots.flatMap(tenantList).some(b=>b.branch))
+// A new processor's own output used to saturate the market and undo
+// the profits predicted from the pre-opening supply in Bellhaven.
+const mixed=city()
+for(const d of districts.slice(1)){
+ mixed.region.plots[d]=Array.from({length:20},(_,i)=>store(i%12,-66+i%5*28,-32+Math.floor(i/5)*28))
+}
+restore(mixed)
+const processors=new Set()
+for(let i=0;i<240;i++){
+ mixed.day++
+ advance(mixed)
+ for(const b of mixed.region.plots[6].flatMap(tenantList))if(b.k===11)processors.add(b.uid)
+}
+assert(processors.size>0&&processors.size<=4)
+console.log('Town-sector cooldown, recovery, expansion and seasonal repeat failures passed')
+
+// Midnight budgets must still see daytime cruise demand and grid load.
+const port=restore(city())
+port.minute=0
+port.region.industry.plant=true
+port.sound={view:5}
+const empty=simulate(port)
+port.sound.view=2
+const calling=simulate(port)
+assert.equal(powerReport(port).shore,0)
+assert.equal(powerReport(port,true).shore,3)
+assert.ok(calling[0].visitors>empty[0].visitors)
+assert.ok(calling[6].visitors>empty[6].visitors)
+assert.equal(calling[7].visitors,empty[7].visitors)
+console.log('Daily cruise demand, shore power and Spruce Narrows restrictions passed')
