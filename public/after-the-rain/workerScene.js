@@ -1,3 +1,4 @@
+import {wearHood} from './streetlife.js'
 const {cos,sin,PI,max,min,round}=Math
 const ink=0x253441,paper=0xffedcd
 // Fold the forearm toward the mouth, keeping the wrist on the same arc
@@ -5,6 +6,14 @@ const ink=0x253441,paper=0xffedcd
 function wrist(frame){
  const angle=.14+frame*.173
  return [ .205-.018*frame,1.06+.04*frame/9+.36*sin(angle),.19+.24*cos(angle)]
+}
+// Pivot the glass around the hand as the rim reaches the mouth. All poses
+// share their wrist coordinates with the sleeves in the worker kit.
+export const steps=14
+export function drinkPose(i){
+ const u=i/steps
+ if(i<0)return [.17+.15*u,1.19-.164*u,.392-.18*u,0] // a toast
+ return [.17-.145*u,1.19+.236*u,.392-.156*u+.047*sin(PI*u),.79*min(1,max(0,3*u-2))]
 }
 export function workerKit(actors,{walker,box,quad,tri,wall,end}){
  const mesh=()=>end(0,0,0,0,false)
@@ -29,6 +38,7 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
   p.smock=mesh()
   if(!skinMeshes.has(skin)){
    for(const [a,b,c,col,l] of head)tri(vertices[a],vertices[b],vertices[c],col==='skin'?skin:col,9,0,l*.82)
+   box(0,1.475,.142,.056,.008,.008,0x633a32,9)
    const face=mesh(),arms=[]
    for(let i=-1;i<10;i++){
     const [x,y,z]=wrist(max(0,i)),k=i<0?-1:1
@@ -36,7 +46,20 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
     box(k*x,y,z,.089,.085,.107,skin,9)
     arms.push(mesh())
    }
-   skinMeshes.set(skin,{face,arms})
+   const sips=[],gestures=[]
+   for(let i=-steps;i<=steps;i++){
+    const [x,y,z]=drinkPose(i)
+    limb(.24,1.035,.11,x+.057,y,z,.06,ink)
+    box(x+.057,y,z,.08,.085,.1,skin,9)
+    sips.push(mesh())
+   }
+   for(let i=0;i<=8;i++){
+    const h=i/8,x=-.21-.13*h,y=1.126+.25*h,z=.411-.127*h
+    limb(-.24,1.035,.11,x,y,z,.06,ink)
+    box(x,y,z,.071,.092,.115,skin,9)
+    gestures.push(mesh())
+   }
+   skinMeshes.set(skin,{face,arms,sips,gestures})
   }
   p.work=skinMeshes.get(skin)
  }
@@ -46,6 +69,16 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
   box(k*.116,.069,.42,.18,.133,.3,0x151f27)
  }
  const seated=mesh()
+ // Lower dining chairs have a shorter seat pan than the office benches.
+ for(const k of [-1,1]){
+  box(k*.11,.447,.12,.17,.16,.42,ink)
+  box(k*.11,.254,.276,.153,.42,.15,ink)
+  box(k*.11,.067,.34,.16,.13,.27,0x151f27)
+ }
+ const chairLegs=mesh()
+ box(0,1.47,.148,.051,.026,.008,0x4a2926,9)
+ for(const k of [-1,1])box(k*.031,1.478,.139,.016,.012,.009,0x4a2926,9)
+ const smile=mesh()
  box(0,0,.062,.02,.02,.135,paper,9)
  box(0,0,.137,.023,.023,.019,0xff6835,1)
  const smoke=mesh()
@@ -90,10 +123,10 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
    panes.set(key+w,mesh())
   }
  }
- return {seated,smoke,lunch,wisp,serve,pack,scan,bags,notes,repair,pencil,panes}
+ return {seated,chairLegs,smile,smoke,lunch,wisp,serve,pack,scan,bags,notes,repair,pencil,panes}
 }
 
-export function working(actors,m,p,q,task,time,push){
+export function working(actors,m,p,q,task,time,push,inside=!!(q.desk||q.counter)){
  const g=actors.work,{x,z,a,desk}=q,y=q.y??.075,t=time+p.id%71
  const put=(obj,u,h,v,turn=0)=>push(obj,x+u*cos(a)+v*sin(a),y+h,z+v*cos(a)-u*sin(a),a+turn)
  const look=max(0,sin(t*.72)-.56),bob=.016*sin(t*3),base=desk?-.28:0
@@ -106,6 +139,7 @@ export function working(actors,m,p,q,task,time,push){
  const reach=desk?.043*cos(t*5):.064*sin(t*3)
  put(m.smock,0,base+bob,0)
  put(m.work.face,0,base+bob,.02+.028*sin(t*1.7),look*1.47)
+ wearHood(m,inside,put,base+bob,look*1.47)
  put(m.work.arms[0],0,base-tap,0,reach)
  put(m.work.arms[frame+1],0,base+tap*(bite?0:1),0,-reach*(bite?0:1))
  if(desk)return

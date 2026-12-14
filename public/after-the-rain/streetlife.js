@@ -7,7 +7,10 @@ const ink=0x171922,cream=0xeee2cb,slate=0x273240
 // Size clothing once per walker. Keep out of the shared world random stream.
 export function rainwear(id,height,coat,{tri,box}){
  const shell=id%2===0, scale=1+height*.59
- const accent=shell?0xc9d2bd:0xd6c7ad
+ hoodPanels(shell,scale,coat,tri)
+ jacket(shell,scale,coat,tri,box)
+}
+function hoodPanels(shell,scale,coat,tri){
  function join(a,b,col,v){
   for(let i=1;i<a.length;i++){
    const k=v*(.91+.12*cos(i*.48))
@@ -30,6 +33,9 @@ export function rainwear(id,height,coat,{tri,box}){
   if(prev)join(prev,ring,coat,b)
   prev=ring
  }
+}
+function jacket(shell,scale,coat,tri,box){
+ const accent=shell?0xc9d2bd:0xd6c7ad
  // Storm flap with zip or hoodie drawcords.
  const seam=(x1,y1,z1,x2,y2,z2,w,color)=>{
   const a=[x1-w,y1*scale,z1],b=[x1+w,y1*scale,z1],c=[x2+w,y2*scale,z2],d=[x2-w,y2*scale,z2]
@@ -48,6 +54,28 @@ export function rainwear(id,height,coat,{tri,box}){
   }
   seam(0,.819,.149,0,.996,.155,.122,coat)
  }
+}
+// One preference per model, shared by walking, sitting and working poses.
+// Keep the hood independent of the face so it can follow a head turn.
+export function hoodie(i,j,height,coat,{tri,box,ball,end}){
+ const shell=j%2===0,scale=1+height*.59,part=()=>end(0,0,0,0,false)
+ jacket(shell,scale,coat,tri,box)
+ const body=part()
+ hoodPanels(shell,1,coat,tri)
+ const up=part()
+ ball(0,1.28,-.132,.36,.22,.16,coat,9)
+ ball(0,1.353,-.115,.391,.126,.19,coat,9)
+ return {body,up,down:part(),keep:i%6===1,height}
+}
+export function wearHood(m,inside,put,y,turn=0){
+ if(!m.up)return
+ if(inside&&!m.keep)put(m.down,0,y,0)
+ else put(m.up,0,y,0,turn)
+}
+export function walkBody(p,close,push,x,y,z,a,inside=false){
+ const down=inside&&p.down&&!p.keep
+ push(close?p.body:down?p.farInside:p.farBody,x,y,z,a)
+ if(close&&p.up)push(down?p.down:p.up,x,y+p.height*(down?.77:.91),z,a)
 }
 export function cupMesh({tri,end}){
  let prev
@@ -73,9 +101,9 @@ export function carriesCoffee(id,minute){
  if(slot<14)return minute>=302+slot*5&&minute<600+slot*6
  return slot<18&&minute>=680+(slot-14)*29&&minute<815+(slot-14)*36
 }
-export function dressWalker(person,id,minute,rain,close,push,x,y,z,angle){
- push(close?person.body:person.farBody,x,y,z,angle)
- if(rain&&usesUmbrella(id))push(person.umbrella,x,y,z,angle)
+export function dressWalker(person,id,minute,rain,close,push,x,y,z,angle,inside=false){
+ walkBody(person,close,push,x,y,z,angle,inside)
+ if(!inside&&rain&&usesUmbrella(id))push(person.umbrella,x,y,z,angle)
  else if(close&&person.cup&&carriesCoffee(id,minute)){
   const c=cos(angle),s=sin(angle)
   push(person.cup,x+.186*c+.245*s,y+person.grip,z+.245*c-.186*s,angle)
@@ -132,7 +160,7 @@ export function sidewalkWalker(actors,push,id,beat,minute,rain,close,x,y,z,headi
  if(!task||task==='chat'||task==='look'||rain&&usesUmbrella(id)){
   dressWalker(p,id,minute,rain,close,push,x,y+lift,z,angle)
  }else{
-  push(close?p.body:p.farBody,x,y+lift,z,angle)
+  walkBody(p,close,push,x,y+lift,z,angle)
   if(close){
    const c=cos(angle),s=sin(angle),u=task==='book'?.13:.205
    const v=.25+(task==='bag'?.055*sin(phase):0)

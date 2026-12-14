@@ -54,5 +54,5 @@ export function homeAt(state,town,index,p,site,level,side,bay){
  }
  const members=person.members.map(id=>people.get(id)).filter(Boolean)
  const label=person.name+' · '+person.job+(members.length>1?' · '+members.length+' residents':'')
- return {...styleFor(lease.id,members),unit,label}
+ return {...styleFor(lease.id,members),unit,label,adults:members.filter(p=>p.age>=18).map(p=>p.id)}
 }

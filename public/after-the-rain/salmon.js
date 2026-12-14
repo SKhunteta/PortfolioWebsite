@@ -1,6 +1,6 @@
 import {dateOf} from './calendar.js'
 import {season} from './seasons.js'
-import {walkLegs} from './streetlife.js'
+import {walkLegs,walkBody} from './streetlife.js'
 import {tideOffset} from './tides.js'
 import {ports} from './passage.js'
 
@@ -196,7 +196,7 @@ export function kit({tri,box,pole,end}){
 }
 function person(actors,push,i,x,z,a,t,walking=false){
  const p=actors.people[i]
- push(p.body,x,.06,z,a)
+ walkBody(p,true,push,x,.06,z,a)
  walkLegs(p,true,push,x,.06,z,a,t*5.2,walking)
 }
 

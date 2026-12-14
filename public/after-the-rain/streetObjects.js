@@ -117,7 +117,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
   display('music',2.05,()=>{
    bills('STAY LOUD',3)
    for(let i=0;i<8;i++)box(-.81+i*.23,1.03,.1,.16,.036*(1+i%4),.04,red,1)
-  },-.8)
+  },-4.15)
   display('arcade',1.43,()=>{
    for(const x of [-.94,.94]){
     box(x,1.24,0,.09,2.48,.09,copper)
@@ -126,7 +126,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    }
    box(0,1.56,0,1.89,.47,.09,ink)
    board(1.56,.06,1.8,'LANTERN ROOM','#52202b')
-  },-.82)
+  },-4.15)
   display('porch',1.78,()=>{
    for(const x of [-17,15])for(const z of [-2,-4,-6]){
     pole(x,.5,z,.21,1,red)
