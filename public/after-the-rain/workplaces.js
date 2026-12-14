@@ -1,4 +1,4 @@
-import {groundCount,upper,sectors,active} from './premises.js'
+import {groundCount,upper,sectors,active,frontage,signs} from './premises.js'
 import {bookseller,bookRoom,spruce} from './bookshop.js'
 import {gardenAt,gardenSites} from './gardenSites.js'
 
@@ -6,7 +6,15 @@ const {sin,cos,PI}=Math
 export const ellisOffice={x:-26,z:-40,w:7.6,d:7.6,angle:PI/2,sx:1,sz:1,y:.065,name:'Ellis Port Office'}
 export const shopDoors=[0,1,6,11]
 export const office=p=>p.style<4&&p.layout===4
-export const openShop=(p,i)=>p?.style<4&&(shopDoors.includes(i)||p.tenants?.[0]?.k===6)&&
+// The room follows the actual operator. A bakery shares the coffee facade,
+// and a vacant storefront can retain the previous tenant's shop number.
+export function venueType(p,d){
+ if(!frontage(p,d)||office(p)||bookseller(p,d))return
+ const b=p.tenants?.[0]
+ if(b)return active(b)?({0:'cafe',5:'bar',28:'bar',35:'bar'})[b.k]:undefined
+ if(!signs(p).length)return p.shop===6?'bar':p.shop===0?'cafe':undefined
+}
+export const openShop=(p,i)=>p?.style<4&&(shopDoors.includes(i)||p.tenants?.[0]?.k===6||venueType(p,0))&&
  (!p.layout&&!p.vacancy&&!p.newWork||p.business||active(p.tenants?.[0]))
 // Reuse vacant Eastbank addresses once. Never reclaim a player's garden,
 // protected site, pending job or completed project on load or after demolition.
@@ -68,7 +76,7 @@ export function station(p,i,c,b,id){
   const count=desks(r.w,r.d).length
   return {...deskSeat(r,n%count,level),reserve:n>=count}
  }
- if(n<2&&(bookseller(p,c?0:1)===b||c&&openShop(p,i)&&!office(p)&&!j)){
+ if(n<2&&(bookseller(p,c?0:1)===b||(c?openShop(p,i):venueType(p,1))&&!office(p)&&!j)){
   return counterSeat(r,n)
  }
 }

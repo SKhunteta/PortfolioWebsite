@@ -184,7 +184,8 @@ Run `node after-the-rain/check-rail.mjs` to check project costs, construction st
 - Build → Town projects → Explore lists landmarks and field trips. Use Walk to descend from an inspection. Try moose watching at Alder Flats, the glacier at Stillwater or Foxglove, or the walkable floatplane airport and follow camera at Port Ellis. The flight is a scenic circuit. Use the clock to try Snow. Only the active district is rendered. The simulation keeps running in other towns.
 - Build → Town projects → Build changes the green, shelter, bike parking, school crossing and Willow Lane. A shortcut appears where people walk. Divert them to let grass reclaim it. A filtered street makes room for evening hockey.
 - Build → Town projects → Daily life sets the time for local routines. Early commuters attract a baker. Lunch crowds follow sunlight. Shared tables bring more Friday growers. A second station entrance shortens the transfer from the Port Ellis ferry. These are scripted routines with local demand models. Towns have a selection of projects and walkable interiors.
-- Choose Bar under Storefront in the city or a town. Bars open at 16:00 and close at 01:00, and regulars gather outside, most of all after the evening trains. A bar adds a little neighborhood character and trade. New cities open with bars at Aster Court and West Arcade; Aster Court's can be walked into.
+- Choose Bar or Coffee house under Storefront in the city or a town. Walk into Aster Court or West Arcade between 16:00 and 01:00. The bars fill up after the evening trains. Look for regulars raising a glass, talking at the counter or stepping outside for a smoke. A bar adds a little neighborhood character and trade.
+- Coffee houses open from 08:00 to 22:00. Drop by for the morning rush, or find a quiet reader in the afternoon. Turn sound on and linger near a doorway to hear occasional music. It fades as you walk away.
 - Station upgrades arrive at 44, 110 and 198 simulated seconds. Take street-level photographs, then start a walk with Pip to revisit places. The autosave includes local changes and the last town reached. Reloading starts at the town center. Map pauses the simulation.
 
 
@@ -232,7 +233,7 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **�
 
 ## Street life
 
-- Most adults wear hoodies or rain shells, with occasional umbrellas in wet weather. Look for takeaway coffee on morning walks, especially around 07:30. A smaller group gets coffee at lunch.
+- Most adults wear hoodies or rain shells, with occasional umbrellas in wet weather. Most lower their hoods indoors. Visit an occupied apartment before or after work and you may catch a resident having a mug of coffee. Look for takeaway coffee on morning walks, especially around 07:30. A smaller group gets coffee at lunch.
 - Walk the West Promenade or the main sidewalks for family groups and dogs. The rural school run and Willow Lane hockey share the new raincoats, backpacks and boots. Families are out from 06:40 until 20:00, with fewer groups after 19:00.
 - Look along the waterfront railings, station approaches and overhead wires for crows. Approach birds near the ground to see them lift away. Raccoons forage by the promenade and on town sidewalks from 19:00 until 05:30. The clock menu lets you visit at a specific hour.
 - [streetlife.js](../public/after-the-rain/streetlife.js) builds reusable meshes and short scripted routes. Power lines are scenery. They do not affect utility supply or the cost of local projects. The regional map's year follows the saved date.

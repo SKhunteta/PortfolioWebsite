@@ -4,7 +4,7 @@ import {minutesPerSecond} from './calendar.js'
 import {frontage,active,groundCount,signs} from './premises.js'
 import {bookRoom} from './bookshop.js'
 import {walkGrid} from './residentPaths.js'
-import {walkLegs} from './streetlife.js'
+import {walkLegs,walkBody} from './streetlife.js'
 
 const {PI,sin,cos,hypot,min,max,floor}=Math
 const clamp=x=>min(1,max(0,x))
@@ -279,13 +279,13 @@ export function cruiseKit({box,pole,quad,end,sign,facade}){
  return {ramps,stand,flags,camera,flash,grip,map,meal,souvenir}
 }
 
-function visitor(q,t,pos,actors,push){
+function visitor(q,t,pos,actors,push,inside){
  const {x,z,y,a,phase,walk,id,action,guide,colour,bag}=q
  const dist=hypot(x-pos.x,z-pos.z,y+1-pos.y)
  if(dist>79||dist<.74)return
  const p=actors.people[(id*5+2)%actors.people.length],close=dist<25,kit=actors.cruise
  const lift=y+(walk?.026*Math.abs(sin(phase)):0)
- push(close?p.body:p.farBody,x,lift,z,a)
+ walkBody(p,close,push,x,lift,z,a,inside(x,z,y))
  walkLegs(p,close,push,x,y,z,a,phase,walk)
  const hand=(model,u=.19,v=.255,h=0)=>push(model,x+cos(a)*u+sin(a)*v,lift+p.grip+h,z+cos(a)*v-sin(a)*u,a)
  if(guide){
@@ -339,9 +339,9 @@ export function transfer(d,progress,t,train,emit){
  return coach
 }
 
-export function shoreScene(plan,call,minute,t,pos,actors,push,train,clearLane){
+export function shoreScene(plan,call,minute,t,pos,actors,push,train,clearLane,inside=()=>false){
  const {d,pier}=plan
- const show=q=>visitor(q,t,pos,actors,push)
+ const show=q=>visitor(q,t,pos,actors,push,inside)
  if(pier){
   const [x,y,z]=pier
   push(actors.liner,x,y+.071*sin(t*.56),z,PI)
