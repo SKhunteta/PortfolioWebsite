@@ -1,3 +1,4 @@
+import {standReader} from './forestLife.js'
 // Chainage runs south from the Quay. Both stations face out of town along
 // local +Z, so the Stillwater frame is a half turn about the route midpoint.
 export const length=2400, span=96
@@ -64,6 +65,7 @@ export function section(api,index,layer){
  const {quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow,rail}=api
  const start=max(60,index*span),stop=min(length-120,(index+1)*span)
  if(stop<=start)return
+ const stands=api.forest&&index>=10&&index<=20?standReader(api.forest):null
  let seed=7021+index*8147
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const z=s=>12+s
@@ -89,7 +91,8 @@ export function section(api,index,layer){
     const rock=h>38+7*sin(l*.12+a*.11)+5*cos(a*.3-l/16),ice=h>104+14*sin(l/8+a/11)+7*sin(l/6-a/3)
     const col=ice||snow&&h>-1?0xdce6ea:rock?0x626773:h< -1?0x756f64:a<320?0x827c72:a<1000&&abs(l)<85?0x768255:0x385546
     const k=.87+.077*sin(a/26+l*.41)+min(.22,(p[1]-v[1])*.009)+.067*cos(a/13+l/11)
-    tri(p,q,v,col,0,concrete,k);tri(p,v,w,col,0,concrete,k)
+    const floor=stands&&!rock&&!ice&&!snow&&a>=1060&&a<1940&&h>=-1&&abs(l)>12?stands.rail(l,a).floor:col
+    tri(p,q,v,floor,0,concrete,k);tri(p,v,w,floor,0,concrete,k)
    }
    if(breadth(a)>0||breadth(b)>0){
     const bank=(s,side)=>point(s,river(s)+side*(breadth(s)+6),-3.4)
@@ -197,13 +200,28 @@ export function section(api,index,layer){
  for(let i=0;i<density;i++){
   const s=start+rand()*(stop-start),side=i%2?1:-1
   const edge=s<168?78:s<1030?13:15
-  const x=side*(edge+rand()*(s<1030?126:119)),h=(6+rand()*22)*(s<1030&&abs(x)<75?.46:1)
-  const type=s<720&&i%3!==0?1+i%2:0
+  const x=side*(edge+rand()*(s<1030?126:119)),base=(6+rand()*22)*(s<1030&&abs(x)<75?.46:1)
   if(s<1030&&abs(x)<73&&abs(x)>17||abs(x-river(s))<breadth(s)+7&&breadth(s)>0)continue
   if(s>1030&&s<1780&&side>0&&s>1540&&abs(x)<37)continue
   if(s>1910&&side<0&&s<2140&&abs(x)<35)continue
   if(s>2220&&abs(x)<32)continue
-  const u=center(s)+x,y=ground(x,s)-.44-max(0,abs(x)-68)*.046,w=h*(type?.4:.24)
+  const stand=stands&&s>=1060&&s<1940?stands.rail(x,s):null
+  const u=center(s)+x,y=ground(x,s)-.44-max(0,abs(x)-68)*.046
+  const chance=(i*37%101)/101
+  if(stand&&layer===2&&abs(x)<51){
+   if(chance<stand.logs&&abs(x)>19){
+    box(u,y+.8,z(s),.79,.77,6,0x624633,0,wood)
+    if(stand.age>12&&!snow)box(u,y+1.19,z(s),.62,.12,5.3,0x657c38)
+   }else if(!snow&&chance<stand.browse*.62){
+    for(const a of [0,PI/2]){
+     const p=(l,h)=>[u+l*cos(a),y+h,z(s)+l*sin(a)]
+     quad(p(-1,2),p(1,2),p(1,0),p(-1,0),0xc4d790,0,leaves[1])
+    }
+   }
+  }
+  if(stand&&chance>stand.density)continue
+  const type=stand?.alder&&i%4!==0?1:s<720&&i%3!==0?1+i%2:0
+  const h=stand?stand.height*(stand.closed?.83+base*.01:.4+base*.036):base,w=h*(type?.4:.24)
   if(layer===2&&abs(x)<51){
    box(u,y+h*.17,z(s),h*.025,h*.37,h*.025,0x554238)
    continue

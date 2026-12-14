@@ -88,12 +88,27 @@ Open **Build → Design → Building → Draw custom architecture** in Alderton,
 
 Floor area determines the building charge and housing yield, with the existing local pricing and housing rules. Apartment previews place the window at an occupied corner on the selected floor. Furnishings still use the representative apartment layout. Run `node after-the-rain/check-architecture.mjs` to verify geometry, support, housing and save compatibility.
 
+## Natural history with Pip
+
+Open **Explore → Natural history** in any town. The same guide is in **Field walks**. Try **Watch · Seals & orcas** in Alderton. Stay through the first splash and the quiet stretch that follows. In Foxglove, listen beside the feeder. At Bellhaven, follow the silver fish above the pier.
+
+- On foot outdoors, tap **Crouch** or press **C**. Walk slowly while crouched. Tap **Stand up** or press **C** again. A nearby **Inspect** or **Observe** button also works with **E**. In orbit, Q and E still change elevation.
+- **Walk to the moss** leads to a hand-lens site. In Stillwater, choose **Walk to the seep**. Magnify the scene, pause the motion, and compare a downpour with the first dry hour. Reduced motion starts the lens paused.
+- **Pip → Pip’s field journal** keeps sightings. Try the crow’s white feather, the Red Bridge dipper, the otter, Old Button and Marmalade. Territories can pass to a new animal. The dated pages retain the first and seven most recent entries for each of up to 96 subjects. Save a camera mark on foot, return to it and compare prints. Each town keeps one pair, including crouching height. Season previews label manual entries separately.
+- Use the tide table in Alderton, Port Ellis, Bellhaven or Spruce Narrows. Walk past the tide staff toward the pools when they emerge. Rising water guides the player back up the ramp. The simulated tides are for the fictional Sound.
+- Find the local habitat walk in each town. Compare the fenced and open willow plots on Spruce Narrows after 90 days and one year. In Foxglove, watch for bees visiting native flowers.
+- **Manage the salmon run** connects Stillwater’s spring channel and fallen wood to Bellhaven’s shifts and daily receipts. The June fry count affects returns three years later. Season previews change the scenery while revenue follows the civic date.
+- Walk Stillwater’s moraine and revisit the brass nail on 13 November. The simulated ice front retreats up to 48 metres over 60 years. The shelter can move after eight years. The survey point stays at the lodge.
+- In Lower Longwater, return to the berry plot at the Mill River trail sign. Compare the logged stands on both sides of the trail and look for winter windthrow. The scenic train passes the same changing forest. Storms, new growth and guide observations follow elapsed civic days.
+
+The field studies draw on Richard Carstensen, Robert H. Armstrong and Rita M. O’Clair, *The Nature of Southeast Alaska*, third edition (2014), particularly pp. 31–51, 80–96, 130–131, 169–180, 192–200, 220, 230–232 and 252. The characters, terrain, budgets and compressed timescales are fictional.
+
 ## Field walks and the seasons
 
 Read the [original source register](SOURCE-REGISTER.md), [world bible](WORLD.md) and [integration plan](WORLD-PLAN.md) for the starting material, the new writing and the implementation boundaries. The original 48 city parcels, station numbers and public ferry network stay in place.
 
 - **Explore → Field walks** lists nearby walks. Select a place to visit it, or walk there from the district map. Open **Street note** on foot. The 25 new postcards share their locations with the notes. A counter, notice or public shelf can stand for a business even when its neighboring parcel changes use. These stops do not all have interiors.
-- Look for the passenger register at **Cruise Pier**, the dance card at **Montane** and the nail at the **glacier lodge** in Stillwater. Each visit adds to a tracing. The passenger photos line up along the same ridge. The historical print represents the retreat of the ice. The terrain itself stays fixed.
+- Look for the passenger register at **Cruise Pier**, the dance card at **Montane** and the nail at the **glacier lodge** in Stillwater. Each visit adds to a tracing. The passenger photos line up along the same ridge. The historical print and the annual survey share a fixed ridge. The glacier recedes and exposes new ground.
 - Open the four cards opposite the station, or expand **Terminal Yard** at its design desk. Choose flats, ticket hall, park or parking as a starting point. The hall is a covered civic plaza. Edit, cancel or commission as usual. No choice grants a cruise concession.
 - **People of the Sound** includes nine cottage residents in Stillwater, eleven in Port Ellis and six in each other valley and island settlement. Their cottages belong to the background population. They have routines, wishes, photos and journal pages without taking an editable home or a payroll vacancy. Try following Fen Arlo at the overlook or Su Reed at the winter circle.
 - **City clock → Season** follows the date by default. Let the year run or use **Preview next festival** to cycle through six repeatable occasions. A selection stays in effect until you change it or advance the calendar. It can alter weather, visiting trade, routines and hydro demand. It skips no budgets, birthdays or construction. **Follow calendar** returns to the current civic date. In spring the first clear weekend triggers First Dry Day. Later come the July choir, August berry picking, September supper and Last Ship Day, November market and December lights. Try Willow Lane at 17:47 or Ferry Green at 18:00.

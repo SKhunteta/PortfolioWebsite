@@ -50,7 +50,7 @@ export function portellis(api){
   for(let z=start;z<finish;z+=3.7){
    let d=Math.min(finish-z,3.7)
    box(-71.66,.57,z,.112,1.2,.11,iron)
-   for(let y of [.41,1.08])box(-71.66,y,z+d/2,.053,.064,d,iron)
+   if(z<17||z>18)for(let y of [.41,1.08])box(-71.66,y,z+d/2,.053,.064,d,iron)
   }
   end()
  }
@@ -204,7 +204,7 @@ export function portellis(api){
    box(0,3.24*k-1,3.8*k,3.98*k,.17,.18,ochre)
    pole(0,6.7*k-1,-.6*k,.22,.27,lit,1)
   })
-  end()
+  end().tidal=true
  }
  launch(-89,-35,1.39,paint)
  launch(-105,-32,.89,red)

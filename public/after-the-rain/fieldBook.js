@@ -1,3 +1,4 @@
+import {iceContour} from './glacierLife.js'
 import {season,callAt,calls} from './seasons.js'
 import {byWalk,localWalks,album,localMoment,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
@@ -22,6 +23,7 @@ function plate(s){
  '<path fill="#354c50" d="M0 65L47 47L123 77L224 48L281 65L300 50V128H0Z"/>'+
  (seen[1]?'<path d="M0 76L33 70L88 81L137 70L187 75L259 62L300 71V128H0Z" fill="#ead5ab"/><text x="8" y="101">1909</text>':'')+
  (seen[2]?'<path d="M54 128L96 112L127 102L148 90L192 85L217 97L204 114L228 128Z" fill="#eef7ee"/><text x="144" y="116">2042</text>':'')+
+ (seen[2]?iceContour(s):'')+
  (seen[0]?'<path d="M289 70h11m-6-6v12M8 8h16M8 8v16" stroke="#983e21" stroke-width="2"/>':'')+
  '</svg>'+spreads.map(([place,line],i)=>'<p><b>'+place+'</b><br>'+(seen[i]?line:'Find this print on foot.')+'</p>').join('')+
  (count===3?'<p class="quote">“The pale strip was ice. All that stone has come out in the space between two holidays.”</p><small>Inés Vega · Municipal archive</small>':'')+'</article>'

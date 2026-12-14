@@ -1,3 +1,4 @@
+import {fishery} from './salmon.js'
 import {bookedToday,contracts,projects,powerReport,yardPhase} from './industry.js'
 
 export function industryPanel(state,town,tab,{row,btn,money}){
@@ -47,5 +48,6 @@ export function industryPanel(state,town,tab,{row,btn,money}){
  if(s.plant&&s.yard&&!s.cable)h+=buy('cable')+'<p>Use spare mainland power at the shipyard instead of diesel.</p>'
  else if(s.cable)h+=row('Bellhaven cable','Connected')
  h+='<hr><small>Daily operating budget</small>'+row('Service fees',signed(p.maintenance))+row('Power savings less new loads',signed(p.savings))+row('Grid upkeep',signed(-p.upkeep))+row('Net effect',signed(p.net))
+ h+=fishery(state,btn,row)
  return h+btn('economy','Municipal ledger','action')
 }
