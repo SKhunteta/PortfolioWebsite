@@ -738,10 +738,42 @@ function expression(){
  if(state.jobs.length&&t%4<1.35)return 'watch'
  if(panel=='pip')return t%9<1.36?'curious':'rest'
  let beat=cycle(t,17.3)
- if(beat>4&&beat<4.85)return 'left'
- if(beat>10.1&&beat<10.85)return 'right'
  if(beat>14&&beat<15)return 'curious'
  return 'rest'
+}
+// Hold a heading in the world while looking around, even if the camera pans.
+let pipHeading=0,pipSeen=-Infinity,pipLook=null,pipNext=0,pipBeat=0
+function drawPip(push,x,y,z,facing,walking=false){
+ const dt=t-pipSeen
+ pipSeen=t
+ if(dt>.5||t<emotionEnd||panel==='pip'||panel==='people'){
+  pipLook=null
+  pipNext=t+2
+ }else if(t>=pipNext){
+  // Keep the animation independent of the city and scenery random streams.
+  const i=++pipBeat*3
+  if(pipLook===null){
+   const side=randStable(i)<.5?-1:1
+   pipLook=walking&&velocity.length()>.65&&randStable(i+1)<.5
+    ?Math.atan2(velocity.x,velocity.z)
+    :facing+side*(.85+1.66*randStable(i+1))
+   pipNext=t+1.8+2.1*randStable(i+2)
+  }else{
+   pipLook=null
+   pipNext=t+2.1+3.3*randStable(i+2)
+  }
+ }
+ const goal=(pipLook??facing)+.075*sin(t*1.84)
+ const turn=angleDelta(goal,pipHeading)
+ let mood=expression()
+ if(dt>.5)pipHeading=goal
+ else{
+  // Eyes lead the shell into a turn. Blinks and reactions still take priority.
+  if(mood==='rest'&&abs(turn)>.32)mood=turn>0?'right':'left'
+  pipHeading+=clamp(turn*(1-Math.exp(-dt*7)),-4.8*dt,4.8*dt)
+ }
+ push(actors.pip,x,y,z,pipHeading)
+ push(actors.eyes[mood],x,y,z,pipHeading)
 }
 function buildActors(){
  let train=[]
@@ -1670,7 +1702,7 @@ function uploadScene(meshes,shadow){
  if(gpu)try{gpu.upload(meshes,sample?[...actorMeshes,sample]:actorMeshes,shadow)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
 }
 let pos=new V(-6.38,1.67,10.4),yaw=.506,pitch=.087,W,H,f,t=0,wet=1,light=.59,mode=0,ride=false,sub=false
-let pipPos=pos.clone(),face=0,trainZ,trainPhase,trainStop,trainDir,trainTime=20
+let pipPos=pos.clone(),trainZ,trainPhase,trainStop,trainDir,trainTime=20
 let excursion=null,planning=false,stopLine=null,cycling=false,nearDock=null
 const forkAge=()=>Number.isFinite(state.region.life[4].viaduct)?state.seconds-state.region.life[4].viaduct:-1
 const busClock=()=>state.region.serviceTime
@@ -2179,7 +2211,7 @@ function workActors(push){
   westFork(actors.works,push,forkAge(),actors.train,busClock()-(state.region.life[4].opening??0),shuttle||roadTrip?.west&&roadTrip.train)
   if(shuttle){
    push(actors.cabin,pos.x,-5.18,46,-PI/2)
-   for(const m of [actors.pip,actors.eyes[expression()]])push(m,pos.x+.91,3.98+.039*sin(t*3),44.91,-.71)
+   drawPip(push,pos.x+.91,3.98+.039*sin(t*3),44.91,-.71)
   }
  }
  for(const o of world)if(o.construction){
@@ -2543,7 +2575,7 @@ function moveActors(dt){
  moving=[]
  let push=(o,x,y,z,a=0)=>moving.push([o,x,y,z,a])
  if(roadTrip?.scenery&&pos.z>260){journeyActors(push);return}
- let {cars,train,ferry,people,pip,eyes}=actors
+ let {cars,train,ferry,people}=actors
  if(viewing)showCat(viewing.room,actors.cats,t,push,pos)
  if(drawing&&!drawing.list&&sample)push(sample,drawing.p.x,0,drawing.p.z,drawing.p.r*PI/2)
  if(!roadTrip&&!viewing&&!drawing)streetMoment(state,town,t,pos,actors,push,dressWalker,walkLegs)
@@ -2616,31 +2648,21 @@ function moveActors(dt){
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
  peopleActors(push);routeActors(push);cruiseActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push);bookstoreCrowds(push)
  journeyActors(push)
- let journal=panel=='pip'||panel==='people',mood=expression()
+ let journal=panel=='pip'||panel==='people'
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
- let cheer=mood=='pleased'
+ let cheer=expression()=='pleased'
  let dist=(journal?1.81:2.16)+.11*cos(t)+(journal?0:max(0,sin(t*.255))**6*.8)
  let lift=cheer?.022*sin(t*6):0
  let target=pos.clone().add(new V(sin(b)*dist,-.27+.054*sin(t*2.59)+sin(pitch)*dist+lift,-cos(b)*dist))
  target.y=max(target.y,platform?8.47:.68)
  if(t<.2||pipPos.distanceTo(target)>4)pipPos.copy(target)
  pipPos.lerp(target,1-Math.exp(-dt*(journal?6:4.6)))
- let facing=Math.atan2(pos.x-pipPos.x,pos.z-pipPos.z)
- let glance=mood=='left'?.14:mood=='right'?-.13:mood=='curious'?.105:0
- let goal=facing+glance+.095*sin(t*1.84)
- face+=Math.atan2(sin(goal-face),cos(goal-face))*(1-Math.exp(-dt*7))
- if(t<.3)face=goal
  if(!escort&&!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
- for(let o of [pip,eyes[mood]])push(o,pipPos.x,pipPos.y,pipPos.z,face)
+  const facing=Math.atan2(pos.x-pipPos.x,pos.z-pipPos.z)
+  drawPip(push,pipPos.x,pipPos.y,pipPos.z,facing,true)
  }
- if(excursion?.kind==='coffee'){
-  const angle=1.49+.61*sin(t*.39)
-  for(const o of [pip,eyes[mood]])push(o,-50.78,1.31+.045*sin(t*2.6),-162.69,angle)
- }
- if(ride&&!town){
-  const x=-10.24,z=trainZ+2.5
-  for(let o of [pip,eyes[mood]])push(o,x,9.12+.044*sin(t*3),z,-2.57)
- }
+ if(excursion?.kind==='coffee')drawPip(push,-50.78,1.31+.045*sin(t*2.6),-162.69,1.49)
+ if(ride&&!town)drawPip(push,-10.24,9.12+.044*sin(t*3),trainZ+2.5,-2.57)
  workplaceGlass(push)
  if(ride){pos.set(-11,9.33,trainZ+1.3);pitch=clamp(pitch,-.75,.68)}
 }
@@ -4300,8 +4322,7 @@ function riverActors(j,push){
   trainStop=false;trainZ=pos.z
   push(actors.observation,pos.x,0,pos.z,spin)
   // Pip floats by the sill, leaving the observation window clear.
-  if(!photo)for(const m of [actors.pip,actors.eyes[expression()]])
-   push(m,pos.x+cos(spin)*1.16+sin(spin)*.23,8.96+.04*sin(t*3),pos.z-sin(spin)*1.16+cos(spin)*.23,spin-2.1)
+  if(!photo)drawPip(push,pos.x+cos(spin)*1.16+sin(spin)*.23,8.96+.04*sin(t*3),pos.z-sin(spin)*1.16+cos(spin)*.23,spin-2.1)
  }else if(!j.walk)push(actors.taxi,pos.x,0,pos.z,spin)
  for(let i=0;i<18;i++){
   const dir=i%2?1:-1
@@ -4457,7 +4478,7 @@ function journeyActors(push){
  if(j.west)push(actors.cabin,pos.x,-5.18,46,-j.dir*PI/2)
  else push(actors.cabin,-11,0,pos.z+1.03)
  const angle=yaw+.41
- for(const m of [actors.pip,actors.eyes[expression()]])push(m,pos.x+sin(angle)*1.19,pos.y-.16+.042*sin(t*3),pos.z-cos(angle)*1.19,-angle)
+ drawPip(push,pos.x+sin(angle)*1.19,pos.y-.16+.042*sin(t*3),pos.z-cos(angle)*1.19,-angle)
  }else push(actors.taxi,pos.x,j.west?.065:0,pos.z,j.west?-j.dir*PI/2:j.dir>0?0:PI)
 }
 function tripProgress(j){
