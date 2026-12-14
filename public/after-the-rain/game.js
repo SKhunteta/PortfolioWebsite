@@ -48,6 +48,7 @@ import {industryPanel} from './industryPanel.js'
 import {movingKit,industryMotion} from './industryScene.js'
 import {windowKit,windowActors} from './windowCats.js'
 import {catAt,catKit,catWindows,showCat} from './cats.js'
+import {touchesCat,petCat,purr,drawPetHeart} from './catTouch.js'
 import {pickApartment,apartmentBays} from './apartmentEntry.js'
 import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
@@ -1765,7 +1766,7 @@ function assembleDistrict(){
   sampleBase=ptr
   if(drawing&&!viewing)makeSample(false)
  }
- if(viewing)viewing.room.draw({facade,box,pole,ball,flat,end,wood,concrete})
+ if(viewing)viewing.roomMesh=viewing.room.draw({facade,box,pole,ball,flat,end,wood,concrete})
 }
 function build(){
  if(skipping)return
@@ -2678,7 +2679,7 @@ function moveActors(dt){
  let push=(o,x,y,z,a=0)=>moving.push([o,x,y,z,a])
  if(roadTrip?.scenery&&pos.z>260){journeyActors(push);return}
  let {cars,train,ferry,people}=actors
- if(viewing)showCat(viewing.room,actors.cats,t,push,pos)
+ if(viewing)viewing.catParts=showCat(viewing.room,actors.cats,t,push,pos)
  if(drawing&&!drawing.list&&sample)push(sample,drawing.p.x,0,drawing.p.z,drawing.p.r*PI/2)
  if(!roadTrip&&!viewing&&!drawing)streetMoment(state,town,t,pos,actors,push,dressWalker,walkLegs)
  if(ports[town])harborActors(push)
@@ -2848,6 +2849,8 @@ function render(){
  ctx.globalCompositeOperation='source-over'
  if(excursion?.kind==='orca')spray(ctx,project,f,(t-excursion.start)%15)
  if(drawing&&!photo&&!viewing)surveyOutline()
+ if(viewing?.room.cat?.petAt!=null&&viewing.catParts)
+  drawPetHeart(ctx,project,H,viewing.catParts.at(-1),t-viewing.room.cat.petAt)
 }
 let quality=0,photo=false
 loadText(town?dayTrips[town]:'Alderton Quay','Lighting streets',84);await painted()
@@ -3638,13 +3641,14 @@ function enterFlat(hit=null){
 }
 function updateFlat(){
  const v=viewing,{p,level,side}=v
+ v.stopPurr?.();v.stopPurr=null;v.catParts=null
  const site=town?null:coords[v.index],direct=v.bay!=null
  const units=direct?apartmentBays(p,site,level,side):[]
  if(direct)v.bay=min(v.bay,units.length-1)
  const home=homeAt(state,town,v.index,p,site,level,side,v.bay)
  const room=v.room=apartment(p,site,level,side,town,units[v.bay],home)
  const direction=k=>['South','East','North','West'][(round(room.a*2/PI)+4-side+k)%4]
- $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+'</small><div>'+
+ $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
  btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
@@ -3657,7 +3661,7 @@ function standInFlat(window){
  velocity.set(0,0,0)
 }
 function leaveFlat(){
- const v=viewing;viewing=null;f=focalLength()
+ const v=viewing;v.stopPurr?.();viewing=null;f=focalLength()
  mode=v.mode;pos.copy(v.pos);yaw=v.yaw;pitch=v.pitch;turnGoal=v.turnGoal;lookGoal=v.lookGoal
  keys={};stick.onpointercancel();velocity.set(0,0,0)
  $('#hud').classList.remove('viewing');$('#flat').innerHTML=''
@@ -4109,8 +4113,20 @@ function groundAt(x,y){
  const ray=screenRay(x,y)
  return ray.direction.y<-.01?ray.at(-pos.y/ray.direction.y,new V()):null
 }
-function inspect(x,y){
- if(viewing)return
+function inspect(x,y,touch=false){
+ if(viewing){
+  const {room,catParts,roomMesh}=viewing
+  if(!room.cat||!catParts||photo)return
+  const hit=(dx,dy)=>touchesCat(screenRay(x+dx,y+dy),catParts,roomMesh,mem)
+  // A fingertip can cover the whole cat across a room.
+  if(!hit(0,0)&&!(touch&&(hit(-8,0)||hit(8,0)||hit(0,-8)||hit(0,8))))return
+  if(!petCat(room.cat,t))return
+  if(audio&&!muted){
+   viewing.stopPurr?.()
+   viewing.stopPurr=purr(audio,master,noiseBuffer)
+  }
+  return
+ }
  if(photo){togglePhoto();return}
  if(excursion){togglePhoto();return}
  if(roadTrip?.marine||roadTrip?.scenery)return togglePhoto()
@@ -4201,7 +4217,7 @@ canvas.onpointermove=e=>{
  if(mode===0){turnGoal+=dx*.0042;lookGoal=clamp(lookGoal-dy*.0042,-1.45,1.44)}
  else if(mode!==3){azimuth+=dx*.005;tilt=clamp(tilt+dy*.004,drawing?.41:.035,1.535)}
 }
-canvas.onpointerup=e=>{let p=pointers.get(e.pointerId);if(p&&p.d<7){if(photo&&performance.now()-p.start>540)capture();else inspect(e.clientX,e.clientY)}pointers.delete(e.pointerId)}
+canvas.onpointerup=e=>{let p=pointers.get(e.pointerId);if(p&&p.d<7){if(photo&&performance.now()-p.start>540)capture();else inspect(e.clientX,e.clientY,e.pointerType==='touch')}pointers.delete(e.pointerId)}
 canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
 canvas.onwheel=e=>{if(mode&&mode!=3)radius=clamp(radius*Math.exp(e.deltaY*.0013),7,205)}
 let stick=$('#stick')

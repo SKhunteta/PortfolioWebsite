@@ -1,3 +1,5 @@
+import {catMotion} from './catTouch.js'
+
 // Pick a corner by address and floor. Previews, revisits and the street all
 // use the same assignment, independent of the simulation's random stream.
 const {sin,cos,PI,abs,round,min,max}=Math
@@ -115,7 +117,9 @@ export function catKit({tri,ball,end}){
 export function showCat(room,kit,time,push,eye){
  const {cat,Z,world}=room
  if(!cat)return
- const t=time+cat.phase,m=kit[cat.coat]
+ const {clock,stroke,held}=catMotion(cat,time)
+ const t=clock+cat.phase,m=kit[cat.coat],parts=[]
+ const nuzzle=stroke*sin(held*5.4)
  let {u,v,y}=cat,angle=2.55,lift=0
  // Each pass has a gentle start and stop and a pause to look around.
  const pass=t%20,back=pass>=10,beat=pass%10
@@ -129,18 +133,22 @@ export function showCat(room,kit,time,push,eye){
   lift=.009*abs(sin(stride))*sin(PI*f)
  }
  const [x,z]=world(u,v),a=room.a+angle,c=cos(a),s=sin(a)
- const place=(mesh,i,h,j,turn=0)=>push(mesh,x+c*i+s*j,room.y+y+h,z+c*j-s*i,a+turn)
+ const place=(mesh,i,h,j,turn=0)=>{
+  const part=[mesh,x+c*i+s*j,room.y+y+h,z+c*j-s*i,a+turn]
+  push(...part)
+  if(mesh!==m.seatShadow&&mesh!==m.floorShadow)parts.push(part)
+ }
  if(cat.perched){
   place(m.seatShadow,0,.001,0)
   place(m.sitting,0,0,0)
-  place(m.curl,0,.049,-.104,.32+.21*sin(t*1.8))
+  place(m.curl,0,.049,-.104,.32+.21*sin(t*1.8)+.42*nuzzle)
  }else{
   place(m.floorShadow,0,0,0)
   place(m.body,0,.211+lift,0)
-  place(m.tail,0,.211+lift,-.15,.39*sin(t*1.94))
+  place(m.tail,0,.211+lift,-.15,.39*sin(t*1.94)+.5*nuzzle)
   for(const i of [-1,1])for(const j of [-1,1]){
    const gait=stride+(i*j<0?PI:0)
-   place(m.leg,i*.063,.046*max(0,sin(gait))*sin(PI*f),j*.127-.072*cos(gait)*sin(PI*f))
+   place(m.leg,i*.063,.046*max(0,sin(gait))*sin(PI*f)*(1-stroke),j*.127-.072*cos(gait)*sin(PI*f))
   }
  }
  // Glance toward a visitor who steps into view, without twisting backwards.
@@ -148,6 +156,8 @@ export function showCat(room,kit,time,push,eye){
  const bearing=Math.atan2(c*dx-s*dz,s*dx+c*dz)
  const attention=max(0,min(1,3-Math.hypot(dx,dz),2-abs(bearing)))
  const turn=(.48*sin(t*.83)+.21*sin(t*2.12))*(1-.85*attention)+attention*max(-.95,min(.95,bearing))
- for(const part of [m.head,t%4.6<.17?m.blink:m.eyes])
-  place(part,0,(cat.perched?.361:.325)+lift+.004*sin(t*2.5),cat.perched?.061:.19,turn)
+ for(const part of [m.head,stroke>.25||t%4.6<.17?m.blink:m.eyes])
+  place(part,.032*nuzzle,(cat.perched?.361:.325)+lift+.004*sin(t*2.5)+.034*stroke,
+   (cat.perched?.061:.19)+.02*stroke,turn*(1-.45*stroke)+.38*nuzzle)
+ return parts
 }
