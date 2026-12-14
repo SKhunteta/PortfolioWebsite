@@ -31,7 +31,9 @@ import {groceryScene} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
 import {industryPanel} from './industryPanel.js'
 import {movingKit,industryMotion} from './industryScene.js'
+import {windowKit,windowActors} from './windowCats.js'
 import {catAt,catKit,catWindows,showCat} from './cats.js'
+import {pickApartment,apartmentBays} from './apartmentEntry.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
 import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
@@ -468,7 +470,7 @@ function groceryGeometry(p,id,coord,preview=false){
   groceryScene(p,id,{box,wall,sign,flat,concrete,wood,block:(...b)=>walls.push(b)},coord,preview)
  })
 }
-function site(i,p,local=false){
+function site(i,p,local=false,seats=[]){
  if(!local&&foodType(p,0)){
   groceryGeometry(p,0,coords[i])
   const mesh=end();mesh.site=i;lots.push(mesh)
@@ -549,7 +551,13 @@ function site(i,p,local=false){
  let y=5.78+l*3.18
  wall(u,y,F+.025,wide+.22,2.53,black)
  const cat=j===count-2&&l>=upper(p)?catAt(local?p:coords[i],l+1,k,town):null
- if(cat?.perched)wall(u,y,F+.052,wide,2.33,white,2,catPanes,.124,.998,(cat.coat+4*(l%2))/8)
+ if(cat?.perched){
+  wall(u,y,F+.052,wide,2.33,white,2,catPanes,.124,.998,(cat.coat%4+4*(l%2))/8)
+  // Keep the moving cat behind the mullion and just above the sill.
+  if(wide>1.22)wall(u,y,F+.106,.055,2.33,steel)
+  seats.push({...cat,width:wide,a:rot,x:ox+u*cos(rot)+(F+.078)*sin(rot),
+   y:y-.835,z:oz-u*sin(rot)+(F+.078)*cos(rot)})
+ }
  else wall(u,y,F+.052,wide,2.33,white,2,win[style%2],.124,.124,((j+i*3+l*5)%8)/8,((l+k*2+j*3)%8)/8)
  box(u,y-1.25,F+.158,wide+.27,.124,.35,trim)
  if((style==2&&j%2==0||style==1&&l%3==1)&&k!=2&&(l<7||l%3==1)){
@@ -629,7 +637,7 @@ function site(i,p,local=false){
  walls.push([cx-side,z,.6,w*.29])
  }else walls.push([cx,z,front,w/2])
  }
- let o=end();o.site=i;lots.push(o)
+ let o=end();o.site=i;o.seats=seats;lots.push(o)
 }
 // Two luminous inlays follow the visor's curvature. Only the eye shape changes.
 const moods=['rest','open','curious','pleased','blink','half','left','right','watch']
@@ -787,7 +795,7 @@ function context(id=town){
 let parcels=[],land=[],drawing=null,sample=null,sampleBase=0,lastDesign=preset(),undoLot=null
 // The rural tool reuses the city facade kit. Bake only for committed projects.
 // Moving and rotating a preview just changes the transform of one dynamic mesh.
-function lotGeometry(p,preview=false){
+function lotGeometry(p,preview=false,seats=[]){
  if(foodType(p,town)){
   groceryGeometry(p,town,null,preview)
   return null
@@ -800,7 +808,12 @@ function lotGeometry(p,preview=false){
  if(s<=8){
  const frame=lotFrame(p),{high,width,depth}=frame
  scaleX=frame.scaleX;scaleZ=frame.scaleZ;center=frame.center
- site(19,{...p,style:s===8?1:s,set:0,w:width,d:depth,bays:clamp(round(width/3),3,7)},true)
+ site(19,{...p,style:s===8?1:s,set:0,w:width,d:depth,bays:clamp(round(width/3),3,7)},true,seats)
+ for(const seat of seats){
+  const [sx,sz]=local(seat.x*scaleX,(seat.z-center)*scaleZ)
+  seat.width*=abs(cos(seat.a))>.5?scaleX:scaleZ
+  seat.x=sx;seat.z=sz;seat.a+=a;seat.y+=.074
+ }
  if(s===7)solid=bounds(0,0,4.64*scaleX,3.84*scaleZ)
  if(high)solid=bounds(0,-center*scaleZ,width*.5*scaleX,depth*.5*scaleZ)
  }else if(s===9){
@@ -1194,9 +1207,10 @@ function buildVillage(){
  if(town===4&&forkAge()>=0)land.push([-116,47,11,5,'West Fork rail approach'])
  for(let i=0;i<parcels.length;i++){
  const p=parcels[i]
- if(drawing?.index===i)continue
- const room=lotGeometry(p)
+ if(drawing?.index===i||viewing?.index===i)continue
+ const seats=[],room=lotGeometry(p,false,seats)
  const mesh=end(),life=state.region.life[town]
+ mesh.seats=seats;mesh.plot=i
  if(life.worksX===p.x&&life.worksZ===p.z&&state.seconds-life.worksStart<16){
   const [x,z,w,d]=footprint(p)
   stage(mesh,mem,x,z,w*2,d*2)
@@ -1389,6 +1403,7 @@ function makePassengerModels(){
 }
 
 
+const windowCats=windowKit({tex,wall,end})
 fixedStart=texId;signMem=allocate(30*1024*1024);let actors=buildActors()
 box(0,0,0,.069,.069,.069,0x182c35)
 actors.clockPin=end(0,0,0,0,false)
@@ -1480,6 +1495,9 @@ function selectVisible(quick){
  let lod=o.lod&&dist>cut&&(!draft||o.site!==selected)
  if(lod)o.lod.dist=dist
  visibleWorld.push(lod?o.lod:o)
+ if(o.seats?.length&&(!o.construction||o.count===o.n))windowActors(o.seats,windowCats,t,pos,(mesh,x,y,z,a)=>{
+  if(visible(x,y,z,mesh.rad))visibleActors.push([mesh,x,y,z,a])
+ })
  }
  if(!quick&&!o.base&&visible(x,-y,z,rad))reflectedWorld.push(o.lod||o)
  }
@@ -1499,7 +1517,7 @@ function assembleDistrict(){
  world=cityWorld.slice();ptr=base;walls=[];lights=harborLights.slice();lots=[];seed=7156
  rebuildChunk('roads',streetWidth,()=>quayWorld.roads(streetWidth));rebuildChunk('station',1,quayWorld.station)
  for(let i=0;i<coords.length;i++){
- if(viewing&&i===selected)continue
+ if(i===viewing?.index)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
  let hash=[!!job,p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
@@ -3064,22 +3082,27 @@ function publicReview(p,command){
  el.scrollTop=0
  return true
 }
-function enterFlat(){
- const p=scheme()
+function enterFlat(hit=null){
+ const p=hit?.p||scheme()
  if(!p||p.style>=4||review)return
- if(town&&issue())return note('Place the proposal on open land first.')
- viewing={p,mode,pos:pos.clone(),yaw,pitch,turnGoal,lookGoal,panel,scroll:$('#panel').scrollTop,level:max(upper(p)+1,Math.ceil(p.h/2)),side:0}
+ if(!hit&&town&&issue())return note('Place the proposal on open land first.')
+ viewing={p,mode,pos:pos.clone(),yaw,pitch,turnGoal,lookGoal,panel,scroll:$('#panel').scrollTop,level:max(upper(p)+1,Math.ceil(p.h/2)),side:0,index:currentSite(),...hit}
+ if(hit){dismiss();hideTip();tour.stop()}
  panel='';mode=0;keys={};velocity.set(0,0,0);stick.onpointercancel()
  $('#hud').classList.add('viewing')
  updateFlat()
 }
 function updateFlat(){
  const v=viewing,{p,level,side}=v
- const room=v.room=apartment(p,town?null:coords[selected],level,side,town)
+ const site=town?null:coords[v.index],direct=v.bay!=null
+ const units=direct?apartmentBays(p,site,level,side):[]
+ if(direct)v.bay=min(v.bay,units.length-1)
+ const room=v.room=apartment(p,site,level,side,town,units[v.bay])
  const direction=k=>['South','East','North','West'][(round(room.a*2/PI)+4-side+k)%4]
- $('#flat').innerHTML='<small>'+ (p.customName||(currentSite()<0?dayTrips[town]:address(town,currentSite())))+' &nbsp; / &nbsp; Apartment preview</small><div>'+
+ $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'Apartment tour':'Apartment preview')+'</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
- btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+btn('flatBack','Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
+ (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
+ btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
  build();standInFlat(false)
 }
 function standInFlat(window){
@@ -3092,7 +3115,7 @@ function leaveFlat(){
  mode=v.mode;pos.copy(v.pos);yaw=v.yaw;pitch=v.pitch;turnGoal=v.turnGoal;lookGoal=v.lookGoal
  keys={};stick.onpointercancel();velocity.set(0,0,0)
  $('#hud').classList.remove('viewing');$('#flat').innerHTML=''
- panel=v.panel;build();show();$('#panel').scrollTop=v.scroll
+ panel=v.panel;build();if(panel)show();$('#panel').scrollTop=v.scroll
 }
 let offer=-1,econView='overview',plannedLayout=0
 function shopAction(id){
@@ -3498,6 +3521,10 @@ function inspect(x,y){
  if(mode==0&&!ride&&ray.distanceToPoint(pipPos)<.28&&pos.distanceTo(pipPos)<3.8)return openPanel('pip')
  if(review)return
  if(drawing){if(dir.y<-.01)placeAt(pos.clone().addScaledVector(dir,-pos.y/dir.y));return}
+ if(!panel&&!tutorial&&!ride&&!landing){
+  const unit=pickApartment(ray,world,mem,[...win,catPanes],leaves,town?parcels:state.lots,town?null:coords)
+  if(unit)return enterFlat(unit)
+ }
  if(!town&&!panel&&!ride&&parcels.length){
   const target=pickProject(ray)
   if(target>=0)return startLot(null,target)
@@ -4234,6 +4261,11 @@ function action(id){
  if(viewing){
   if(id==='flatPhoto')capture()
   else if(id==='flatBack')leaveFlat()
+  else if(id==='flatDesign'){
+   const i=viewing.index
+   leaveFlat()
+   return town?startLot(null,i):editor(i)
+  }
   else if(id==='flatWindow'||id==='flatDoor')standInFlat(id==='flatWindow')
   return
  }
@@ -4576,6 +4608,7 @@ document.addEventListener('input',e=>{
  if(viewing){
   if(id==='floorLevel')viewing.level=n+1+upper(viewing.p)
   else if(id==='facing')viewing.side=n
+  else if(id==='unitBay')viewing.bay=n
   else return
   return updateFlat()
  }

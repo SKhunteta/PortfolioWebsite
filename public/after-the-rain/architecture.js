@@ -29,7 +29,7 @@ export function turnPlan(plan){
  return {...plan,cells:plan.cells.map((_,i)=>plan.cells[(N-1-i%N)*N+Math.floor(i/N)])}
 }
 const steps=[N,1,-N,-1]
-function adjacent(i,k){
+export function adjacent(i,k){
  if(k===1&&i%N===N-1||k===3&&i%N===0)return -1
  return i+steps[k]
 }

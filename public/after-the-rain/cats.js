@@ -1,12 +1,14 @@
 // Pick a corner by address and floor. Previews, revisits and the street all
 // use the same assignment, independent of the simulation's random stream.
 const {sin,cos,PI,abs,round,min,max}=Math
-const coats=[
+export const coats=[
  // fur, bib & socks, muzzle, ear lining, eyes, collar
  [0x30303b,0x403d48,0x56505a,0xb57980,0xf4c454,0xb375ff],
  [0xe99148,0xffeacc,0xffeacc,0xffada0,0x91d1aa,0x288684],
  [0x363c45,0xfff5df,0xfff5df,0xc38791,0xbadb74,0xe74f4b],
- [0x9699a6,0xe5e2db,0xeee8dd,0xe7a29c,0x91dfea,0x336493]
+ [0x9699a6,0xe5e2db,0xeee8dd,0xe7a29c,0x91dfea,0x336493],
+ [0xfff3d9,0xe0b577,0xf5debc,0xd38786,0x63bfd4,0xcf4469],
+ [0x92553c,0xf7e9d4,0xffeacc,0xe59284,0x9fcf7c,0x43bfb7]
 ]
 export function catAt(address,floor,side,town=0){
  const key=address.id??(round(address.x*10)*997+round(address.z*10)*31+town*7919)
@@ -14,11 +16,10 @@ export function catAt(address,floor,side,town=0){
  n=Math.imul(n^(n>>>16),0x7feb352d)
  n^=n>>>15
  const corner=(side-((n>>>15)&3)+4)%4
- if(corner===0||corner===2&&(n&4))return {perched:corner===0,coat:(n>>>(corner?5:3))&3,phase:(n>>>9)%31}
+ if(corner===0||corner===2&&(n&4))return {perched:corner===0,coat:(n>>>(corner?5:3))%coats.length,phase:(n>>>9)%31}
 }
 
-// A strip of backlit 64px panes in the sign atlas. Use only for residential
-// bays, so the silhouette never repeats across a shop or office texture.
+// Only the room is static. The cat moves behind the separate vertical frame.
 export function catWindows(c){
  for(let i=0;i<8;i++){
   c.save();c.translate(i*64,0)
@@ -28,16 +29,8 @@ export function catWindows(c){
   c.fillStyle='#58343388'
   for(let j=0;j<4;j++)c.fillRect(3+j*3,0,2,56)
   c.fillRect(20,0,1,18);c.fillStyle='#fff2c9';c.fillRect(15,17,11,4)
-  c.fillStyle='#253039';c.fillRect(29,0,2,64);c.fillRect(0,16,64,2);c.fillRect(0,55,64,9)
+  c.fillStyle='#253039';c.fillRect(0,16,64,2);c.fillRect(0,55,64,9)
   c.lineWidth=3;c.strokeStyle='#253039';c.strokeRect(0,0,64,64)
-  c.translate(44,55);c.scale(i<4?1:-1,1)
-  c.fillStyle=c.strokeStyle=['#24202a','#8b482c','#30292a','#504046'][i%4]
-  c.beginPath();c.moveTo(-6,0);c.quadraticCurveTo(-7,-7,-2,-11)
-  c.lineTo(-3,-17);c.lineTo(0,-15);c.lineTo(4,-15);c.lineTo(7,-17)
-  c.lineTo(7,-12);c.quadraticCurveTo(8,-10,5,-9);c.lineTo(5,0);c.fill()
-  c.lineWidth=2.2;c.lineCap='round';c.beginPath();c.moveTo(-3,-1)
-  c.bezierCurveTo(-15,-1,-7,-9,-12,-8);c.stroke()
-  c.fillStyle='#ffe19c';c.fillRect(0,-12,1.4,1.1);c.fillRect(4,-12,1.4,1.1)
   c.restore()
  }
 }
@@ -77,7 +70,7 @@ export function catKit({tri,ball,end}){
    for(const dy of [-.01,.006]){
     tri([s*.039,-.018,.113],[s*.042,-.014,.113],[s*.16,dy*2-.02,.13],0xe4d4c0,9)
    }
-   if(i===1||i===3)oval(s*.032,.096,.077,.016,.05,.017,i===1?0xab542b:0x575970,s*.29)
+   if(i===1||i===3||i===5)oval(s*.032,.096,.077,.016,.05,.017,i===1?0xab542b:i===5?0x5d3026:0x575970,s*.29)
   }
   tri([-.015,-.005,.121],[.015,-.005,.121],[0,-.018,.125],0xe58985,9)
   const head=finish()
