@@ -120,7 +120,7 @@ export function signs(p){
  if(!p.tenants&&!p.layout&&!p.vacancy&&(!p.newWork||p.business))return []
  return spaces(p).filter(u=>u.j<count).map(({j})=>{
   const b=p.tenants?.[j]
-  return !b?p.vacancy>1?'CLOSED · TO LET':'TO LET':b.opening?'SOON · '+b.name:b.bad>=4?'FINAL DAYS · '+b.name:b.name
+  return !b?p.vacancy>1?'CLOSED · FOR LEASE':'FOR LEASE':b.opening?'SOON · '+b.name:b.bad>=4?'FINAL DAYS · '+b.name:b.name
  })
 }
 export const powerFor=b=>active(b)?Math.ceil(sectors[b.k].mw*(b.green?.5:1)*(b.small?.5:1)):0
