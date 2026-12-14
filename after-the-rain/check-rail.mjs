@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {fundRail,newRegion,normalizeRegion,network,towns} from '../public/after-the-rain/region.js'
 import {grow,settleRailDay,stationAgeFromSeconds,stationLoss,stationHomes,settlement} from '../public/after-the-rain/growth.js'
-import {trafficRestricted,railDays,railDuration,railPhase,railProgress,dailyDraw,payRailWorks,railTotal,keepOpen} from '../public/after-the-rain/rail.js'
+import {trafficRestricted,railDays,railDuration,railPhase,railProgress,dailyDraw,railForecast,payRailWorks,railTotal,keepOpen} from '../public/after-the-rain/rail.js'
 import {serviceAt} from '../public/after-the-rain/housing.js'
 import {districtPlan} from '../public/after-the-rain/cartography.js'
 
@@ -247,3 +247,21 @@ console.log('Rail disruption, bus timing and continuity, Willow Lane, local trad
  assert.ok(settlement(r,2).units>=16)
 }
 console.log('Main Street option, station footfall and station quarter growth passed')
+
+// Forecast includes all affordable draws in the same order as settlement.
+const planned=fresh()
+for(const i of [2,3,4])assert.equal(fundRail(planned,i),null)
+for(const cash of [145,15,0,12,35]){
+ planned.cash=cash
+ const before=structuredClone(planned)
+ const preview=railForecast(planned.region,cash,6)
+ assert.deepEqual(planned,before)
+ planned.cash+=6
+ payRailWorks(planned)
+ assert.equal(preview.net,planned.cash-cash)
+ assert.equal(preview.paid,cash+6-planned.cash)
+ assert.deepEqual(preview.held,planned.region.railHold)
+ if(cash===145)assert.equal(preview.net,-29)
+ if(cash===15)assert.deepEqual(preview.held.slice(2,5),[false,true,false])
+}
+console.log('Rail forecast agrees with midnight draws, holds and resumptions')
