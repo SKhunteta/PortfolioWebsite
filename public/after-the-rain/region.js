@@ -7,6 +7,7 @@ import {forkTrack,spanSeconds} from './works.js'
 import {restoreIndustry} from './industry.js'
 import {ports,match,chartPanel,seaChart,restorePassage} from './passage.js'
 import {coverage,restored,routeName,busDelay} from './bus.js'
+import {newBikes,restoreBikes,bikeShift,network as bikeNetwork} from './bikes.js'
 import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
 // Alderton regional planning model. Money in this module is in nominal game dollars.
@@ -20,7 +21,7 @@ export const towns=[
  [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis. They call a good downpour city weather.'],
  [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens. The first shift meets for toast at the west café.']
 ]
-export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
@@ -41,6 +42,7 @@ export function normalizeRegion(s){
  a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
  a.railWork=restoreRail(a,r.railWork)
  a.lines=restored(r.lines)
+ a.bikes=restoreBikes(r.bikes)
  a.sea=restorePassage(r.sea)
  a.industry=restoreIndustry(r.industry)
  s.region=a
@@ -68,7 +70,7 @@ export function network(r){
 }
 export function carShare(s,n,width,list){
  const detached=list.filter(p=>p.style===7).length
- return Math.min(97,Math.max(9,49+(s.region.roads-1)*25+2*s.region.auto+(width-5)*7-s.transit*7+detached*1.2+n.projects*2-n.links*3-coverage(s.region.lines,0)))
+ return Math.min(97,Math.max(9,49+(s.region.roads-1)*25+2*s.region.auto+(width-5)*7-s.transit*7+detached*1.2+n.projects*2-n.links*3-coverage(s.region.lines,0)-bikeShift(s.region.bikes,0)))
 }
 export function market(r,homes,beauty,n){
  // Local supply shifts rents more than homes a long commute away.
@@ -346,7 +348,7 @@ export function createMap(root,access,commit,leave){
  }
  const {region:r,cash,metrics:m}=access(),[name,x,y,pop,share,cost,desc]=chartTowns[chosen],i=chosen
  const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
- let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
+ let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)-bikeShift(r.bikes,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
  let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+available().map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+(desc||ports[i].detail)+'</p>'
  if(chosen>=6){
   q('#placeInfo').innerHTML=html+row('Village population',(ports[i].pop+settlement(r,i).people).toLocaleString())+row('Local projects',r.plots[i].length)
@@ -371,6 +373,7 @@ export function createMap(root,access,commit,leave){
   else html+='<p>During foundation and track work, expect slower buses and cars on Main Street, less trade near the station and a temporary dip in satisfaction.</p>'
  }
  html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
+ {const b=bikeNetwork(r.bikes,i===1?0:i);if(b.metres||b.docks)html+=row('Bike lanes · docks',b.metres+' m · '+b.docks)}
  if(i===5&&!access().tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
  if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=spanSeconds?'Open':'Under construction')
  if(rural&&!r.rail[i]&&!work)html+='<p>Rail to '+towns[i<=3?1:0][0]+' takes '+railMinutes[i]+' min at normal speed. Service starts after testing.</p><button class="primary" data-map="rail">Fund rail · $'+cost+'k</button>'

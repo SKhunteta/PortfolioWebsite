@@ -45,6 +45,8 @@ import {streetFleet,companion} from './fleet.js'
 import {harbor,seaLife,spray} from './harbor.js'
 import {kitOfParts,westFork,stage,erect,spanSeconds} from './works.js'
 import {dispatch} from './dispatch.js'
+import {bikePlanner} from './bikePlanner.js'
+import {bikeKit,paintSegments,dockPose,riderAt,riderCount,docked,bikeAccess,upkeep as bikeUpkeep,network as bikeNetwork} from './bikes.js'
 import {coverage,routeName,busAt,curb,stopsOf,cost as busCost} from './bus.js'
 import {residents,overhead,streetLife,childAt,rainwear,usesUmbrella,cupMesh,dressWalker,walkCycle,walkLegs} from './streetlife.js'
 import {restore as restorePlots,designs,preset,limits,lotFrame,footprint,units,conflict,findSpace,protectedLand,costOf,weight,detailLimit,overlap,townStats} from './plots.js'
@@ -705,7 +707,7 @@ function buildActors(){
  }}
  let cabin=end(0,0,0,0,false)
  const ocean=harbor({end,tri,quad,box,ball,pole}),ferry=ocean.ferry
- const fleet=streetFleet({box,ball,pole,end,sign,facade}),works=kitOfParts({box,pole,ball,end})
+ const fleet=streetFleet({box,ball,pole,end,sign,facade}),works=kitOfParts({box,pole,ball,end}),bikes=bikeKit({box,ball,pole,end})
  let cars=[],pods=[]
  for(let i=0;i<11;i++){
  let col=pick([0xc5c6ba,0x222a31,0x76362b,0x394d4e,0xb7c0be])
@@ -770,7 +772,7 @@ function buildActors(){
  box(0,0,0,1.43,.46,.93,0xe9a344);box(0,-.18,0,.68,.19,.99,steel)
  for(let i of [-1,1]){pole(.77*i,.08,0,.72,.32,steel);pole(.77*i,-.095,0,.54,.069,warm,1)}
  let drone=end(0,0,0,0,false)
- return {ocean,fleet,works,cars,pods,train,cabin,ferry,people,regulars,pip,eyes,signals,drone}
+ return {ocean,fleet,works,bikes,cars,pods,train,cabin,ferry,people,regulars,pip,eyes,signals,drone}
 }
 // Only the active district and its approach occupy the editable geometry arena.
 let hallDraft=null
@@ -1556,7 +1558,7 @@ function uploadScene(meshes,shadow){
 }
 let pos=new V(-6.38,1.67,10.4),yaw=.506,pitch=.087,W,H,f,t=0,wet=1,light=.59,mode=0,ride=false,sub=false
 let pipPos=pos.clone(),face=0,trainZ,trainPhase,trainStop,trainDir,trainTime=20
-let excursion=null,planning=false,stopLine=null
+let excursion=null,planning=false,stopLine=null,cycling=false,nearDock=null
 const forkAge=()=>Number.isFinite(state.region.life[4].viaduct)?state.seconds-state.region.life[4].viaduct:-1
 const busClock=()=>state.region.serviceTime
 const localBus=line=>busAt(line,busClock(),streetWidth,streetWorks(railPhase(state.region,line.id)))
@@ -1854,6 +1856,27 @@ function planner(id=town,petition=null){
   }
  })
 }
+function bikes(id=town){
+ if(tutorial)return note('Finish practice to plan bike lanes.')
+ if(ride)exitTrain()
+ tour.stop();dismiss();closePanel();keys={};stick.onpointercancel();planning=true
+ bikePlanner({state,id,homes:demand(state,coords,id,null).homes,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===town,plan:planFor(id),
+  leave(){planning=false;last=performance.now()},
+  commit({old,lane,add,drop,cost=0}){
+   if(!spend(cost))return false
+   const b=state.region.bikes
+   b.lanes=b.lanes.filter(l=>l!==old)
+   if(lane)b.lanes.push(lane)
+   b.docks=b.docks.filter(d=>!drop.includes(d)).concat(add)
+   if(cycling&&!b.docks.some(d=>d.id===town))cycling=false
+   metrics=survey()
+   const n=bikeNetwork(b,id)
+   history((dayTrips[id]||'Alderton')+' · Bike network · '+n.metres+' m of lane · '+n.docks+' docks')
+   if(!save())note('Browser storage full. Export a copy of your city.')
+   return true
+  }
+ })
+}
 function startOuting(kind,line=null){
  if(ride)exitTrain()
  closePanel();tour.stop();dismiss();following=false;mode=0;landing=null;platform=0;keys={};velocity.set(0,0,0)
@@ -1951,6 +1974,59 @@ function routeActors(push){
    if(d<120)push(kit.stop,v.x,.068,v.z,v.angle)
    if(d<5.5&&(!stopLine||stopLine.d>d))stopLine={d,l}
   }
+ }
+}
+// Painted lanes, docks and riders. Lane paint is drawn as moving parts so a
+// new lane appears without rebuilding the district.
+const laneOffset=dir=>town?3.55:dir==='ns'?max(2.6,streetWidth-1.05):3.95
+const dockOffset=dir=>town?6.3:dir==='ns'?streetWidth+2.1:6.9
+const paintCache=new WeakMap()
+function lanePaint(l){
+ const key=town+':'+streetWidth,hit=paintCache.get(l)
+ if(hit?.key===key)return hit.tiles
+ const tiles=paintSegments(l,laneOffset)
+ paintCache.set(l,{key,tiles});return tiles
+}
+function bikeActors(push){
+ nearDock=null
+ const b=state.region.bikes,kit=actors.bikes,id=town
+ if(id>=6||roadTrip||viewing)return
+ if(cycling&&id!==cycling.town)cycling=false
+ const lanes=b.lanes.filter(l=>l.id===id)
+ for(const l of lanes)for(const [x,z,a] of lanePaint(l)){
+  const d=hypot(x-pos.x,z-pos.z)
+  if(d>140)continue
+  push(kit.paint,x,.036,z,a)
+  if(d<60&&(round(x+z)%4===0))push(kit.symbol,x,.039,z,a)
+ }
+ for(const d of b.docks){
+  if(d.id!==id)continue
+  const q=dockPose(d,dockOffset),gap=hypot(q.x-pos.x,q.z-pos.z)
+  if(gap>150)continue
+  push(kit.dock,q.x,0,q.z,q.angle)
+  const n=docked(d,state.minute)-(cycling?.dock===d?1:0)
+  for(let j=0;j<n;j++){
+   const u=-2.4+j,x=q.x+sin(q.angle)*u,z=q.z+cos(q.angle)*u
+   push(kit.parked,x,0,z,q.angle+PI/2)
+  }
+  if(gap<4.5&&pos.y<3&&(!nearDock||nearDock.gap>gap))nearDock={d,gap}
+ }
+ const riders=riderCount(b,id,state.minute,wet)
+ for(let i=0;i<riders;i++){
+  const p=riderAt(lanes[i%lanes.length],i,t,laneOffset)
+  const d=hypot(p.x-pos.x,p.z-pos.z)
+  if(d>110)continue
+  push(kit.riders[i%kit.riders.length],p.x,0,p.z,p.angle)
+  if(d<35)for(const k of [0,1]){
+   const ph=p.pedal+k*PI,side=k?1:-1
+   const lx=side*.12,lz=.05+sin(ph)*.12,y=.92+cos(ph)*.12
+   push(kit.legs[k],p.x+cos(p.angle)*lx+sin(p.angle)*lz,y,p.z-sin(p.angle)*lx+cos(p.angle)*lz,p.angle)
+  }
+ }
+ if(cycling&&mode===0&&!panel){
+  // Keep the bars low in the frame whichever way the rider looks.
+  const a=PI-yaw,f=.78*cos(pitch)
+  push(kit.bars,pos.x+sin(yaw)*f,pos.y-.36+.78*sin(pitch)*.6,pos.z-cos(yaw)*f,a)
  }
 }
 function workActors(push){
@@ -2312,7 +2388,7 @@ function moveActors(dt){
   }
  })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
- peopleActors(push);routeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push)
+ peopleActors(push);routeActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push)
  journeyActors(push)
  let journal=panel=='pip'||panel==='people',mood=expression()
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
@@ -2447,7 +2523,7 @@ function survey(list=state.lots){
  const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,streetWidth,list)
  const tenants=totals(state,0),areas=state.housing.areas
  const looking=state.housing.queue.length,petitions=sum(areas,d=>sum(d.sites,r=>r.signers?1:0))
- let population=1862+tenants.occupied,transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines),0,100)
+ let population=1862+tenants.occupied,transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines)+bikeAccess(state.region.bikes),0,100)
  beauty=avg(beauty);walk=clamp(avg(walk)+(5-streetWidth)*7+(1-state.region.roads)*6,0,100);culture=avg(culture);charm=avg(charm)
  const housing=market(state.region,homes,beauty,net)
  let rent=clamp(round((housing.lease-1190)/16),0,100)
@@ -2465,7 +2541,7 @@ function survey(list=state.lots){
  const foodBonus=round(6*sum(districts,d=>d.served)/max(1,sum(districts,d=>d.homes)))
  let joy=clamp(round(foodBonus+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
- let income=forestIncome(state.longwater)+shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
+ let income=forestIncome(state.longwater)+shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length-bikeUpkeep(state.region.bikes)+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
  return {railPenalty,lostTax,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income,driving,homes,housing,jam}
 
 }
@@ -2737,6 +2813,7 @@ function status(){
  if(!town&&undoLot&&mode===2&&!panel&&!roadTrip)near=btn('plantMore','Plant another')+btn('lot-undo','Undo')
  if(town&&undoLot&&mode===2&&!panel&&!roadTrip)near=btn('moreLots','Build another')+btn('walkLot','Visit site')+btn('undoLots','Undo')
  if(stopLine&&!panel&&!mode&&!platform&&!ride&&!following)near=btn('boardBus','Ride '+routeName(stopLine.l))+btn('buses','Bus map')
+ if(nearDock&&!panel&&!mode&&!platform&&!ride&&!following)near=cycling?btn('dockBike','Return bike')+btn('bikes','Bike map'):btn('unlockBike','Borrow a bike')+btn('bikes','Bike map')
  if(town===4&&forkAge()>=spanSeconds&&!mode&&!panel&&abs(pos.z-51)<6&&min(abs(pos.x+202),abs(pos.x+119))<12)near=btn('shuttle','Ride across West Fork')
  if(town===5&&!panel&&!mode&&!ride&&!following&&!landing){
   const air=airportNearby()
@@ -3166,7 +3243,7 @@ function hubPanel(){
  const link=(id,title)=>btn(id,title,'action')
  const head=title=>'<small>'+place+' &nbsp; / &nbsp; '+dateStr()+'</small><h2>'+title+'</h2>'
  const paper=link('journal','The Alderton Journal')
- const bus=town<6?link('buses','Plan bus routes'):''
+ const bus=town<6?link('buses','Plan bus routes')+link('bikes','Bike lanes & bike share'):''
  const local=town?link('town','Explore '+place):''
  const notes=link('neighbors','Hear from neighbors')
  const firms=link('commerce','Local economy · Invite businesses')
@@ -3444,7 +3521,8 @@ function camera(dt){
  let a=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x
  let b=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y
  let k=(keys.KeyE?1:0)-(keys.KeyQ?1:0)
- let speed=(keys.ShiftLeft?4.4:1.84)/max(1,hypot(a,b))
+ const riding=cycling&&!viewing&&!onRoof&&!platform
+ let speed=(riding?(keys.ShiftLeft?8.2:5.4):keys.ShiftLeft?4.4:1.84)/max(1,hypot(a,b))
  let dir=new V(cos(yaw)*a+sin(yaw)*b,0,sin(yaw)*a-cos(yaw)*b)
  if(mode==0){
  velocity.lerp(dir.multiplyScalar(speed),1-Math.exp(-dt*14))
@@ -3466,8 +3544,8 @@ function camera(dt){
  if(!blocked(pos.x,z))pos.z=z
  }
  let step=velocity.length()*dt
- bob+=step*3.8;pos.y=(onRoof?10.39:platform?9.43:1.67)+.023*sin(bob*2)*min(1,velocity.length())
- if(step>.002&&floor(bob/PI)!=floor((bob-step*3.8)/PI))footstep()
+ bob+=step*(riding?1.1:3.8);pos.y=(onRoof?10.39:platform?9.43:riding?1.62:1.67)+(riding?.006:.023)*sin(bob*2)*min(1,velocity.length())
+ if(!riding&&step>.002&&floor(bob/PI)!=floor((bob-step*3.8)/PI))footstep()
  }else{
  if(mode==3){cinemaTime+=dt;let e=cinemaTime*.069;aim.set(town?22*sin(e):-8+10*sin(e),7+4*cos(e),town?14+34*cos(e):-15+27*cos(e));radius=74+27*sin(e*.7);tilt=.48+.25*cos(e*.9);azimuth=e+.57}
  else{
@@ -4043,7 +4121,7 @@ function timetable(){
  (slow.length?'<p>Rail works · Slow traffic near '+slow.map(stopName).join(' and ')+'. Fast travel is unaffected.</p>':'')+
  btn('orderCar',scenic?'Scenic car · 2 min 30 s':'Ask Pip for an autonomous car','action')+
  (scenic?btn('trail','Walk the whole route · 22 min','action'):'')+
- (ports[town]?btn('passage','Inside Passage · Ferries','action'):'')+btn('buses','Draw bus routes','action')+
+ (ports[town]?btn('passage','Inside Passage · Ferries','action'):'')+btn('buses','Draw bus routes','action')+btn('bikes','Bike lanes & bike share','action')+
  '<p>Drag to look around on board. Pip can arrange a car even without rail service.</p>'+
  (town?(state.region.rail[town]?btn(platform?'down':'townlift',platform?'Lift to street':'Explore the platform','action'):''):'<hr><small>Sound Line  /  Local</small><p>North Basin &nbsp; — &nbsp; Alderton Quay · Every '+[52,38,32][state.transit]+' s</p>'+btn('board','Ride to the next stop','action')+btn(platform?'down':'lift',platform?'Lift to street':'Explore the platform','action'))
 }
@@ -4063,7 +4141,7 @@ function villagePanel(){
  if(town===5)h+=btn('airport','Explore Port Ellis Airport','primary')+btn('departures','Flight board','action')
  if(tabTown<2)h+=btn('housing','Housing & residents','action')+btn('newLot','Build anywhere','primary')+(parcels.length?btn('lots','My projects · '+parcels.length,'action'):'')+'<hr>'
  if(town===5)h+=btn('passage','Inside Passage · Ferries','action')
- if(tabTown<2)h+=btn('groceries','Grocery stores & supermarkets','action')+btn('buses','Draw bus routes','action')
+ if(tabTown<2)h+=btn('groceries','Grocery stores & supermarkets','action')+btn('buses','Draw bus routes','action')+btn('bikes','Bike lanes & bike share','action')
  if(streetWorks(a.railPhase)&&tabTown<2)h+='<p>Main Street is slow until rail testing begins. '+(l.filtered?'Willow Lane is closed to through traffic.':'Drivers are cutting through Willow Lane. Filtering it halves the satisfaction penalty.')+'</p>'+(tabTown===0&&!l.filtered?projectButton('filtered'):'')
  if(town===4&&tabTown<2){
   h+=forkAge()>=0?btn('forkView',forkAge()<spanSeconds?'Watch the West Fork build':'Watch trains at West Fork','action'):
@@ -4431,7 +4509,7 @@ function action(id){
   return editor(i<0?24:i)
  }
  if(['airport','airportCar','airportTrain','airportPlane','departures','coffeeBreak','airStation','fly6','fly7','soundFlight'].includes(id)||id.startsWith('terminal-'))return airportAction(id)
- if(id==='passage'||town>=6&&['ride','station','regionalRail','orderCar','buses'].includes(id))return tutorial?note('Finish practice first.'):openMap(null,true)
+ if(id==='passage'||town>=6&&['ride','station','regionalRail','orderCar','buses','bikes'].includes(id))return tutorial?note('Finish practice first.'):openMap(null,true)
  if(id==='wharf'&&ports[town])return beginHall()
  if(id==='applyHall'&&hallDraft)return applyHall()
  if(id==='airHome'&&town>=6)return startSailing(5,true)
@@ -4483,6 +4561,19 @@ function action(id){
   return action(command)
  }
  if(id==='buses')return planner()
+ if(id==='bikes')return bikes()
+ if(id==='unlockBike'&&nearDock&&!cycling){
+  if(docked(nearDock.d,state.minute)<1)return note('No bikes left at this dock. Try the next one along the lane.')
+  cycling={town,dock:nearDock.d}
+  state.region.bikes.rides++
+  tone(1320,.03,.12);tone(1760,.025,.1,.09)
+  save();updateNav()
+  return note(wet>.6?'Bike unlocked · Wet roads, so brake early. Return it at any dock.':'Bike unlocked · Return it at any dock in '+(dayTrips[town]||'Alderton')+'.')
+ }
+ if(id==='dockBike'&&cycling){
+  cycling=false;tone(990,.03,.12);updateNav()
+  return note('Bike returned. '+state.region.bikes.rides+' bike-share trip'+(state.region.bikes.rides===1?'':'s')+' so far.')
+ }
  if(id==='boardBus'&&stopLine)return startOuting('bus',stopLine.l)
  if(!town&&(id==='orca'||id==='ferry'))return startOuting(id)
  if(town===4&&id==='millSite'){
