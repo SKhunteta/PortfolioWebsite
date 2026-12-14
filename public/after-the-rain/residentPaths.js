@@ -99,13 +99,16 @@ export function walkGrid(blocked,edits=[],walls=[]){
   }
   return path
  }
- return (a,b=a,u=0,walking=true)=>{
+ function route(a,b,walking=true){
   const key=[a.x,a.z,b.x,b.z,walking].join('/')
   if(!routes.has(key)){
    if(routes.size>320)routes.clear()
    routes.set(key,trace(nearest(a),nearest(b),walking))
   }
-  const path=routes.get(key)
+  return routes.get(key)
+ }
+ function sample(a,b=a,u=0,walking=true){
+  const path=route(a,b,walking)
   if(!path.length)return null
   const along=path.at(-1).length*u
   const i=path.findIndex(p=>p.length>along)
@@ -114,6 +117,8 @@ export function walkGrid(blocked,edits=[],walls=[]){
   const f=(along-p.length)/(q.length-p.length)
   return {x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f,walk:1,a:angle,along}
  }
+ // Also expose the collision-tested polyline for continuous walking loops.
+ return Object.assign(sample,{route})
 }
 const PI=Math.PI
 export function pose(a,p,grid){
