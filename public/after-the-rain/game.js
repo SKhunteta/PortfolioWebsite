@@ -4026,6 +4026,7 @@ for(const surface of [canvas,$('#stick')]){
 canvas.onpointerdown=e=>{
  e.preventDefault();if(e.button!==0)return
  if(window.getSelection()?.rangeCount)window.getSelection().removeAllRanges()
+ dismiss()
  canvas.setPointerCapture(e.pointerId)
  const pointer={x:e.clientX,y:e.clientY,d:0,start:performance.now()}
  if(drawing&&!review&&!viewing&&!drawing.list&&!pointers.size){
@@ -4065,7 +4066,7 @@ function steer(e){
  joy.x=clamp((e.clientX-a.left-a.width/2)/35,-1,1);joy.y=clamp((e.clientY-a.top-a.height/2)/35,-1,1)
  stick.firstChild.style.transform='translate('+joy.x*29+'px,'+joy.y*29+'px)'
 }
-stick.onpointerdown=e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);steer(e)}
+stick.onpointerdown=e=>{e.preventDefault();dismiss();stick.setPointerCapture(e.pointerId);steer(e)}
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))steer(e)}
 stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=()=>{joy={x:0,y:0};stick.firstChild.style.transform=''}
 function togglePhoto(){
@@ -4120,6 +4121,7 @@ onkeydown=e=>{
  return
  }
  keys[e.code]=true;if(e.repeat)return
+ if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code))dismiss()
  if(/^Digit[1-4]$/.test(e.code))setMode(Number(e.key)-1)
  if(e.code=='KeyP')togglePhoto()
  if(e.code=='KeyF')capture()
@@ -5251,7 +5253,6 @@ function loop(now){
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
- if(t>35&&t-dt<=35)dismiss()
  if(!viewing&&!review&&!sketching&&panel!=='people')simulate(dt)
  if(snowCover!==(state.weather===4)||streetSeason!==streetKey())build()
  wet=[.86,.17,0,1,.12][state.weather]
