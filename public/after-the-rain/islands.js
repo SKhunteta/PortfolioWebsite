@@ -1,3 +1,4 @@
+import {spruce,spruceRoom,bookFixtures} from './bookshop.js'
 import {ports} from './passage.js'
 const {PI,sin,cos,abs,max,min,hypot}=Math
 const pine=0x265952,red=0xa13d2c,zinc=0x63757a,slate=0x2d414b,cedar=0xc58a55,cream=0xede4d0,iron=0x25373e,bulb=0xffdfa2
@@ -140,9 +141,14 @@ export function village(a){
   for(let k=-2;k<=2;k++)pole(-43.84,.568,z+2.12*k,.09,1.16,iron)
  }
  end()
- const store=(x,z,name,color,l=13)=>{
+ const store=(x,z,name,color,l=13,books=false)=>{
   facade(x,z,-PI/2,()=>{
-   box(0,3.17,0,l,6.31,10,color,0,wood)
+   if(books){
+    box(0,4.72,0,l,3.2,10,color,0,wood)
+    spruceRoom(a)
+    box(0,2.98,5.06,l,.28,.16,color)
+    for(const k of [-1,1])box(k*(l/2-.25),1.57,5.06,.5,3.14,.16,color)
+   }else box(0,3.17,0,l,6.31,10,color,0,wood)
    for(let k of [-1,1]){
     quad([0,8.18,-5.7],[k*(l/2+.56),6.29,-5.7],[k*(l/2+.56),6.29,5.78],[0,8.18,5.78],slate)
     tri([0,8.17,5.1],[k*(l/2),6.23,5.1],[0,6.23,5.1],color)
@@ -155,6 +161,15 @@ export function village(a){
     box(u,4.96,5.04,w,1.92,.18,cream)
     box(u,4.97,5.17,w-.17,1.69,.08,j%3?0xffca87:slate,j%3?2:0)
     box(u,4.95,5.23,.065,1.72,.076,cream)
+    if(books){
+     box(u-w/2-.09,1.57,5.06,.15,3.14,.16,iron)
+     if(j){
+      wall(u,1.52,5.04,w,2.66,0x976038,4)
+      box(u,.18,5.06,w,.36,.18,color)
+      box(u,2.37,5.06,w,.07,.16,iron)
+     }
+     continue
+    }
     box(u,1.47,5.06,w,2.66,.14,iron)
     box(u,1.55,5.17,w-.15,2.09,.091,j?0xf6c78f:0x537078,j?2:0)
     box(u,2.17,5.25,w,.067,.06,iron)
@@ -165,10 +180,18 @@ export function village(a){
     ball(l/2-2.31+j*.45,.74,5.82,.34,.32,.52,j%2?red:cedar)
    }
   })
-  block(x,z,5,l/2);landmark(name,-35,z)
+  if(books){
+   for(const k of [-1,1]){
+    block(x,z+k*(l/2-.14),5,.14)
+    block(x-5,z+k*(l/4+.43),.16,l/4-.43)
+   }
+   for(const [u,v,halfW,halfD] of bookFixtures(l,10))block(x-v,z+u,halfD,halfW)
+  }else block(x,z,5,l/2)
+  landmark(name,-35,z)
   end()
  }
- store(-25,-14,fishing?'DRIFT  /  COFFEE':'SPRUCE BOOKS',fishing?pine:red)
+ if(fishing)store(-25,-14,'DRIFT  /  COFFEE',pine)
+ else store(spruce.x,spruce.z,'SPRUCE BOOKS',red,spruce.w,true)
  store(-25,15,fishing?'BELLHAVEN CANNERY':'NARROWS SUPPLY',fishing?red:pine,fishing?20:14)
  if(fishing){
   store(-25,33,'NET LOFT',0x3c5366)

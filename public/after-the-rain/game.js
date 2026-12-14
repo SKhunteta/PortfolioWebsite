@@ -27,6 +27,7 @@ import {walkGrid,pose} from './residentPaths.js'
 import {sculpt,validPlan,floorArea,N} from './architecture.js'
 import {openDesk} from './architectDesk.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
+import {bookshopActors,bookCounter,bookFixtures,openBook,spruce} from './bookshop.js'
 import {groceryScene} from './groceryScene.js'
 import {powerReport,order,advanceYard,yardPhase} from './industry.js'
 import {industryPanel} from './industryPanel.js'
@@ -53,7 +54,7 @@ import {restore as restorePlots,designs,preset,limits,lotFrame,footprint,units,c
 import {planeKit,airActors,airPose} from './portellis.js'
 import {wildlifeKit,wildlifeActors} from './wildlife.js'
 import {routes,dayTrips} from './valley.js'
-import {grow,settlement,milestones,events} from './growth.js'
+import {grow,settlement,stageAt,milestones,events} from './growth.js'
 import {pathTick,pathInfo,pathActors,sheltered} from './paths.js'
 import {quietKit,quietActors,quietInfo,quietTick} from './quiet.js'
 import {schoolActors,schoolInfo,schoolTick} from './school.js'
@@ -338,6 +339,7 @@ function bench(x,z){
  for(let i of [-.8,.8])box(x+i,.21,z+.21,.08,.42,.48,steel)
  for(let j=0;j<3;j++)box(x,.65+j*.122,z,2,.1,.06,0xa66439)
 }
+const walkInSites=[0,1,6,11]
 const siteNames=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
 const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
 const styles=['Brick lofts','Cedar frame','Stone terraces','Glass tower','Public park','Civic plaza','Surface lot','Single-family home',...formats.map(f=>f.name)],mats=['Kiln brick','Red cedar','Limestone','Blue steel'],fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market','Bar']
@@ -412,6 +414,7 @@ function interior(w,d,shop,brand,bakery=false){
  flat(0,.062,0,w,d,0xb88962,9,wood,3,3)
  for(let j of [-1,1]){
  for(let k=-2;k<=2;k++){
+ if(shop===1&&k===0)continue
  let xx=j*(w*.5-.33),zz=k*d*.175
  box(xx,2.06,zz,.075,2.73,1.87,black)
  box(xx-j*.05,2.06,zz,.04,2.54,1.68,shop==1?0xf0dac1:shop==6?0x5a3a26:0xc07843,9)
@@ -429,7 +432,7 @@ function interior(w,d,shop,brand,bakery=false){
  for(let i=0;i<7;i++){
  let x=(i-3)*w/8
  pole(x,3.56,d/2-1.4,.022,1,steel);shape(cap,x,3.05,d/2-1.4,.53,.46,.53,0x8f5933);pole(x,3.065,d/2-1.4,.45,.052,warm,1)
- if(i%2===0)table(x,d/2-2.4)
+ if(shop!==1&&i%2===0)table(x,d/2-2.4)
  }
  for(let j=0;j<6;j++){let x=(j-2.5)*w/6.4
  box(x,1.5,-d/2+.6,2.21,3,.43,shop==6?0x22191a:0x733c20,9)
@@ -448,6 +451,8 @@ function interior(w,d,shop,brand,bakery=false){
   for(let a=-1;a<=1;a++)box(x+a*.61,.53+k*.48,-d/2+.96,.5,.21,.34,0xbd7939,9,wood)
  }else for(let a=0;a<13;a++)box(x-1+a*.16,.625+k*.48,-d/2+.96,.145,rand()*.18+.19,.14,pick([0xf5b968,0x636755,0xd87249,0xf6daa9,0x784735]),9)
  }}
+ if(shop===1)bookCounter(w,d,box,wood)
+ else{
  box(0,.56,-1,w*.58,1.12,1.1,0xb3743d,9,wood)
  box(0,1.15,-1,w*.6,.1,1.24,0x513628)
  if(shop==6){
@@ -464,6 +469,7 @@ function interior(w,d,shop,brand,bakery=false){
  for(let k=-1;k<=1;k++){pole(xx+.19*k,1.76,-1,.132,.16,0xefe2d1,9);pole(xx+.19*k,1.84,-1,.108,.012,black)}
  }
  for(let i=-2;i<=2;i++){pole(i*1.5,.68,.39,.53,.13,0xdf9550,9);pole(i*1.5,.32,.39,.09,.64,black)}
+ }
  sign(0,2.67,-d/2+1.4,w*.55,.72,brand||shops[shop],'#432712','#ffe0a9',true)
 }
 function groceryGeometry(p,id,coord,preview=false){
@@ -478,7 +484,7 @@ function site(i,p,local=false,seats=[]){
   const mesh=end();mesh.site=i;lots.push(mesh)
   return
  }
- let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=i<2||i==6||i==11||!local&&p.tenants?.[0]?.k===6
+ let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=walkInSites.includes(i)||!local&&p.tenants?.[0]?.k===6
  const labels=shopSigns(p),operator=p.tenants?.[0]
  if(operator)shop=sectors[operator.k].shop
  if(labels.length&&(!operator||operator.opening))enter=false
@@ -636,7 +642,9 @@ function site(i,p,local=false,seats=[]){
  if(enter){
  walls.push([cx-side*front,z,.4,w/2],[cx,z-w/2,front,.38],[cx,z+w/2,front,.38])
  for(let b of [-1,1])walls.push([edge,z+b*(w/4+w/36),.22,w/4-w/36])
- walls.push([cx-side,z,.6,w*.29])
+ if(shop===1){
+  for(const [u,v,a,b] of bookFixtures(w,d))walls.push([cx+side*v,z-side*u,b,a])
+ }else walls.push([cx-side,z,.6,w*.29])
  }else walls.push([cx,z,front,w/2])
  }
  let o=end();o.site=i;o.seats=seats;lots.push(o)
@@ -1205,6 +1213,7 @@ function buildVillage(){
  buildCoast()
  industrySites(town,state.region.industry,{box,pole,sign,flat,quad,end,concrete,wood,block,landmark})
  land=town>=6?islandLand(walls):protectedLand(town,walls,state.region.estates[town])
+ if(town===7)land.push([spruce.x,spruce.z,spruce.d/2,spruce.w/2,'Spruce Books'])
  if(town===4)land.push([20,12,12,1.84,'Bridge walk'],[30.1,-24.5,1.75,87.5,'River walk'],[50.9,-24.5,1.75,87.5,'River walk'])
  if(town===4&&forkAge()>=0)land.push([-116,47,11,5,'West Fork rail approach'])
  for(let i=0;i<parcels.length;i++){
@@ -1417,6 +1426,7 @@ actors.wildlife=wildlifeKit({tri,end})
 actors.plane=planeKit({box,quad,tri,end})
 actors.hockey=quietKit({box,pole,quad,end})
 actors.ellis=airportModels({box,quad,tri,pole,ball,end})
+actors.book=openBook({quad,end})
 actors.industry=movingKit({box,pole,end})
 // Morning grocery deliveries and a folding awning for sponsored markets.
 stampMesh('wagon',{paint:0x1c5451})
@@ -2297,6 +2307,20 @@ function storefrontActors(push){
   }
  })
 }
+function bookstoreCrowds(push){
+ if(viewing||roadTrip||drawing)return
+ const show=(room,id,mill=false)=>bookshopActors(room,id,t,state.minute,pos,actors,push,mill)
+ if(town===7)show(spruce,7)
+ if(town===4&&stageAt(state.region.age[4])>=2)show({x:60,z:0,angle:0},4,true)
+ if(town)return
+ for(const i of walkInSites){
+  const p=state.lots[i],b=p.tenants?.[0]
+  if(p.style>=4||draft&&selected===i||state.jobs.some(j=>j.i===i))continue
+  if(b?b.opening||![1,24].includes(b.k):p.shop!==1||shopSigns(p).length)continue
+  const c=coords[i]
+  show({x:siteX(c,p),z:c.z,angle:c.angle,w:p.w,d:p.d},i)
+ }
+}
 function groceryActors(push){
  const list=town?parcels:state.lots
  list.forEach((p,i)=>{
@@ -2388,7 +2412,7 @@ function moveActors(dt){
   }
  })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
- peopleActors(push);routeActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push)
+ peopleActors(push);routeActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push);bookstoreCrowds(push)
  journeyActors(push)
  let journal=panel=='pip'||panel==='people',mood=expression()
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
@@ -2464,7 +2488,8 @@ function render(){
  g.addColorStop(0,'#ffbd6c80');g.addColorStop(.18,'#ff964527');g.addColorStop(1,'#ffab5d00')
  fill(ctx,g,x-radius,y-radius,radius*2,radius*2)
  }
- let indoors=roadTrip&&!roadTrip.boarding||town?(roadTrip&&!roadTrip.boarding||state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18||pos.y<4&&((town===2&&pos.x>10&&pos.x<25&&abs(pos.z-9)<7.5)||(town===3&&pos.x>15&&pos.x<29&&abs(pos.z-9)<7.5)||(town===4&&pos.x>52&&pos.x<68&&pos.z>-11&&pos.z<10)||(pos.x>-39&&pos.x<-31&&pos.z>42&&pos.z<49))):state.lots.some((p,i)=>[0,1,6,11].includes(i)&&p.style<4&&abs(pos.x-coords[i].x)<p.d/2&&abs(pos.z-coords[i].z)<p.w/2&&pos.y<4)
+ let indoors=roadTrip&&!roadTrip.boarding||town?(roadTrip&&!roadTrip.boarding||state.region.life[town]?.dry&&sheltered(pos.x,pos.z)&&pos.y<3.18||pos.y<4&&((town===2&&pos.x>10&&pos.x<25&&abs(pos.z-9)<7.5)||(town===3&&pos.x>15&&pos.x<29&&abs(pos.z-9)<7.5)||(town===4&&pos.x>52&&pos.x<68&&pos.z>-11&&pos.z<10)||(pos.x>-39&&pos.x<-31&&pos.z>42&&pos.z<49))):state.lots.some((p,i)=>walkInSites.includes(i)&&p.style<4&&abs(pos.x-siteX(coords[i],p))<p.d/2&&abs(pos.z-coords[i].z)<p.w/2&&pos.y<4)
+ if(town===7&&abs(pos.x-spruce.x)<spruce.d/2&&abs(pos.z-spruce.z)<spruce.w/2&&pos.y<3.12)indoors=true
  if(viewing||insideStore()||town===5&&(covered(pos)||excursion?.kind==='airliner'&&excursion.seat))indoors=true
  if(roadTrip?.walk)indoors=false
  if(state.weather===4&&!ride&&!indoors&&!excursion?.line&&excursion?.kind!=='shuttle'){
