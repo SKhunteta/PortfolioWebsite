@@ -229,3 +229,16 @@ html::selection,body::selection{background:transparent}
  #tip p{font-size:14px;margin:6px 0 8px}
 }
 @media(max-height:540px){#tip{max-height:60dvh;overflow:auto;touch-action:pan-y;width:36vw}#tip p{font-size:14px}}
+#hud.hiking #stick{visibility:visible;bottom:var(--pad);left:var(--pad)}
+#near .river{min-width:min(370px,88vw)}
+#near .river button{padding:9px 10px;font-size:13px}
+@media(max-width:590px){
+ #hud.hiking #near{bottom:calc(var(--pad) + 106px)}
+ #near .river{padding:12px;min-width:89vw}
+ #near .river button{font-size:12px;padding:9px 6px;margin-right:3px}
+ #near .river small{letter-spacing:.08em}
+}
+@media(max-height:470px){
+ #hud.hiking #near{left:auto;right:var(--pad);transform:none;bottom:var(--pad);width:auto}
+ #hud.hiking #near .river{min-width:0;padding:10px}
+}
