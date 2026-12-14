@@ -1,4 +1,4 @@
-import {markets,balance,policies,upkeep,packages,bids,choices,founders,accounts} from './economy.js'
+import {markets,balance,policies,upkeep,packages,bids,choices,suitability,founders,accounts} from './economy.js'
 import {sectors,layouts,publiclyRun,fitCost,spaces} from './premises.js'
 import {placeName,roster} from './people.js'
 import {commercePanel,trade} from './commerce.js'
@@ -12,7 +12,12 @@ export function fittings(p,prefix,field,choose){
 export function localPanel(s,d,c,view,offer,kit){
  const {row,btn,money,address}=kit
  const towns=markets(s,c),m=towns[d],people=roster(s),e=s.economy
- const [tab,sub,a,b]=view.split('-'),k=+a,f=sectors[k]
+ // A lease route retains the parcel and unit through proposal and terms changes.
+ const parts=view.split('-'),focused=parts[0]==='lease'
+ const [,lot,slot]=parts
+ const route=focused?'lease-'+lot+'-'+slot:'opportunities'
+ const tab=focused?'opportunities':parts[0]
+ const [sub,a,b]=parts.slice(focused?3:1),k=+a,f=sectors[k]
  const go=(id,label,primary=false,disabled=false)=>btn('eco-'+id,label,primary?'primary':'action',disabled?'disabled':'')
  const card=(title,body)=>'<article class="report"><h3>'+title+'</h3>'+body+'</article>'
  const line=text=>'<p>'+text+'</p>'
@@ -23,7 +28,9 @@ export function localPanel(s,d,c,view,offer,kit){
  const options=founders(m,towns)
  const current=trade(d?s.region.plots[d]:s.lots,c,d,m.food.points,s.region)
  const here=['overview','opportunities','businesses','policies']
- let h='<small>'+placeName(d)+' &nbsp; / &nbsp; '+money(s.cash)+'</small><h2>Local economy</h2>'+
+ let h='<small>'+placeName(d)+' &nbsp; / &nbsp; '+money(s.cash)+'</small>'
+ if(focused)h+='<h2>Recruit a business</h2>'
+ else h+='<h2>Local economy</h2>'+
  '<div class="econTabs">'+here.map((id,i)=>btn('eco-'+id,['Overview','Opportunities','Businesses','Policies'][i],tab===id?'active':'')).join('')+'</div>'
  if(tab==='overview'){
   const pay=m.jobs?Math.round(m.busy.reduce((n,u)=>n+sectors[u.b.k].pay*u.b.jobs,0)/m.jobs):0
@@ -37,6 +44,7 @@ export function localPanel(s,d,c,view,offer,kit){
   if(stops.length)h+=card('Cruise day · projected shop visits',
    stops.map(u=>row(u.b.name,u.excursionCustomers+' visitors')).join('')+
    line('Visitor purchases enter the daily business accounts. Only normal taxes reach the treasury.'))
+  if(m.free.length)h+=line('Tap a FOR LEASE sign on the street to recruit for that unit.')
   if(risk.length)h+=go('businesses',risk.length+' struggling · Review rent relief',true)
   if(options.length)h+=card('From '+options[0].p.name,line('“I’d like to start a '+sectors[options[0].k].type.toLowerCase()+'. Can we find a space I can afford?”')+go('opportunities-founder-'+options[0].p.id,'Review proposal',true))
   if(best)h+=card('Room for a '+best.q.type.toLowerCase(),line(at(best.spot.u)+' scores '+best.spot.score+'/100. '+best.spot.reasons.filter(r=>r.n>0).slice(0,3).map(r=>r.label).join(' · '))+go('opportunities-firm-'+best.q.k+'-0','Compare proposals'))
@@ -51,12 +59,32 @@ export function localPanel(s,d,c,view,offer,kit){
   h+=btn(d>=6?'passage':'metro',d>=6?'Review ferry service':'Review transport','action')
   for(const n of e.news.filter(n=>n.d===d).slice(0,4))h+=line(n.text)
  }else if(tab==='opportunities'){
+  const unit=focused?m.free.find(u=>u.i===+lot&&u.j===+slot):null
+  if(focused){
+   if(!unit)return h+line('This unit is no longer available for recruitment.')+go('businesses','Review leases')
+   h+='<h3>'+at(unit)+'</h3>'+line(layouts[unit.layout]+' · '+unit.area+' m²')
+   if(sub)h+=go(route,'Back to candidates')
+   if(!sub){
+    const ideas=options.filter(v=>suitability(m,unit,sectors[v.k]))
+    const fits=sectors.map(q=>({q,fit:suitability(m,unit,q),wait:m.wait[q.k]-m.cycle}))
+     .filter(v=>v.fit).sort((a,b)=>Number(a.wait>0)-Number(b.wait>0)||b.fit.score-a.fit.score)
+    if(!fits.length)return h+line('No businesses fit this layout and floor area. Try another unit or redesign this building.')+go(tab,'All opportunities')
+    if(ideas.length)h+='<details><summary>Resident proposals ('+ideas.length+')</summary>'+
+     ideas.map(({p,k})=>go(route+'-founder-'+p.id,p.name+' · '+sectors[k].type)).join('')+'</details>'
+    h+='<hr><small>Businesses by site score</small>'
+    for(const {q,fit,wait} of fits){
+     h+=go(route+'-firm-'+q.k+'-0',q.name+' · '+q.type+' · '+(wait>0?'Returns in '+wait+' budgets':fit.score+'/100'),false,wait>0)
+    }
+    return h+go(tab,'All opportunities')
+   }
+  }
+  const forUnit=v=>!focused||v.u===unit
   if(sub==='quick')return h+commercePanel(s,d,c,m.food.points,offer,kit)
   if(sub==='founder'){
    const idea=options.find(v=>v.p.id===k)
-   if(!idea)return h+line('This resident is no longer looking.')+go(tab,'All opportunities')
-   const {p,k:id}=idea,q=sectors[id],sites=choices(m,q)
-   h+='<h3>'+p.name+' · '+q.type+'</h3>'+line(slots(q))+btn('ps-'+p.id,'Meet '+p.name,'action')+build(q.uses[0])
+   if(!idea)return h+line('This resident is no longer looking.')+go(route,'Other proposals')
+   const {p,k:id}=idea,q=sectors[id],sites=choices(m,q).filter(forUnit)
+   h+='<h3>'+p.name+' · '+q.type+'</h3>'+line(slots(q))+btn('ps-'+p.id,'Meet '+p.name,'action')+(focused?'':build(q.uses[0]))
    if(!sites.length)h+=line('No suitable vacancy yet. Build a unit or wait for a vacancy.')
    for(const {u,score} of sites){
     const key='start-'+id+'-'+u.i+'-'+u.j+'-'+p.id+'-'
@@ -74,10 +102,10 @@ export function localPanel(s,d,c,view,offer,kit){
     line(rival?'Best alternative · '+placeName(rival.u.d)+' at '+rival.score+'/100.':'No competing regional site.')+
     '<small>Negotiate terms</small>'+kit.choose('deal',packages.map(v=>v[0]),deal,'full')+line(packages[deal][3])+
     row('Upfront cost',money(cost))+row('Required bid score',target)
-   if(wait>0)return h+line('Returns in '+wait+' budgets.')+go(tab,'Other opportunities')
+   if(wait>0)return h+line('Returns in '+wait+' budgets.')+go(route,'Other opportunities')
    if(!local.length)h+=line('No suitable vacant unit. Plan a compatible space to attract this company.')
-   h+=build(f.uses[0])+go('pass-'+k,'Decline for 12 budgets')
-   for(const v of local){
+   if(!focused)h+=build(f.uses[0])+go('pass-'+k,'Decline for 12 budgets')
+   for(const v of local.filter(forUnit)){
     const score=v.score+bonus,win=score>=target
     h+=card(at(v.u),row('Site + offer',score+' points')+line(v.reasons.map(r=>r.label+' '+(r.n>0?'+':'')+r.n).join(' · '))+
      line(win?'Opening in '+(f.jobs>25?3:2)+' budgets.':rival?.score>=48?'This bid loses to '+placeName(rival.u.d)+'.':'The company would decline.')+
@@ -119,7 +147,7 @@ export function localPanel(s,d,c,view,offer,kit){
      (v.bad&&!v.relief?go('relief-'+v.uid,'Six budgets of rent relief · $18k',false,s.cash<18):''))+
     btn('shopVisit-'+u.i,'Visit storefront','action'))
   }
-  if(m.free.length)h+='<hr><small>Available units</small>'+m.free.map(u=>line(at(u)+' · '+layouts[u.layout]+' · '+u.area+' m²')).join('')
+  if(m.free.length)h+='<hr><small>Available units · Select to recruit</small>'+m.free.map(u=>go('lease-'+u.i+'-'+u.j,at(u)+' · '+layouts[u.layout]+' · '+u.area+' m²')).join('')
  }else{
   h+=row('Ongoing cost',money(upkeep(s,d))+' / budget')+line('These decisions apply only to '+placeName(d)+'.')
   for(const [j,[name,cost,description]] of policies.entries())h+=card(name,line(description)+go('policy-'+j,(m.policy[j]?'On · Disable':'Off · Enable')+' · '+money(cost),m.policy[j]))

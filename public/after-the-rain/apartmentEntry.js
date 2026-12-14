@@ -49,7 +49,7 @@ export function apartmentBays(p,site,level,side){
 
 // Read the closest painted surface on tap. Use the full mesh even if a
 // simplified version was drawn, so roofs and setbacks still occlude glazing.
-export function pickApartment(ray,world,mem,panes,leaves,plots,coords){
+export function pickFacade(ray,world,mem,panes,leaves,plots,coords){
  const a=new Vector3(),b=new Vector3(),c=new Vector3(),point=new Vector3(),sphere=new Sphere()
  let depth=Infinity,hit=null
  for(const mesh of world){
@@ -74,7 +74,10 @@ export function pickApartment(ray,world,mem,panes,leaves,plots,coords){
    }
    depth=distance
    hit=null
-   if(index==null||!glass||mesh.construction&&mesh.count!==mesh.n)continue
+   if(index==null||mesh.construction&&mesh.count!==mesh.n)continue
+   const lease=mesh.leases?.get(j/20)
+   if(lease!=null){hit={index,lease};continue}
+   if(!glass)continue
    const p=plots[index],site=coords?.[index]
    if(!p||p.style>=4)continue
    const level=1+floor((point.y-4.2-(site?0:.074))/3.18)

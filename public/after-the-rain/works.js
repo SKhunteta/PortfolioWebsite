@@ -100,6 +100,11 @@ export function stage(mesh,mem,x,z,w,d){
  const top=i=>max(copy[i*20+1],copy[i*20+6],copy[i*20+11])
  const order=Array.from({length:mesh.n},(_,i)=>i).sort((a,b)=>top(a)-top(b))
  order.forEach((j,i)=>buffer.set(copy.subarray(j*20,j*20+20),20*i))
+ if(mesh.leases?.size){
+  const leases=new Map()
+  order.forEach((j,i)=>{if(mesh.leases.has(j))leases.set(i,mesh.leases.get(j))})
+  mesh.leases=leases
+ }
  mesh.construction={x,z,w,d,heights:order.map(top)}
  mesh.lod=null
 }
