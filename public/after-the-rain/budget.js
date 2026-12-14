@@ -1,0 +1,36 @@
+import {floorArea} from './architecture.js'
+import {income as forestIncome} from './longwater.js'
+
+// All figures are thousands of dollars per game day. Round across the region
+// so several small sites can share a maintenance crew.
+function siteCost(p,town){
+ if(p.style<4)return .5+floorArea(p)/2500
+ if(p.style===4||p.style===5)return .5
+ if(p.style===7)return .25
+ // Towns use style 9 for paths, Alderton uses it for supermarkets.
+ if(p.style===8||(!town&&p.style===9)||p.style>=15)return .5+p.w*p.d/500
+ return 0 // parking, paths, plants and street furniture
+}
+
+export function dailyBudget(state,lots,operations,fleet){
+ const r=state.region
+ let sites=lots.reduce((n,p)=>n+siteCost(p,false),0)
+ for(const town of r.plots)for(const p of town)sites+=siteCost(p,true)
+ const forest=forestIncome(state.longwater)
+ sites=Math.round(sites+forest*.2+r.estates.reduce((n,count)=>n+count,0))
+ // Two original stops share the Sound Line. New branches start paying on opening.
+ const rail=3*(r.rail.filter(Boolean).length-1)+state.transit
+ // Ferry operating costs are already in fleet.net. Split them out once for display.
+ const ferries=fleet.upkeep
+ const receipts=operations+forest+fleet.net+ferries
+ const upkeep=sites+rail+ferries
+ const surplus=receipts-upkeep
+ const services=Math.floor(Math.max(0,surplus)*.75)
+ const reserve=Math.min(6000,3000+20*upkeep)
+ // Only new operating surpluses are rebated. Never confiscate a grant or an
+ // older save's balance, and do not let a deficit compound into permanent debt.
+ const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash))
+ const shortfall=Math.max(0,-surplus-Math.max(0,state.cash))
+ const income=surplus-services-rebate+shortfall
+ return {receipts,forest,sites,rail,ferries,services,reserve,rebate,shortfall,income}
+}

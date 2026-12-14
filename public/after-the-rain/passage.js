@@ -54,15 +54,16 @@ export function lineStats(r,i,n=r.sea.levels[i]){
  return {riders,upkeep,net:Math.round(riders*.22)-upkeep}
 }
 export function fleetStats(r,record=false){
- let net=0,access=0
+ let net=0,access=0,upkeep=0
  r.sea.levels.forEach((level,i)=>{
   if(!level)return
   const line=lineStats(r,i)
   net+=line.net
+  upkeep+=line.upkeep
   access+=level===3?2:1
   if(record)r.sea.riders[i]=Math.min(1e9,r.sea.riders[i]+line.riders)
  })
- return {net,access}
+ return {net,access,upkeep}
 }
 export function setService(r,i,level,from){
  const s=r.sea

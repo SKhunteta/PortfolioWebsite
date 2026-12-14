@@ -6,6 +6,7 @@ import {activity,itinerary,evening,milestones} from '../public/after-the-rain/ro
 import {pose,walkGrid} from '../public/after-the-rain/residentPaths.js'
 import {impact} from '../public/after-the-rain/peoplePanel.js'
 import {preset} from '../public/after-the-rain/plots.js'
+import {encodeCity,decodeCity,storageLow} from '../public/after-the-rain/save.js'
 const coords=Array.from({length:24},(_,i)=>({x:i*10,z:0,angle:0,name:'House '+i}))
 const base=()=>({day:0,minute:1067,transit:0,trust:70,weather:0,region:newRegion(),lots:coords.map(()=>({...preset(1),h:3}))})
 function restore(s){
@@ -128,3 +129,19 @@ for(let j=0;j<=100;j++){
  assert(!blocked(q.x,q.z))
 }
 console.log('Residents passed · migration, family identity, favorites, housing outcomes, schedules, transfers, friendships, aging and pathfinding')
+
+// Local autosaves compact journal fields without changing portable files.
+for(const state of [s,a,updated,returned,archived,age]){
+ const raw=JSON.stringify(state),packed=encodeCity(state)
+ assert.equal(JSON.stringify(state),raw)
+ assert.deepEqual(decodeCity(packed),decodeCity(raw))
+ assert.deepEqual(restore(decodeCity(packed)).people,load(state).people)
+ assert(packed.length<raw.length)
+}
+assert.deepEqual(decodeCity('{"day":42}'),{day:42})
+assert.throws(()=>decodeCity('{"people":{"v":1,"pageRows":[[["home"],[[1]]]]}}'))
+assert.throws(()=>decodeCity('{"people":{"v":1,"pageRows":[[["__proto__"],[[1,{}]]]]}}'))
+const storage={length:2,key:i=>['city','other'][i],getItem:key=>key==='city'?'x'.repeat(2100000):'x'.repeat(1500000)}
+assert.equal(storageLow(storage,'city','small replacement'),false)
+assert.equal(storageLow(storage,'city','x'.repeat(700000)),true)
+console.log('Compact and legacy journals, malformed records and storage headroom passed')

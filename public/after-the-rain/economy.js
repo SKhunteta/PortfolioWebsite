@@ -1,4 +1,4 @@
-import {callAt} from './seasons.js'
+import {dailyCall} from './seasons.js'
 import {powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,publiclyRun,active,tenantList} from './premises.js'
 import {foodReport} from './groceries.js'
 import {totals} from './housing.js'
@@ -97,16 +97,17 @@ export function refresh(s){
 // extra inputs because it happens to run earlier in the settlement loop.
 export function markets(s,c){
  const r=s.region,e=s.economy,people=[...roster(s).values()].filter(worker)
- const power=powerReport(s)
+ const power=powerReport(s,true)
  const towns=[]
  for(const d of districts){
   const policy=e.policy[d],food=foodReport(s,c,d),housing=totals(s,d),sites=stock(s,d)
   const stops=r.lines.filter(l=>l.id===d).flatMap(l=>stopsOf(l).map(v=>locate(l.path,v)))
   const ferry=sum(edges(d),i=>r.sea.levels[i])
   const connected=d<6||edges(d).some(i=>r.sea.levels[i]&&other(i,d)<6)
-  const visitors=Math.min(15,Math.floor((callAt(s,d)?.visitors||0)/120))+([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
+  const regularVisitors=([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
+  const visitors=regularVisitors+min(15,Math.floor((dailyCall(s,d)?.visitors||0)/120))
   const pool=people.filter(p=>p.d===d)
-  const m=towns[d]={d,policy,food,housing,stops,ferry,connected,visitors,pool,units:[],counts:sectors.map(()=>0),
+  const m=towns[d]={d,policy,wait:e.wait[d],food,housing,stops,ferry,connected,visitors,regularVisitors,pool,units:[],counts:sectors.map(()=>0),
    output:{},needs:{},power,rail:!!r.rail[d],hydro:r.industry.plant&&(d<6||d===6&&r.industry.cable),
    yard:r.industry.yard,works:r.works[d],pressure:e.pressure[d],cycle:s.housing.cycle,projects:s.jobs.length+sites.filter(p=>p.newWork&&p.age<12).length}
   sites.forEach((p,i)=>{
@@ -196,7 +197,7 @@ export function choices(m,f){
 }
 export function bids(towns,d,k,deal=0){
  const f=sectors[k],m=towns[d],pkg=packages[deal],local=choices(m,f)
- const rival=towns.filter(o=>o&&o.d!==d&&o.policy[0]).flatMap(o=>choices(o,f).slice(0,1)).sort((a,b)=>b.score-a.score)[0]
+ const rival=towns.filter(o=>o&&o.d!==d&&o.policy[0]&&o.wait[k]<=o.cycle).flatMap(o=>choices(o,f).slice(0,1)).sort((a,b)=>b.score-a.score)[0]
  const cost=round((firms.find((_,i)=>sectorFor(i)===k)?.grant||30+f.jobs*3)*pkg[1])
  const jobs=ceil(f.jobs*(deal===5?.5:1))
  const pressure=min(22,round(jobs*(f.pay>75?1.5:.65)*(deal===3?.2:deal===2?.6:1)/(9+m.housing.vacant)))
@@ -208,7 +209,7 @@ export function founders(m,towns){
  for(const p of m.pool.slice().sort((a,b)=>(b.role>=0)-(a.role>=0)||a.id-b.id)){
   if(owners.has(p.id))continue
   const k=p.job==='Baker'?6:sectors.find(f=>f.jobs<=23&&f.skills.includes(p.job))?.k
-  if(k===undefined||seen.has(k)||m.counts[k]>=2)continue
+  if(k===undefined||seen.has(k)||m.counts[k]>=2||m.wait[k]>m.cycle)continue
   ideas.push({p,k});seen.add(k)
  }
  return ideas
@@ -272,6 +273,7 @@ export function decide(s,c,d,action){
  refresh(s)
  return f.type+' approved in '+placeName(d)+'.'
 }
+const lowSeason=36
 // All operating figures are in thousands per representative budget period.
 export function accounts(m,u){
  const b=u.b,f=sectors[b.k],fit=suitability(m,u,f)?.score||0
@@ -281,7 +283,7 @@ export function accounts(m,u){
  const supplied=f.input?min(1,(m.supply[f.input]||0)/max(3,m.demand[f.input]||0))*m.freight:1
  const orders=f.output?min(1,(m.demand[f.output]||0)/max(1,m.supply[f.output]||0))*m.freight:0
  const foot=min(1,u.customers/max(6,cap*2))
- const seasonal=[9,10].includes(f.k)&&m.cycle%48>=36
+ const seasonal=[9,10].includes(f.k)&&m.cycle%48>=lowSeason
  const demand=min(1,.12+(b.coop?.08:0)+fit/130+foot*.22+orders*.17+(local&&m.policy[5]?.16:0)+(b.sponsor?.12:0))
  const jobs=max(1,min(ceil(cap*demand),b.local?max(1,(m.pool.length-sum(m.busy.filter(v=>v.b!==b),v=>v.b.staff.length))*2):cap))
  const wages=round(jobs*f.pay/24)
@@ -332,17 +334,36 @@ function departure(s,m,u){
   delete p.vacancy
   if(!j)p.shop=f.shop
   Object.assign(b,{opening:1,bad:0,jobs:0,tax:0,staff:[]})
- }else s.economy.wait[m.d][b.k]=s.housing.cycle+12
+ }else m.wait[b.k]=m.cycle+24
  news(s,m.d,text)
  if(b.owner)record(s,b.owner,text)
+}
+// Do not automatically repeat a failed lease on the strength of a high
+// site score alone. Forecast actual sales, including the next low season.
+function viable(m,u,k,owner){
+ if(!m.wait[k])return true
+ const f=sectors[k],rivals=m.busy.filter(v=>v.b.k===k)
+ const customers=sum(m.food.points,a=>{
+  const d=distance(a,u.at)
+  return d<=f.radius&&!rivals.some(v=>distance(a,v.at)<=d)?a.count:0
+ })
+ // Include the new firm's own effect on rents and on the regional market.
+ // A one-day cruise visit cannot sustain a year-round storefront.
+ const market={...m,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
+  pressure:min(22,m.pressure+ceil(f.jobs*(f.pay>75?1.5:.65)/(9+m.housing.vacant)))}
+ market.counts[k]++
+ if(f.input)market.demand={...m.demand,[f.input]:(m.demand[f.input]||0)+3}
+ if(f.output)market.supply={...m.supply,[f.output]:(m.supply[f.output]||0)+6*(m.connected?1:.2)}
+ const {revenue,cost,tax}=accounts(market,{...u,customers,b:{k,owner}})
+ return revenue>cost+tax
 }
 function arrivals(s,m,towns){
  if(!m.policy[0]||!m.free.length||(m.cycle+m.d)%4)return false
  const ideas=founders(m,towns)
  const eligible=u=>!(u.p.vacancy>1)&&!u.p.tenants?.[u.j]
  for(const {b} of m.busy){
-  if(b.good<12||b.branch||m.counts[b.k]>=2)continue
-  const spot=choices(m,sectors[b.k]).find(v=>eligible(v.u)&&v.score>=62)
+  if(b.good<12||b.branch||m.counts[b.k]>=2||m.wait[b.k]>m.cycle)continue
+  const spot=choices(m,sectors[b.k]).find(v=>eligible(v.u)&&v.score>=62&&viable(m,v.u,b.k))
   if(!spot)continue
   open(s,spot.u,b.k,{name:b.name,branch:true})
   b.good=0
@@ -351,12 +372,12 @@ function arrivals(s,m,towns){
  }
  let best
  for(const f of sectors){
-  if(m.counts[f.k]>=2||s.economy.wait[m.d][f.k]>m.cycle||f.jobs>35)continue
+  if(m.counts[f.k]>=2||m.wait[f.k]>m.cycle||f.jobs>35)continue
   const idea=ideas.find(q=>q.k===f.k)
-  const spot=choices(m,f).find(v=>eligible(v.u))
+  const bonus=idea?m.policy[5]?18:7:0
+  const spot=choices(m,f).find(v=>v.score+bonus>=57&&v.score+bonus>(best?.score??0)&&eligible(v.u)&&viable(m,v.u,f.k,idea?.p.id))
   if(!spot)continue
-  const score=spot.score+(idea?m.policy[5]?18:7:0)
-  if(score>=57&&(!best||score>best.score))best={score,u:spot.u,p:idea?.p,k:f.k}
+  best={score:spot.score+bonus,u:spot.u,p:idea?.p,k:f.k}
  }
  if(!best)return false
  const {u,p,k}=best

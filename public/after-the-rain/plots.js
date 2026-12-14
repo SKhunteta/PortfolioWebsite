@@ -57,6 +57,12 @@ export const costOf=(p,old)=>!old?priceOf(p):max(1,round(.1*priceOf(old))+priceO
 // A geometry allowance leaves room for a full station, the market and a preview on mobile.
 export const detailLimit=440
 export const weight=p=>plant(p)&&species[p.species].height<4?3:p.style>=15?(p.style===15?22:35):p.style<4?5+p.h*(p.style===3&&!p.plan ? .4 : 1.8)+p.trees*.7+3*p.roof:p.style<9?4+p.trees*.7+(p.art+p.fountain)*1.6:p.style>=13?2:1
+// Each cost is in tenths. Round away floating-point drift at the boundary.
+export function detailUsage(list,p,index=-1){
+ const used=round(list.reduce((n,q)=>n+weight(q),0)*10)/10
+ const projected=p?round(10*(used+weight(p)-(list[index]?weight(list[index]):0)))/10:used
+ return {used,projected,remaining:round((detailLimit-projected)*10)/10}
+}
 export function restore(list){
  const out=[]
  if(!Array.isArray(list))return out
@@ -81,8 +87,9 @@ export function restore(list){
   if(p.style===10)Object.assign(q,restorePlant(p))
   const rect=footprint(q)
   if(q.x-rect[2]< -120||q.x+rect[2]>196||abs(q.z)+rect[3]>112||out.some(o=>overlap(rect,footprint(o))))continue
-  if(used+weight(q)>detailLimit)continue
-  used+=weight(q);out.push(q)
+  const next=round((used+weight(q))*10)/10
+  if(next>detailLimit)continue
+  used=next;out.push(q)
  }
  return out
 }
