@@ -195,6 +195,18 @@ Choose **Map → Draw bus routes** for the selected district, or **Build → Pla
 - Ride from a curb marker or the route editor. Boarding puts you on the active bus wherever it is. Drag to look around. Request the next stop, or return immediately to the last one. Vehicles use a separate real-time clock. The map pauses movement. Trips, coverage and traffic are simplified, without individual passenger routing or transfers between districts.
 - Run `node after-the-rain/check-buses.mjs` alongside the regional checks. [bus.js](../public/after-the-rain/bus.js) contains the street network, geometry, scheduling and save validation. [dispatch.js](../public/after-the-rain/dispatch.js) handles drawing and [fleet.js](../public/after-the-rain/fleet.js) builds the vehicles, signposts and companion models.
 
+## Bike lanes and bike share
+
+Choose **Build → Bike lanes & bike share** in Alderton or any mainland town. The same planner opens from **Explore → Book a car or train**, a town's Build tab, or **Bike map** at any dock.
+
+- **Paint lane** traces streets like the bus planner. Paint goes on both curbs and stops short of junctions. A lane must run at least 20 m and at most 1,200 m. Each town can have up to eight lanes.
+- **Place docks** snaps a dock to the nearest street. Docks must be at least 24 m apart, up to ten per town, and cost $14k each. Tap a dock to remove it.
+- Homes within 40 m of a dock count as served. Docks on a painted lane attract more riders. Lanes and docks reduce trips by car in their town and add a little to the transit score. Upkeep comes out of the regional budget.
+- Cyclists ride on the right, mostly around 08:00 and 17:30. There are far fewer in heavy rain or late at night. The number of bikes at each dock goes up and down with the commute.
+- Walk up to a dock and choose **Borrow a bike** to ride faster than walking. Hold Shift to go faster still. Choose **Return bike** at any dock in the same town. Leaving the town returns the bike automatically.
+
+Run `node after-the-rain/check-bikes.mjs` to verify lane geometry, docks, network effects, riders and save migration.
+
 ## Alderton Sound and West Fork
 
 - In Alderton, open **Explore → Orca watch** for a water-level view looking back at your skyline, or **Scenic harbor circuit** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.

@@ -71,11 +71,19 @@ export function closest(path,p){
  }
  return best
 }
+// Every vertex sits on a street and each leg follows a single street.
+export function onStreets(id,path){
+ const roads=roadsFor(id)
+ return Array.isArray(path)&&path.every((p,i)=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&roads.some(r=>on(p,r)&&(!i||on(path[i-1],r)))&&(!i||dist(p,path[i-1])>=1))
+}
+export function snapToStreet(id,pt){
+ const best=roadsFor(id).map(r=>project(pt,r)).reduce((a,b)=>dist(pt,a)<=dist(pt,b)?a:b)
+ return {at:best.map(Math.round),gap:dist(pt,best)}
+}
 export function valid(line){
  const {id,path,stops,slot}=line||{}
  if(![0,2,3,4,5].includes(id)||!Number.isInteger(slot)||!inks[slot]||!Array.isArray(path)||path.length<2||path.length>40)return false
- const roads=roadsFor(id)
- if(!path.every((p,i)=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&roads.some(r=>on(p,r)&&(!i||on(path[i-1],r)))&&(!i||dist(p,path[i-1])>=1)))return false
+ if(!onStreets(id,path))return false
  const n=lengthOf(path)
  return n>=20&&n<=1200&&Array.isArray(stops)&&stops.length>=2&&stops.length<=24&&stops[0]===0&&stops.at(-1)===n&&stops.every((v,i)=>Number.isInteger(v)&&(!i||v-stops[i-1]>=10))
 }
