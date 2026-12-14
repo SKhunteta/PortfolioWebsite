@@ -378,10 +378,10 @@ export function createMap(root,access,commit,leave){
  let rural=i>1,n=r.estates[i],car=rural?Math.min(99,share-coverage(r.lines,i)-bikeShift(r.bikes,i)+2*n+(r.roads-1)*3-(r.rail[i]?34:0)-settlement(r,i).shift):Math.round(m.driving)
  let html='<small>Municipal funds &nbsp; '+dollars(cash*1000)+'</small><select id="town" aria-label="Town" class="full">'+available().map(([name],k)=>'<option value="'+k+'" '+(i===k?'selected':'')+'>'+name+'</option>').join('')+'</select><p>'+(desc||ports[i].detail)+'</p>'
  if(chosen>=6){
-  q('#placeInfo').innerHTML=html+row('Village population',(ports[i].pop+settlement(r,i).people).toLocaleString())+row('Local projects',r.plots[i].length)
+  q('#placeInfo').innerHTML=html+row('Village population',(m.populations?.[i]??(ports[i].pop+settlement(r,i).people)).toLocaleString())+row('Local projects',r.plots[i].length)
   draw();return
  }
- html+=row(rural?'Town population':'District population',(rural?pop+settlement(r,i).people-Math.round((m.vacancies?.[i]||0)*2.3):m.population).toLocaleString())+row('Trips by car',car+'%')
+ html+=row(rural?'Town population':'District population',(rural?m.populations?.[i]??(pop+settlement(r,i).people-Math.round((m.vacancies?.[i]||0)*2.3)):m.population).toLocaleString())+row('Trips by car',car+'%')
  if(rural&&r.plots[i].length)html+=row('Local projects',r.plots[i].length)+row('Homes added locally',townStats(r.plots[i]).homes)
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
  const work=railProgress(r,i)
@@ -392,7 +392,7 @@ export function createMap(root,access,commit,leave){
    (work.held?'<p role="alert"><strong>Work paused.</strong> The treasury could not cover the $'+work.draw+'k draw at midnight. Work resumes after a midnight with enough funds.</p>':
    '<p>About '+work.time+' left. Close the map '+(access().speed===0?'and resume the city clock ':'')+'to continue work.</p>')
  }
- if(rural&&r.rail[i])html+=row('Daily riders',(r.life[i].riders||riders(r,i,pop+settlement(r,i).people)).toLocaleString())+row('Station quarter',settlement(r,i).units+' homes')
+ if(rural&&r.rail[i])html+=row('Daily riders',(r.life[i].riders||riders(r,i,m.populations?.[i]??pop+settlement(r,i).people)).toLocaleString())+row('Station quarter',settlement(r,i).units+' homes')
  if(rural&&!r.rail[i]){
   const penalty=disruption(r,i)
   if(penalty&&!trafficRestricted(r,i)){

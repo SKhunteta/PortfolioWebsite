@@ -125,6 +125,12 @@ export function walkGrid(blocked,edits=[],walls=[]){
 }
 const PI=Math.PI
 export function pose(a,p,grid){
+ if(a.how==='train'){
+  // The city line leaves north via North Basin. The valley platforms
+  // face south. Switch districts at the midpoint of the journey.
+  const out=a.u<.5,frac=out?a.u*2:2-a.u*2
+  return {x:-11,z:12+(a.d?82:-158)*frac**2,a:out===!!a.d?0:PI,walk:0,train:true}
+ }
  if(a.how==='boat'){
   const out=a.u<.5,frac=out?a.u*2:2-a.u*2
   const x=(a.d?-83:-101)-22-243*frac**1.55,z=a.d?0:-41

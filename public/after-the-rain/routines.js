@@ -147,6 +147,7 @@ function plan(s,p,c){
  if(p.house!==undefined)return cottageDay(s,p)
  const d=p.d,role=p.role,home=p.id===1?stop(7,-24,-53,'Lantern Walk'):door(s,c,d,p.i,p.home)
  const u=p.id%11,day=[at(0,home,'At home','private')]
+ if(p.age<6)return [...day,at(720,home,'Family time','private')]
  let here=home
  const walk=(t,end,to,activity)=>{
   day.push(at(t,here,'Walking to '+to.label,'walk'),at(end,to,activity))
@@ -184,7 +185,7 @@ function plan(s,p,c){
   sail(1140,7,28)
   return end(1168)
  }
- if((role===1||role===0&&yard)&&sea[0]&&p.age<66){
+ if(!d&&(role===1||role===0&&yard)&&sea[0]&&p.age<66){
   walk(425,445,pier(0),'Waiting for the morning boat')
   sail(455,6,23)
   walk(478,490,role===0?stop(6,-62,46,'Bellhaven Shipyard'):stop(6,-33,15,'Bellhaven Cannery'),'Working in Bellhaven')
@@ -202,7 +203,7 @@ function plan(s,p,c){
   day.push(at(b.coach,bus,'Quay shuttle home','bus'),at(b.home,home,'Home for dinner','private'))
   return day
  }
- if((role===0||role===1)&&p.age<66){
+ if(!d&&(role===0||role===1)&&p.age<66){
   walk(449,465,quay,'Working on the mainland')
   duty('repair')
   midday(quay,green(0),690+role*18,'Back in the workshop','repair')
@@ -211,6 +212,14 @@ function plan(s,p,c){
   walk(1069,1077,hall,'Community choir')
   return end(1120)
  }
+ if(p.job==='University student'){
+  const library=(d?s.region.plots[d]:s.lots).findIndex(q=>bookseller(q,d))
+  const study=library<0?green(d):door(s,c,d,library,'Bookshop')
+  walk(510+u,530+u,green(d),'University seminar')
+  walk(700,710,packedLunch(d,p),'Lunch outdoors')
+  walk(760,775,study,'Studying with classmates')
+  return end(1000+u)
+ }
  const retired=p.age>=66,night=role===13&&!retired,local=green(d)
  const options=d?s.region.plots[d]:s.lots
  const sites=options.flatMap((q,i)=>q.style<4&&i!==p.i?[i]:[])
@@ -218,6 +227,25 @@ function plan(s,p,c){
  const workplace=options.findIndex(q=>q.tenants?.some(b=>b?.staff.includes(p.id)))
  const employer=options[workplace]?.tenants.find(b=>b?.staff.includes(p.id))
  const adult=!retired&&p.age>=18
+ // A working adult can keep the old commute until hired locally. Check
+ // both ends against open stops, including when restoring an old save.
+ const dest=p.h?.commuteFrom
+ if(adult&&!employer&&p.part===0&&Number.isInteger(dest)&&dest!==1&&dest!==d&&s.region.rail[d]&&s.region.rail[dest]){
+  const platform=id=>id?stop(id,-6.7,12,placeName(id)+' station'):corner
+  function commute(t,id){
+   const to=platform(id)
+   day.push(at(t,here,'Sound Line to '+placeName(id),'train'),at(t+32,to,'At the station'))
+   here=to
+  }
+  const job=dest?mark(workplaces[dest].split(' ')[p.id%6]):quay
+  walk(425,440,platform(d),'Waiting for the train')
+  commute(445,dest)
+  walk(477,490,job,'At work in '+placeName(dest))
+  midday(job,packedLunch(dest,p),710,'Back at work',taskFor(p))
+  walk(1010,1025,platform(dest),'Waiting for the train home')
+  commute(1030,d)
+  return end(1062)
+ }
  // Existing, unleased counters also have regulars before the first grant.
  const counters={3:0,9:1,13:11}
  const shop=!d&&adult&&!employer?counters[role]:undefined
@@ -285,7 +313,7 @@ export function activity(s,p,c,minute=s.minute){
  const steps=itinerary(s,p,c),i=steps.findLastIndex(a=>a.t<=minute)
  if(i<0)return null
  const a=steps[i],next=steps[i+1],u=next?(minute-a.t)/(next.t-a.t):0
- return {...a,next,u,start:steps[1].t,d:a.how==='boat'&&u>=.5?next.to.d:a.to.d}
+ return {...a,next,u,start:steps[1].t,d:(a.how==='boat'||a.how==='train')&&u>=.5?next.to.d:a.to.d}
 }
 // Process only crossed boundaries. Clock previews cannot mint trips, friendships
 // or a second set of milestones by repeatedly scrubbing back and forth.

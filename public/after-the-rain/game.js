@@ -1,3 +1,7 @@
+import {demographics} from './demographics.js'
+import {restoreCensus,openCensusDay,closeCensusDay,populations,settlementChange} from './census.js'
+import {profilesFor,migrationFor} from './migration.js'
+import {develop,toggleZone} from './development.js'
 import * as rainLife from './rainLife.js'
 import * as encounters from './encounters.js'
 import * as nature from './naturalHistory.js'
@@ -62,7 +66,7 @@ import {pickFacade,apartmentBays} from './apartmentEntry.js'
 import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
-import {rentCapPercent,stressDays,shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
+import {rentCapPercent,stressDays,shares,capacity,grant,hearing,asking,rentBudget,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
 import {outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
 import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair.js'
 import {ports,match,edges,plans,paints,rooms,lineCost,setService,fleetStats,hallCost,duration,nextBoat,berthTime,arrivalAges} from './passage.js'
@@ -515,6 +519,7 @@ function restoreCity(s){
  initFound(s);restoreGuide(s)
  initPeople(s,coords)
  initEconomy(s)
+ restoreCensus(s)
  restoreTimeline(s)
  nature.restore(s)
 }
@@ -1601,7 +1606,7 @@ function townActors(push){
  trainZ=12+(phase<10?0:phase<35?Math.min(350,(phase-10)**2*1.65):(52-phase)**2*1.65)
  if(time<22&&arrivalRail)trainZ=12+max(0,time-7)**2*1.65
  trainStop=trainZ<13
- if(trainZ<225)push(actors.train,-11,0,trainZ,phase<35?0:PI)
+ if(trainZ<225&&escort?.current?.how!=='train')push(actors.train,-11,0,trainZ,phase<35?0:PI)
  }
  }
  function person(i,x,z,angle,walking=true,speed=1,y=.045,seated=false){
@@ -2585,7 +2590,7 @@ function lockedResidentCamera(q,focus,range){
  const dx=-sin(yaw)*cos(pitch),dy=-sin(pitch),dz=cos(yaw)*cos(pitch)
  // Pull in along the same sight line so a corner never rotates the view.
  if((q.desk||q.counter)&&dy>0)range=min(range,(q.y+2.85-focus)/dy)
- if(!q.boat&&!q.shuttle){
+ if(!q.boat&&!q.shuttle&&!q.train){
   // Room bounds allow a view across low furniture and upper-floor desks
   // where the ground-level walking grid would block the view.
   for(let d=.25;d<range+.25;d+=.25){
@@ -2617,14 +2622,14 @@ function residentCamera(dt){
   pitch=lookGoal=slope
   return
  }
- const distance=q.boat?hypot(14,40):q.shuttle?15:4.15
- const height=q.boat?11:q.shuttle?6:2.1,focus=q.boat?2:1.15
+ const distance=q.train?23:q.boat?hypot(14,40):q.shuttle?15:4.15
+ const height=q.train?16:q.boat?11:q.shuttle?6:2.1,focus=q.train?9:q.boat?2:1.15
  if(escort.angle)return lockedResidentCamera(q,focus,hypot(distance,height-focus))
  let dx=14,dz=40
  if(!q.boat)for(const offset of [0,1,-1,2,-2,PI]){
   const b=q.a+offset+(q.walk?-2.65:.31)
   dx=sin(b)*distance;dz=cos(b)*distance
-  if(q.shuttle||[.3,.6,1].every(k=>!blocked(q.x+dx*k,q.z+dz*k)))break
+  if(q.train||q.shuttle||[.3,.6,1].every(k=>!blocked(q.x+dx*k,q.z+dz*k)))break
  }
  const target=new V(q.x+dx,height,q.z+dz)
  pos.lerp(target,snap||pos.distanceTo(target)>12?1:1-Math.exp(-dt*7))
@@ -2713,6 +2718,10 @@ function peopleActors(push){
   const {x,z,a:angle}=q,dist=hypot(x-pos.x,z-pos.z)
   if(q.boat){
    if(!boats.has(x)){push(actors.ferry,x,-1.45+tideOffset(state,town),z,angle);boats.add(x)}
+   continue
+  }
+  if(q.train){
+   if(id===escort?.id)push(actors.train,x,0,z,angle)
    continue
   }
   if(q.shuttle){push(actors.fleet.buses[0].bus,x,.088,z,angle);continue}
@@ -2888,7 +2897,7 @@ function moveActors(dt){
  let phase=trainPhase%each
  trainStop=phase<9
  let u=clamp((phase-9)/(each-9));trainZ=(trainDir>0?-65:12)+trainDir*(u*u*(3-2*u))*77
- if(!roadTrip||roadTrip.marine||roadTrip.train===false)push(ride?actors.cabin:train,-11,0,trainZ,trainDir<0?PI:0)
+ if(escort?.current?.how!=='train'&&(!roadTrip||roadTrip.marine||roadTrip.train===false))push(ride?actors.cabin:train,-11,0,trainZ,trainDir<0?PI:0)
  if(excursion&&!excursion.line&&excursion.kind!=='humpbacks')push(ferry,-121,-1.45+tideOffset(state,town),excursion?.kind==='orca'?-92+16*sin(t*.13):139*sin(t*.024),0)
  const watching=excursion?.kind==='orca'
  seaLife(actors.ocean,(o,x,y,z,a)=>push(o,x,y+tideOffset(state,town),z,a),watching?t-excursion.start:encounters.watchClock(state,t),watching)
@@ -3076,7 +3085,8 @@ function survey(list=state.lots,roadWidth=state.street){
  const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,roadWidth,list)
  const tenants=totals(state,0),areas=state.housing.areas
  const looking=state.housing.queue.length,petitions=sum(areas,d=>sum(d.sites,r=>r.signers?1:0))
- let population=1862+tenants.occupied,transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines)+bikeAccess(state.region.bikes),0,100)
+ const residentsByTown=populations(state)
+ let population=residentsByTown[0],transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines)+bikeAccess(state.region.bikes),0,100)
  beauty=avg(beauty);walk=clamp(avg(walk)+(5-roadWidth)*7+(1-state.region.roads)*6,0,100);culture=avg(culture);charm=avg(charm)
  const housing=market(state.region,homes,beauty,net)
  let rent=clamp(round((housing.lease-1190)/16),0,100)
@@ -3096,7 +3106,7 @@ function survey(list=state.lots,roadWidth=state.street){
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
  const operations=shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state,true).net+round((occupied-540)*.029-min(10,looking*.2)+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length-bikeUpkeep(state.region.bikes)+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
  const budget=dailyBudget(state,list,operations,fleet)
- return {budget,railPenalty,lostTax,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income:budget.income,driving,homes,housing,jam}
+ return {budget,railPenalty,lostTax,populations:residentsByTown,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income:budget.income,driving,homes,housing,jam}
 
 }
 let metrics=survey(),panel='',page=0,proposed=null,stamp=0,noticeUntil=0,actTime=0,previous=state.previous||null,photoURL='',message=$('#message')
@@ -3217,10 +3227,11 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  rainLife.trackWeather(state)
  const priorMinute=state.minute
  state.seconds+=a;state.minute=target
+ let beforeCensus
  const midnight=target>=1440
  residentMilestones(state,coords,priorMinute)
  if(midnight){
-  state.minute-=1440;state.day++;advanceTimeline(state);driftTrust(state);syncPeople(state,coords)
+  state.minute-=1440;state.day++;advanceTimeline(state);beforeCensus=openCensusDay(state);driftTrust(state);syncPeople(state,coords)
   const f=season(state)
   if(!state.lockWeather)state.weather=f.festival===1?2:f.lights?4:!f.ships&&state.day%7===3?4:(state.day*7)%4
   if(nature.daily(state))build()
@@ -3258,7 +3269,14 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  region.past.push(metrics.housing.lease);region.past=region.past.slice(-20)
  region.demand+=max(0,(metrics.joy-28)*.024+metrics.transit*.004)*(1-region.demand/420)
  const wins=sum(state.housing.areas,d=>d.wins),last=totals(state,town).petitions
- renew(state,coords,metrics.housing.lease,address)
+ const profiles=profilesFor(state,metrics,true)
+ if(!tutorial&&!drawing&&!review)develop(state,metrics.housing.lease,(d,i,p)=>{
+  handover(state,coords,metrics.housing.lease,d,i,address(d,i),'insert')
+  if(roadTrip?.staged?.town===d)roadTrip.staged=null
+  if(town===d){undoLot=null;dirty=true;dirtyAt=0}
+  history(dayTrips[d]+' · '+p.customName+' · '+units(p)+' private homes opened','project')
+ },d=>profiles[d].pull*2-1)
+ renew(state,coords,metrics.housing.lease,address,migrationFor(state,profiles))
  syncPeople(state,coords)
  if(!tutorial){
   const last=state.economy.news[0],changed=settle(state,coords,state.day-1)
@@ -3276,9 +3294,11 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   const text=dayTrips[i]+(held?' · Rail works paused · the treasury could not cover $'+cost+'k':' · Rail works resumed')
   history(text,held?undefined:'detail');note(text)
  }
+ closeCensusDay(state,beforeCensus,profiles)
+ const residentCounts=populations(state)
  for(let i=2;i<=5;i++){
   if(!region.rail[i])continue
-  const life=region.life[i],n=riders(region,i,towns[i][3]+settlement(region,i).people,state.transit)
+  const life=region.life[i],n=riders(region,i,residentCounts[i],state.transit)
   life.riders=n
   for(const milestone of riderMilestones){
    if(milestone>n||milestone<=(life.ridersBest||0))continue
@@ -3303,7 +3323,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  }
  if(p.newWork&&p.age==20&&p.value>=7&&!p.protected)history('Neighbors collected signatures to protect '+cityName(i)+'.')
  }
- metrics=survey();award();save();if(['commerce','economy','pip','mail','housing','yard','hydro','groceries','timeline','weather'].includes(panel))show()
+ metrics=survey();award();save();if(['commerce','economy','pip','mail','housing','yard','hydro','groceries','timeline','population','weather'].includes(panel))show()
  if(!review&&panel==='design')refreshDesk()
  if(!skipping&&!review&&$('#leaseInfo')&&scheme())$('#leaseInfo').innerHTML=leaseInfo(scheme())
  }
@@ -3503,7 +3523,7 @@ function status(){
  if($('#hint').dataset.town!==String(town)){
  $('#hint').dataset.town=town;$('#hint').innerHTML='WASD Walk &nbsp; / &nbsp; Drag Look<br>'+(town?'Tap land to build &nbsp; / &nbsp; B Build':'Click a building to inspect')
  }
- let txt=money(state.cash),b=(town?(town>=6?ports[town].pop:towns[town][3])+settlement(state.region,town).people-round(metrics.vacancies[town]*2.3):metrics.population).toLocaleString()
+ let txt=money(state.cash),b=metrics.populations[town].toLocaleString()
  if($('#design').dataset.area!==String(town)){
  canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Alderton Quay'));$('#design').dataset.area=town
  }
@@ -3621,7 +3641,7 @@ function closePanel(done=false){
  updateNav()
 }
 function updateNav(){
- const active=['plots','design','village'].includes(panel)?'buildMenu':['journal','timeline','neighbors','economy','mail','commerce','housing','yard','hydro','groceries'].includes(panel)?'manage':panel
+ const active=['plots','design','village'].includes(panel)?'buildMenu':['journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries'].includes(panel)?'manage':panel
  $('nav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===active))
 }
 function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;tone(880,.035,.23);tone(1320,.024,.17,.14)}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show();$('#panel').scrollTop=0}
@@ -3842,7 +3862,7 @@ function housingPanel(){
   }
   out+='<p>Open an address to tour a flat or plan changes. Lower-income tenants get priority for reserved homes.</p>'
   const seeking=m.queue.filter(h=>h.from===town)
-  if(seeking.length)out+='<small>Waiting for homes · '+seeking.length+'</small>'+seeking.slice(0,4).map(h=>row(family(h),dollars(h.pay*.355)+' budget')).join('')+'<hr>'
+  if(seeking.length)out+='<small>Waiting for homes · '+seeking.length+'</small>'+seeking.slice(0,4).map(h=>row(family(h),dollars(rentBudget(h))+' budget')).join('')+'<hr>'
   if(!a.homes)out+=btn(town?'newLot':'design','Build a home','action')
   d.sites.forEach((r,i)=>{
    const n=capacity(town?parcels[i]:state.lots[i],town)
@@ -3971,7 +3991,8 @@ function shopAction(id){
  $('#panel').scrollTop=0
 }
 let fieldKey=''
-const hubs=['nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
+const censusView={town:-1,year:-1,tab:0}
+const hubs=['population','nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
 let neighborIndex=-1
 function hubPanel(){
  const place=dayTrips[town]||'Alderton'
@@ -3984,6 +4005,7 @@ function hubPanel(){
  const firms=link('commerce','Local economy · Invite businesses')
  if(panel==='nature'||panel==='naturalist')return nature.panel(state,town,btn,pos,t,nearbyLife(),panel==='naturalist')
  if(panel==='field')return link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
+ if(panel==='population')return demographics(state,metrics,censusView,btn,row)
  if(panel==='timeline')return timelinePanel(state,btn,row)
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
  const automatic=watchAvailable()?'<div class="buttons">'+btn('walkLoops',icon('walk')+'Auto-walk')+btn('screensaver',icon('film')+'Screensaver')+'</div>':''
@@ -4001,7 +4023,7 @@ function hubPanel(){
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
   link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
- if(panel==='manage')return head('Manage')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
+ if(panel==='manage')return head('Manage')+link('population','Population & migration')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
   notes+link('housing','Housing & residents')+firms+link('groceries','Grocery access')+bus+link('economy','Treasury & city metrics')+
   link('hydro','Stillwater hydropower')+link('yard','Bellhaven Shipyard')
  const people=voices(state,coords,town,address)
@@ -4145,8 +4167,10 @@ function show(){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
  '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
+ const zoningOpen=panel==='population'&&el.querySelector('.census details[open]')
  const typing=el.querySelector('#buildingName:focus')
  el.innerHTML=html
+ if(zoningOpen&&el.querySelector('.census details'))el.querySelector('.census details').open=true
  if(panel==='design')refreshDesk()
  el.scrollTop=scroll;updateNav();if(drawing)plotStatus()
  const input=$('#buildingName')
@@ -5112,7 +5136,7 @@ function villagePanel(){
   h+=btn('millSite','Design beneath the glacier','action')
  }
  if(tabTown===0){
- h+=row('Town residents',(towns[town][3]+s.people).toLocaleString())+row('Train service',a.rail?'Connected':a.railPhase>=0?'Under construction':'No rail')+
+ h+=row('Town residents',metrics.populations[town].toLocaleString())+row('Train service',a.rail?'Connected':a.railPhase>=0?'Under construction':'No rail')+
  (a.rail?row('Daily riders',(a.life.riders||0).toLocaleString())+'<p>'+events[s.stage]+'. '+(s.stage<3?'Next · '+events[s.stage+1]+' in '+Math.ceil(milestones[s.stage+1]-a.age)+' days.':s.units<64?'The station quarter has '+s.units+' homes. Eight more follow every six months, up to 64.':'The station quarter is complete.')+'</p>':a.railPhase>=0?'<p>'+railStatus(town)+'</p>':'<p>Connecting the town to rail will bring commuters, shops and housing.</p>')+
  btn('scenic','Take the long way with Pip','primary')+btn('ride','Travel to another town','action')+'<hr><small>Field trips</small>'+
  (town===5?btn('pierWalk','Walk the floatplane pier','action')+btn('flight','Follow a flight over the Sound','action'):btn('watchMoose','Moose watching · valley verge','action'))+
@@ -5163,7 +5187,7 @@ function townAction(id){
  if(id.startsWith('work')){
  const i=+id.at(-1)
  if(i===r.works[town]||!spend([12,66,40,240][i]))return
- r.works[town]=i;history(dayTrips[town]+' · '+['Meadow restored','Orchard planted','Shortcut paved','Cottages opened'][i],'project')
+ r.works[town]=i;settlementChange(state,town);history(dayTrips[town]+' · '+['Meadow restored','Orchard planted','Shortcut paved','Cottages opened'][i],'project')
  }else if(id.startsWith('local-')){
  const k=id.slice(6),[title,cost]=localActions[k]
  if((cost&&l[k])||!spend(cost))return
@@ -5201,7 +5225,7 @@ function regionChange(id,v){
  if(state.cash<135)return 'Insufficient funds. Return to the city to earn revenue.'
  state.cash-=135
  if(v===town)undoLot=null
- r.estates[v]++;change=name+' added 42 houses on seven hectares.'
+ r.estates[v]++;settlementChange(state,v);change=name+' added 42 houses on seven hectares.'
  }else{
  const error=fundRail(state,v,id==='railOpen'?1:0)
  if(error)return error
@@ -5535,6 +5559,18 @@ function action(id){
   return
  }
  if(id==='longwater'||id==='forestLand')return forestVisit(id==='forestLand'?'build':'explore')
+ if(panel==='population'&&!tutorial){
+  if(id.startsWith('zone-')){
+   toggleZone(state,id);save();show()
+   return
+  }
+  if(id.startsWith('census-')||id.startsWith('censusTown-')){
+   if(id.startsWith('census-'))censusView.tab=Number(id.at(-1))
+   else censusView.town=Number(id.at(-1))
+   show();$('#panel').scrollTop=0;return
+  }
+ }
+ if(id==='population')Object.assign(censusView,{town:-1,year:-1,tab:0})
  if(hubs.includes(id)||id.startsWith('voice-')){
   if(tutorial&&id==='buildMenu')return action('design')
   if(tutorial&&id!=='views')return note('Exit practice to explore your own city.')
@@ -5767,6 +5803,10 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
+ if(panel==='population'&&(id==='censusTown'||id==='censusYear')){
+  censusView[id==='censusTown'?'town':'year']=n
+  show();$('#panel').scrollTop=0;return
+ }
  if(id==='residentSearch'){
   const caret=a.selectionStart
   journal.search=a.value;journal.page=0;show()

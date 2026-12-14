@@ -16,11 +16,13 @@ const district=()=>({sites:[],displaced:0,returned:0,left:0,arrivals:0,wins:0,ov
 const register=()=>({leases:[],ask:0,signers:0,wait:0})
 const stock=(s,id)=>id?s.region.plots[id]:s.lots
 const point=(p,id,i,coords)=>id?p:coords[i]
-const qualifies=h=>h.pay<=4800
-const limitedRent=(h,ask)=>min(1200,round(h.pay*.30),ask)
+export const qualifies=h=>h.pay<=4800
+export const limitedRent=(h,ask)=>min(1200,round(h.pay*.30),ask)
 const tenant=(m,local)=>{const id=++m.serial;return {id,pay:round((3100+(id*3517)%6800)*local),rent:0,tenure:0,stress:0,limited:false}}
 const zoneFactor=id=>id===0?1:id===5?.9:id>=6?.84:.75
 const okTenant=h=>h&&[h.id,h.pay,h.rent,h.tenure,h.stress].every(valid)&&h.pay>0&&typeof h.limited==='boolean'
+// Only a new household can select a lower market rent ceiling.
+export const rentBudget=h=>h.pay*(Number.isFinite(h.budgetShare)&&h.budgetShare>=.28&&h.budgetShare<=.355?h.budgetShare:.355)
 // A lease keeps its unit when a neighbour leaves. Migrate older saves in
 // lease order and repair duplicate/out-of-range slots after a renovation.
 function assignUnits(r,n){
@@ -158,11 +160,12 @@ export function serviceAt(s,id,x,z){
   const a=locate(l.path,v);return hypot(x-a.x,z-a.z)<=32
  }))
 }
-export function renew(s,coords,base,label){
+export function renew(s,coords,base,label,migration){
+ const markets=[]
  const m=s.housing;m.cycle++
  for(const [id,d] of m.areas.entries()){
   const addresses=stock(s,id),vacancies=[]
-  let pricedOut=0,filled=0
+  let pricedOut=0
   d.sites.forEach((r,i)=>{
    const p=addresses[i],n=capacity(p,id)
    if(!n)return
@@ -172,6 +175,7 @@ export function renew(s,coords,base,label){
    assign(r,quota)
    r.leases=r.leases.filter(h=>{
     h.tenure++
+    if(migration?.leaves(h,id))return false
     // Asking rents change daily. Pass on falling rents promptly, but raise a
     // signed rent only on its anniversary, using tenure already stored in saves.
     if(!h.limited){
@@ -185,7 +189,7 @@ export function renew(s,coords,base,label){
      if(h.limited||h.tenure<12||(m.cycle+h.id*73)%390!==0)return true
      const review=Math.floor(m.cycle/390)
      const draw=Math.imul(h.id^Math.imul(review,0x9e3779b1),0x85ebca6b)>>>0
-     return draw/2**32>=.08
+     return draw/2**32>=(migration?.turnover(h,id)??.08)
     }
     displace(s,id,h);pricedOut++;return false
    })
@@ -213,7 +217,7 @@ export function renew(s,coords,base,label){
      const {r,n,quota}=site
      if(!site.limit||r.leases.length>=n)continue
      const reserved=quota-r.leases.filter(o=>o.limited).length
-     if(protectedOnly?reserved<=0:n-r.leases.length<=reserved||r.ask>h.pay*.355)continue
+     if(protectedOnly?reserved<=0:n-r.leases.length<=reserved||r.ask>rentBudget(h))continue
      h.limited=protectedOnly;h.rent=protectedOnly?limitedRent(h,r.ask):r.ask
      delete h.unit
      h.tenure=h.stress=0
@@ -229,13 +233,30 @@ export function renew(s,coords,base,label){
    if(m.cycle-h.since<8)return true
    d.left++;return false
   })
-  if(vacancies.length){
-   const applicants=3+ceil(addresses.length*.44+s.region.demand*.017)
-   for(let j=0;j<applicants;j++)if(place(tenant(m,zoneFactor(id))))filled++
+  markets.push({id,d,addresses,place,vacancies,before,departed,pricedOut})
+ }
+ // Let households try their own district first, then the rest of the Sound.
+ // New applicants see only the homes left after both rounds.
+ for(const move of migration?.relocate()||[]){
+  if(move.displaced)m.areas[move.from].left++
+ }
+ for(const {id,d,addresses,place,vacancies,before,departed,pricedOut} of markets){
+  let filled=0
+  if(migration)for(const site of vacancies){
+   site.limit=max(0,ceil(site.n*.21)-site.r.leases.filter(h=>!h.tenure).length)
+  }
+  if(vacancies.some(a=>a.limit&&a.r.leases.length<a.n)){
+   const count=3+ceil(addresses.length*.44+s.region.demand*.017)
+   const applicants=migration?migration.applicants(id,count):count
+   for(let j=0;j<applicants;j++){
+    const h=tenant(m,zoneFactor(id))
+    migration?.apply(h,id,j)
+    if(place(h)){filled++;migration?.signed(h,id)}
+   }
   }
   for(const {r,n,changed} of vacancies)if(changed)assignUnits(r,n)
   d.arrivals+=filled
-  if(d.left>departed)news(m,id,(d.left-departed)+' households left after eight periods without a new lease.')
+  if(d.left>departed)news(m,id,(d.left-departed)+' households moved out of the district.')
   if(pricedOut)news(m,id,pricedOut+' households priced out after '+stressDays+' days above 39% of income.')
   if(d.returned>before)news(m,id,(d.returned-before)+' displaced households found new homes locally.')
   if(filled)news(m,id,filled+' new households moved in.')
