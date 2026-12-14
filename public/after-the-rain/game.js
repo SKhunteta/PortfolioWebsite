@@ -50,7 +50,7 @@ import {pickApartment,apartmentBays} from './apartmentEntry.js'
 import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
-import {shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
+import {rentCapPercent,stressDays,shares,capacity,grant,hearing,asking,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
 import {outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
 import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair.js'
 import {ports,match,edges,plans,paints,rooms,lineCost,setService,fleetStats,hallCost,duration,nextBoat,berthTime,arrivalAges} from './passage.js'
@@ -3456,7 +3456,7 @@ function housingPanel(){
    out+=row('Net households',(net>0?'+':'')+net)+row('Rent then / now',dollars(start[1])+' → '+dollars(a.rent))
   }
   out+='<hr>'+row('New households',d.arrivals)+row('Displaced',d.displaced)+row('Rehoused locally',d.returned)+row('Looking for housing',d.displaced-d.left-d.returned)+row('Left the district',d.left)
-  out+=btn('hPage1','Browse homes & tenants','action')+'<p>Editable homes only. Leases renew at midnight. After three renewals above 39% of income, tenants seek cheaper housing. Displaced households have first choice for eight periods.</p>'
+  out+=btn('hPage1','Browse homes & tenants','action')+'<p>Editable homes only. Signed rents can rise by up to '+rentCapPercent+'% each lease year. After '+stressDays+' consecutive days above 39% of income, tenants seek cheaper housing. Displaced households have first choice for eight days.</p>'
   for(const n of m.news.filter(n=>n.id===town).slice(0,8))out+='<p><small>Period '+n.at+'</small><br>'+n.msg+'</p>'
  }else if(housingPage===1){
   if(tenantSite>=0&&d.sites[tenantSite]){
@@ -3466,7 +3466,7 @@ function housingPanel(){
    if(previous.length)out+='<hr><small>People who lived here</small>'+previous.map(p=>btn('ps-'+p.id,p.name,'action')).join('')
    out+=btn('hSite'+tenantSite,'Open design & preview','primary')+'<hr><small>Leases · highest burden first</small>'
    for(const h of r.leases.slice().sort((a,b)=>b.rent/b.pay-a.rent/a.pay)){
-    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent burden',round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk':''))+
+    out+=btn('ps-'+pid(h),family(h),'action')+row('Rent burden',round(100*h.rent/h.pay)+'%'+(h.limited?' · capped':h.stress?' · at risk for '+h.stress+' of '+stressDays+' days':''))+
      '<p>'+dollars(h.rent)+' rent / '+dollars(h.pay)+' income<br>'+h.tenure+' periods here'+(h.from===town?' · rehoused':'')+'</p>'
    }
    return out

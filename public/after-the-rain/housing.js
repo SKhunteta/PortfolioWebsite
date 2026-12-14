@@ -6,6 +6,8 @@ import {units} from './plots.js'
 import {locate,stopsOf,roadsFor} from './bus.js'
 const {max,min,round,ceil,hypot}=Math
 const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1e9
+const leaseDays=365
+export const rentCapPercent=5,stressDays=90
 export const shares=[0,10,20,30,50,75,100]
 export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.style<4?max(1,round((floorArea(p,true)-officeArea(p))/56)):0
 export const protectedCount=(p,id)=>ceil(capacity(p,id)*(shares[p?.reserve]||0)/100)
@@ -65,7 +67,8 @@ export function initHousing(s,coords,lease){
     // A mix of incumbent incomes and older, below-market leases.
     if(h.id%4!==0)h.pay=max(h.pay,round(r.ask*(2.62+.17*(h.id%8))))
     h.rent=round(min(r.ask*(.78+(h.id%10)*.02),h.pay*.31))
-    h.tenure=h.id%24;r.leases.push(h)
+    // Stagger incumbent lease anniversaries. New and rehoused tenants start at day zero.
+    h.tenure=(h.id*139)%leaseDays;r.leases.push(h)
    }
    assignUnits(r,n)
    assign(r,protectedCount(p,id))
@@ -169,11 +172,16 @@ export function renew(s,coords,base,label){
    assign(r,quota)
    r.leases=r.leases.filter(h=>{
     h.tenure++
-    if(!h.limited)h.rent=round(max(h.rent-85,min(h.rent+min(36,h.rent*.018),r.ask)))
+    // Asking rents change daily. Pass on falling rents promptly, but raise a
+    // signed rent only on its anniversary, using tenure already stored in saves.
+    if(!h.limited){
+     if(r.ask<h.rent)h.rent=max(h.rent-85,r.ask)
+     else if(h.tenure%leaseDays===0)h.rent=min(r.ask,h.rent+Math.floor(h.rent*rentCapPercent/100))
+    }
     h.stress=h.rent>h.pay*.39?h.stress+1:0
     // Stagger voluntary moves across a roughly annual renewal window.
     // Only a fraction leave each time, so some families can span generations.
-    if(h.stress<3){
+    if(h.stress<stressDays){
      if(h.limited||h.tenure<12||(m.cycle+h.id*73)%390!==0)return true
      const review=Math.floor(m.cycle/390)
      const draw=Math.imul(h.id^Math.imul(review,0x9e3779b1),0x85ebca6b)>>>0
@@ -228,7 +236,7 @@ export function renew(s,coords,base,label){
   for(const {r,n,changed} of vacancies)if(changed)assignUnits(r,n)
   d.arrivals+=filled
   if(d.left>departed)news(m,id,(d.left-departed)+' households left after eight periods without a new lease.')
-  if(pricedOut)news(m,id,pricedOut+' households priced out after three strained renewals.')
+  if(pricedOut)news(m,id,pricedOut+' households priced out after '+stressDays+' days above 39% of income.')
   if(d.returned>before)news(m,id,(d.returned-before)+' displaced households found new homes locally.')
   if(filled)news(m,id,filled+' new households moved in.')
   const a=totals(s,id)

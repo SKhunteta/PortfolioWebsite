@@ -56,12 +56,43 @@ assert.deepEqual(copy.housing,s.housing)
 s.region.plots[4].splice(0,1)
 handover(s,coords,2100,4,0,'Stillwater','remove')
 assert.equal(totals(s,4).homes,0)
-const h=r.leases.find(h=>!h.limited)
-h.pay=5000;h.rent=2100;h.stress=0;h.tenure=0
-cycle();cycle()
-assert.ok(r.leases.includes(h))
-cycle()
-assert.ok(!r.leases.includes(h))
+// One market-rate home with a high asking rent. At 39% the lease is safe,
+// even if a prior save carried a few days of stress.
+const test={region:newRegion(),trust:70,transit:0,lots:[preset(7)]}
+initHousing(test,coords,2100)
+const tick=(days,base=2100)=>{
+ for(let i=0;i<days;i++)renew(test,coords,base,()=>'House')
+}
+const lease=()=>test.housing.areas[0].sites[0].leases[0]
+Object.assign(lease(),{pay:5000,rent:1950,tenure:0,stress:2})
+tick(364)
+assert.equal(lease().rent,1950)
+assert.equal(lease().stress,0)
+tick(1)
+assert.equal(lease().rent,2047,'Annual increase must stay within 5%')
+assert.equal(lease().stress,1)
+tick(44)
+assert.equal(lease().rent,2047)
+assert.equal(lease().stress,45)
+const saved=JSON.parse(JSON.stringify(test))
+tick(6,900)
+assert.ok(lease().rent<=1950,'Lower asking rents should relieve the burden')
+assert.equal(lease().stress,0)
+test.housing=saved.housing
+initHousing(test,coords,2100)
+assert.equal(lease().stress,45)
+tick(44)
+const tenantId=lease().id
+assert.equal(lease().stress,89)
+assert.equal(test.housing.queue.length,0)
+tick(1)
+assert.equal(test.housing.areas[0].displaced,1)
+assert.equal(test.housing.queue[0].id,tenantId)
+tick(7)
+assert.equal(test.housing.queue[0].id,tenantId)
+tick(1)
+assert.equal(test.housing.queue.length,0)
+assert.equal(test.housing.areas[0].left,1)
 assert.ok(asking(s,coords,1800,0,1,inclusive)<asking(s,coords,2200,0,1,inclusive))
 for(const [site,p] of [[coords[0],tower],[null,rural],[null,{...rural,w:9,d:10,cover:true}]]){
  for(let side=0;side<4;side++){
