@@ -1,3 +1,4 @@
+import {corner} from './architecture.js'
 // Place a furnished corner unit inside the proposed envelope, in site-local metres.
 // No panorama or substitute skyline. Both windows open onto the live scene.
 const {min,max,sin,cos,PI}=Math
@@ -12,7 +13,9 @@ export function apartment(p,site,floor,side){
  a+=side*PI/2
  if(side%2)[w,d]=[d,w]
  const X=min(4,w/2),Z=min(4.3,d/2),c=cos(a),s=sin(a)
- x+=c*(w/2-X)+s*(d/2-Z);z+=c*(d/2-Z)-s*(w/2-X)
+ const [right,front]=p.plan?corner(p.plan,floor,side):[1,1]
+ const u=w*(right-.5)-X,v=d*(front-.5)-Z
+ x+=c*u+s*v;z+=c*v-s*u
  const y=4.2+(site?0:.074)+3.18*(floor-1)
  const blocks=[]
  function world(u,v){return [x+c*u+s*v,z+c*v-s*u]}
