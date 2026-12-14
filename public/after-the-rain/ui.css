@@ -379,3 +379,10 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #panel:has(.econTabs) summary{cursor:pointer;color:var(--gold);padding:9px 0}
 #panel:has(.econTabs) select{max-width:100%;width:100%}
 #panel:has(.econTabs) button{white-space:normal;overflow-wrap:anywhere}
+
+.bedReport{padding:12px 14px;background:#112722cc;border-left:3px solid #92cea0;border-radius:5px;font-size:13px;line-height:1.4;color:#bfd9ca}
+.bedReport.risk{background:#362520cc;border-color:#f7ac80;color:#ffc0a3}
+.bedReport strong{font:21px Georgia,serif;display:block;color:#fff0ce;margin-bottom:3px}
+#panel .bedReport p{margin:6px 0;color:#fff7e6;font-size:14px;line-height:1.35}
+.placing #panel #lot-species,.placing #panel #lot-garden{min-width:62%}
+.placing #panel .primary:hover{color:#1a2125}
