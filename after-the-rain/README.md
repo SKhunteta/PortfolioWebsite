@@ -1,6 +1,6 @@
 # After the Rain
 
-A browser-based vertical slice set in the fictional city of Alderton, on 13 November 2042. The central district covers 24 parcels between the North Basin and Alderton Quay stops. The towers beyond the district are scenery.
+A browser-based vertical slice set in the fictional city of Alderton, on 13 November 2042. Alderton has 48 editable parcels, 24 in the original district and 24 in Eastbank. The towers beyond the district are scenery.
 
 ## Running the game
 
@@ -14,18 +14,30 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 
 - Drag to look and use WASD, arrows or the touch stick to walk. Shift speeds up walking.
 - 1, 2, 3 and 4 select street, orbit, aerial and cinema modes. Drag to rotate, pinch or scroll to zoom, use movement keys to pan and Q or E to change elevation.
-- Click a building, select Design or press B. Preview options on Building and Grounds. Studio controls collaborators and public attribution. Closing the desk discards uncommissioned building changes. Street works and preservation have separate actions.
+- Click a building, select Build → Design or press B. Preview options on Building and Grounds. Studio controls collaborators and public attribution. Closing the desk discards uncommissioned building changes. Street works and preservation have separate actions.
 - Enter a building name before commissioning work in Alderton or building a project in town. To change just the name, select the building and choose **Rename** or press Enter. Renaming is free, even during construction or under preservation. Clear the field and choose **Rename** to restore the default. Escape cancels an unsaved name while typing.
-- The starting redevelopment site is Terminal Yard. Ask Pip for a first concept. Commission it, then select Walk to see the site from the sidewalk.
+- The starting redevelopment site is Terminal Yard. Ask Pip for a first concept. Commission it, then select Views → Walk to see the site from the sidewalk.
 - M opens the Sound Line timetable. Explore either platform using its lift, or board to travel to the opposite end. The ride advances to the next train.
 - P enters and leaves photo mode. F downloads the view. On a touch screen hold the photo view to download and tap to return.
 - Use the treasury for city metrics and upgrades, the clock for speed and weather, and the speaker to enable the synthesized soundscape. Station speech depends on browser voices.
 - Controls and saves shows the active renderer and live frame rate. Automatic resolution adapts to measured performance. On devices without WebGL 2, the software renderer uses simpler reflections and reduced resolution in motion, then restores detail when you stop.
 - Saves use browser storage. Export or import a JSON city file under Controls and saves. Import replaces the current city.
 
+## Getting around
+
+**Explore** leads to walks, outings and regional travel. **Build** offers design tools, local projects and bus planning. **Manage** includes the newspaper, letters, housing, businesses, energy and the treasury. **Map** opens the regional plan. **Pip** suggests a next step and keeps the resident directory, postcards and memories. **Views** switches cameras.
+
+- Pip considers active play time, previous actions, current location, transit petitions and discoveries. Select **Maybe later** to defer a prompt for five minutes or dismiss that suggestion for this city. All systems remain available. Some outings stay hidden until encountered.
+- Choose **Manage → The Alderton Journal** for local coverage and links to the relevant decisions. **Hear from neighbors** links notes to the resident journal when a lease exists. Cottage notes use representative households.
+- Choose **Build → Eastbank** for new land in Alderton. Old 24-site saves keep their addresses. Towns extend east to 196 m and include an East Road or Cedar Walk shortcut. Building restrictions still protect transport, existing landmarks and shoreline.
+- **Manage → Invite businesses** compares grants, nearby occupied homes, jobs and net taxes. Invite a tenant into a mixed-use building or a town street shop. Changing the use ends the lease. Nearby branches of the same firm share demand. Jobs are aggregate estimates and do not assign individual workers.
+- In the bus planner, **Suggest route** compares connected street routes by estimated access, petitions, destinations, cost and cycle time. **Compare widest reach** previews the candidate covering the most households. **Fit stops** keeps your sketch. Undo or adjust either proposal before starting service. Counts use straight-line distances within 32 m of a bus stop, including occupied homes and mapped cottages. They exclude transfers and passenger-level routing.
+
+Run `node after-the-rain/check-discovery.mjs` alongside the other checks.
+
 ## Custom architecture
 
-Open **Design → Building → Draw custom architecture** in Alderton, or **Build → Draw custom architecture** in a town. The six-by-six drawing sets the shape above a shared ground-floor shop. The street is along the bottom. Drag the world beside the panel to orbit.
+Open **Build → Design → Building → Draw custom architecture** in Alderton, or **Build → Build anywhere → Draw custom architecture** in a town. The six-by-six drawing sets the shape above a shared ground-floor shop. The street is along the bottom. Drag the world beside the panel to orbit.
 
 - **Build** paints bays from the podium to the selected top floor (1–24). **Erase** opens a roof terrace. Use **Clear** to start with just the shop.
 - **Reclad** changes materials and windows without changing the shape. Trim color applies to the whole building.
@@ -41,7 +53,7 @@ Pip keeps a checklist of 25 places and outings that are easy to miss: the platfo
 
 - A postcard is found by visiting the place or taking the outing. A short notice confirms each one.
 - **Near you** lists postcards reachable from the current district, with **Show me**. **Further afield** offers **Take me there**, which opens regional travel to the right town, or the ferries from an island.
-- About a minute into a session, and every few minutes after, Pip suggests an unfound postcard when no panel, ride or outing is active. Dismissing a hint delays the next one. Turn hints off at the bottom of the list. The setting is stored per browser.
+- About a minute into a session, and every few minutes after, Pip suggests an activity when no panel, ride or outing is active. Dismissed suggestions are saved per city. Turn hints off at the bottom of the list. The setting is stored per browser.
 - Found postcards are saved with the city in `found`. Older saves start with none. Practice does not count.
 - [postcards.js](../public/after-the-rain/postcards.js) holds the catalog. Each card names the action that shows it, the actions or live state that count as finding it, and a destination town. Run `node after-the-rain/check-postcards.mjs` after adding a card.
 
@@ -54,7 +66,7 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 ## Regional planning and practice
 
 - Start the seven-step practice walk from the opening letter, Pip's journal, or Controls and saves. Practice uses an isolated city in memory. Leaving practice or reloading restores the normal city.
-- Metro opens the regional plan, suspending the city clock while you review policies. Drag, pinch, use the wheel or the zoom controls. Select towns on the map or in the town list. Toggle highways, sprawl and rail separately. Dotted rail lines are unfunded. The four regional extensions affect the economy and travel shares. The two city stops and four surrounding towns are playable at street level.
+- Map opens the regional plan, suspending the city clock while you review policies. Drag, pinch, use the wheel or the zoom controls. Select towns on the map or in the town list. Toggle highways, sprawl and rail separately. Dotted rail lines are unfunded. The four regional extensions affect the economy and travel shares. The two city stops and four surrounding towns are playable at street level.
 - The Regional transport controls affect car traffic volume, driver mix, congestion and walking conditions. Autonomous cars carry a roof sensor and start sooner at a green light. Vehicle motion is scripted. The simulation does not plan individual trips.
 - Choose Single-family home under Design to build a detached house. On the regional map you can also open subdivisions of 42 homes. These occupy farmland and affect the regional housing supply. Closer connections give remote supply a larger effect on the Quay.
 - Open the treasury to see typical housing and borrowing costs. The trend line covers up to 20 budget periods. Estimates are fictional game mechanics. Beauty attracts demand while added supply lowers prices, all else held equal. The editor shows immediate effects based on current demand.
@@ -63,20 +75,20 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 ## The valley and the Sound
 
-- Choose Pip → Book a car or train, or select a destination in Metro. Choose **Fast travel** for an immediate trip between mainland districts, or call a car and choose Get in at the curb. Fund both endpoints of a rail journey in Metro to take the train. Drag to look out, speed up the trip or choose Arrive now. Outside the Alderton Quay–Stillwater route, overland trips use two short approaches and a covered scene change.
-- In Stillwater, choose **Town → Explore → Walk the West Fork Bridge**. Cross Route 9 on foot, take the west bank trail past the houses and return via the mill road. A driverless trip between Stillwater and Port Ellis uses the bridge on the Stillwater side. The rest of the journey still changes districts at a loading screen. The west bank is walking scenery outside the build area.
-- Town → Explore lists landmarks and field trips. Use Walk to descend from an inspection. Try moose watching at Alder Flats, the glacier at Stillwater or Foxglove, or the walkable floatplane airport and follow camera at Port Ellis. The flight is a scenic circuit. Use the clock to try Snow. Only the active district is rendered. The simulation keeps running in other towns.
-- Town → Build changes the green, shelter, bike parking, school crossing and Willow Lane. A shortcut appears where people walk. Divert them to let grass reclaim it. A filtered street makes room for evening hockey.
-- Town → Daily life sets the time for local routines. Early commuters attract a baker. Lunch crowds follow sunlight. Shared tables bring more Friday growers. A second station entrance shortens the transfer from the Port Ellis ferry. These are scripted routines with local demand models. Towns have a selection of projects and walkable interiors.
+- Choose Explore → Book a car or train, or select a destination in Map. Choose **Fast travel** for an immediate trip between mainland districts, or call a car and choose Get in at the curb. Fund both endpoints of a rail journey in Map to take the train. Drag to look out, speed up the trip or choose Arrive now. Outside the Alderton Quay–Stillwater route, overland trips use two short approaches and a covered scene change.
+- In Stillwater, choose **Build → Town projects → Explore → Walk the West Fork Bridge**. Cross Route 9 on foot, take the west bank trail past the houses and return via the mill road. A driverless trip between Stillwater and Port Ellis uses the bridge on the Stillwater side. The rest of the journey still changes districts at a loading screen. The west bank is walking scenery outside the build area.
+- Build → Town projects → Explore lists landmarks and field trips. Use Walk to descend from an inspection. Try moose watching at Alder Flats, the glacier at Stillwater or Foxglove, or the walkable floatplane airport and follow camera at Port Ellis. The flight is a scenic circuit. Use the clock to try Snow. Only the active district is rendered. The simulation keeps running in other towns.
+- Build → Town projects → Build changes the green, shelter, bike parking, school crossing and Willow Lane. A shortcut appears where people walk. Divert them to let grass reclaim it. A filtered street makes room for evening hockey.
+- Build → Town projects → Daily life sets the time for local routines. Early commuters attract a baker. Lunch crowds follow sunlight. Shared tables bring more Friday growers. A second station entrance shortens the transfer from the Port Ellis ferry. These are scripted routines with local demand models. Towns have a selection of projects and walkable interiors.
 - Choose Bar under Storefront in the city or a town. Bars open at 16:00 and close at 01:00, and regulars gather outside, most of all after the evening trains. A bar adds a little neighborhood character and trade. New cities open with bars at Aster Court and West Arcade; Aster Court's can be walked into.
-- Station upgrades arrive at 44, 110 and 198 simulated seconds. Take street-level photographs, then start a walk with Pip to revisit places. The autosave includes local changes and the last town reached. Reloading starts at the town center. Metro pauses the simulation.
+- Station upgrades arrive at 44, 110 and 198 simulated seconds. Take street-level photographs, then start a walk with Pip to revisit places. The autosave includes local changes and the last town reached. Reloading starts at the town center. Map pauses the simulation.
 
 
 ## Mill River from Alderton Quay to Stillwater
 
-Press **M** or open **Pip → Book a car or train**. In Alderton choose Stillwater. For the reverse journey choose Alderton Quay. Fast travel is available from the first trip and leaves the city clock unchanged. Reach the bridge on a scenic ride or walk to collect the **Raven Crossing** postcard.
+Press **M** or open **Explore → Book a car or train**. In Alderton choose Stillwater. For the reverse journey choose Alderton Quay. Fast travel is available from the first trip and leaves the city clock unchanged. Reach the bridge on a scenic ride or walk to collect the **Raven Crossing** postcard.
 
-- **Scenic train** takes about 90 seconds. Fund Stillwater rail in Metro first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
+- **Scenic train** takes about 90 seconds. Fund Stillwater rail in Map first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
 - **Scenic car** takes about 2½ minutes and uses the same valley. Both rides offer 3× speed. Tap the view or press P for photo mode. Use **Arrive now** whenever you want to finish a trip.
 - **Walk the whole route** takes about 22 minutes at normal speed. Follow the paved path with WASD or the touch stick. Hold Shift to run, or select **Auto-walk**. Stop, look around or turn back anywhere. You can also join the path from the south end of the west sidewalk in Alderton or the east sidewalk in Stillwater. The scenery off the path is outside the build area. Reloading during a journey resumes in the last district reached.
 
@@ -88,12 +100,12 @@ Press **M** or open **Pip → Book a car or train**. In Alderton choose Stillwat
 
 ## Building in rural towns
 
-In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **＋ Build** or press **B**. The same tool is under **Town → Build anywhere**. Each town supports all 17 designs, from footpaths and street furniture to shops, housing and towers.
+In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **＋ Build** or press **B**. The same tool is under **Build → Town projects → Build anywhere**. Each town supports all 17 designs, from footpaths and street furniture to shops, housing and towers.
 
 - Tap to move a preview or drag inside its outline. Drag outside to pan, pinch or scroll to zoom. Use Rotate 90° or R to turn the frontage, marked with a thick line. Scroll down for dimensions, materials, storefronts, landscaping and camera angles.
 - Gold indicates a clear footprint. Red explains what overlaps. Use **Find space** to search nearby. Projects snap to half metres. They can replace crops and trees. Town edges, existing structures, reserved civic sites, transport corridors and water constrain placement. A per-town geometry limit protects rendering performance.
 - Press **Build** to pay the displayed price. Closing a preview discards the proposed change. **Build another** reuses the design. **Visit site** returns to street level. **Undo** reverses the last change and its cost until you leave the town, reload or approve a subdivision there.
-- Tap a completed project or use **Town → My projects** to edit, move, copy or remove it. Housing affects town population and regional housing costs. Rural projects are credited immediately. The most recent apartment or tower project shows a 16-second construction sequence independent of the city studio queue. The original scenery and scheduled routines are still authored separately. Adding a footpath does not reroute pedestrians.
+- Tap a completed project or use **Build → Town projects → My projects** to edit, move, copy or remove it. Housing affects town population and regional housing costs. Rural projects are credited immediately. The most recent apartment or tower project shows a 16-second construction sequence independent of the city studio queue. The original scenery and scheduled routines are still authored separately. Adding a footpath does not reroute pedestrians.
 - [plots.js](../public/after-the-rain/plots.js) defines presets, prices, footprints, reserved land, saves and town contributions. Project arrays live in `region.plots` by stop ID. Older saves start with empty arrays.
 
 ## Working on the game
@@ -113,7 +125,7 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **�
 
 ## Bus routes
 
-Choose **Metro → Draw bus routes** for the selected district, or **Pip → Draw bus routes** for the current one. Trace one continuous stroke along the highlighted roads. The editor snaps onto street centrelines and follows turns at intersections. End near the starting point for a loop. Other routes run in both directions. Alderton Quay and North Basin share one map.
+Choose **Map → Draw bus routes** for the selected district, or **Build → Plan bus routes** for the current one. Trace one continuous stroke along the highlighted roads. The editor snaps onto street centrelines and follows turns at intersections. End near the starting point for a loop. Other routes run in both directions. Alderton Quay and North Basin share one map.
 
 - Tap the line to add a stop, tap a nonterminal stop again to remove it, or drag along the line to paint stops. Stops need 10 m of separation. Use Undo to restore the previous stroke. Select **Start service** to pay and dispatch the bus. Select an existing line to change its path or stops, ride it or retire it.
 - Each district supports six local lines with one vehicle each. Routes are 20–1,200 m with up to 24 stop positions. The price reflects distance and stop count. Each active line costs $2k per budget period. Stops in distinct catchment areas increase access and reduce the share of car trips.
@@ -122,14 +134,14 @@ Choose **Metro → Draw bus routes** for the selected district, or **Pip → Dra
 
 ## Alderton Sound and West Fork
 
-- In Alderton, open **Pip → Orca watch** for a water-level view looking back at your skyline, or **Scenic harbor circuit** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
+- In Alderton, open **Explore → Orca watch** for a water-level view looking back at your skyline, or **Scenic harbor circuit** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
 - Look for walkers and station passengers with wheeled and flying companions. Pip also travels on trains. Pip uses captions and synthesized chirps. The existing platform announcement is separate.
-- Commission a multistory city building to watch the floors rise. In Stillwater, choose **Town → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
-- Fund Stillwater rail in Metro, then choose **Town → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
+- Commission a multistory city building to watch the floors rise. In Stillwater, choose **Build → Town projects → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
+- Fund Stillwater rail in Map, then choose **Build → Town projects → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
 
 ## Inside Passage
 
-Open **Metro → Inside Passage · Ferries**. Select a departure port and destination on the chart or in the menus. A dashed line previews the route. Set the departure interval and fund the service. Each route runs in both directions. You can change service or suspend a line from anywhere.
+Open **Map → Inside Passage · Ferries**. Select a departure port and destination on the chart or in the menus. A dashed line previews the route. Set the departure interval and fund the service. Each route runs in both directions. You can change service or suspend a line from anywhere.
 
 - Start at Alderton Quay and open the Bellhaven line for $155k. Alternatively, travel overland to Port Ellis for the existing Bellhaven ferry or a floatplane to either island. There is no road or rail access to the islands.
 - Choose **Board** at your current port. Wait for the scheduled sailing or use **Depart now**. Drag to look around, switch between the deck and follow cameras, or tap the scene for a clean view. Each crossing uses two compressed approaches with a district load at mid-channel. **Arrive now** advances the sailing clock and lands you directly on the other pier.
@@ -140,7 +152,7 @@ Open **Metro → Inside Passage · Ferries**. Select a departure port and destin
 
 ## Port Ellis Regional Airport
 
-Open **Pip → Port Ellis Airport** or choose **Metro → Port Ellis → Port Ellis Airport**. From the mainland, call an airport car or take the train when both towns have rail. From either island, fly in. Airport transfers finish at the curb after a short position change from the local stop. If you are already in Port Ellis, walk north along the west station sidewalk and turn left at the airport signs, or select **Town → Explore Port Ellis Airport**.
+Open **Explore → Port Ellis Airport** or choose **Map → Port Ellis → Port Ellis Airport**. From the mainland, call an airport car or take the train when both towns have rail. From either island, fly in. Airport transfers finish at the curb after a short position change from the local stop. If you are already in Port Ellis, walk north along the west station sidewalk and turn left at the airport signs, or select **Build → Town projects → Explore Port Ellis Airport**.
 
 - Walk into the departures hall. The flight board offers boarding and shortcuts to public areas. Baggage circulates at arrivals. Check-in, baggage and passengers are scenery.
 - **Gate 1** leads to the covered west walk and Float A. Board on-demand flights to Bellhaven and Spruce Narrows from the flight board.
@@ -157,7 +169,7 @@ Select the treasury, then **Housing & residents**. Market shows signed rents, va
 - A reduction in capacity displaces households at handover. Three consecutive renewals above 39% of income also force a move. Displaced households have priority locally for eight periods before leaving the district. Occupancy affects population and revenue. Housing stress and unmet transit needs affect satisfaction.
 - Residents can challenge losses of homes, cuts to affordable supply and large market-rate projects. A hearing pauses the clock. Revise the draft, accept an affordability request or override it at a trust cost.
 - At underserved mainland addresses, residents gather signatures for better transit. Open **Campaigns** or approach a sidewalk gathering during the day. Sketch a line with a stop inside the highlighted circle or improve rail service. Tenants check the route at the next renewal.
-- The ledger covers the 24 central sites and player-built parcels in the towns and islands. Background housing and regional subdivisions still use aggregate estimates. Existing cities receive an initial lease book when first opened. Renewals, tenancies, active campaigns and the local histories are saved with the city.
+- The ledger covers the 48 city sites and player-built parcels in the towns and islands. Background housing and regional subdivisions still use aggregate estimates. Existing cities receive an initial lease book when first opened. Renewals, tenancies, active campaigns and the local histories are saved with the city.
 
 Run `node after-the-rain/check-housing.mjs` from the repository root to verify the lease cycle, affordability, displacement, service coverage, save migration and walkthrough bounds.
 
@@ -165,8 +177,8 @@ Run `node after-the-rain/check-housing.mjs` from the repository root to verify t
 
 Open **Treasury → Shipyard & hydropower** from any district. Both projects use reserved waterfront sites. Older cities start with both projects unfunded and no change in revenue.
 
-- **Bellhaven** · Open the yard for $210k. Choose a trawler overhaul, or add a $125k machine shop for tug rebuilds. One vessel fits the lift. The yard takes the contract cost up front and pays on launch after 36 or 64 simulation seconds. Pausing the city clock stops the job. The yard also earns $5k plus $2k per active ferry route each budget period. In Bellhaven choose **Town → Bellhaven Shipyard → Walk the fishing pier** to see the lift.
-- **Stillwater** · Commission an 11 MW unit for $295k and expand to 20 MW for $175k. **Town → Stillwater Hydropower → Walk to the spillway** takes you to the west bank. Change the weather in the city clock to compare dry, snowy and rainy conditions. A $95k battery stores surplus generation up to 18 MWh and discharges automatically when output falls below demand.
+- **Bellhaven** · Open the yard for $210k. Choose a trawler overhaul, or add a $125k machine shop for tug rebuilds. One vessel fits the lift. The yard takes the contract cost up front and pays on launch after 36 or 64 simulation seconds. Pausing the city clock stops the job. The yard also earns $5k plus $2k per active ferry route each budget period. In Bellhaven choose **Build → Town projects → Bellhaven Shipyard → Walk the fishing pier** to see the lift.
+- **Stillwater** · Commission an 11 MW unit for $295k and expand to 20 MW for $175k. **Build → Town projects → Stillwater Hydropower → Walk to the spillway** takes you to the west bank. Change the weather in the city clock to compare dry, snowy and rainy conditions. A $95k battery stores surplus generation up to 18 MWh and discharges automatically when output falls below demand.
 - **Grid** · Each 22-second budget period samples one representative hour. Occupied housing, subdivisions and rail extensions increase mainland demand. The yard uses 2 MW at idle, plus 3 MW for a trawler or 6 MW for a tug. A $125k island cable lets mainland supply serve the yard. The ledger values avoided imports and diesel at $2k per MW each period, less upkeep. Outside supply always covers shortfalls. The model does not simulate individual distribution lines or outages.
 
 Run `node after-the-rain/check-industry.mjs` to check budgets, contracts, save migration, pier access, energy storage and animated equipment.
@@ -180,7 +192,7 @@ Run `node after-the-rain/check-industry.mjs` to check budgets, contracts, save m
 Open **Treasury → Grocery stores & supermarkets**. Pick **Add grocery store** for Alder Grocery (38 m radius) or **Add supermarket** for Sound Foods (78 m). Each has a walkable interior with produce, shelves, a checkout and refrigerated cases.
 
 - **Alderton** · The shortcut previews a parking lot first. If none is available, pick a parcel to replace. You can also select either store directly under **Design → Building**. Confirm the commission and wait for handover. Replacing occupied homes can trigger a public hearing.
-- **Towns and islands** · Open **Town → Grocery stores & supermarkets** or choose a store in **Build anywhere**. Move, resize and rotate the preview. The thick edge marks the entrance. Use **Find space** to resolve overlaps. Stores can be copied, edited, removed and undone like other local projects.
+- **Towns and islands** · Open **Build → Town projects → Grocery stores & supermarkets** or choose a store in **Build anywhere**. Move, resize and rotate the preview. The thick edge marks the entrance. Use **Find space** to resolve overlaps. Stores can be copied, edited, removed and undone like other local projects.
 - **Access** · The diagram shows store locations, served addresses and gaps. Counts use straight-line distance between parcel centers in the same district. The model includes occupied leases and one household per mapped cottage in the town build areas. It excludes background population estimates. A household goes to its nearest store within range. Each district earns $1k per 35 served households, rounded up, every 22 simulation seconds. Regional coverage adds up to six points to satisfaction.
 - **Visits** · Choose **Walk inside** from the directory, or enter from the street through the center doors. Staff and shoppers are scenery. Inventory and individual purchases are not simulated.
 
@@ -189,3 +201,17 @@ Open **Treasury → Grocery stores & supermarkets**. Pick **Add grocery store** 
 | ![Green canopy and produce at the entrance](alder-grocery.jpg) | ![Grocery aisles and the refrigerated wall](sound-foods.jpg) |
 
 Run `node after-the-rain/check-groceries.mjs` to check placement, save compatibility, store coverage, housing objections and interior access.
+
+## People of the Sound
+
+Open **Pip → People of the Sound**, press **U**, or tap a named regular on the street. **J** still opens Postcards. The directory also opens from **Treasury → Housing & residents**. Search by name, occupation or address. The first page features up to 16 regulars. The roster covers editable leases and Nell’s existing island cottage. The rest of the crowd and the population beyond the editable neighborhoods remain representative.
+
+- **Try a first encounter.** In a new city, follow Maya Chen at 17:30 to find her sketching on the promenade. Star her, take a photo, then open Journal. Add a note, explore her household or pick another time from Day. Opening People pauses the civic clock. Following resumes its previous speed. Jump changes the time of day without running the intervening budgets or awarding skipped milestones. Exit or Escape returns to your original viewpoint. Private homes show the exterior.
+- **Try a commute.** Open Bellhaven Shipyard and fund direct public ferries from Alderton to Bellhaven and Spruce Narrows. In People, open **The 17:10**. Pick a sailing, then select Maya, Leon or Nell. Choose a time in the itinerary to watch it play out. Moving the boat helps Maya make choir but breaks Leon’s connection. Try holding the shuttle or moving the spare vessel. The forecast estimates eight waiting riders. The daily commuter runs share the civic clock and depend on public connections. They do not replace the real-time public fleet or simulate every drawn bus transfer.
+- **Keep a journal.** A star changes visibility and notifications only. Personal notes, first encounters, recent events, a shared album of up to 12 photos and favorite updates travel with exported cities. Turn off a person’s updates under Journal. Named regulars can form friendships through repeated meetings at lunch or rehearsal. Routines, jobs and family roles are generated locally. Household income remains the existing lease income.
+- **Visit a former home.** Occupied addresses link to the household. In Alderton the Tenants tab also lists remembered former occupants, including cleared parcels. Reviews show the names of people at risk. Follow a household through the housing queue, rehousing and departure. Voluntary turnover is spread over about 390 civic days instead of a little over two. Rent stress still triggers displacement at three renewals and the local search window remains eight periods.
+- **Over time.** Ages advance on the saved calendar. Children grow up, adults retire, and households with children can gain a third generation after 20 years. Relatives can take over an existing lease. A departed or deceased favorite retains a journal entry. These are simplified family rules. A day’s activity is computed from current conditions, so a change to service can update today’s plan immediately.
+
+The [roster and archive](../public/after-the-rain/people.js), [itineraries](../public/after-the-rain/routines.js), [walking paths](../public/after-the-rain/residentPaths.js) and [journal panel](../public/after-the-rain/peoplePanel.js) are separate modules. The active district draws regulars and a sample of other residents. Only nearby walkers need detailed geometry. Rebuild the walking grid whenever the district collision geometry changes.
+
+Run `node after-the-rain/check-people.mjs` alongside the housing, transport, regional and postcard checks.
