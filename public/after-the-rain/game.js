@@ -1393,7 +1393,7 @@ function buildVillage(){
  sample=null
  parcels=state.region.plots[town]
  world=[];ptr=base;walls=[];lights=[];lots=[];marks=[];seed=sceneSeed(town);ox=oz=rot=0
- const landmark=(name,x,z)=>marks.push({name,x,z}),block=(x,z,w,d)=>walls.push([x,z,w,d])
+ const landmark=(name,x,z)=>marks.push({name,x,z}),block=(...b)=>walls.push(b)
  const cleared=parcels.map(p=>footprint(p,.22)).concat(corridors(town,state.region.grid[town]))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
@@ -2361,6 +2361,10 @@ function journalAction(key){
  if(ride||following)return note('Return to the street to meet residents.')
  const book=state.people
  if(escort){
+  if(key==='angle'){
+   escort.angle=escort.angle?null:{yaw,pitch}
+   return
+  }
   if(key==='snap'){
    if(escort.current?.how==='private')return note('At home · Wait for the next outing.')
    if(book.photos.length>=12)return note('Album full · Remove a photo from a journal first.')
@@ -2447,39 +2451,71 @@ function residentPose(p,a){
  if(!footways)footways=walkGrid(blocked,state.region.grid[town],town===4||town===5?walls:[])
  return pose(a,p,footways)
 }
+function orbitResident(dx,dy){
+ // Capture the rendered view, including any turn already in progress.
+ const angle=escort.angle??={yaw,pitch}
+ angle.yaw+=dx
+ angle.pitch=clamp(angle.pitch-dy,-1.32,0)
+}
+function lockedResidentCamera(q,focus,range){
+ yaw=turnGoal=escort.angle.yaw
+ pitch=lookGoal=escort.angle.pitch
+ const dx=-sin(yaw)*cos(pitch),dy=-sin(pitch),dz=cos(yaw)*cos(pitch)
+ // Pull in along the same sight line so a corner never rotates the view.
+ if((q.desk||q.counter)&&dy>0)range=min(range,(q.y+2.85-focus)/dy)
+ if(!q.boat&&!q.shuttle){
+  // Room bounds allow a view across low furniture and upper-floor desks
+  // where the ground-level walking grid would block the view.
+  for(let d=.25;d<range+.25;d+=.25){
+   const step=min(d,range),x=q.x+dx*step,z=q.z+dz*step
+   if(q.room?inBookRoom(q.room,{x,z}):!blocked(x,z,walls,focus+dy*step))continue
+   range=max(.25,d-.25)
+   break
+  }
+ }
+ pos.set(q.x+dx*range,focus+dy*range,q.z+dz*range)
+}
 function residentCamera(dt){
  const p=roster(state).get(escort.id),a=activity(state,p,coords)
  if(!a){endEscort(true);return}
  if(town!==a.d){town=a.d;build();escort.snap=true}
  const q=residentPose(p,a)
  if(!q){endEscort(true);return note('No accessible viewpoint here.')}
- const vehicle=q.boat||q.shuttle
+ const snap=escort.snap||!escort.current
+ escort.current=a;escort.snap=false
  if(q.desk||q.counter){
   const view=q.camera||{x:q.x+sin(q.a+.27)*3.6,z:q.z+cos(q.a+.27)*3.6}
-  const target=new V(view.x,q.y+1.69,view.z)
-  pos.copy(target);yaw=turnGoal=Math.atan2(q.x-pos.x,pos.z-q.z)
-  pitch=lookGoal=q.desk?-.22:-.09
-  escort.current=a;escort.snap=false
+  const height=q.y+1.69,slope=q.desk?-.22:-.09
+  if(escort.angle){
+   const reach=hypot(view.x-q.x,view.z-q.z)
+   return lockedResidentCamera(q,height+reach*Math.tan(slope),reach/cos(slope))
+  }
+  pos.set(view.x,height,view.z)
+  yaw=turnGoal=Math.atan2(q.x-pos.x,pos.z-q.z)
+  pitch=lookGoal=slope
   return
  }
- const distance=q.boat?43:q.shuttle?15:4.15
- let dx,dz
- for(const offset of [0,1,-1,2,-2,PI]){
+ const distance=q.boat?hypot(14,40):q.shuttle?15:4.15
+ const height=q.boat?11:q.shuttle?6:2.1,focus=q.boat?2:1.15
+ if(escort.angle)return lockedResidentCamera(q,focus,hypot(distance,height-focus))
+ let dx=14,dz=40
+ if(!q.boat)for(const offset of [0,1,-1,2,-2,PI]){
   const b=q.a+offset+(q.walk?-2.65:.31)
   dx=sin(b)*distance;dz=cos(b)*distance
-  if(vehicle||[.3,.6,1].every(k=>!blocked(q.x+dx*k,q.z+dz*k)))break
+  if(q.shuttle||[.3,.6,1].every(k=>!blocked(q.x+dx*k,q.z+dz*k)))break
  }
- if(q.boat){dx=14;dz=40}
- const target=new V(q.x+dx,q.boat?11:q.shuttle?6:2.1,q.z+dz)
- pos.lerp(target,escort.snap||!escort.current||pos.distanceTo(target)>12?1:1-Math.exp(-dt*7))
- escort.current=a;escort.snap=false
+ const target=new V(q.x+dx,height,q.z+dz)
+ pos.lerp(target,snap||pos.distanceTo(target)>12?1:1-Math.exp(-dt*7))
  yaw=turnGoal=Math.atan2(q.x-pos.x,pos.z-q.z)
- pitch=lookGoal=Math.atan2((q.boat?2:1.15)-pos.y,hypot(q.x-pos.x,q.z-pos.z))
+ pitch=lookGoal=Math.atan2(focus-pos.y,hypot(q.x-pos.x,q.z-pos.z))
 }
 function residentHud(){
  const p=roster(state).get(escort.id),a=escort.current
  if(!a)return ''
- return '<div class="journey watching"><small><time id="watchTime"></time> · '+placeName(town)+'</small><span>'+p.name+'</span><div>'+a.label+'</div>'+
+ return '<div class="journey watching"><div class="watchAngle">'+
+  btn('ps-angle',escort.angle?'Auto camera':'Lock angle')+
+  (escort.angle?'Angle locked':'Drag to orbit')+'</div>'+
+  '<div class="watchInfo"><small><time id="watchTime"></time> · '+placeName(town)+'</small><span>'+p.name+'</span>'+a.label+'</div>'+
  btn('ps-skip',a.next?'Jump '+clock(a.next.t):'Morning')+
  (a.how!=='private'?btn('ps-snap','Photo'):'')+btn('ps-back','Journal')+btn('ps-stop','Exit')+'</div>'
 }
@@ -4010,7 +4046,8 @@ function forecast(next){return demolitionWarning(state.lots[selected],draft)+row
 // Navigation, commissioning, and local state
 let platform=0,landing=null;let aim=new V(),radius=38,azimuth=0,tilt=.43,keys={},joy={x:0,y:0},bob=0,transition=0,leaving=false
 let velocity=new V(),pointers=new Map(),pinch=0,cinemaTime=0,turnGoal=yaw,lookGoal=pitch
-function blocked(x,z,structures=walls){
+// A fixture can specify its top for sight lines. Walking always tests at ground level.
+function blocked(x,z,structures=walls,eye=0){
  if(shoreFloor(state,town,x,z)!=null)return false
  if(town===5&&outsidePublicArea(x,z))return true
  if(town>=6&&islandWater(x,z,town===6&&state.region.industry.yard))return true
@@ -4026,7 +4063,7 @@ function blocked(x,z,structures=walls){
    if(pier&&x< -80.3&&x> -81.6&&(!season(state).ships||abs(z+78)>1.2))return true
   }
  }
- return structures.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
+ return structures.some(([u,v,a,b,top])=>abs(x-u)<a+.24&&abs(z-v)<b+.24&&!(top<eye))
 }
 function walkAt(x,z,dir=yaw,slope=.04){
  if(crouched)setCrouch(false)
@@ -4365,6 +4402,10 @@ canvas.onpointermove=e=>{
  let p=pointers.get(e.pointerId);if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.d+=abs(dx)+abs(dy)
  if(pointers.size==2){let [a,b]=[...pointers.values()],d=hypot(a.x-b.x,a.y-b.y);if(pinch&&mode)radius=clamp(radius*pinch/max(1,d),8,220);pinch=d;a.d=b.d=10;a.grab=b.grab=null;return}
+ if(escort){
+  if(p.d>=7)orbitResident(dx*.005,dy*.005)
+  return
+ }
  if(p.d<3)return
  if(sightseeing?.path)sightseeing.lookUntil=t+2.5
  if(roadTrip?.scenery)roadTrip.manual=true
@@ -4427,6 +4468,8 @@ onkeydown=e=>{
   }else return
  }
  if(escort){
+  const step={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.07],ArrowDown:[0,-.07]}[e.code]
+  if(step){e.preventDefault();orbitResident(...step)}
   if(e.code==='Escape')endEscort(false)
   if(e.code==='KeyF')journalAction('snap')
   return
