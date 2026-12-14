@@ -67,7 +67,7 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 - Start the seven-step practice walk from the opening letter, Pip's journal, or Controls and saves. Practice uses an isolated city in memory. Leaving practice or reloading restores the normal city.
 - **Map** pauses the city clock and opens a north-up local plan. The blue dot marks your position. Use the town list to inspect other districts. Alderton Quay and North Basin share a district. Drag to pan and pinch, scroll or use the zoom buttons for more detail. The scale bar measures street metres.
-- **Region** shows all districts and their transport connections. Select a district to open its local map. Highways, detached housing and rail have separate layers. Dotted rail lines are unfunded. Routes between the insets are schematic because the game loads most districts separately.
+- **Region** shows all districts and their transport connections. Select a district to open its local map. Highways, detached housing and rail have separate layers. Pale dotted lines are proposals, amber dashes show construction and solid teal means service is open. Routes between the insets are schematic because the game loads most districts separately.
 - **Mill River** follows the continuous 2.4 km route from the Quay to Stillwater. This view uses the Quay's coordinates, so Stillwater is rotated 180° relative to its local plan.
 - Local maps and bus planning use the same scene builders as the game. Run `node after-the-rain/check-map.mjs` to check geography, project updates and route alignment.
 - The Regional transport controls affect car traffic volume, driver mix, congestion and walking conditions. Autonomous cars carry a roof sensor and start sooner at a green light. Vehicle motion is scripted. The simulation does not plan individual trips.
@@ -76,9 +76,30 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 - Region state is added on load for older cities. The regional checks include housing, transport and save migration.
 - The house, electric wagon and pedestrians are original Blender meshes. To regenerate the packaged asset from the repository root, run `blender -b -t 2 -noaudio -P after-the-rain/model.py` with Blender 4.3. The browser loads the resulting `public/after-the-rain/kit.json` directly.
 
+### Rail extensions
+
+Select a mainland town on **Map** and choose **Fund rail**. The city pays once, up front. Close the map to let construction advance. Other towns can build their own lines at the same time.
+
+| Destination | Cost | Normal speed | Fast ×5 |
+| --- | ---: | ---: | ---: |
+| Port Ellis | $390k | 10 min | 2 min |
+| Alder Flats | $410k | 12 min | 2 min 24 s |
+| Stillwater | $520k | 16 min | 3 min 12 s |
+| Foxglove | $590k | 20 min | 4 min |
+
+Check the map or travel menu for progress through surveying and permits, foundations and piers, track and station work, and testing. Use the city clock to pause or accelerate the work. Cars and fast travel remain available. Passenger service, lower car use and station growth begin at opening. Saves retain progress and previously opened lines stay open.
+
+**During construction.** From 15% to 90%, the crew occupies the shoulder of Main Street for 48 m beside the station. Cars slow down and buses need one extra second for every six metres of the work zone on their route. Check the map for delays by line, or compare alternate routes in the bus planner. Fast travel stays available.
+
+- Drivers cut through Willow Lane. Each town in heavy construction costs four satisfaction points. In **Build → Town projects**, filter the street to block through traffic and halve that penalty. Your street policy stays in place after opening.
+- Invited businesses within 45 m of the station lose 40% of their sales receipts. A bus stop within 32 m of the shop reduces the loss to 15%. Leases and staffing stay intact. The ledger shows the resulting loss of municipal tax income.
+- Restrictions end when testing begins. Through traffic settles back down and normal bus schedules resume. Trains open to passengers after testing.
+
+Run `node after-the-rain/check-rail.mjs` to check project costs, construction stages, service eligibility, bus delays, local trade, recovery and save compatibility.
+
 ## The valley and the Sound
 
-- Choose Explore → Book a car or train, or select a destination in Map. Choose **Fast travel** for an immediate trip between mainland districts, or call a car and choose Get in at the curb. Fund both endpoints of a rail journey in Map to take the train. Drag to look out, speed up the trip or choose Arrive now. Outside the Alderton Quay–Stillwater route, overland trips use two short approaches and a covered scene change.
+- Choose Explore → Book a car or train, or select a destination in Map. Choose **Fast travel** for an immediate trip between mainland districts, or call a car and choose Get in at the curb. Both stations must be open to take the train. Drag to look out, speed up the trip or choose Arrive now. Outside the Alderton Quay–Stillwater route, overland trips use two short approaches and a covered scene change.
 - In Stillwater, choose **Build → Town projects → Explore → Walk the West Fork Bridge**. Cross Route 9 on foot, take the west bank trail past the houses and return via the mill road. A driverless trip between Stillwater and Port Ellis uses the bridge on the Stillwater side. The rest of the journey still changes districts at a loading screen. The west bank is walking scenery outside the build area.
 - Build → Town projects → Explore lists landmarks and field trips. Use Walk to descend from an inspection. Try moose watching at Alder Flats, the glacier at Stillwater or Foxglove, or the walkable floatplane airport and follow camera at Port Ellis. The flight is a scenic circuit. Use the clock to try Snow. Only the active district is rendered. The simulation keeps running in other towns.
 - Build → Town projects → Build changes the green, shelter, bike parking, school crossing and Willow Lane. A shortcut appears where people walk. Divert them to let grass reclaim it. A filtered street makes room for evening hockey.
@@ -91,7 +112,7 @@ Pip uses weighted local preference history. The editor is procedural and parcel 
 
 Press **M** or open **Explore → Book a car or train**. In Alderton choose Stillwater. For the reverse journey choose Alderton Quay. Fast travel is available from the first trip and leaves the city clock unchanged. Reach the bridge on a scenic ride or walk to collect the **Raven Crossing** postcard.
 
-- **Scenic train** takes about 90 seconds. Fund Stillwater rail on the map first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
+- **Scenic train** takes about 90 seconds. Wait for Stillwater rail to open first. The observation car passes Cedar Heights, the timber works, the rainforest and Raven Crossing. The camera turns toward the glacier as you approach Stillwater. Drag to take control and choose **Scenic view** to resume the guided camera.
 - **Scenic car** takes about 2½ minutes and uses the same valley. Both rides offer 3× speed. Tap the view or press P for photo mode. Use **Arrive now** whenever you want to finish a trip.
 - **Walk the whole route** takes about 22 minutes at normal speed. Follow the paved path with WASD or the touch stick. Hold Shift to run, or select **Auto-walk**. Stop, look around or turn back anywhere. You can also join the path from the south end of the west sidewalk in Alderton or the east sidewalk in Stillwater. The scenery off the path is outside the build area. Reloading during a journey resumes in the last district reached.
 
@@ -116,7 +137,7 @@ In Alder Flats, Foxglove, Stillwater or Port Ellis, tap open ground, choose **�
 - Start in [game.js](../public/after-the-rain/game.js) for the main loop, camera, editor, travel, Pip and save handling. The browser keeps saves per origin under `atr.alderton.1`. To move a city between hosts, export it on the original host and import it on the new one.
 - [region.js](../public/after-the-rain/region.js) owns regional planning and migration. [growth.js](../public/after-the-rain/growth.js) tracks station upgrades. Keep stop IDs stable across updates. IDs 0 and 1 share a city. IDs 2 through 5 select towns in [valley.js](../public/after-the-rain/valley.js).
 - Local routines are split across paths, school, quiet, market and bakery. The scenic module handles walks. The wildlife, ice and portellis modules contain the moose, glacier and aircraft respectively.
-- For a smoke test, start in Alderton, take a car to Alder Flats, fund its rail, build a covered walk, return by train and reload. Check portrait touch controls and desktop mouse controls, plus a save from before the change.
+- For a smoke test, start in Alderton, take a car to Alder Flats, fund its rail, build a covered walk, wait for service to open, return by train and reload. Check portrait touch controls and desktop mouse controls, plus a save from before the change.
 - The private hosted build has a separate deployment. Changes here go to the portfolio through its GitHub Pages workflow.
 
 ## Street life
@@ -140,7 +161,7 @@ Choose **Map → Draw bus routes** for the selected district, or **Build → Pla
 - In Alderton, open **Explore → Orca watch** for a water-level view looking back at your skyline, or **Scenic harbor circuit** for a moving deck view. Breaches also occur off the promenade. These are local excursions. Tap the view for photography, then tap again to restore controls.
 - Look for walkers and station passengers with wheeled and flying companions. Pip also travels on trains. Pip uses captions and synthesized chirps. The existing platform announcement is separate.
 - Commission a multistory city building to watch the floors rise. In Stillwater, choose **Build → Town projects → Design beneath the glacier** for a customizable riverside proposal. If the site is already in use, the planner looks for nearby space.
-- Fund Stillwater rail in Map, then choose **Build → Town projects → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
+- Once Stillwater rail opens, choose **Build → Town projects → Build West Fork rail bridge** in Stillwater. The $185k crossing takes 36 simulation seconds. Watch the gantry advance, ride the local shuttle between banks, or connect Port Ellis rail and take the regional train over the crossing. The regional trip still uses a loaded transition. The bridge and local bus lines persist in city saves.
 
 ## Inside Passage
 

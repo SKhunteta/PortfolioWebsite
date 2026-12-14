@@ -1,6 +1,6 @@
 import {evaluate,suggestions,placeStops} from './demand.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
-import {roadsFor,sketch,locate,closest,lengthOf,inks,routeName,valid,cost,busAt,stopsOf,looped} from './bus.js'
+import {roadsFor,sketch,locate,closest,lengthOf,inks,routeName,valid,cost,busAt,busDelay,stopsOf,looped} from './bus.js'
 export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board,leave}){
  const base=paintPlan(plan)
  const root=document.createElement('dialog')
@@ -43,7 +43,8 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
   $('[data-b=undo]').disabled=!undo.length
   $('[data-b=clear]').disabled=!path.length
   $('[data-b=stop]').disabled=!path.length
-  $('#readout').innerHTML='<small style="color:'+inks[slot]+'">'+routeName(l)+' &nbsp; / &nbsp; '+(ok&&looped(l)?'Loop':'Two-way')+'</small><p>'+Math.round(len)+' m &nbsp; · &nbsp; '+(ok?stopsOf(l).length:0)+' stops'+(ok?' &nbsp; · &nbsp; every '+busAt(l,state.region.serviceTime).period+' s':'')+'</p><p>Funds $'+Math.floor(state.cash).toLocaleString()+'k &nbsp; · &nbsp; $2k upkeep per budget</p>'
+  const delay=ok&&data.works?busDelay(l):0
+  $('#readout').innerHTML='<small style="color:'+inks[slot]+'">'+routeName(l)+' &nbsp; / &nbsp; '+(ok&&looped(l)?'Loop':'Two-way')+'</small><p>'+Math.round(len)+' m &nbsp; · &nbsp; '+(ok?stopsOf(l).length:0)+' stops'+(ok?' &nbsp; · &nbsp; every '+busAt(l,state.region.serviceTime,5,data.works).period+' s':'')+'</p><p>Funds $'+Math.floor(state.cash).toLocaleString()+'k &nbsp; · &nbsp; $2k upkeep per budget</p>'
   $('[data-b=fit]').disabled=!ok
   $('[data-b=suggest]').textContent=choices?'Next option':'Suggest route'
   const r=evaluate(data,lines(),ok?l:null,editing)
@@ -51,7 +52,8 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
    '<strong>+'+r.gain+' newly served · '+r.lost+' lost</strong><br>'+r.repeat+' also on other lines · '+r.petitions+' petitions reached<br>'+
    (r.hubs.length?'Connects to '+[...new Set(r.hubs.map(h=>h.label))].join(', '):'No nearby destination')+
    (petition?'<br>Selected home · '+(r.points.some(p=>p.hit&&p.focus)?'on route':'outside route'):'')+
-   '<br>'+busAt(l,0).period+' s cycle · $'+amount+'k to launch':
+   '<br>'+busAt(l,0,5,data.works).period+' s cycle · $'+amount+'k to launch'+
+   (delay?'<p>Rail works add '+delay+' s per cycle on Main Street. Compare a route via East Road.</p>':''):
    '<p>Try a suggested route or sketch one and fit stops to the homes along it.</p>')
   const launch=$('[data-b=launch]')
   const unchanged=editing&&JSON.stringify([path,stops])===JSON.stringify([editing.path,editing.stops])
@@ -119,7 +121,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
   for(let l of lines())if(l!==editing)show(l,false)
   show(draft(),true)
   if(editing&&path===editing.path&&stops===editing.stops){
-   const b=busAt(editing,state.region.serviceTime)
+   const b=busAt(editing,state.region.serviceTime,5,data.works)
    dot([b.x,b.z],10,inks[slot]);label([b.x,b.z],routeName(editing),'#fff',10)
   }
   if(stroke.length&&tool==='draw'){g.setLineDash([3,5]);line(stroke,'#fff9d9',2);g.setLineDash([])}

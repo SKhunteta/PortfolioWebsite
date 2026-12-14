@@ -1,3 +1,4 @@
+import {disruption,railPhase,railMinutes,railColor,railProgress,restoreRail} from './rail.js'
 import * as river from './millRiver.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
 import {cityStops} from './quay.js'
@@ -5,7 +6,7 @@ import {valleyStop,dayTrips} from './valley.js'
 import {forkTrack,spanSeconds} from './works.js'
 import {restoreIndustry} from './industry.js'
 import {ports,match,chartPanel,seaChart,restorePassage} from './passage.js'
-import {coverage,restored} from './bus.js'
+import {coverage,restored,routeName,busDelay} from './bus.js'
 import {restore,townStats} from './plots.js'
 import {settlement} from './growth.js'
 // Alderton regional planning model. Money in this module is in nominal game dollars.
@@ -19,7 +20,7 @@ export const towns=[
  [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis.'],
  [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens.']
 ]
-export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
@@ -38,10 +39,23 @@ export function normalizeRegion(s){
  if(Number.isFinite(r.demand))a.demand=Math.min(420,Math.max(r.demand,0))
  if(Array.isArray(r.past))a.past=r.past.filter(x=>Number.isFinite(x)&&x>0).slice(-20)
  a.serviceTime=Number.isFinite(r.serviceTime)?r.serviceTime:0
+ a.railWork=restoreRail(a,r.railWork)
  a.lines=restored(r.lines)
  a.sea=restorePassage(r.sea)
  a.industry=restoreIndustry(r.industry)
  s.region=a
+}
+export function fundRail(state,i){
+ const r=state.region
+ if(!Number.isInteger(i)||!railMinutes[i])return 'No rail extension available.'
+ if(r.rail[i])return 'Already connected.'
+ if(r.railWork[i]!=null)return 'Construction already funded.'
+ const cost=towns[i][5]
+ if(state.cash<cost)return 'Insufficient funds. Return to the city to earn revenue.'
+ state.cash-=cost
+ state.scandal+=2
+ r.railWork[i]=0
+ return null
 }
 // Road number for a car trip between two stops, as marked on the regional map.
 export function roadBetween(from,to){
@@ -196,8 +210,8 @@ export function createMap(root,access,commit,leave){
    g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.stroke();g.setLineDash([])
   }
   path(river.center,'#eaba74',Math.max(1.5,s*6))
-  const open=access().region.rail[4]
-  path(river.track,open?'#89e8d2':'#eee9ce',Math.max(1.5,s*3),open?[]:[4,4])
+  const {region}=access(),open=region.rail[4],funded=region.railWork[4]!=null
+  path(river.track,open?'#89e8d2':funded?railColor:'#eee9ce',Math.max(1.5,s*3),open?[]:funded?[10,4]:[4,4])
   g.font=(w<540?'11':'13')+'px Arial'
   let last=-100
   for(const [d,name] of river.districts){
@@ -252,10 +266,13 @@ export function createMap(root,access,commit,leave){
   }
   if(!marine&&layers[2]){
    for(let i=1;i<6;i++){
-    const built=r.rail[i]
-    connect(stationAt(i<=1||i>3?0:1),stationAt(i),built?'#89e8d2':'#badbd0',built?3:1.7,!built)
+    const built=r.rail[i],funded=r.railWork[i]!=null
+    connect(stationAt(i<=1||i>3?0:1),stationAt(i),built?'#89e8d2':funded?railColor:'#badbd0',built||funded?3:1.7,!built)
    }
-   if(Number.isFinite(r.life[4].viaduct))connect(onChart(4,[forkTrack.to,forkTrack.z]),stationAt(5),'#89e8d2',3,seconds-r.life[4].viaduct<spanSeconds)
+   if(Number.isFinite(r.life[4].viaduct)){
+    const building=seconds-r.life[4].viaduct<spanSeconds
+    connect(onChart(4,[forkTrack.to,forkTrack.z]),stationAt(5),building?railColor:'#89e8d2',3,building)
+   }
   }
   if(!access().tutorial){
    g.save();g.translate(ox,oy);g.scale(s,s)
@@ -323,7 +340,7 @@ export function createMap(root,access,commit,leave){
  if(marine){q('#placeInfo').innerHTML=chartPanel(access(),from,to,frequency);draw();return}
  if(corridor){
   q('#policies').style.display='none'
-  q('#placeInfo').innerHTML='<small>Route 3 · Mill River</small><h2>Alderton Quay to Stillwater</h2><p>This map follows the route south from Alderton. Stillwater is rotated 180° from its local map.</p><p>Gold marks the road. '+(access().region.rail[4]?'Teal marks the open rail line.':'The dotted line shows proposed rail.')+'</p><button class="action" data-map="quay">Alderton Quay map</button><button class="action" data-map="still">Stillwater map</button>'
+  q('#placeInfo').innerHTML='<small>Route 3 · Mill River</small><h2>Alderton Quay to Stillwater</h2><p>This map follows the route south from Alderton. Stillwater is rotated 180° from its local map.</p><p>Gold marks the road. '+(access().region.rail[4]?'Teal marks the open rail line.':access().region.railWork[4]!=null?'Amber marks the line under construction.':'The dotted line shows proposed rail.')+'</p><button class="action" data-map="quay">Alderton Quay map</button><button class="action" data-map="still">Stillwater map</button>'
   draw();return
  }
  const {region:r,cash,metrics:m}=access(),[name,x,y,pop,share,cost,desc]=chartTowns[chosen],i=chosen
@@ -337,17 +354,31 @@ export function createMap(root,access,commit,leave){
  html+=row(rural?'Town population':'District population',(rural?pop+settlement(r,i).people-Math.round((m.vacancies?.[i]||0)*2.3):m.population).toLocaleString())+row('Trips by car',car+'%')
  if(rural&&r.plots[i].length)html+=row('Local projects',r.plots[i].length)+row('Homes added locally',townStats(r.plots[i]).homes)
  if(rural)html+=row('Detached homes',(Math.round(pop*.39)+n*42+townStats(r.plots[i]).houses).toLocaleString())+row('Farmland converted',n*7+' ha')
- html+=row('Rail',!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
+ const work=railProgress(r,i)
+ html+=row('Rail',work?'Under construction':!r.rail[i]?'Proposed':rural?'Open · '+(i<=3?'North Basin':'Quay'):'Sound Line')
+ if(work){
+  html+=row(work.label,work.percent+'%')+'<progress aria-label="Rail construction" value="'+work.percent+'" max="100"></progress>'+
+   '<p>'+work.time+' left at normal speed. Close the map '+(access().speed===0?'and resume the city clock ':'')+'to continue work.</p>'
+ }
+ if(rural&&!r.rail[i]){
+  const penalty=disruption(r,i)
+  if(penalty){
+   const delayed=r.lines.filter(l=>l.id===i&&busDelay(l)).map(l=>routeName(l)+' +'+busDelay(l)+' s')
+   html+=row('Satisfaction','−'+penalty+' points')+(delayed.length?'<p>Extra time per bus cycle · '+delayed.join(', ')+'</p>':'')+
+    '<p>Main Street is slow. '+(r.life[i].filtered?'Willow Lane is protected from through traffic.':'Filter Willow Lane in Town projects to reduce the impact.')+' A bus stop near a shop limits lost sales. Restrictions end at testing.</p>'
+  }else if(railPhase(r,i)===3)html+='<p>Main Street has reopened at normal speed. Passenger service follows testing.</p>'
+  else html+='<p>During foundation and track work, expect slower buses and cars on Main Street, less trade near the station and a temporary dip in satisfaction.</p>'
+ }
  html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
  if(i===5&&!access().tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
  if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=spanSeconds?'Open':'Under construction')
- if(rural&&!r.rail[i])html+='<button class="primary" data-map="rail">Extend rail · $'+cost+'k</button>'
+ if(rural&&!r.rail[i]&&!work)html+='<p>Rail to '+towns[i<=3?1:0][0]+' takes '+railMinutes[i]+' min at normal speed. Service starts after testing.</p><button class="primary" data-map="rail">Fund rail · $'+cost+'k</button>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
  if(access().current>=6)html+='<button class="primary" data-map="passage">Plan a return by sea or air</button>'
  else if(rural)html+='<button class="primary" data-map="visit">'+(access().current===i?'Explore town':'Travel to '+name)+'</button>'
  else html+='<button class="primary" data-map="visit">Walk at this station</button>'
  q('#placeInfo').innerHTML=html+'<div role="status" id="mapStatus"></div>'
- q('#policies').innerHTML='<hr><small>Regional transport</small><label>Land use<select aria-label="Land use" id="roads">'+['Transit first','Mixed access','Car dependent'].map((l,k)=>'<option '+(r.roads===k?'selected':'')+' value="'+k+'">'+l+'</option>').join('')+'</select></label><label>Autonomous cars<select id="auto" aria-label="Autonomous cars">'+[0,25,50,75,100].map((l,k)=>'<option value="'+k+'" '+(k===r.auto?'selected':'')+'>'+l+'%</option>').join('')+'</select></label>'+row('Human drivers',(100-r.auto*25)+'%')+row('District car trips',Math.round(m.driving)+'%')+row('District rent',dollars(m.housing.lease)+'/mo')+'<p>Policy changes apply immediately. Roof sensors mark autonomous cars. Solid rail lines are open. Dotted lines are proposals. Select a town to fund a connection or build homes.</p>'
+ q('#policies').innerHTML='<hr><small>Regional transport</small><label>Land use<select aria-label="Land use" id="roads">'+['Transit first','Mixed access','Car dependent'].map((l,k)=>'<option '+(r.roads===k?'selected':'')+' value="'+k+'">'+l+'</option>').join('')+'</select></label><label>Autonomous cars<select id="auto" aria-label="Autonomous cars">'+[0,25,50,75,100].map((l,k)=>'<option value="'+k+'" '+(k===r.auto?'selected':'')+'>'+l+'%</option>').join('')+'</select></label>'+row('Human drivers',(100-r.auto*25)+'%')+row('District car trips',Math.round(m.driving)+'%')+row('District rent',dollars(m.housing.lease)+'/mo')+'<p>Policy changes apply immediately. Roof sensors mark autonomous cars. Teal lines are open. Amber means construction. Pale dotted lines are proposals. Select a town to fund a connection or build homes.</p>'
  draw()
  }
  function change(id,value){
