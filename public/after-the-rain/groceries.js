@@ -4,7 +4,8 @@ export const formats=[
  {name:'Supermarket',brand:'Sound Foods',radius:78,base:85,rate:.68}
 ]
 const foodIndex=(p,id)=>p?.style-(id?15:8)
-export const foodType=(p,id)=>formats[foodIndex(p,id)]
+const costco={...formats[1],brand:'Costco Wholesale',warehouse:true}
+export const foodType=(p,id)=>id&&p?.style===16&&p.costco?costco:formats[foodIndex(p,id)]
 export function foodPrice(p,id){
  const f=foodType(p,id)
  return Math.round(f.base+p.w*p.d*f.rate)

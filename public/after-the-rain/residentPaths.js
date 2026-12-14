@@ -1,18 +1,32 @@
 // A one-metre walk grid, built lazily from the same collision test as the player.
 // Cache by physical endpoints, not by lease or resident. Invalidate at rebuild.
 const {round,hypot,atan2,max,cos,sin}=Math
-const N=464,offset=144*N+240
+// Port Ellis extends north to the apron at z = -177.5.
+const N=464,north=180,offset=north*N+240
 const index=(x,z)=>offset+round(z)*N+round(x)
-const point=k=>({x:k%N-240,z:Math.floor(k/N)-144})
-export function walkGrid(blocked,edits=[]){
+const point=k=>({x:k%N-240,z:Math.floor(k/N)-north})
+export function walkGrid(blocked,edits=[],walls=[]){
  const walks=edits.filter(r=>r[4]==='walk')
- const routes=new Map(),mask=new Int8Array(N*288)
+ const routes=new Map(),mask=new Int8Array(N*(north+144))
  const queue=new Int32Array(mask.length),prev=new Int32Array(mask.length)
+ // A counter or pane can fit between two free metre marks. Flag the
+ // east/south edges it crosses once, before looking up individual trips.
+ const edges=new Uint8Array(mask.length)
+ // With explicit fixtures, rasterize once. Keep the player boundary test
+ // for water, town limits and the airport's public areas.
+ const boundary=walls.length?(x,z)=>blocked(x,z,[]):blocked
+ for(const [x,z,w,d] of walls){
+  const l=x-w-.24,r=x+w+.24,t=z-d-.24,b=z+d+.24
+  for(let j=max(-north,Math.ceil(t));j<=Math.min(143,b);j++)
+   for(let i=max(-239,Math.ceil(l));i<=Math.min(223,r);i++)mask[index(i,j)]=-1
+  if(Math.ceil(l)>r)for(let j=Math.ceil(t);j<=b;j++)edges[index(Math.floor(l),j)]|=1
+  if(Math.ceil(t)>b)for(let i=Math.ceil(l);i<=r;i++)edges[index(i,Math.floor(t))]|=2
+ }
  function open(k){
   if(k<0||k>=mask.length||k%N===0)return false
   if(!mask[k]){
    const {x,z}=point(k)
-   mask[k]=blocked(x,z)?-1:1
+   mask[k]=boundary(x,z)?-1:1
   }
   return mask[k]===1
  }
@@ -24,8 +38,20 @@ export function walkGrid(blocked,edits=[]){
   }
  }
  function line(a,b){
+  // Clip the proposed shortcut against each padded fixture. Sampling alone
+  // misses the corners of long shelves and check-in desks.
+  if(walls.length){
+   const dx=b.x-a.x,dz=b.z-a.z
+   for(const [x,z,w,d] of walls){
+    const u=x-a.x,v=z-a.z,r=w+.24,h=d+.24
+    if(!dx&&Math.abs(u)>=r||!dz&&Math.abs(v)>=h)continue
+    const lo=dx?(u-Math.sign(dx)*r)/dx:0,hi=dx?(u+Math.sign(dx)*r)/dx:1
+    const top=dz?(v-Math.sign(dz)*h)/dz:0,bottom=dz?(v+Math.sign(dz)*h)/dz:1
+    if(max(0,lo,top)<Math.min(1,hi,bottom))return false
+   }
+  }
   const steps=max(1,Math.ceil(hypot(b.x-a.x,b.z-a.z)*2))
-  for(let i=0;i<=steps;i++)if(blocked(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false
+  for(let i=0;i<=steps;i++)if(boundary(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false
   return true
  }
  // Prefer a public walking link when both approaches are clear and the
@@ -52,7 +78,10 @@ export function walkGrid(blocked,edits=[]){
   let n=1
   for(let i=0;i<n&&!prev[b];i++){
    const k=queue[i]
-   for(const j of [k+1,k-1,k+N,k-N])if(!prev[j]&&open(j)){prev[j]=k;queue[n++]=j}
+   for(const j of [k+1,k-1,k+N,k-N])if(!prev[j]&&open(j)){
+    if(edges[Math.min(k,j)]&(Math.abs(j-k)===1?1:2))continue
+    prev[j]=k;queue[n++]=j
+   }
   }
   if(!prev[b])return [point(a)]
   const raw=[]
@@ -82,7 +111,8 @@ export function walkGrid(blocked,edits=[]){
   const i=path.findIndex(p=>p.length>along)
   if(i<1)return {...path.at(-1),a:PI,walk:0}
   const p=path[i-1],q=path[i],angle=atan2(q.x-p.x,q.z-p.z)
-  return {x:p.x+sin(angle)*(along-p.length),z:p.z+cos(angle)*(along-p.length),walk:1,a:angle,along}
+  const f=(along-p.length)/(q.length-p.length)
+  return {x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f,walk:1,a:angle,along}
  }
 }
 const PI=Math.PI

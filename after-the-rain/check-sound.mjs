@@ -32,14 +32,14 @@ assert.deepEqual(s.sound,{view:0})
 assert.equal(season(s).month,11)
 assert.deepEqual(load({...s,sound:{view:-1,dry:500}}).sound,{view:0})
 assert.deepEqual(progress(s),{found:1,total:50})
-assert.equal(locals.length,36)
-assert.equal(new Set(locals.map(p=>p.id)).size,36)
+assert.equal(locals.length,44)
+assert.equal(new Set(locals.map(p=>p.id)).size,locals.length)
 assert.equal(s.people.cast.length,16)
 for(const p of locals){
  const resident=roster(s).get(p.id)
  assert.equal(resident.name,p.name)
  assert.equal(resident.want,p.want)
- assert.equal(localRoll[p.d].length,6)
+ assert.equal(localRoll[p.d].length,({4:9,5:11})[p.d]??6)
 }
 const etta=locals.find(p=>p.name==='Etta Rill').id
 meet(s,etta,'Stillwater')
