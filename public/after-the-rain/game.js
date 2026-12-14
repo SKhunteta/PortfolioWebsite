@@ -3003,7 +3003,7 @@ $('nav').innerHTML=navigation.map(([act,key,title])=>btn(act,icon(key)+title,'',
 $('#design').innerHTML=icon('camera')+'Views'
 $('#settings').innerHTML=icon('setup')
 if(!resumed){
- const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? You can email feedback from ${icon('setup')} Settings.”</span>`
+ const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? Send feedback from ${icon('setup')} Settings.”</span>`
  $('#letter').insertAdjacentHTML('beforeend',btn('office',hint,'pipFeedback'))
 }
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
@@ -3528,31 +3528,10 @@ function pipPanel(){
  for(let a of state.gifts)html+='<hr><small>'+a.site+' · '+a.date+'</small><img alt="A photograph from Pip" src="'+a.img+'">'
  return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')
 }
-const feedbackEmail='Shreyans.khunteta@gmail.com'
-const feedbackTopics=['General','Bug','Feature request','Game balance','Usability']
-function feedbackLink(topic=0){
- const subject='After the Rain feedback'+(topic?' - '+feedbackTopics[topic]:'')
- const body=topic===1?'Where in the game?\r\n\r\nSteps to repeat it:\r\n\r\nWhat happened?\r\n\r\nWhat did you expect?\r\n':''
- return 'mailto:'+feedbackEmail+'?subject='+encodeURIComponent(subject)+(body?'&body='+encodeURIComponent(body):'')
-}
 const feedbackLinks=`<div class="feedback">
- <label>Feedback topic<select id="feedbackTopic">${feedbackTopics.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select></label>
- <a href="${feedbackLink()}" title="Open your email app">${icon('mail')} Email feedback</a>
- <span>${feedbackEmail}</span>
- ${btn('copyEmail','Copy','','aria-label="Copy feedback email address"')}
+ <a href="https://after-the-rain-feedback.coatedcycle1.chatgpt.site/" target="_blank" rel="noopener noreferrer">${icon('mail')} Send feedback</a>
+ <span>Opens a private submission form in a new tab.</span>
 </div>`
-
-async function copyFeedbackEmail(){
- try{
-  await navigator.clipboard.writeText(feedbackEmail)
-  note('Feedback email address copied.')
- }catch{
-  const address=$('.feedback span')
-  if(!address)return
-  window.getSelection().selectAllChildren(address)
-  note('Copy the selected email address.')
- }
-}
 
 function show(){
  if(skipping)return
@@ -4648,7 +4627,6 @@ function setSeason(view){
  build();save();show()
 }
 function action(id){
- if(id==='copyEmail')return copyFeedbackEmail()
  if(viewing){
   if(id==='flatPhoto')capture()
   else if(id==='flatBack')leaveFlat()
@@ -5016,10 +4994,6 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
- if(id==='feedbackTopic'){
-  $('.feedback a').href=feedbackLink(n)
-  return
- }
  if(id==='residentSearch'){
   const caret=a.selectionStart
   journal.search=a.value;journal.page=0;show()

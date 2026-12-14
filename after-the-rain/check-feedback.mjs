@@ -1,25 +1,19 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {loadGame} from './headless-game.mjs'
 
-let onInput
-document.addEventListener=(event,fn)=>{if(event==='input')onInput=fn}
-const {feedbackLink,feedbackLinks,feedbackTopics,copyFeedbackEmail}=await loadGame(
- 'export {feedbackLink,feedbackLinks,feedbackTopics,copyFeedbackEmail}')
-const address='Shreyans.khunteta@gmail.com'
-assert.ok(feedbackLinks.includes('href="'+feedbackLink()+'"')&&feedbackLinks.includes('>'+address+'<'))
-const anchor={},query=document.querySelector
-document.querySelector=selector=>selector==='.feedback a'?anchor:query(selector)
-for(const [i,topic] of feedbackTopics.entries()){
- onInput({target:{id:'feedbackTopic',value:String(i)}})
- const link=new URL(anchor.href)
- assert.equal(link.protocol,'mailto:')
- assert.equal(link.pathname,address)
- assert.equal(link.searchParams.get('subject'),'After the Rain feedback'+(i?' - '+topic:''))
- assert.deepEqual([...link.searchParams.keys()],topic==='Bug'?['subject','body']:['subject'])
- if(topic==='Bug')assert.match(link.searchParams.get('body'),/Steps to repeat/)
+const source=await readFile(new URL('../public/after-the-rain/game.js',import.meta.url),'utf8')
+assert.doesNotMatch(source,/mailto:|@gmail\.com|@dotmail\.com|copyFeedbackEmail|email feedback/i)
+const panel=document.querySelector('#panel'),query=document.querySelector
+panel.querySelector=()=>({remove(){}})
+document.querySelector=x=>x==='#panel'?panel:x==='#buildingName'?null:query(x)
+const {settings}=await loadGame(`
+ export function settings(d){town=d;panel='office';show()}
+`)
+for(const d of [0,2,3,4,5,6,7]){
+ settings(d)
+ const href=panel.innerHTML.match(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">[^]*?Send feedback<\/a>/)
+ assert.equal(href?.[1],'https://after-the-rain-feedback.coatedcycle1.chatgpt.site/','Feedback form in district '+d)
+ assert.doesNotMatch(panel.innerHTML,/mailto:|@gmail\.com|@dotmail\.com/i)
 }
-let copied
-Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText:text=>{copied=text}}}})
-await copyFeedbackEmail()
-assert.equal(copied,address)
-console.log('Feedback recipient, subject categories, bug template and clipboard passed')
+console.log('Public form link without personal addresses verified in all seven playable areas')
