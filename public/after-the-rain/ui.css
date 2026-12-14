@@ -372,3 +372,10 @@ body:has(#architect[open]) #hud{visibility:hidden}
  #architect .orbitPad span{font-size:0}
  #architect .orbitPad span:before{content:'Drag to orbit';font-size:12px}
 }
+.econTabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 14px}
+.econTabs button{border:var(--line);min-height:38px;border-radius:6px;color:#d9e0dc;font-size:14px}
+.econTabs button.active{background:#efd8ac;color:#172927}
+#panel:has(.econTabs) .report{overflow-wrap:anywhere}
+#panel:has(.econTabs) summary{cursor:pointer;color:var(--gold);padding:9px 0}
+#panel:has(.econTabs) select{max-width:100%;width:100%}
+#panel:has(.econTabs) button{white-space:normal;overflow-wrap:anywhere}

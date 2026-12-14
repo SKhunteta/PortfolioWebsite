@@ -1,0 +1,123 @@
+import {markets,balance,policies,upkeep,packages,bids,choices,founders,accounts} from './economy.js'
+import {sectors,layouts,publiclyRun,fitCost,spaces} from './premises.js'
+import {placeName,roster} from './people.js'
+import {commercePanel,trade} from './commerce.js'
+export function fittings(p,prefix,field,choose){
+ const n=spaces(p).length
+ return field('Commercial use',choose(prefix+'layout',layouts,p.layout||0))+
+ (p.style<4?field('Office floors',choose(prefix+'offices',['None','One','Two'].slice(0,Math.min(3,p.h)),Math.min(p.h-1,p.offices||0))):'')+
+ '<p>'+n+' commercial '+(n===1?'unit':'units')+' · '+spaces(p).map(u=>u.area+' m²').join(' / ')+
+ (fitCost(p)?' · $'+fitCost(p)+'k fit-out':'')+'. Changing the use ends existing leases. Offices replace upper-floor housing.</p>'
+}
+export function localPanel(s,d,c,view,offer,kit){
+ const {row,btn,money,address}=kit
+ const towns=markets(s,c),m=towns[d],people=roster(s),e=s.economy
+ const [tab,sub,a,b]=view.split('-'),k=+a,f=sectors[k]
+ const go=(id,label,primary=false,disabled=false)=>btn('eco-'+id,label,primary?'primary':'action',disabled?'disabled':'')
+ const card=(title,body)=>'<article class="report"><h3>'+title+'</h3>'+body+'</article>'
+ const line=text=>'<p>'+text+'</p>'
+ const at=u=>address(d,u.i)+' · '+u.label
+ const cash=n=>(n<0?'−':'')+money(Math.abs(n))
+ const slots=f=>f.uses.map(j=>layouts[j]).join(', ')+' · '+f.min+' m² minimum'
+ const build=(l=0)=>go('plan-'+l,'Plan '+layouts[l].toLowerCase())
+ const options=founders(m,towns)
+ const current=trade(d?s.region.plots[d]:s.lots,c,d,m.food.points,s.region)
+ const here=['overview','opportunities','businesses','policies']
+ let h='<small>'+placeName(d)+' &nbsp; / &nbsp; '+money(s.cash)+'</small><h2>Local economy</h2>'+
+ '<div class="econTabs">'+here.map((id,i)=>btn('eco-'+id,['Overview','Opportunities','Businesses','Policies'][i],tab===id?'active':'')).join('')+'</div>'
+ if(tab==='overview'){
+  const pay=m.jobs?Math.round(m.busy.reduce((n,u)=>n+sectors[u.b.k].pay*u.b.jobs,0)/m.jobs):0
+  const risk=m.busy.filter(u=>u.b.bad>=2)
+  const best=sectors.filter(q=>!m.counts[q.k]).map(q=>({q,spot:choices(m,q)[0]})).filter(v=>v.spot).sort((a,b)=>b.spot.score-a.spot.score)[0]
+  h+=row('Jobs · average annual pay',current.jobs+' · '+(pay?money(pay):'—'))+
+   row('Available units',m.free.length+' / '+m.units.length)+row('Sectors represented',m.counts.filter(Boolean).length)+
+   row('Net per budget',cash(current.income+balance(s,d)))+row('Housing rent pressure','+'+m.pressure+'%')+
+   line(m.policy[0]?'Vacant units accept applications every four budgets. Build a space and see who moves in.':'Automatic leasing is off. Choose operators under Opportunities.')
+  if(risk.length)h+=go('businesses',risk.length+' struggling · Review rent relief',true)
+  if(options.length)h+=card('From '+options[0].p.name,line('“I’d like to start a '+sectors[options[0].k].type.toLowerCase()+'. Can we find a space I can afford?”')+go('opportunities-founder-'+options[0].p.id,'Review proposal',true))
+  if(best)h+=card('Room for a '+best.q.type.toLowerCase(),line(at(best.spot.u)+' scores '+best.spot.score+'/100. '+best.spot.reasons.filter(r=>r.n>0).slice(0,3).map(r=>r.label).join(' · '))+go('opportunities-firm-'+best.q.k+'-0','Compare proposals'))
+  else h+=build(d===4?9:d===6?7:3)
+  h+=go('opportunities','Recruit a business')+go('businesses-space','Build commercial space')+btn('groceries','Groceries · '+(m.food.homes-m.food.served)+' homes beyond reach','action')
+  h+='<hr><small>Regional trade</small>'+row('Freight reliability',Math.round(100*m.freight)+'%')+row('Power demand',m.power.grid+m.power.yard+' MW')
+  h+=line('Produces '+(Object.keys(m.output).join(', ')||'no traded goods')+'. Needs '+(Object.keys(m.needs).join(', ')||'no traded inputs')+'.')
+  for(const key of new Set([...Object.keys(m.output),...Object.keys(m.needs)])){
+   const sources=towns.filter(t=>t?.output[key]).map(t=>placeName(t.d))
+   h+=row(key+' · supply / demand',Math.round(m.supply[key]||0)+' / '+(m.demand[key]||0))+line((sources.join(', ')||'Outside suppliers')+' → '+(towns.filter(t=>t?.needs[key]).map(t=>placeName(t.d)).join(', ')||'Exports'))
+  }
+  h+=btn(d>=6?'passage':'metro',d>=6?'Review ferry service':'Review transport','action')
+  for(const n of e.news.filter(n=>n.d===d).slice(0,4))h+=line(n.text)
+ }else if(tab==='opportunities'){
+  if(sub==='quick')return h+commercePanel(s,d,c,m.food.points,offer,kit)
+  if(sub==='founder'){
+   const idea=options.find(v=>v.p.id===k)
+   if(!idea)return h+line('This resident is no longer looking.')+go(tab,'All opportunities')
+   const {p,k:id}=idea,q=sectors[id],sites=choices(m,q)
+   h+='<h3>'+p.name+' · '+q.type+'</h3>'+line(slots(q))+btn('ps-'+p.id,'Meet '+p.name,'action')+build(q.uses[0])
+   if(!sites.length)h+=line('No suitable vacancy yet. Build a unit or wait for a vacancy.')
+   for(const {u,score} of sites){
+    const key='start-'+id+'-'+u.i+'-'+u.j+'-'+p.id+'-'
+    h+=card(at(u),line(score+'/100 · '+u.area+' m²')+go(key+0,'Loan · $24k, repaid over 12 budgets',true,s.cash<24)+go(key+1,'12 budgets rent-free · $36k',false,s.cash<36)+go(key+2,'Worker co-op · $12k',false,s.cash<12))
+   }
+   return h
+  }
+  if(sub==='firm'&&f){
+   const deal=+b||0,{local,rival,cost,jobs,pressure,target,bonus}=bids(towns,d,k,deal)
+   const wait=e.wait[d][k]-s.housing.cycle
+   const atRisk=m.busy.filter(u=>u.b.revenue-u.b.cost-u.b.tax<Math.ceil(u.b.rent*pressure/30)).length
+   h+='<h3>'+f.name+'</h3>'+line(f.type+' · '+slots(f))+row('Up to '+jobs+' jobs',money(f.pay)+' / year')+
+    row('Est. added rent pressure','+'+pressure+'%')+row('Existing firms at risk',atRisk)+row('Estimated tax ceiling',deal===1?'Waived for 8 budgets':money(Math.round(jobs*(f.pay/24+2.85)*.09)))+
+    line(pressure>=5?'Tenants oppose this proposal. Approval costs 4 trust. Consider housing support.':'Local employers welcome the jobs. '+([2,3,4].includes(deal)?'This agreement adds 2 trust.':''))+
+    line(rival?'Best alternative · '+placeName(rival.u.d)+' at '+rival.score+'/100.':'No competing regional site.')+
+    '<small>Negotiate terms</small>'+kit.choose('deal',packages.map(v=>v[0]),deal,'full')+line(packages[deal][3])+
+    row('Upfront cost',money(cost))+row('Required bid score',target)
+   if(wait>0)return h+line('Returns in '+wait+' budgets.')+go(tab,'Other opportunities')
+   if(!local.length)h+=line('No suitable vacant unit. Plan a compatible space to attract this company.')
+   h+=build(f.uses[0])+go('pass-'+k,'Decline for 12 budgets')
+   for(const v of local){
+    const score=v.score+bonus,win=score>=target
+    h+=card(at(v.u),row('Site + offer',score+' points')+line(v.reasons.map(r=>r.label+' '+(r.n>0?'+':'')+r.n).join(' · '))+
+     line(win?'Opening in '+(f.jobs>25?3:2)+' budgets.':rival?.score>=48?'This bid loses to '+placeName(rival.u.d)+'.':'The company would decline.')+
+     go('bid-'+k+'-'+v.u.i+'-'+v.u.j+'-'+deal,win?'Sign · '+money(cost):'Submit losing bid',win,s.cash<cost))
+   }
+   return h
+  }
+  h+=go(tab+'-quick','Quick invitations · six storefront grants')+btn('groceries','Build a grocery or supermarket','action')
+  if(options.length){
+   const idea=({p,k})=>go(tab+'-founder-'+p.id,p.name+' · '+sectors[k].type)
+   h+='<hr><small>Resident proposals</small>'+options.slice(0,3).map(idea).join('')
+   if(options.length>3)h+='<details><summary>'+ (options.length-3)+' more resident proposals</summary>'+options.slice(3).map(idea).join('')+'</details>'
+  }
+  h+='<hr><small>Recruit across the Sound</small>'+line('Compare suitable units, negotiate terms and check competing towns before signing.')
+  for(const q of sectors.slice().sort((a,b)=>Number(b.towns.includes(d))-Number(a.towns.includes(d)))){
+   const best=choices(m,q)[0]
+   h+=go(tab+'-firm-'+q.k+'-0',q.type+' · '+(best?best.score+'/100':'Needs space'))
+  }
+ }else if(tab==='businesses'){
+  if(sub==='space'){
+   h+=line('Fit-out costs are added to construction. Public markets, food halls and incubators collect rent and cost $2k per budget to run.')
+   for(const [j,l] of layouts.entries())h+=go('plan-'+j,l+(publiclyRun.includes(j)?' · Municipal':''))
+   return h
+  }
+  h+=go(tab+'-space','Build commercial space',true)+go('opportunities','Fill a vacancy')
+  const occupied=m.units.filter(u=>u.b).sort((a,b)=>b.b.bad-a.b.bad)
+  if(!occupied.length)h+=line('No active leases yet. Any recent quick invitations enter the register at the next budget.')
+  for(const u of occupied){
+   const v=u.b,q=sectors[v.k],a=accounts(m,u)
+   const label=v.opening?'Opening in '+v.opening+(v.opening===1?' budget':' budgets'):v.bad>=2?'Struggling · '+v.bad+'/6 losses':v.good>=8?'Thriving':v.age<3?'New':'Established'
+   const owner=people.get(v.owner)
+   h+=card(v.name,line(at(u)+' · '+label)+
+    (owner?btn('ps-'+owner.id,'Founder · '+owner.name,'storyLink'):'')+
+    (v.opening?'':row('Jobs · local hires',v.jobs+' · '+v.staff.length)+row('Sales / costs / tax',[v.revenue,v.cost,v.tax].map(money).join(' / '))+row('Operating result',cash(v.revenue-v.cost-v.tax))+
+     line([v.coop?'Worker cooperative':'',v.sponsor?'Market sponsor':'',v.local?'Local hiring':'',v.green?'Clean equipment':'',v.homes?'Housing allowance':'',v.relief?v.relief+' periods rent relief':'',v.holiday?v.holiday+' periods tax-free':'',v.loan?v.loan+' loan payments left':'',a.seasonal?'Low season':'',v.loss?'Rail works −'+v.loss+'%':'',q.input?'Uses '+q.input:'',q.output?'Supplies '+q.output:''].filter(Boolean).join(' · '))+
+     '<details><summary>Next budget & staff</summary>'+line('Payroll '+money(a.wages)+' · Rent '+money(a.rent)+' · Power '+money(a.energy)+' · Supplies '+money(a.supplies))+
+     v.staff.map(id=>btn('ps-'+id,people.get(id)?.name||'Local resident','storyLink')).join('')+'</details>'+
+     (v.bad&&!v.relief?go('relief-'+v.uid,'Six budgets of rent relief · $18k',false,s.cash<18):''))+
+    btn('shopVisit-'+u.i,'Visit storefront','action'))
+  }
+  if(m.free.length)h+='<hr><small>Available units</small>'+m.free.map(u=>line(at(u)+' · '+layouts[u.layout]+' · '+u.area+' m²')).join('')
+ }else{
+  h+=row('Ongoing cost',money(upkeep(s,d))+' / budget')+line('These decisions apply only to '+placeName(d)+'.')
+  for(const [j,[name,cost,description]] of policies.entries())h+=card(name,line(description)+go('policy-'+j,(m.policy[j]?'On · Disable':'Off · Enable')+' · '+money(cost),m.policy[j]))
+ }
+ return h
+}

@@ -1,6 +1,9 @@
 import {railPhase,railProgress,streetWorks,disruption,workZone} from './rail.js'
 import {recommend,restoreGuide,record,voices,newspaper,residentName} from './discovery.js'
-import {trade,invite,tenantFirm,commercePanel,firms} from './commerce.js'
+import {localPanel,fittings} from './economyPanel.js'
+import {initEconomy,settle,refresh,decide as economicDecision,balance as localBalance} from './economy.js'
+import {upper,fitCost,signs as shopSigns,reconcile,tenantList,sectors} from './premises.js'
+import {trade,invite,tenantFirm,firms} from './commerce.js'
 import {demand} from './demand.js'
 import * as river from './millRiver.js'
 import {quay,siteX} from './quay.js'
@@ -364,6 +367,7 @@ function restoreCity(s){
  initHousing(s,coords,market(s.region,n,62,network(s.region)).lease)
  initFound(s);restoreGuide(s)
  initPeople(s,coords)
+ initEconomy(s)
 }
 restoreCity(state)
 function save(){
@@ -383,7 +387,7 @@ function table(x,z){
  for(let v of [-.17,.17])box(x+a*.76,.23,z+v,.07,.46,.05,black)}
  pole(x+.22,.86,z,.105,.16,white)
 }
-function interior(w,d,shop,brand){
+function interior(w,d,shop,brand,bakery=false){
  flat(0,.062,0,w,d,0xb88962,9,wood,3,3)
  for(let j of [-1,1]){
  for(let k=-2;k<=2;k++){
@@ -419,6 +423,8 @@ function interior(w,d,shop,brand){
  box(bx,.45+tall/2+k*.48,-d/2+.96,.11,tall,.11,glass,1)
  box(bx,.45+tall+.05+k*.48,-d/2+.96,.04,.1,.04,glass,1)
  }
+ }else if(bakery){
+  for(let a=-1;a<=1;a++)box(x+a*.61,.53+k*.48,-d/2+.96,.5,.21,.34,0xbd7939,9,wood)
  }else for(let a=0;a<13;a++)box(x-1+a*.16,.625+k*.48,-d/2+.96,.145,rand()*.18+.19,.14,pick([0xf5b968,0x636755,0xd87249,0xf6daa9,0x784735]),9)
  }}
  box(0,.56,-1,w*.58,1.12,1.1,0xb3743d,9,wood)
@@ -451,7 +457,10 @@ function site(i,p,local=false){
   const mesh=end();mesh.site=i;lots.push(mesh)
   return
  }
- let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=i<2||i==6||i==11
+ let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coords[i],{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=i<2||i==6||i==11||!local&&p.tenants?.[0]?.k===6
+ const labels=shopSigns(p),operator=p.tenants?.[0]
+ if(operator)shop=sectors[operator.k].shop
+ if(labels.length&&(!operator||operator.opening))enter=false
  seed=53+i*997
  // Local parcel coordinates keep the frontage aligned on either side of the street.
  facade(cx,z,a,()=>{
@@ -498,7 +507,7 @@ function site(i,p,local=false){
  tree(-w*.39+j*w*.19,front-2,3+rand()*3,j%3,ht+.97)
  }
  }
- if(enter)interior(w,d,shop,tenantFirm(p,0)?.name.toUpperCase())
+ if(enter)interior(w,d,shop,tenantFirm(p,0)?.name.toUpperCase(),operator?.k===6)
  else box(0,1.95,0,w-.2,4,d-.2,0xb08a62,9,wood)
  for(let k=0;k<4;k++){
  rot=a+k*PI/2
@@ -534,7 +543,19 @@ function site(i,p,local=false){
  }
  box(0,3.79,F+.18,W,.87,.4,black)
  box(0,3.29,F+.29,W,.09,.64,trim)
- sign(0,3.79,F+.397,min(8,W*.77),.78,tenantFirm(p,local?town:0)?.name.toUpperCase()||shops[shop],'#1c2424','#ffe0ac',true)
+ if(labels.length){
+  const span=W/labels.length
+  labels.forEach((text,j)=>{
+   const x=(j-(labels.length-1)/2)*span,b=p.tenants?.[j]
+   sign(x,3.79,F+.397,min(10,span*.93),.78,text.toUpperCase(),!b?'#51453a':b.bad>=2?'#723d32':b.owner?'#154d49':'#1c2424','#ffe0ac',true)
+   if(!b||b.opening){
+    for(let n=0;n<6;n++)box(x,1.03+n*.29,F+.2,span*.86,.26,.05,0x687574)
+   }else if(sectors[b.k].mw){
+    for(let n=0;n<2;n++)box(x+span*.32,.31+n*.61,F+.58,.9,.6,.82,0xaa7952,0,wood)
+   }
+  })
+  for(const [j,b] of (p.tenants||[]).entries())if(b&&j>=labels.length)sign(0,5.86+3.18*(j-labels.length),F+.45,W*.55,.78,b.name,'#183438','#dfefef')
+ }else sign(0,3.79,F+.397,min(8,W*.77),.78,tenantFirm(p,local?town:0)?.name.toUpperCase()||shops[shop],'#1c2424','#ffe0ac',true)
  for(let j=-4;j<=4;j++){
  let u=j*W/9
  for(let l of [-1,1])box(u+l*W/18,1.64,F+.07,.085,3.28,.17,black)
@@ -550,10 +571,10 @@ function site(i,p,local=false){
  for(let j=-1;j<=1;j++)pole(j*(w*.47),1.6,F+3.42,.12,3.2,steel)
  for(let j=0;j<18;j++)box((j-8.5)*w/18,3.1,F+1.8,.05,.14,3.6,black)
  }
- if(enter){table(-w*.3,F+1.47);table(w*.31,F+1.47)
+ if(enter&&(!labels.length||operator&&!operator.opening)){table(-w*.3,F+1.47);table(w*.31,F+1.47)
  box(-2,.6,F+1.22,.86,1.2,.11,0x775338)
- sign(-2,.82,F+1.29,.8,.225,shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N')
- sign(-2,.51,F+1.29,.8,.15,shop==6?'16   –   01':'08   –   22')
+ sign(-2,.82,F+1.29,.8,.225,operator?.k===6?'FRESH BREAD':shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N')
+ sign(-2,.51,F+1.29,.8,.15,operator?.k===6?'06   –   16':shop==6?'16   –   01':'08   –   22')
  for(let j=-3;j<=3;j++){let u=j*W/8;box(u,3.22,F+.37,.5,.06,.2,warm,1)}
  }
  }
@@ -822,7 +843,7 @@ function startLot(point=null,index=-1,list=false){
  if(prev){drawing=null;sample=null}
  else {closePanel();tour.stop();dismiss();note('')}
  let p=index<0?{...lastDesign,x:round(here.x*2)/2,z:round(here.z*2)/2}:{...parcels[index]}
- if(index<0)delete p.business
+ if(index<0){delete p.business;delete p.tenants;delete p.vacancy}
  if(index<0)delete p.customName
  const shifted=index===-1&&conflict(p,land,parcels)
  if(shifted)p=freeSpot(p)||p
@@ -909,7 +930,7 @@ function plotPanel(){
  if(b)html+='<hr><small>Dimensions</small>'+slider('w','Width · m',b[0],b[1])+slider('d','Depth · m',b[2],b[3])
  if(s<4&&!p.plan)html+=slider('h','Upper floors',1,24)
  if(!p.plan&&(s<4||s===7||s===8))html+=select('mat','Cladding',mats,p.mat)
- if(s<4||s===8)html+=select('shop','Storefront',fronts,p.shop)+flag('cover','Covered walk')+flag('roof','Roof garden')
+ if(s<4||s===8)html+=select('shop','Storefront',fronts,p.shop)+fittings(p,'lot-',field,choose)+flag('cover','Covered walk')+flag('roof','Roof garden')
  if(s<9){
  html+=slider('trees','Trees',0,6)+flag('light','Lamps')+flag('art','Sculpture')+flag('fountain','Fountain')
  }
@@ -923,7 +944,9 @@ function plotInput(id,value){
  drawing.p={...preset(value),r:p.r,x:p.x,z:p.z}
  if(p.customName)drawing.p.customName=p.customName
  show();$('#panel').scrollTop=0
- }else if(Object.hasOwn(p,id))p[id]=value
+ }else if(['layout','offices'].includes(id)||Object.hasOwn(p,id))p[id]=value
+ if(id==='h'&&p.offices)p.offices=upper(p)
+ if(['layout','offices'].includes(id))show()
  if(['style','h','w','d'].includes(id))centerLot(id==='style')
  makeSample();plotStatus()
 }
@@ -962,7 +985,7 @@ function reviseLots(items,charge,reason,index,op){
   const label=op==='remove'?parcels[index]?.customName||dayTrips[town]+' · '+(index+1):address(town,index)
   handover(state,coords,survey().housing.lease,town,index,label,op)
  }
- syncPeople(state,coords,op==='restore')
+ syncPeople(state,coords,op==='restore');refresh(state)
  history(dayTrips[town]+' · '+reason)
  drawing=null;sample=null;$('#hud').classList.remove('placing')
  closePanel();build();metrics=survey();save()
@@ -994,7 +1017,7 @@ function plotAction(id){
  if(publicReview(remove?null:p,'lot-'+id))return
  before.penalty=trust-state.trust
  const at=old?index:parcels.length
- if(!tenantFirm(p,town))delete p.business
+ reconcile(p,old,town)
  const next=parcels.slice()
  if(remove)next.splice(index,1)
  else if(old)next[index]={...p}
@@ -1175,7 +1198,7 @@ function townActors(push){
  if(town===5)airportTraffic(push,person)
  const crowd=barCrowd(state.minute)
  if(crowd)state.region.plots[town].forEach((p,n)=>{
-  if(!(p.style<4||p.style===8)||p.shop!==6)return
+  if(!(p.style<4||p.style===8)||p.shop!==6||p.tenants&&!p.tenants.some(b=>b?.k===5&&!b.opening))return
   const r=p.r*PI/2,c=cos(r),b=sin(r)
   for(let k=0;k<crowd;k++){
    const [u,v,h]=barSpots[k],du=u*p.w/18,dv=p.d/2-(p.cover?2.6:1.1)+v-1.15
@@ -1258,6 +1281,19 @@ actors.plane=planeKit({box,quad,tri,end})
 actors.hockey=quietKit({box,pole,quad,end})
 actors.ellis=airportModels({box,quad,tri,pole,ball,end})
 actors.industry=movingKit({box,pole,end})
+// Morning grocery deliveries and a folding awning for sponsored markets.
+stampMesh('wagon',{paint:0x1c5451})
+box(0,1.42,-.72,1.83,1.63,2.94,0xeee2bf)
+for(const k of [-1,1]){
+ box(.92*k,1.35,-.72,.03,.34,2.94,0x246e64)
+ box(.92*k,1.09,-.72,.03,.065,2.94,0xc48746)
+}
+actors.delivery=end(0,0,0,0,false)
+for(const k of [-1,1])pole(k*1.15,1.08,0,.055,2.16,0x65462e)
+for(let i=-3;i<=3;i++)box(i*.39,2.2,0,.39,.21,1.45,i%2?0xffedc6:0xaa3e33)
+box(0,.84,0,2.36,.14,.95,0x886044)
+for(let i=-2;i<=2;i++)box(i*.45,1.02,0,.39,.22,.64,i%2?0xdf9b32:0x86974f)
+actors.stall=end(0,0,0,0,false)
 actors.marine=boats({box,quad,pole,tri,end})
 // A folding placard shared by the neighbourhood associations.
 for(const k of [-1,1])box(k*.48,.54,0,.045,1.08,.045,0xd1ad80)
@@ -1346,7 +1382,7 @@ function assembleDistrict(){
  if(viewing&&i===selected)continue
  const job=state.jobs.find(j=>j.i===i&&j.p.style<4)
  let p=i===selected&&draft?draft:job?.p||state.lots[i]
- let hash=[!!job,p.business,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
+ let hash=[!!job,p.business,shopSigns(p).join('|'),JSON.stringify(p.tenants?.map(b=>b&&[b.uid,b.name,!!b.opening,b.bad>=2])),p.layout,p.offices,!!p.newWork,p.w,p.d,p.h,p.set,p.bays,p.mat,p.style,p.shop,+p.roof,+p.cover,p.trees,+p.light,+p.art,+p.fountain,JSON.stringify(p.plan)].join('/')
  rebuildChunk(i,hash,()=>{
   site(i,p)
   if(job)stage(world.at(-1),mem,coords[i].x-sin(coords[i].angle)*p.set,coords[i].z,p.d,p.w)
@@ -1896,6 +1932,13 @@ function endEscort(back){
  if(back)journalAction(String(old.id))
 }
 function residentPose(p,a){
+ if(!town&&a.how==='stay'&&a.to){
+  const i=state.lots.findIndex(v=>v.tenants?.[0]?.owner===p.id&&v.tenants[0].k===6&&!v.tenants[0].opening)
+  if(i>=0&&a.to.label===state.lots[i].tenants[0].name){
+   const c=coords[i]
+   return {x:siteX(c,state.lots[i])-2.2*sin(c.angle),z:c.z,a:c.angle,walk:0}
+  }
+ }
  if(!footways)footways=walkGrid(blocked)
  return pose(a,p,footways)
 }
@@ -1931,6 +1974,10 @@ function peopleActors(push){
  neighbors=[]
  if(drawing||viewing||roadTrip||excursion||tutorial)return
  const all=roster(state),ids=new Set(state.people.cast)
+ for(const p of town?parcels:state.lots){
+  if(ids.size>=32)break
+  if(p.tenants)for(const b of tenantList(p))if(b.owner)ids.add(b.owner)
+ }
  // Rotate a sample of other local leases. Favorites never affect routing.
  for(const p of all.values()){
   if(ids.size>=24)break
@@ -1992,6 +2039,34 @@ function tenantMeetings(push){
    const j=(i*5+8+k)%32,o=actors.people[j],x=X+k*1.06*cos(a),z=Z-k*1.06*sin(a),dir=a-k*.88
    dressWalker(o,j,state.minute,wet>.31,dist<17,push,x,.07,z,dir)
    walkLegs(o,dist<17,push,x,.07,z,dir,0,0)
+  }
+ })
+}
+function storefrontActors(push){
+ if(drawing||roadTrip||viewing)return
+ const minute=state.minute
+ const list=town?parcels:state.lots
+ list.forEach((p,i)=>{
+  if(!p.tenants&&!foodType(p,town))return
+  const q=town?p:coords[i]
+  if(hypot(q.x-pos.x,q.z-pos.z)>52||!town&&(draft&&i===selected||state.jobs.some(j=>j.i===i)))return
+  const a=town?p.r*PI/2:q.angle,front=town?p.d/2-.85:p.d/2-p.set
+  const put=(obj,u,y,v,b=0)=>push(obj,q.x+u*cos(a)+v*sin(a),y,q.z+v*cos(a)-u*sin(a),a+b)
+  const open=tenantList(p).filter(b=>!b.opening)
+  if(minute>=510&&minute<950&&open.some(b=>b.sponsor))put(actors.stall,p.w*.24,.09,front+.96)
+  if(!town&&minute>=360+i%5*25&&minute<385+i%5*25&&(foodType(p,0)||open.some(b=>sectors[b.k].input))){
+   put(actors.delivery,0,.06,front+3.93,PI/2)
+  }
+  if(!town&&open[0]?.k===6&&minute>=340&&minute<980){
+   const maker=roster(state).get(open[0].owner)
+   if(!maker){
+    const model=actors.people[8]
+    put(model.body,0,.09,-2.2)
+    walkLegs(model,true,push,q.x-2.2*sin(a),.09,q.z-2.2*cos(a),a,0,false)
+   }
+  }
+  if(open.some(b=>b.k===2)&&minute>=1060&&minute<1290&&wet<.3){
+   for(const k of [-1,1])put(actors.seated,k*1.38,.53,front+1.12,-k*PI/2)
   }
  })
 }
@@ -2084,7 +2159,7 @@ function moveActors(dt){
   }
  })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
- peopleActors(push);routeActors(push);workActors(push);tenantMeetings(push);groceryActors(push)
+ peopleActors(push);routeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push)
  journeyActors(push)
  let journal=panel=='pip'||panel==='people',mood=expression()
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
@@ -2237,7 +2312,7 @@ function survey(list=state.lots){
  const foodBonus=round(6*sum(districts,d=>d.served)/max(1,sum(districts,d=>d.homes)))
  let joy=clamp(round(foodBonus+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
- let income=shopsTax+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
+ let income=shopsTax+sum(districts,(_,i)=>localBalance(state,i?i+1:0))+foodIncome+powerReport(state).net+round((occupied-540)*.029-min(10,looking*.2)+fleet.net+sum(state.region.plots,items=>townStats(items).income)+population*.007+commerce*.8-2*state.region.lines.length+(culture+beauty)*.15+joy*.14-state.fleet*2+net.links*2+net.projects+state.region.roads*2-jam*.19)
  return {railPenalty,lostTax,vacancies:areas.map((_,i)=>i?totals(state,i).vacant:tenants.vacant),population,beauty,walk,culture,charm,transit,joy,rent,income,driving,homes,housing,jam}
 
 }
@@ -2265,7 +2340,7 @@ function price(){
  let auto=['Pip','Robotics'].includes(preferred)
  let seconds={Self:6,Studio:39,Artist:25,Pip:4,Robotics:3}[preferred]
  cost*={Self:1,Studio:1.48,Artist:1.27,Pip:.68,Robotics:.43}[preferred]
- return {cost:round(cost/(auto?1+.12*(state.tier-1):1))+grant(p,o,0),seconds:Math.ceil(seconds/(auto?state.tier:1)),bot:auto?1:0}
+ return {cost:round(cost/(auto?1+.12*(state.tier-1):1))+grant(p,o,0)+(p.style<4?fitCost(p):0),seconds:Math.ceil(seconds/(auto?state.tier:1)),bot:auto?1:0}
 }
 const designSignature=({customName,...design})=>JSON.stringify(design)
 function propose(source){
@@ -2298,10 +2373,11 @@ function submit(){
  if(tutorial&&!alderFunded()&&cost>state.cash-410)return note('Keep $410k for rail. Try a smaller design.')
  if(cost>state.cash)return note('Insufficient funds. Income arrives every 22 seconds.')
  if(bot>available())return note('All robotics crews are in use.')
- if(JSON.stringify(p.plan)===JSON.stringify(o.plan)&&['reserve','w','h','d','bays','style','mat','shop','set','roof','cover','trees','light','art','fountain'].every(k=>p[k]===o[k]))return note('Change the proposal before commissioning work.')
+ if(JSON.stringify(p.plan)===JSON.stringify(o.plan)&&['layout','offices','reserve','w','h','d','bays','style','mat','shop','set','roof','cover','trees','light','art','fountain'].every(k=>p[k]===o[k]))return note('Change the proposal before commissioning work.')
  if(publicReview(p,"submit"))return
  if(proposed)state.taste[designSignature(p)==proposed?'accepted':'edited']++
- state.taste.built.push({...p});state.taste.built=state.taste.built.slice(-20)
+ const design={...p};delete design.tenants;delete design.vacancy
+ state.taste.built.push(design);state.taste.built=state.taste.built.slice(-20)
  let j={i:selected,left:seconds,duration:seconds,bot,cost,p:{...p,author:bot?['Autonomous works','Joint studio','Unsigned','Vale Studio','Atelier of the Sound'][credit]:({Self:'Chief Architect',Studio:'Eider Architects',Artist:'Alderton Arts Trust'})[preferred],original:preferred,risk:bot?credit:0,age:0,newWork:true,value:bot?[1,4,2,8,12][credit]:5}}
  state.cash-=cost;state.jobs.push(j);history(cityName(selected)+' · Work commissioned for '+money(cost))
  if(tutorial)lesson(4)
@@ -2311,10 +2387,10 @@ function finishJob(j){
  react('pleased',1.25)
  let p=j.p,o=state.lots[j.i],name=p.customName||siteNames[j.i]
  previous=state.previous={i:j.i,p:o}
- if(!tenantFirm(p,0)||o.business!==p.business)delete p.business
+ reconcile(p,o,0)
  state.lots[j.i]=p
  handover(state,coords,survey().housing.lease,0,j.i,name)
- syncPeople(state,coords)
+ syncPeople(state,coords);refresh(state)
  if(j.bot&&!p.risk)state.trust=min(100,state.trust+1)
  if(o.age>=20&&o.value>=8&&p.style!=o.style){state.trust=max(0,state.trust-5);history('A petition to keep the old '+name+' arrived on the last morning.')}
  if(p.risk==4)history('Atelier of the Sound recalls six winters spent drawing the light at '+name+' from the same borrowed room. The sketches have been promised to the municipal archive.')
@@ -2357,6 +2433,14 @@ function simulate(dt){
  const wins=sum(state.housing.areas,d=>d.wins),last=totals(state,town).petitions
  renew(state,coords,metrics.housing.lease,address)
  syncPeople(state,coords)
+ if(!tutorial){
+  const last=state.economy.news[0],changed=settle(state,coords)
+  if(changed.has(town)){
+   if(!roadTrip&&!viewing)build()
+   const item=state.economy.news[0]
+   if(item&&last!==item&&item.d===town&&!panel&&!roadTrip)pipSays(item.text)
+  }
+ }
  if(sum(state.housing.areas,d=>d.wins)>wins)note('Transit campaign won · Residents thanked the city')
  else if(!tutorial&&totals(state,town).petitions>last)note('Tenants petition for transit · See Manage → Housing')
  state.cash+=metrics.income;state.scandal=max(0,state.scandal-1)
@@ -2381,7 +2465,7 @@ function simulate(dt){
  state.gifts.unshift({img:cv.toDataURL('image/jpeg',.78),site:locationName(),date:dateStr()});state.lastPip=state.seconds
  history('Pip left a print in the field journal.')
  }
- metrics=survey();award();save();if(['economy','pip','mail','housing','yard','hydro','groceries'].includes(panel))show()
+ metrics=survey();award();save();if(['commerce','economy','pip','mail','housing','yard','hydro','groceries'].includes(panel))show()
  if(!review&&$('#leaseInfo')&&scheme())$('#leaseInfo').innerHTML=leaseInfo(scheme())
  }
 }
@@ -2823,7 +2907,7 @@ function enterFlat(){
  const p=scheme()
  if(!p||p.style>=4||review)return
  if(town&&issue())return note('Place the proposal on open land first.')
- viewing={p,mode,pos:pos.clone(),yaw,pitch,turnGoal,lookGoal,panel,scroll:$('#panel').scrollTop,level:Math.ceil(p.h/2),side:0}
+ viewing={p,mode,pos:pos.clone(),yaw,pitch,turnGoal,lookGoal,panel,scroll:$('#panel').scrollTop,level:max(upper(p)+1,Math.ceil(p.h/2)),side:0}
  panel='';mode=0;keys={};velocity.set(0,0,0);stick.onpointercancel()
  $('#hud').classList.add('viewing')
  updateFlat()
@@ -2833,7 +2917,7 @@ function updateFlat(){
  const room=v.room=apartment(p,town?null:coords[selected],level,side)
  const direction=k=>['South','East','North','West'][(round(room.a*2/PI)+4-side+k)%4]
  $('#flat').innerHTML='<small>'+ (p.customName||(currentSite()<0?dayTrips[town]:address(town,currentSite())))+' &nbsp; / &nbsp; Apartment preview</small><div>'+
- choose('floorLevel',Array.from({length:p.h},(_,j)=>'Floor '+(j+1)),level-1)+choose('facing',[0,1,2,3].map(direction),side)+
+ choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
  btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+btn('flatBack','Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
  build();standInFlat(false)
 }
@@ -2849,21 +2933,34 @@ function leaveFlat(){
  $('#hud').classList.remove('viewing');$('#flat').innerHTML=''
  panel=v.panel;build();show();$('#panel').scrollTop=v.scroll
 }
-let offer=-1
+let offer=-1,econView='overview',plannedLayout=0
 function shopAction(id){
  if(tutorial)return note('Exit practice to invite a business.')
  if(id==='commerce'){
-  offer=-1
+  offer=-1;econView='overview';plannedLayout=0
   if(panel!=='commerce')openPanel('commerce')
   else show()
  }else if(panel==='commerce'){
+  if(id.startsWith('eco-')){
+   const key=id.slice(4)
+   if(key.startsWith('plan-')){plannedLayout=+key.split('-')[1];return shopAction('shopSite')}
+   if(/^(policy|bid|pass|start|relief)-/.test(key)){
+    const text=economicDecision(state,coords,town,key)
+    if(!text){show();return note('Offer changed. Check the vacancy, terms and treasury.')}
+    undoLot=null;history(text);note(text)
+    if(!key.startsWith('policy-')){econView=key.startsWith('pass-')?'opportunities':'businesses';build()}
+    metrics=survey();save()
+   }else{econView=key;offer=-1;plannedLayout=0}
+   show();if(!key.startsWith('policy-'))$('#panel').scrollTop=0
+   return
+  }
   const i=Number(id.split('-')[1])
   if(id.startsWith('offer-')){offer=i;show()}
   else if(id==='shopSite'){
-   if(town){lastDesign=preset(8);return startLot()}
+   if(town){lastDesign={...preset(8),layout:plannedLayout,w:16,d:14};return startLot()}
    const free=state.lots.findIndex((p,i)=>p.style===6&&!p.protected&&!state.jobs.some(j=>j.i===i))
    if(free<0)return note('Choose a parcel in Build to add apartments.')
-   editor(free);draft.style=1;draft.h=3;draft.light=true;focusSite();build();show()
+   editor(free);draft.style=1;draft.h=3;draft.light=true;draft.layout=plannedLayout;focusSite();build();show()
   }else if(id.startsWith('shopVisit-')){
    if(town)return visitLot(parcels[i])
    const c=coords[i];return walkAt(c.x+sin(c.angle)*12,c.z,-c.angle,.06)
@@ -2885,7 +2982,7 @@ function hubPanel(){
  const bus=town<6?link('buses','Plan bus routes'):''
  const local=town?link('town','Explore '+place):''
  const notes=link('neighbors','Hear from neighbors')
- const firms=link('commerce','Invite businesses')
+ const firms=link('commerce','Local economy · Invite businesses')
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
  if(panel==='views')return head('Camera')+['Walk','Inspect','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+btn('walk',mode?'Walk here':'Back to the street','primary')+
@@ -2928,7 +3025,7 @@ function show(){
  let html=btn('close','×','dismiss','aria-label="Close panel"')
  const head=(a,b)=>'<small>'+a+'</small><h2>'+b+'</h2>'
  if(hubs.includes(panel))html+=hubPanel()
- else if(panel==='commerce')html+=commercePanel(state,town,coords,foodReport(state,coords,town).points,offer,{row,btn,money,address})
+ else if(panel==='commerce')html+=localPanel(state,town,coords,econView,offer,{row,btn,money,address,choose})
  else if(panel==='people'){
   html+=peoplePanel(state,journal,{btn,row,dollars,coords,actors})
   const person=roster(state).get(journal.id)
@@ -2962,7 +3059,7 @@ function show(){
   const maxDepth=coords[selected].x===19?17:14
   if(!p.plan&&(p.style<4||p.style===7))html+=field('Cladding',choose('mat',mats,p.mat))
   if(p.style<4){
-   html+=field('Storefront',choose('shop',fronts,p.shop))
+   html+=field('Storefront',choose('shop',fronts,p.shop))+fittings(p,'',field,choose)
    if(!p.plan)html+=range('h','Upper floors',1,24)
    html+=range('w','Width · m',11,18)+range('d','Depth · m',10,maxDepth)+range('set','Setback · m',0,1)+
     range('bays',p.plan?'Shop side bays':'Window bays',3,9)+check('roof','Roof garden')+check('cover','Covered walk')
@@ -2991,7 +3088,7 @@ function show(){
   if(metrics.lostTax)html+=row('Shop tax lost per budget','−'+money(metrics.lostTax))
   html+='<p>Filter Willow Lane to reduce cut-through traffic. Keep a bus stop within 32 m of shops near the station to protect trade.</p>'
  }
- html+=btn('groceries','Grocery stores & supermarkets','action')+btn('yard','Shipyard & hydropower','action')
+ html+=btn('commerce','Local economy','action')+btn('groceries','Grocery stores & supermarkets','action')+btn('yard','Shipyard & hydropower','action')
  html+=btn('housing','Housing & residents'+(totals(state,town).petitions?' · '+totals(state,town).petitions+' petitions':''),'primary')+housingRows(metrics,state.region)+row('Trips by car',round(metrics.driving)+'%')+btn('metro','Regional map & transport','action')+'<hr>'
  for(let [key,name] of Object.entries({joy:'Satisfaction',beauty:'Architectural beauty',charm:'Neighborhood character',walk:'Walkability',transit:'Transit access',culture:'Cultural significance',rent:'Rent pressure',trust:'Public trust'}))html+=row(name,(metrics[key]??state[key])+' / 100')
  html+='<hr>'+row('Available crews',available()+' / '+state.fleet)+row('Robotics level',state.tier)
@@ -4050,7 +4147,7 @@ function action(id){
    return walkAt(m.x,m.z,m.x< -45||m.x>0?PI/2:-1.48,.04)
   }
  }
- if(id==='commerce'||id==='shopSite'||/^(offer|shopVisit|invite)-/.test(id))return shopAction(id)
+ if(id.startsWith('eco-')||id==='commerce'||id==='shopSite'||/^(offer|shopVisit|invite)-/.test(id))return shopAction(id)
  if(id==='groceries'||id.startsWith('food-'))return groceryAction(id)
  if(id==='yard'||id==='hydro'){
   if(tutorial)return note('Finish practice to manage regional works.')
@@ -4195,6 +4292,11 @@ function action(id){
 }
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)action(b.dataset.act)})
 let rebuildPending=false
+document.addEventListener('change',e=>{
+ if(e.target.id==='h'||e.target.id==='lot-h'){
+  if(drawing||draft)show()
+ }
+})
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
  if(id==='residentSearch'){
@@ -4206,7 +4308,7 @@ document.addEventListener('input',e=>{
  if(id==='residentNote')return
  if(id==='buildingName')return editName(a)
  if(viewing){
-  if(id==='floorLevel')viewing.level=n+1
+  if(id==='floorLevel')viewing.level=n+1+upper(viewing.p)
   else if(id==='facing')viewing.side=n
   else return
   return updateFlat()
@@ -4217,6 +4319,7 @@ document.addEventListener('input',e=>{
  }
  if(a.type=='range')a.nextElementSibling.textContent=n
  if(drawing&&id.startsWith('lot-')){plotInput(id.slice(4),a.type==='checkbox'?a.checked:n);return}
+ if(id==='deal'&&panel==='commerce'){econView=econView.split('-').slice(0,3).join('-')+'-'+n;show();return}
  if(id=='destination'){travelTo=n;show();return}
  if(id=='parcel')return editor(n)
  if(id=='quality'){quality=[0,410000,710000,1010000,1750000][n];try{localStorage.setItem('rain.graphics',quality)}catch{}resize();return}
@@ -4229,12 +4332,13 @@ document.addEventListener('input',e=>{
  if(!draft)return
  if(id==='style'&&n===styles.length)return
  if(id=='street')streetWidth=n
- else if(Object.hasOwn(draft,id)){
+ else if(['layout','offices'].includes(id)||Object.hasOwn(draft,id)){
  draft[id]=a.type=='checkbox'?a.checked:n
+ if(id==='h'&&draft.offices)draft.offices=upper(draft)
  if(id=='style'){delete draft.plan;draft.mat=n%4;if(foodType(draft,0))storeDefaults(draft);if(n==7)Object.assign(draft,{mat:1,w:16,d:14,set:0,trees:2,art:false,fountain:false});if(n==6)Object.assign(draft,{art:false,fountain:false,trees:0,light:false});if(n>=4){draft.cover=false;draft.roof=false}if(n!=6)draft.light=true;if(tutorial)lesson(n<4||n==7?3:2)}
  }
  if(!rebuildPending){rebuildPending=true;requestAnimationFrame(()=>{rebuildPending=false;build()})}
- if(id=="style"||id=="h")focusSite();if(id=="style")show()
+ if(id=="style"||id=="h")focusSite();if(["style","layout","offices"].includes(id))show()
  else{
  if($('#leaseInfo'))$('#leaseInfo').innerHTML=leaseInfo(draft)
  let p=price();$('#forecast').innerHTML=forecast(survey(state.lots.map((v,i)=>i==selected?draft:v)))

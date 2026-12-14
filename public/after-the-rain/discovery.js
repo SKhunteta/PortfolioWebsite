@@ -89,6 +89,9 @@ export function voices(s,coords,id,address,person){
   const answers=[]
   if(p.petition&&!served)answers.push(['We’ve signed for a stop close to home. Could you put one within 32 metres?', 'hBus'+i,'Plan their stop'])
   if(p.stress)answers.push(['My rent went up again. How many of the new flats will be affordable?', 'housing','Check rents'])
+  const workplace=stock.flatMap(q=>q.tenants||[]).find(b=>b?.staff.includes(p.person))
+  if(workplace&&workplace.owner===p.person)answers.push([workplace.bad>=2?'My business is struggling to make rent. Can the town help?':'I opened '+workplace.name+' here. Come by when you have time.','commerce','Review local businesses'])
+  if(s.economy?.pressure[id]>=5)answers.push([workplace?'My new job is close to home. Can we keep it that way?':'New employers are coming in. I’m worried about the next rent increase.','housing','Review housing'])
   const topics=[]
   if(!food)topics.push(['I’d love to be able to walk home with groceries before the ice cream melts.','groceries','Find a site for a grocer'])
   if(!served&&id<6)topics.push(['A bus from this end of town would save us the walk to the station.',i==null?'buses':'hBus'+i,'Try a bus route'])
@@ -112,6 +115,8 @@ export function newspaper(s,coords,id,place,date,btn){
  if(signed)story('Transport','Tenants call for a stop',signed+' signatures have been collected in '+place+'. Route planners are reviewing walking distances.','neighbors','Hear from tenants')
  else if(id<6)story('Transport',lines?'Local bus network reaches '+lines+(lines===1?' line':' lines'):'Transit planners seek a first route',area.wins?area.wins+' local transit campaigns have won service.':'Planners are comparing the homes served by different routes.','buses','Open route map')
  if(s.housing.news.some(item=>item.id===id))story('Housing','From the tenants’ desk',s.housing.news.find(item=>item.id===id).msg,'housing','Read the housing report')
+ const report=s.economy?.news.find(n=>n.d===id)
+ if(report)story('Business desk','From the high street',report.text,'commerce','Open local economy')
  if(local.branches.length)story('Trade','Local firms support '+local.jobs+' jobs',local.branches.map(b=>b.f.name).join(', ')+' contributed a projected $'+local.income+'k this budget period.','commerce','See local firms')
  else story('Trade','Independent shops seek premises','Six operators are considering street-level spaces in '+place+'.','commerce','Review proposals')
  if(food.homes)story('Daily life',food.homes===food.served?'Every mapped home has grocery access':(food.homes-food.served)+' homes beyond a grocer’s reach',food.served+' of '+food.homes+' households live within a store’s catchment.','groceries','See coverage')
