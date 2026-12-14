@@ -250,6 +250,9 @@ nav button{min-width:78px}
 #letter{max-height:calc(100dvh - 192px);overflow:auto;touch-action:pan-y}
 #letter .action{margin-top:7px}
 #letter .primary{margin-top:15px}
+.pipFeedback{width:100%;margin-top:12px;padding:12px 0 0;border-top:var(--line);text-align:left;align-items:flex-start;color:#dee2e3}
+.pipFeedback b,.pipFeedback svg{color:var(--gold)}
+.pipFeedback span svg{width:15px;height:15px;vertical-align:middle}
 .mast{border-bottom:3px double #a7b5ae;padding-bottom:10px}
 .mast h2{font:27px Georgia;margin:8px 0 0}
 .report{border-bottom:var(--line);padding:16px 0}
