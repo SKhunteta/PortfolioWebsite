@@ -6,7 +6,8 @@ import {fieldBook,nearby} from './fieldBook.js'
 import {byWalk,localWalks,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
 import {restoreTimeline,advanceTimeline,recordDailyHighlights,recordMoment,timelinePanel} from './timeline.js'
-import {restoreSeason,firstDry,season,seasons,calls} from './seasons.js'
+import {cruiseKit,shoreCollision,shorePlan,shoreScene,shoreViews} from './cruise.js'
+import {restoreSeason,firstDry,season,seasons,callAt,calls} from './seasons.js'
 import {restoreForest} from './longwater.js'
 import {dailyBudget} from './budget.js'
 import {openForest} from './longwaterView.js'
@@ -345,7 +346,7 @@ function bench(x,z){
  for(let i of [-.8,.8])box(x+i,.21,z+.21,.08,.42,.48,steel)
  for(let j=0;j<3;j++)box(x,.65+j*.122,z,2,.1,.06,0xa66439)
 }
-let bookRooms=[]
+let bookRooms=[],shoreWalks=null,coachOffset=0
 const walkInSites=[0,1,6,11]
 const siteNames=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
 const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
@@ -1496,6 +1497,7 @@ box(0,0,0,.069,.069,.069,0x182c35)
 actors.clockPin=end(0,0,0,0,false)
 actors.evening=eveningKit({box,end})
 actors.liner=liner({box,pole,quad,end})
+actors.cruise=cruiseKit({box,pole,quad,end,sign,facade})
 actors.residents=residents({tri,box,stampMesh,end})
 actors.cats=catKit({ball,tri,end})
 actors.wildlife=wildlifeKit({tri,end})
@@ -1600,7 +1602,7 @@ function selectVisible(quick){
 function drawObj(o,x=o.x,y=o.y,z=o.z,a=o.angle){r.draw(o.p,o.count??o.n,x,y,z,sin(a),cos(a))}
 function assembleDistrict(){
  bookRooms=[]
- footways=null;neighbors=[]
+ footways=null;neighbors=[];shoreWalks=null
  if(snowCover!==(state.weather===4)){chunks.clear();snowCover=state.weather===4}
  cacheKey=''
  if(town){buildVillage()}else{
@@ -2044,6 +2046,24 @@ function outingCamera(dt){
  yaw+=angleDelta(turnGoal,yaw)*(1-Math.exp(-dt*17));pitch+=(lookGoal-pitch)*(1-Math.exp(-dt*17))
 }
 function easeOut(v){return 1-(1-clamp(v))**2}
+function clearTraffic(x,z,angle=0){
+ for(let i=moving.length-1;i>=0;i--){
+  const [mesh,u,,v]=moving[i]
+  if(abs(u-x)>7.2||abs(v-z)>7.2)continue
+  if((actors.cars.includes(mesh)||actors.pods.includes(mesh))&&
+    abs((u-x)*cos(angle)-(v-z)*sin(angle))<2.39)moving.splice(i,1)
+ }
+}
+function cruiseActors(push){
+ if(roadTrip||viewing||drawing)return
+ const call=callAt(state,town)
+ if(!call?.visitors)return
+ if(!shoreWalks)shoreWalks=shorePlan(state,town,coords,shoreCollision(walls,blocked))
+ const elapsed=town?(town===5?airClock():t)%52:trainPhase%(state.transit===2?16:state.transit?19:26)
+ const train=(!town||state.region.rail[town])&&!ride&&town<6?
+  {stopped:trainStop&&elapsed<9,z:trainZ,elapsed}:null
+ shoreScene(shoreWalks,call,state.minute,t+coachOffset,pos,actors,push,train,clearTraffic)
+}
 function routeActors(push){
  stopLine=null
  const fleet=actors.fleet
@@ -2052,12 +2072,7 @@ function routeActors(push){
   const b=localBus(l),kit=fleet.buses[l.slot]
   const onboard=excursion?.line===l
   // Leave a clear lane for transit vehicles among the scripted traffic.
-  for(let i=moving.length-1;i>=0;i--){
-   const [m,x,,z]=moving[i]
-   if(Math.abs(x-b.x)>7.2||Math.abs(z-b.z)>7.2)continue
-   if((actors.cars.includes(m)||actors.pods.includes(m))&&
-     abs((x-b.x)*cos(b.angle)-(z-b.z)*sin(b.angle))<2.39)moving.splice(i,1)
-  }
+  clearTraffic(b.x,b.z,b.angle)
   push(onboard?fleet.interior:kit.bus,b.x,.088,b.z,b.angle)
   for(let s of stopsOf(l)){
    const v=curb(l,s,streetWidth),d=hypot(v.x-pos.x,v.z-pos.z)
@@ -2492,7 +2507,7 @@ function moveActors(dt){
   }
  })
  if(town<6&&!roadTrip&&pos.y<54)streetLife({id:town,width:streetWidth,t,minute:state.minute,pos,wet,kit:actors.residents,people,push})
- peopleActors(push);routeActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push);bookstoreCrowds(push)
+ peopleActors(push);routeActors(push);cruiseActors(push);bikeActors(push);workActors(push);tenantMeetings(push);groceryActors(push);storefrontActors(push);bookstoreCrowds(push)
  journeyActors(push)
  let journal=panel=='pip'||panel==='people',mood=expression()
  let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
@@ -2812,7 +2827,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  renew(state,coords,metrics.housing.lease,address)
  syncPeople(state,coords)
  if(!tutorial){
-  const last=state.economy.news[0],changed=settle(state,coords)
+  const last=state.economy.news[0],changed=settle(state,coords,state.day-1)
   if(changed.has(town)){
    if(!roadTrip&&!viewing)build()
    const item=state.economy.news[0]
@@ -3031,6 +3046,10 @@ function status(){
  if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
   const who=neighbors.find(n=>n.dist<4.5)
   if(who)near=btn('ps-'+who.id,'Meet '+roster(state).get(who.id).name)
+ }
+ if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing&&!viewing&&!drawing&&!following){
+  const call=callAt(state,town)
+  if(call?.visitors)near=btn('field','Ship day · '+call.label+' · '+call.visitors.toLocaleString('en-US')+' visitors')
  }
  if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
@@ -3422,8 +3441,6 @@ function shopAction(id){
  }
  $('#panel').scrollTop=0
 }
-// From a public waterfront, looking across the slips to the outer water.
-const shipViews={0:[-63,-61,-1.04,.15],5:[-99,-98,-2.65,.08],6:[-61,46,-1.93,.14],7:[-42,63,-1.58,.06]}
 let fieldKey=''
 const hubs=['field','explore','buildMenu','manage','views','journal','neighbors','timeline']
 let neighborIndex=-1
@@ -3575,6 +3592,7 @@ function show(){
  '<p>Budgets settle at midnight. Advancing time follows the calendar even when paused.</p><hr>'+
  field('Weather',choose('weather',skies,state.weather))+field('Season',choose('soundSeason',seasons,state.sound?.view||0))+
  '<p>'+season(state).name+' · Preview a festival without advancing the date.</p>'+
+ (tutorial?'':btn('cruiseDay',season(state).call?'Ship day · Open itinerary':'Preview cruise day · Last Ship Day','action'))+
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+'<p>Drag to look around. Walk with WASD or the touch stick. Hold Shift to move faster. Select any of 48 sites by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to orbit, scroll or pinch to zoom, and use WASD to pan. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div><input hidden type="file" accept=".json" id="file">'
@@ -3660,10 +3678,22 @@ function forecast(next){return demolitionWarning(state.lots[selected],draft)+row
 // Navigation, commissioning, and local state
 let platform=0,landing=null;let aim=new V(),radius=38,azimuth=0,tilt=.43,keys={},joy={x:0,y:0},bob=0,transition=0,leaving=false
 let velocity=new V(),pointers=new Map(),pinch=0,cinemaTime=0,turnGoal=yaw,lookGoal=pitch
-function blocked(x,z){
+function blocked(x,z,structures=walls){
  if(town===5&&outsidePublicArea(x,z))return true
  if(town>=6&&islandWater(x,z,town===6&&state.region.industry.yard))return true
- return (town?(x<(town===4?-224:-120)||x>196||town!==5&&z< -112||z>112):(x< -64.9&&(x< -100.4||abs(z+41)>5.45)&&(x< -80.3||abs(z+78)>3.32||x< -68&&x> -74&&abs(z+78)>1.17)||x>161||z< -102||z>52))||walls.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
+ if(town){
+  if(x<(town===4?-224:-120)||x>196||town!==5&&z< -112||z>112)return true
+ }else{
+  if(x>161||z< -102||z>52)return true
+  if(x< -64.9){
+   const ferry=x>=-100.4&&abs(z+41)<=5.45
+   const pier=x>=-100.1&&abs(z+78)<=3.32
+   if(!ferry&&!pier)return true
+   if(pier&&x< -68&&x> -74&&abs(z+78)>1.17)return true
+   if(pier&&x< -80.3&&x> -81.6&&(!season(state).ships||abs(z+78)>1.2))return true
+  }
+ }
+ return structures.some(([u,v,a,b])=>abs(x-u)<a+.24&&abs(z-v)<b+.24)
 }
 function walkAt(x,z,dir=yaw,slope=.04){
  onRoof=false
@@ -3972,7 +4002,7 @@ function stationSnapshot(){
   bytes:new Uint8Array(mem,base,ptr-base).slice()}
 }
 function restoreStation(station){
- footways=null;neighbors=[]
+ footways=null;neighbors=[];shoreWalks=null
  ;({town,world,walls,bookRooms,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr}=station)
  new Uint8Array(mem,base,station.bytes.length).set(station.bytes)
 }
@@ -4651,6 +4681,10 @@ function action(id){
   return
  }
  if(!tutorial&&id!=='design')record(state,id)
+ if(id==='cruiseDay'&&!tutorial){
+  if(!season(state).call)setSeason(4)
+  return action('field')
+ }
  if(id==='field'){
   fieldKey=''
   if(panel==='field'){show();$('#panel').scrollTop=0;return}
@@ -4661,15 +4695,17 @@ function action(id){
   walkAt(14,1.9,1.46,-.12)
   return pipSays('The net key goes back to Hollis at nine.')
  }
- if(id==='watchCall'&&!tutorial&&season(state).call){
+ if(['watchCall','shoreWalk','shipReturn'].includes(id)&&!tutorial&&season(state).call){
   const [,start,end]=calls.find(row=>row[0]===town)
-  state.minute=Math.floor((start+end)/2)
+  const inland=town>=2&&town<=4,walk=id==='shoreWalk',back=id==='shipReturn'
+  state.minute=town===7?(start+end)/2:walk?(start+end)/2:back?end-9:start+9
+  coachOffset=(back?28:17)-t
   metrics=survey()
-  const view=shipViews[town]
-  if(!view)return action('walk-'+({2:'scale',3:'cream',4:'iceprint'})[town])
   tour.stop();following=false
-  walkAt(...view)
-  return pipSays(town===7?'Only the flashes reach the shore.':'Count the orange boats under the windows.')
+  walkAt(...(town===7?[-42,63,-1.58,.06]:shoreViews[town][walk?1:0]))
+  return pipSays(town===7?'Only the flashes reach the shore.':walk?'Follow the pennants to find the guides.':
+   back?(inland?'The coaches are heading back to Port Ellis.':'The last groups are heading aboard.'):
+   inland?'Watch for the gold excursion coach.':'The first tours are coming down the gangway.')
  }
  if(!tutorial&&(id.startsWith('walk-')||id.startsWith('notice-'))){
   const spot=byWalk[id.split('-')[1]]

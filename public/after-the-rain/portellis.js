@@ -71,7 +71,8 @@ export function portellis(api){
     if(j%4===0)lamp(x,p-.45*s,4.4)
    }
   }
-  for(let j=0;j<5;j++)box(-119,.2+j*.23,z,.07,.055,radius*2,iron)
+  // Leave the south pier's gangway lane clear beside Ellis Light.
+  for(let j=0;j<5;j++)box(-119,.2+j*.23,z===57?58.8:z,.07,.055,z===57?8.4:radius*2,iron)
   bench(-96,z-radius+1)
   end()
  }
