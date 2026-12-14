@@ -1,3 +1,4 @@
+import {localRoll} from './locals.js'
 import {restoreSeason,firstDry,season,seasons,callAt} from './seasons.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
 import {gardenSites,gardenAt,gardenConflict,gardenSpace} from './gardenSites.js'
@@ -2071,7 +2072,7 @@ function residentHud(){
 function peopleActors(push){
  neighbors=[]
  if(drawing||viewing||roadTrip||excursion||tutorial)return
- const all=roster(state),ids=new Set(state.people.cast)
+ const all=roster(state),ids=new Set([...state.people.cast,...localRoll[town].map(p=>p.id)])
  for(const p of town?parcels:state.lots){
   if(ids.size>=32)break
   if(p.tenants)for(const b of tenantList(p))if(b.owner)ids.add(b.owner)

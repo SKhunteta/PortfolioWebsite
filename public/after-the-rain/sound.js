@@ -1,0 +1,74 @@
+import {season,callAt} from './seasons.js'
+
+// All positions are street metres. A map pin, walk, photograph and resident
+// errand use the same public spot even if the building next door changes.
+const west=-Math.PI/2,east=-west
+export const walks=[
+ ['pier',0,-59,-78,west,'Cruise Pier · Steamer Hall','The iron rings take market awnings in November.','In the 1890s a steamer took coal here. A grand hotel tried to keep the passengers. After the war the coach parties got numbers. Today the Board has crossed out the year on its overnight application again.'],
+ ['clock',0,-59,-6,west,'Harbormaster’s Clock','Four generations have folded the chips into boats.','Halyard’s window faces the clock. A man with two parcels has been holding the dry end of the bench for a stranger. They have done this all winter. Neither knows a name. The Alderton Freeze, they call it.'],
+ ['market',0,-16,-11,west,'Salt Market · Busker Board','Two names on Tuesday. There’s room for one case.','The same two families have appealed the dry pitch for thirty years. Marrow & Sons Fish throws the first fish and hands over the rest. At The Brass Kettle, twelve stools. The twelfth turns towards the music.'],
+ ['exchange',0,46,-85,west,'Old Exchange · Tea Room','The price board still has a space for grain.','Upstairs, the Exchange Tea Room has its own entrance. Downstairs, Second Tide Records takes trades. The brass hooks have heritage protection. The family that owns the counter has a buyer.'],
+ ['green',0,-56,17,east,'Ferry Green · Pier Coffee Cart','The coffee window still has a slot for tickets.','The choir leaves a rest long enough for the ferry horn. At the bandstand a bass has pencilled the sailing times between the bars.'],
+ ['debate',0,8,15,east,'Terminal Yard · Four proposals','One parking space has hosted thirty years of meetings.','A night worker has marked the last bus in red. A teacher has drawn a kitchen above the station. One card shows a west bench. The fourth has the seal of the Tourism Board.'],
+ ['music',0,-56,-15,east,'Aster Court · The Undertow','You can hear the drain on the first pressing.','Stay Loud sells a map to pay for a room at Arcade Rehearsal Rooms. It shows the basement drain that kept time on the first records. Dev keeps folding that part under.'],
+ ['arcade',0,46,15,west,'West Arcade · Lantern Room','The cooks eat after the last set.','Rain on Edwardian glass, a brushed cymbal. At Kiln & Copper the first bowl of noodles goes out when the kitchen across the court closes.'],
+ ['porch',0,30,6,0,'Willow Lane · Book box','Luis puts the tape down the inside of the spine.','Off Willow St the porch circuit keeps a spare hockey net. Hollis Corner Store has held the key since 1961. Four to nine is chalked on the shed. Fiona leaves cuttings here in cups.'],
+ ['hotel',0,46,-65,west,'Montane · Lobby collection','The ice reaches the edge of this dance card.','Glacier Room, 1909. The old lobby print has a nick on its right edge. Beside it hangs the original “Leave the city behind” brochure. The Montane Lounge still offers an overnight special.'],
+ ['stacks',0,9,-35,east,'The Stacks · Central Library','The radiator has a row of wet books on it.','The city’s warmest free room takes the overflow from Rainier Books. The Rain Check lends in a shower. The Alderton Journal and the Ministry share a stone stair. Upstairs another law floor is being measured for flats.'],
+ ['eastbank',0,97,-29,west,'Eastbank · Cedar Walk','Someone has filled the dog bowls again.','Cascade Systems money put glass over the rail yards in the nineties. Fernlight Labs paid for the bowls. A roof garden model for Eastbank Commons stands in a window. “No rain in it,” the old city says.'],
+ ['basin',0,-59,-92,west,'North Basin · Basin Ropeworks','Count the orange cranes. They belong to Sound Freight.','The Port Authority faces the ships. Kestrel Aero draws parts for Ellis Air above the fish sheds. The Shed shares a lathe. Tallow & Tar has put a price on the eggs. People here know what followed the glass across the tracks.'],
+ ['scale',2,10,9,east,'Mill Lane · Porch scale','Jo weighs the basket wet. Rain is heavy.','An excursion guide’s grandmother brought a baby scale to Farm Supply. The pie earns her family more than the coach ticket does. One subdivision more, Jo says, and we’ll be somewhere people sleep.'],
+ ['berry',2,26,0,east,'Barn No. 4 · Picking clock','Look for blue wool where the moose turned.','Ivo marks the last cane left standing. The Bells remember a promised siding. The agent’s daughter says her father only asked for the price of one.'],
+ ['supper',3,17,34,east,'Wild Pear · Packhouse table','An apple holds every place at supper.','Nico puts his office shoes under the churn and his farm boots on. A pass saves a seat as surely as a family name. The upper orchard has another offer from the city.'],
+ ['cream',3,10,9,east,'Creamery · Cider press','Sol cuts the apple across. There’s a star.','The dairy says milk paid for the pass road. Mara Pell’s ledger calls it a loan in apples. The first guide to show the star was Sol’s grandmother.'],
+ ['iceprint',4,30,-61,0,'Glacier lodge · Brass nail','Hold the old print here. The ice was in both corners.','The lodge guides put every passenger in the same place. Fen found a century of photographs taken from this nail. A shelf of bare stone fits inside the old outline now.'],
+ ['gauge',4,34,12,east,'Red Bridge · Gauge','Etta knows the score before she looks.','Two steps up. Cam can tell by the lower note. Rain like this is city weather, the fitters say. They would like the river named on the bill.'],
+ ['salt',5,10,14,east,'Salt Gardens · Tasting spoons','The spoons turn over before the covers go on.','The Salt family says the first pilots followed the shine of the pans. The pilots remember a safe stretch of water. Both go to the west café for breakfast.'],
+ ['wings',5,-82,-98,west,'Float pier · Dispatch board','The old coal tally holds the flight list now.','Three generations writing departure times. “We’re the ones who get you there.” The breakfast cook came down from the city when the rent went up. She calls it hallway rent here.'],
+ ['tin',6,-36,15,east,'Cannery · Show tin','Listen for two strokes of the bell.','Nellie starts the demonstration. Behind her the whole line starts work. Her grandmother rang twice as well. Nobody remembers which bell came first.'],
+ ['lift',6,-41,46,west,'Fishing pier · Spare gloves','Someone left a dry pair for you, too.','The first time Eve heard “inside, then,” a shirt her size was hanging by the stove. On a launch day every hand in the village seems to have a place along the rail.'],
+ ['chair',7,-36,-14,east,'Spruce Books · Reading chair','A book is drying in the empty chair.','A dry name is the one you choose here. Su leaves last names off the winter list. Nell saves two folders of music, even on nights the choir boat cannot run.'],
+ ['light',7,-41,63,east,'Spruce Point · Flash count','The flashes come from out beyond the narrows.','Alma says the first landing fee went back in pennies. The reading circle says nobody offered one. No liner or tender lands here. A public ferry is quite another matter.']
+].map(([key,d,x,z,yaw,name,pip,story])=>({key,d,x,z,yaw,name,pip,story}))
+export const byWalk=Object.fromEntries(walks.map(p=>[p.key,p]))
+export const localWalks=Array.from({length:8},(_,d)=>walks.filter(p=>p.d===d))
+export const album=['pier','hotel','iceprint']
+export const yardOptions=[
+ ['Family flats',{style:1,h:6,mat:1,cover:true,reserve:2,trees:2,roof:true}],
+ ['Cruise ticket hall',{style:5,cover:true,trees:0}],
+ ['West bench park',{style:4,trees:5,art:true}],
+ ['Keep the parking',{style:6,trees:0}]
+]
+export function yardNews(s){
+ const p=s.lots[2]
+ if(s.jobs.some(j=>j.i===2))return 'Work begins opposite the station'
+ if(!p||p.style===6)return 'Night shift keeps its parking'
+ if(p.style===5&&p.cover)return 'Passenger hall takes the old parking lot'
+ if(p.style===4)return 'A park opposite the station'
+ if(p.style<4||p.style===7)return 'Homes across from the platform'
+ return 'A new use for the station lot'
+}
+export function localMoment(s,p){
+ const f=season(s),call=callAt(s,p.d)
+ const hour=s.minute/60
+ const town=p.d
+ const rail=s.region.rail
+ switch(p.key){
+ case 'pier':return call?'Six hours ashore. The crew, stores and owners all come from outside the Sound.':f.ships?'Gull & Pennant has put the postcards out.':'Gull & Pennant · See you in May. The winter stalls are under the iron roof.'
+ case 'clock':return hour<12?(s.weather===2?'“The range is out.” The whole queue turns.':'“Is the range out?” Somebody wipes the window.'):'“A ship’s morning” means you didn’t stay to learn the back way in.'
+ case 'green':return ({1:'First Dry Day. Everybody brought a blanket. Nobody sent an invitation.',2:'Choir Festival. The basses are taking their note from the engine.',4:'Last Ship Day. The folding chairs face the water again.',6:'Winter Lights. Children on shoulders check the lowest bulbs.'})[f.festival]||'One cup has gone cold waiting for the second singer.'
+ case 'debate':return yardNews(s)+'.'
+ case 'eastbank':return hour>=17&&hour<23?'Night Market. A dog at the first stall answers to a whistle from the last.':'The stall numbers wash away each morning.'
+ case 'music':return hour>=16||hour<1?'A cymbal case props the back door open.':'Stay Loud has tucked the night’s bill behind the drainpipe.'
+ case 'stacks':return s.weather===0||s.weather===3?'The rain loan is on. Return it at the bar after closing.':'The bookseller is looking for a second storefront.'
+ case 'basin':return rail[2]||rail[3]?'They’ve pencilled a valley departure under the port shifts.':'Astrid remembers the bridge money going to the hotel. The hotel kept its receipt.'
+ case 'scale':case 'berry':return f.festival===3?'Every card is out of the clock. Even the cook is picking.':rail[2]?'Someone has left a flat of berries for the conductor.':'The last van time is chalked on a crate by the road.'
+ case 'supper':case 'cream':return f.harvest?'The press handle is off. Six late places are still laid.':rail[3]?'A train pass holds the page in the family ledger.':'Tonight someone still has to drive down for the last coach.'
+ case 'gauge':return s.region.industry.plant?['A steady roar.','A low hum.','A thin note.','Both steps awash.','Snow on the top step.'][s.weather]:'The old power canal is waiting for a turbine.'
+ case 'wings':return call?'The float pilots have put the glacier photographs in the window.':'The dispatch desk has left a place for the mail sack.'
+ case 'lift':return s.region.industry.job?'The gloves are out. The lift is busy.':s.region.industry.done?'Another boat back on the water.':'A worn chalk line shows where a hull would clear the pier.'
+ case 'light':return call?'One long row of lights goes by without a landing.':'Only the public boats are on the board.'
+ case 'chair':return f.month===12||f.month<3?'Tonight the circle reads aloud. Leave your boots at the door.':'The last page is held down by a smooth stone.'
+ default:return call?'The excursion party leaves before the rain lets up.':s.weather===4?'Someone has cleared one careful path through the snow.':'Someone has left an umbrella by the door.'
+ }
+}

@@ -48,7 +48,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }
  if(!p){
   const list=[...all.values()],cast=book.cast.map(id=>all.get(id)).filter(Boolean)
-  const ordered=[...cast,...list.filter(q=>q.role<0)]
+  const ordered=[...cast,...list.filter(q=>q.house!==undefined),...list.filter(q=>q.role<0&&q.house===undefined)]
   const query=v.search.toLowerCase().trim()
   const entries=ordered.filter(q=>(v.tab===0?!['away','remembered'].includes(q.status):v.tab===1?pages[q.id]?.star:pages[q.id]?.met||['away','remembered'].includes(q.status))&&
     [q.name,q.job,plain(q.home),placeName(q.d)].join(' ').toLowerCase().includes(query))
@@ -66,7 +66,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  const h=p.h,links=friends(s,p.id),family=relatives(s,p)
  let out=top+'<div class="profile">'+portrait(p)+'<div><h2>'+p.name+', '+p.age+'</h2>'+p.job+'</div></div>'+
   '<div class="buttons">'+button('all','← People','')+button('star',e.star?'★ Starred':'☆ Favorite',e.star?'selected':'')+'</div>'+
-  '<p class="quote">'+p.habit+'</p>'
+  '<p class="quote">'+p.habit+'</p>'+(p.want?'<p><small>One wish</small><br>'+p.want+'</p>':'')
  if(a){
   out+='<div class="now"><small>'+clock(s.minute)+' · '+placeName(a.d)+'</small><h3>'+a.label+'</h3>'+
    (a.next?'Next · '+clock(a.next.t)+' '+a.next.to.label:'Tomorrow · '+clock(steps[1].t)+' '+steps[1].label)+'</div>'+

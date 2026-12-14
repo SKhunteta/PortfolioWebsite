@@ -1,3 +1,4 @@
+import {locals,localById,wants} from './locals.js'
 import {serviceAt as hasService} from './housing.js'
 // Resident numbers are separate from lease numbers. The low two bits identify
 // family members. Number 1 is an incumbent in the existing island population.
@@ -78,9 +79,9 @@ export function initPeople(s,coords){
  const old=s.people?.v===1?s.people:null
  const book=s.people={v:1,cast:[],pages:{},photos:[],ties:{},service:[1,2].includes(old?.service)?old.service:0,hold:old?.hold===true,serial:num(old?.serial)?old.serial:0}
  if(old){
-  for(const [key,v] of Object.entries(old.pages||{}))if(num(+key)&&+key&&v&&typeof v==='object')book.pages[+key]=readPage(v)
+  for(const [key,v] of Object.entries(old.pages||{}))if((num(+key)||localById.has(+key))&&+key&&v&&typeof v==='object')book.pages[+key]=readPage(v)
   for(const [key,v] of Object.entries(old.ties||{}))if(/^\d+-\d+$/.test(key)&&num(v?.day)&&num(v.count))book.ties[key]={day:v.day,count:v.count}
-  if(Array.isArray(old.photos))book.photos=old.photos.filter(p=>num(p?.id)&&num(p.day)&&typeof p.img==='string'&&p.img.length<180000&&/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(p.img)).slice(0,12).map(p=>({id:p.id,day:p.day,img:p.img,place:str(p.place)}))
+  if(Array.isArray(old.photos))book.photos=old.photos.filter(p=>(num(p?.id)||localById.has(p?.id))&&num(p.day)&&typeof p.img==='string'&&p.img.length<180000&&/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(p.img)).slice(0,12).map(p=>({id:p.id,day:p.day,img:p.img,place:str(p.place)}))
  }
  const sites=s.housing.areas[0].sites
  for(const [j,[i]] of cast.entries()){
@@ -92,6 +93,11 @@ export function initPeople(s,coords){
 }
 function personal(s,id,origin){
  const role=s.people.cast.indexOf(id),c=cast[role],family=Math.floor(id/4),part=id%4,u=seed(id)
+ const local=localById.get(id)
+ if(local){
+  const age=local.age+Math.floor(Math.max(0,s.day-origin)/365.2425)
+  return {...local,part:0,role:-1,age,job:age>=66?'Retired '+local.job.toLowerCase():local.job,model:u%33,pip:(u>>>9)%6}
+ }
  const kin=cast[s.people.cast.indexOf(family*4)]
  const surname=kin?.[1].split(' ').at(-1)||last[family%last.length]
  const name=c?.[1]||(role<0&&part===2&&kin===cast[1]?'Lily':first[(u>>>9)%first.length])+' '+surname
@@ -99,7 +105,7 @@ function personal(s,id,origin){
  const years=Math.max(0,Math.floor((s.day-origin+(u%365))/365.2425)),age=base+years
  const job=c?.[3]??jobs[(u>>>8)%jobs.length]
  const title=age<6?'At home':age>=66&&!job.startsWith('Retired')?'Retired '+job.toLowerCase():age<18?'Student':job
- return {id,role,name,age,job:title,habit:c?.[4]??habits[u%habits.length],model:c?.[5]??(u>>>13)%33,pip:c?.[6]??(u>>>18)%6,part}
+ return {id,role,name,age,want:wants[role],job:title,habit:c?.[4]??habits[u%habits.length],model:c?.[5]??(u>>>13)%33,pip:c?.[6]??(u>>>18)%6,part}
 }
 // Index leases once per housing change, never per frame. Only visited people,
 // regulars and households with a change need a journal record in the save.
@@ -111,7 +117,7 @@ export function syncPeople(s,coords,undo=false){
   const p={...personal(s,id,origin),...home,origin}
   const life=81+seed(id)%16
   if(p.age>=life){
-   if(!e&&!old?.has(id)&&p.role<0)return
+   if(!e&&!old?.has(id)&&p.role<0&&!localById.has(id))return
    e=entry(s,id)
    e.origin=origin
    if(e.died===undefined){
@@ -124,7 +130,7 @@ export function syncPeople(s,coords,undo=false){
   }
   if(home.status==='seeking')p.home=e?.home||old?.get(id)?.home||placeName(home.d)
   all.set(id,p)
-  if(!e&&p.role<0&&!old?.has(id))return
+  if(!e&&p.role<0&&!old?.has(id)&&!localById.has(id))return
   if(!e&&old?.get(id)?.site===home.site&&old.get(id).status===home.status)return
   e=entry(s,id);e.origin=origin
   const prev=e.status||old?.get(id)?.status,prior=e.home||old?.get(id)?.home
@@ -179,6 +185,9 @@ export function syncPeople(s,coords,undo=false){
   r.leases=r.leases.filter(h=>household(h,{status:'housed',site:String(r.addressId),home,d,i,access}))
  }))
  s.housing.queue=s.housing.queue.filter(h=>household(h,{status:'seeking',d:h.from}))
+ for(const {d,id,house} of locals){
+  add(id,{home:placeName(d)+' · Cottage '+(house+1),site:'cottage'+id,d,i:-1,status:'housed',members:[id]})
+ }
  add(1,{home:'Lantern Walk · Spruce Narrows',site:'lantern',d:7,i:-1,status:'housed',members:[1]})
  for(const [key,e] of Object.entries(book.pages)){
   const id=+key

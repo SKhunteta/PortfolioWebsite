@@ -1,8 +1,10 @@
+import {byWalk} from './sound.js'
+import {season} from './seasons.js'
 // All resident times are minutes on the civic clock. The commuter runs are
 // scheduled extras on funded lines, independent of the player's travel clock.
 import {roster,record,encounter,placeName,clock} from './people.js'
 import {foodType} from './groceries.js'
-import {ports} from './passage.js'
+import {ports,edges} from './passage.js'
 const {sin,cos,hypot,PI}=Math
 const stop=(d,x,z,label)=>({d,x,z,label})
 function door(s,coords,d,i,label){
@@ -44,8 +46,60 @@ function destination(s,p,c){
  }
  return green(d)
 }
+const mark=key=>{
+ const {d,x,z,name}=byWalk[key]
+ return stop(d,x,z,name)
+}
+const duties={
+ 2:['Weighing baskets','Checking the canes','Cutting pie','Meeting the coach','Chalking van times','Sorting breakfast berries'],
+ 3:['Setting out apples','Changing boots','Testing a wheel of cheese','Counting windows','Showing the star','Drying supper tickets'],
+ 4:['Reading the gauge','Listening for the low note','Aligning two prints','Hanging photographs','Testing the boards','Marking the river level'],
+ 5:['Covering the pans','Checking cloud over the pass','Bringing the pilots toast','Pairing lost mittens','Checking grain drafts','Tracing a wing rib'],
+ 6:['Giving the demonstration','Checking the seam','Pairing spare gloves','Mending nets','Turning the rope','Taking coffee to the pier'],
+ 7:['Counting flashes','Unpacking lamp wicks','Drying the pages','Fixing the book drop','Copying a recipe','Taking in the mail']
+}
+const workplaces={2:'scale berry scale berry berry scale',3:'supper supper cream cream cream supper',4:'gauge gauge iceprint iceprint gauge gauge',5:'salt wings wings wings salt wings',6:'tin tin lift tin lift lift',7:'light chair chair chair chair light'}
+function cottageDay(s,p){
+ const {d,house:i}=p,f=season(s),retired=p.age>=66
+ const home=d>=6?stop(d,8,-36+i*15,p.home):stop(d,6.5,64+i*7,p.home)
+ const jobs=workplaces[d].split(' ')
+ const work=mark(jobs[i])
+ const lunch=d===5?stop(5,-52,8,'Pilot House'):d>=6?stop(d,-36,-14,d===6?'Drift Coffee':'Spruce Books'):stop(d,-25,30,'Station green')
+ const townEvent={
+  2:f.festival===3&&['berry','Picking before the next shower',780,1110],
+  3:f.harvest&&['supper','Saving seats at harvest supper',1015,1210],
+  4:f.ships&&['iceprint','Matching the summer photographs',815,990],
+  5:f.call&&['wings','Meeting the flightseeing party',760,965],
+  6:s.region.industry.job?['lift','Waiting for the launch',785,1210]:f.call&&['tin','Hearing the second bell',990,1110],
+  7:f.month===12||f.month<=2?['chair','Reading in the circle',1010,1210]:f.call&&['light','Counting flashes offshore',1110,1170]
+ }[d]
+ let here=home
+ const day=[at(0,home,'At home','private')]
+ function leg(t,to,label){
+  day.push(at(t,here,'Walking to '+to.label,'walk'),at(t+12,to,label))
+  here=to
+ }
+ leg(400+i*15,work,retired?'Morning walk':duties[d][i])
+ const boat=d===7&&edges(7).some(k=>s.region.sea.levels[k])
+ leg(690+i*3,boat?pier(7):lunch,boat?'Meeting the public ferry':'Lunch outdoors')
+ leg(760,work,retired?'Afternoon walk':'Back for the afternoon')
+ if(townEvent)leg(townEvent[2]+i,mark(townEvent[0]),townEvent[1])
+ else leg(1000+i*4,mark(jobs[(i+2)%6]),'Calling on a neighbor')
+ leg((townEvent?.[3]||1120)+i,home,'Home for the evening')
+ day.at(-1).how='private'
+ return day
+}
+function cityErrand(s,p){
+ if(p.d)return
+ const f=season(s)
+ if([1,2,4,6].includes(f.festival)&&[4,8,11,12,15].includes(p.role))return [mark('green'),f.name]
+ const visits={5:['clock','Counting the crows'],6:['hotel','Checking the print collection'],7:['music','Recording the room tone'],8:['porch','Swapping cuttings'],9:['porch','Returning a mended book'],10:['basin','Checking the time'],13:['arcade','Noodles after closing'],15:['pier','Looking for a dry shot']}
+ const visit=visits[p.role]
+ if(visit)return [mark(visit[0]),visit[1]]
+}
 function plan(s,p,c){
  if(p.status!=='housed')return []
+ if(p.house!==undefined)return cottageDay(s,p)
  const d=p.d,role=p.role,home=p.id===1?stop(7,-24,-53,'Lantern Walk'):door(s,c,d,p.i,p.home)
  const u=p.id%11,day=[at(0,home,'At home','private')]
  let here=home
@@ -113,14 +167,15 @@ function plan(s,p,c){
   walk(769+u,783+u,work,retired?'Afternoon stroll':'Back for the afternoon')
  }
  const finish=night?1390:975+u*6
- const errand=destination(s,p,c)
- walk(finish,finish+15,errand,errand.label.includes('Foods')||errand.label.includes('Grocery')?'Buying groceries':'Taking the long way home')
+ const visit=cityErrand(s,p)
+ const errand=visit?.[0]||destination(s,p,c)
+ walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')?'Buying groceries':'Taking the long way home')
  return end(night?1415:1100+u*4)
 }
 const cache=new WeakMap()
 export function itinerary(s,p,coords){
  if(!p)return []
- const k=[s.economy?.revision,s.day,s.weather,s.people.service,s.people.hold,s.region.sea.levels[0],s.region.sea.levels[1],s.region.industry.yard].join('/')
+ const k=[s.economy?.revision,s.day,s.weather,s.sound?.view,s.sound?.dry,!!s.region.industry.job,s.people.service,s.people.hold,...s.region.sea.levels,s.region.industry.yard].join('/')
  const last=cache.get(p)
  if(last?.k===k)return last.steps
  const steps=plan(s,p,coords).filter((a,i,day)=>day[i+1]?.t!==a.t)

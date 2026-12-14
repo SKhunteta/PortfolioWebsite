@@ -62,7 +62,7 @@ function news(s,d,text){
  e.news.unshift({d,text,at:s.housing.cycle})
  e.news.length=min(42,e.news.length)
 }
-const worker=p=>p.status==='housed'&&p.age>=18&&p.age<66&&(p.role<0||p.role>2)
+const worker=p=>p.house===undefined&&p.status==='housed'&&p.age>=18&&p.age<66&&(p.role<0||p.role>2)
 export function refresh(s){
  const e=s.economy
  if(!e)return
