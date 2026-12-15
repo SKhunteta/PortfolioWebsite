@@ -365,6 +365,13 @@ def test_game(browser, url):
                 act(page, menu)
             if action:
                 act(page, action)
+            if dialog == '#region':
+                feedback(page, '#worldAtlas')
+                page.locator('#atlasFind').select_option('town-4')
+                page.locator('[data-atlas=layers]').click()
+                page.locator('[data-layer=values]').click()
+                page.locator('[data-atlas=explore]').click()
+                page.locator('[data-atlas=regional]').click()
             feedback(page, dialog)
             if dialog == '#region':
                 page.locator('#mapGo').select_option('4')

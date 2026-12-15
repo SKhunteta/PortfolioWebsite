@@ -1,3 +1,4 @@
+import {charter,projectIncome} from './atlasSettlementModel.js'
 import {restoreIndustry,overlapWork,localDiscount,useBoards,readTrees,logLimit} from './forestIndustry.js'
 import {restoreStands} from './forestLife.js'
 // Longwater uses metres east and south. A hectare survey would be wasteful:
@@ -120,7 +121,7 @@ export function surveyForest(){
  })
  return model={h,zone,sites,gates,height,land}
 }
-export const income=f=>f?.projects?.reduce((s,p)=>s+uses[p.use][2],0)||0
+export const income=f=>f?.projects?.reduce((s,p)=>s+projectIncome(p,uses[p.use][2]),0)||0
 const valid=p=>p&&inside(p.x,p.z)
 export function checkSite(f,p,use){
  if(!valid(p)||!Number.isInteger(use)||!uses[use])return 'Choose a site within Longwater.'
@@ -152,7 +153,7 @@ export function commission(s,p,use,name){
  const [title]=uses[use],{cost,discount,felled,wood}=forestLot(s,p,use)
  if(s.cash<cost)return 'Insufficient funds.'
  useBoards(s,discount)
- f.projects.push({x:p.x,z:p.z,use,name:clean(name)||title,felled})
+ f.projects.push(charter({x:p.x,z:p.z,use,name:clean(name)||title,felled},s.day))
  const t=f.timber
  t.cut+=wood
  t.logs+=Math.max(0,Math.min(wood,logLimit(f)-t.logs))
@@ -168,7 +169,7 @@ export function restoreForest(s){
   seen:Array.from(new Set(Array.isArray(old.seen)?old.seen.filter(i=>Number.isInteger(i)&&regions[i]):[])),
   last:valid(old.last)?point(old.last):null}
  if(Array.isArray(old.projects))for(const p of old.projects.slice(0,200)){
-  if(p&&!checkSite(f,p,p.use))f.projects.push({...point(p),use:p.use,name:clean(p.name)||uses[p.use][0],felled:Number.isInteger(p.felled)&&p.felled>=0&&p.felled<=50?p.felled:0})
+  if(p&&!checkSite(f,p,p.use))f.projects.push(charter({...point(p),use:p.use,name:clean(p.name)||uses[p.use][0],felled:Number.isInteger(p.felled)&&p.felled>=0&&p.felled<=50?p.felled:0},s.day,p.village))
  }
  if(Array.isArray(old.pins))for(const p of old.pins.slice(0,48))if(valid(p)&&clean(p.name))f.pins.push({...point(p),name:clean(p.name)})
  restoreStands(f,old,s.day,valid)

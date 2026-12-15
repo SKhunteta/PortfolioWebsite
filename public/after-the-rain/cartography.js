@@ -20,6 +20,7 @@ import * as river from './millRiver.js'
 import {foodType,storeFrame} from './groceries.js'
 import {forkTrack,spanSeconds} from './works.js'
 import {inks,locate,stopsOf} from './bus.js'
+import {drawNorth,northernSites} from './northernScene.js'
 
 const {min,max,cos,sin,abs}=Math
 const noop=()=>{}
@@ -29,8 +30,9 @@ const bounds=[
  [-232,-210,209,132],[-131,-214,209,120],[-95,-120,211,120],[-95,-120,211,120]
 ]
 export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.customName||(!id&&coords[i].name)){
- const corridor=id===-1,extent=corridor?[-310,72,310,river.length-108]:bounds[id]
- const region=state.region,faces=[],marks=[],houses=[],plots=corridor?[]:region.plots[id]
+ const corridor=id===-1,north=id>=8
+ const extent=north?[-132,-296,[543,736,302][id-8],142]:corridor?[-310,72,310,river.length-108]:bounds[id]
+ const region=state.region,faces=[],marks=[],houses=[],plots=corridor||north?[]:region.plots[id]
  const edits=region.grid?.[id]||[]
  const cleared=plots.map(p=>footprint(p,.22)).concat(corridors(id,edits))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
@@ -90,6 +92,13 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   wall:noop,pole:noop,ball:noop,block:noop,sign:noop,bench:noop,table:noop,lamp:noop,win:[0,0],leaves:[6,7,8],
   white:0xffffff,steel:0x526062,wood:1,paving:2,concrete:3,asphalt:4,brick:5,
   tri:(a,b,c,col,m)=>polygon([a,b,c],col,m),quad:(a,b,c,d,col,m)=>polygon([a,b,c,d],col,m)}
+ // Remote ports use the same static scene pass but have no city grid or
+ // editable parcels. The public walk list includes landing and airport stops.
+ if(north){
+  const location={at:id}
+  drawNorth({...api,landmark:noop},location)
+  return {id,beds:[],bounds:extent,faces:faces.sort((a,b)=>a.y-b.y),marks:northernSites(location),parcels:[],houses}
+ }
  if(corridor){
   api.highway=region.highways?.[millRoute]!=null&&region.highways[millRoute]>=0
   for(let i=0;i<river.length/river.span;i++)river.section(api,i,0)
@@ -121,7 +130,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   const color=Number.isInteger(p.exitIndex)?'#2477a8':use===1?'#46ccbd':use===2?'#f17d55':use===4?'#99b7bd':vacant?'#58744f':park||id&&p.style===10?'#6c9855':store?'#eeb868':building?'#d3b998':p.style===6?'#39474b':'#899697'
   const firm=tenantFirm(p,id)
   const name=(p.customName&&projectName(p,i))||firm?.name||store?.name||(use&&uses[use])||projectName(p,i)
-  if(name)marks.push({name,x,z,custom:!!(p.customName||firm||use)})
+  if(name)marks.push({name,x,z,lot:i,custom:!!(p.customName||firm||use)})
   const parcel={x,z,w:w*2,d:d*2,color,building:!!building,house}
   if(use===4){
    const frame=id?lotFrame(p):{scaleX:1,scaleZ:1},a=id?p.r*Math.PI/2:site.angle
