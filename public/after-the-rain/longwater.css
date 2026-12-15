@@ -73,3 +73,7 @@
 #longwater .lwreceiver [role=status]{font-size:13px}
 #longwater .lwfield:has(.lwreceiver:not([hidden]))>:not(canvas):not(.lwreceiver){visibility:hidden}
 @media(max-width:600px){#longwater .lwdeck{top:132px}}
+#longwater .lwtrack{position:absolute;right:14px;top:66px;padding:9px 14px;background:#193934f5;border:1px solid #e5bf86;color:#ffe2a5}
+#longwater .lwhud:has(~.lwtrack:not([hidden])){max-width:calc(100% - 170px);overflow-wrap:anywhere}
+#longwater .lwcard b{color:#f1d7a6}
+@media(max-width:385px){#longwater .lwtrack{top:121px}}

@@ -1,3 +1,5 @@
+import {onCircuit} from './forestRangers.js'
+import {rangerScene} from './rangerScene.js'
 import {station,range} from './listening.js'
 import {listeningScene} from './listeningScene.js'
 import {auroraGLSL} from './aurora.js'
@@ -91,7 +93,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
  const sun=new T.DirectionalLight(0xffe6b6,2.05);sun.position.set(-.75,.86,.38)
  scene.background=sky;scene.fog=new T.FogExp2(sky,.00045);scene.add(hemi,sun)
  const dummy=new T.Object3D(),tint=new T.Color()
- let receiver
+ let receiver,ranger
  const turnout=(x,z)=>abs(x-station.x+9)<4&&z>station.z+7&&z<station.z+46
  const points=[station,...sites,...gates.filter(Boolean),...state.projects]
  // A clearing around a landing, or a level building pad blending into the slope.
@@ -157,7 +159,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    for(let i=x;i<x+size;i+=spacing)for(let j=z;j<z+size;j+=spacing){
     const u=i+1+hash(i,j)*(spacing-2),v=j+1+hash(i,j,5)*(spacing-2)
     const y=groundAt(u,v),r=region(u,v),q=hash(i,j,17)
-    if(y<1||turnout(u,v)||marks.some(p=>hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
+    if(y<1||turnout(u,v)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
     const a=stand(u,v,r,y)
     const tall=y<1070&&q>(a?1-a.density:r===5?.77:r===7?.36:.09)
     if(a&&size===128&&hash(i,j,74)<a.logs){
@@ -214,7 +216,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    const gap=software?8:4
    for(let i=x;i<x+size;i+=gap)for(let j=z;j<z+size;j+=gap){
     const u=i+hash(i,j,49)*3,v=j+hash(i,j,44)*3,y=groundAt(u,v)
-    if(y<1||turnout(u,v)||y>1020||hash(i,j,29)<.26||marks.some(p=>p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7))continue
+    if(y<1||turnout(u,v)||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
     const groundCover=stand(u,v,region(u,v),y)
     if(groundCover&&hash(i,j,26)>groundCover.browse)continue
     const s=.34+hash(i,j,90)*.77
@@ -344,8 +346,14 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   for(const j of [-1,1])legs.push(part(timber,.46*i,.49,.15*j,.061,.96,.062,bark))
  }
  scene.add(deer)
+ // Match the triangles of the 4 m terrain grid under the ranger’s boots.
+ function rangerGround(x,z){
+  const a=floor(x/4)*4,b=floor(z/4)*4,u=(x-a)/4,v=(z-b)/4
+  const nw=local(a,b),se=local(a+4,b+4)
+  return u>v?nw*(1-u)+local(a+4,b)*(u-v)+se*v:nw*(1-v)+local(a,b+4)*(v-u)+se*u
+ }
  let herd=null
- function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0){
+ function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0,patrol=null){
   const {x,z}=p
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
@@ -359,6 +367,10 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   }
   stream(x,z,flight&&!low)
   works.animate(p,time,flight)
+  if(patrol&&!flight){
+   ranger??=rangerScene({scene,cube,geo,hold,ground:rangerGround})
+   ranger.draw(patrol,time)
+  }else ranger?.hide()
   const nearStation=range(p)<(flight?1700:650)
   if(nearStation){
    receiver??=listeningScene({scene,cube,geo,hold,height:local,winter,textures})
@@ -376,13 +388,14 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}
   const a=time-herd.t,u=herd.x-6+a*.55,v=herd.z-7+sin(a*.36)*1.2,b=local(u,v)
   const patch=stand(herd.x,herd.z,region(herd.x,herd.z),local(herd.x,herd.z))
-  deer.visible=!flight&&hypot(u-station.x,v-station.z)>22&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
+  deer.visible=!flight&&(!patrol||!onCircuit(patrol.site,u,v))&&hypot(u-station.x,v-station.z)>22&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
   deer.position.set(u,b+.045*sin(4*a),v)
   legs.forEach((l,i)=>l.rotation.z=.25*sin(4*a)*(i===0||i===3?1:-1))
   renderer.render(scene,eye)
   return y
  }
  return {draw,dispose(){
+  ranger?.dispose()
   receiver?.dispose()
   works.dispose()
   for(const g of tiles.values())release(g)

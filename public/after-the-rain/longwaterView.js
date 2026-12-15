@@ -1,3 +1,4 @@
+import {rangers,patrol,nearbyRanger,cameraFor,rangerPanel,observeDuty,paintPatrol} from './forestRangers.js'
 import {station,range,receiver,solid} from './listening.js'
 import {feedbackButton} from './feedback.js'
 import {openMaps} from './mapViewer.js'
@@ -25,7 +26,7 @@ function fallback(canvas,f,season){
  const g=canvas.getContext('2d')
  canvas.width=480;canvas.height=280
  let strip,lastSky=-1
- return {dispose(){},draw(p,yaw,pitch,flight,time,weather,hour,aurora){
+ return {dispose(){},draw(p,yaw,pitch,flight,time,weather,hour,aurora,ranger){
   const y=height(p.x,p.z),camera=max(y,0)+(flight?1500:2)
   g.fillStyle='#b6d2d9';g.fillRect(0,0,480,280)
   const horizon=140+pitch*290
@@ -75,6 +76,7 @@ function fallback(canvas,f,season){
    }
    g.fillStyle='#965c3e';g.fillRect(left-600/d,b-1200/d,1200/d,1200/d)
   }
+  if(ranger)paintPatrol(g,ranger,p,yaw,horizon,camera,height)
   return y
  }}
 }
@@ -88,6 +90,20 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
  field.insertAdjacentHTML('beforeend',btn('deck','Listen to tapes','lwdeck'))
  const deck=q('.lwdeck'),archive=receiver(field,btn)
  deck.hidden=true
+ field.insertAdjacentHTML('beforeend',btn('track','','lwtrack'))
+ const track=q('.lwtrack')
+ track.hidden=true
+ let following=null,near=null,elapsed=0,angle=.93,tilt=-.14
+ function follow(r){
+  following=r
+  reset();controls()
+  if(r){angle=.93;tilt=-.14;tip.hidden=true;timer=0}
+ }
+ function rangerCamera(q){
+  const c=cameraFor(q,angle,tilt,root.clientWidth<root.clientHeight)
+  yaw=c.yaw;pitch=c.pitch
+  return dot(c)
+ }
  function leaveDeck(){archive.close();canvas.focus()}
  let page=typeof mode?.link==='string'?'forestry':mode,selection=sites[0],use=0,overlay=page==='build'||page==='forestry',alert='',view=null,flight=false,auto=false
  let lowerFlight=false
@@ -145,7 +161,10 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   let h='<small>After the Rain &nbsp; / &nbsp; Forest atlas</small><h2>Longwater</h2>'+
    bar(...['explore','build','journal'].map((id,i)=>btn(id,['Explore','Land use','Field notes'][i],page===id?'current':'')))
   h+=btn('forestry','Forestry & routes',page==='forestry'?'lwactive':'lwtree')
-  if(page==='forestry'){
+  if(page==='explore'||page==='journal')h+=btn('rangers','Robotic forest rangers · Patrols & notes','lwtree')
+  if(page==='rangers'){
+   h+='<h3>Robotic forest rangers</h3>'+rangerPanel(f,sites,btn)
+  }else if(page==='forestry'){
    h+=work.panel(p)+'<div role="status" class="lwalert">'+alert+'</div>'
   }else if(page==='journal'){
    h+='<h3>Field notes · '+f.seen.length+' / 8</h3><p>Visit each trailhead to record Pip’s observation.</p>'+
@@ -157,6 +176,8 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
    h+='<div class="lwcard"><small>'+terrain+'</small><h3>'+label+'</h3><p>'+coords(p)+' km · '+max(0,round(height(p.x,p.z)))+' m</p>'
    if(page==='explore'){
     if(p.tip)h+='<p>'+p.tip+'</p>'
+    const rangerIndex=rangers.findIndex(r=>p===sites[r.site])
+    if(rangerIndex>=0)h+=btn('patrol'+rangerIndex,'Follow '+rangers[rangerIndex].name+' · Forest ranger')
     const stand=readStand(p)
     if(stand&&project<0)h+='<p>'+describe(stand)+'</p>'
     if(p===sites[0])h+='<p>Compare the slope 64 m west with the river bottom 64 m east. Follow the old road north after a winter storm.</p>'
@@ -193,7 +214,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
  function reset(){keys={};auto=false;drag=null;axis=[0,0];stick.firstChild.style.transform=''}
  function end(){
   if(!view)return
-  archive.close();deck.hidden=true
+  archive.close();deck.hidden=track.hidden=true;near=following=null
   cancelAnimationFrame(frame)
   f.last=dot(pos);keep();view.dispose();view=null;stopRain()
   reset();field.hidden=true
@@ -209,6 +230,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   if(!flight&&solid(pos.x,pos.z))pos={x:pos.x,z:station.z+3}
  }
  function toggleFly(){
+  following=null
   flight=!flight;pitch=flight?-.55:0
   safeLanding()
   if(!flight)observe()
@@ -233,7 +255,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
    if(note){say(note);keep()}
   }
  }
- function enter(air){
+ function enter(air,ranger=null){
   flight=air;pos=dot(selection);yaw=selection.r===2?-PI/2:.03;pitch=flight?-.72:-.07
   if(!air&&selection.r!=null&&selection.r!==2){
    pos.z+=[3,5,0,5,7,2,6,5][selection.r]+.6
@@ -252,6 +274,11 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
    pos.z+=12;pitch=-.055
   }
   q('.lwmap').hidden=aside.hidden=true;field.hidden=false;reset()
+  elapsed=0
+  if(ranger){
+   follow(ranger)
+   pos=rangerCamera(patrol(ranger,sites[ranger.site],0))
+  }
   checkedBerry=false;travel=0;started=last=performance.now();nextSave=0
   const berry=()=>s.journal?.pages.find(p=>p.id==='berry')?.entries[0]?.phase
   view=createView(canvas,f,season,berry,lowerFlight,s.vehicles?.cars)||fallback(canvas,f,season)
@@ -261,34 +288,52 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   else if(job)say(job.w.open?'Follow the clearing to inspect this route. Tap Atlas to see its impact.':'Watch the crews here. Return to town to advance the construction clock.')
   else say('Drag to look. Use the stick or WASD to move. Tap Pace or hold Shift for 4×. Water launches your kayak.')
   if(!air)observe()
+  if(ranger)say('Drag to look around. Walk to leave the patrol. I’ll save observations in Field notes.')
   canvas.tabIndex=0;canvas.focus()
   frame=requestAnimationFrame(step)
  }
  function step(now){
   if(archive.open||document.querySelector('#bookReader')?.open){last=now;frame=requestAnimationFrame(step);return}
   const dt=min(.2,(now-last)*.001),time=(now-started)*.001;last=now
-  yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.6
+  elapsed+=dt
+  const turn=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.6
+  if(following)angle-=turn
+  else yaw+=turn
   const forward=(keys.KeyW||keys.ArrowUp||auto?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-axis[1]
   const side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+axis[0]
+  if(following&&(forward||side))following=null
   const paddling=height(pos.x,pos.z)<0
   const speed=flight?96:paddling?4.5:walkSpeed(keys,1.9)
   const delta=dt*speed/max(1,hypot(side,forward))
   const x=clamp(pos.x+delta*(forward*sin(yaw)+side*cos(yaw)),0,width*1000-1)
   const z=clamp(pos.z+delta*(side*sin(yaw)-forward*cos(yaw)),0,length*1000-1)
   // Keep walkers outside the receiver house and the concrete dish piers.
-  if(!flight&&solid(x,z)){
+  if(following){
+   const next=rangerCamera(patrol(following,sites[following.site],elapsed))
+   travel+=distance(next,pos);pos=next
+  }else if(!flight&&solid(x,z)){
    if(auto){auto=false;controls()}
   }else{travel+=hypot(x-pos.x,z-pos.z);pos={x,z}}
   deck.hidden=flight||range(pos)>25
+  near=flight?null:nearbyRanger(sites,pos,elapsed)
+  const close=near&&distance(near,pos)<18
+  track.hidden=!close
+  if(close){
+   const title=following?'Stop following':'Follow '+near.r.name
+   if(track.textContent!==title)track.textContent=title
+   if(distance(near,pos)<8&&observeDuty(f,near)){
+    keep();say('Field notes · '+near.r.name+' · '+near.label)
+   }
+  }
   if(now>nextSave){f.last=dot(pos);if(!flight)observe();keep();nextSave=now+5000}
   const aurora=auroraStrength(s.day,hour,weather,season===civic?month:[4,7,10,1][season])
-  const y=view.draw(pos,yaw,pitch,flight,time,weather,hour,aurora)
-  if(!flight&&paddling!==(height(x,z)<0))controls()
+  const y=view.draw(pos,yaw,pitch,flight,time,weather,hour,aurora,near)
+  if(!flight&&paddling!==(height(pos.x,pos.z)<0))controls()
   rain(time);if(now>timer)tip.hidden=true
-  const name=range(pos)<40?'Listening station':regions[region(x,z)][0],c=zone[key(x,z)]
+  const name=range(pos)<40?'Listening station':regions[region(pos.x,pos.z)][0],c=zone[key(pos.x,pos.z)]
   const text='<small>'+seasons[season]+' · '+(flight?'Flight':y<0?'Kayak':'On foot')+' · '+((round(yaw*180/PI)%360+360)%360)+'°</small><h3>'+name+'</h3><div>'+ (y<0?'Open water':classes[c]||'Coast')+' · '+round(max(0,y))+' m · '+(travel>=1000?(travel/1000).toFixed(1)+' km':round(travel)+' m')+' travelled</div>'
   const a=!flight&&readStand(pos)
-  const hud=a?text+'<div>'+a.label+' · '+a.age+' yr · '+round(a.light*100)+'% sky</div>':text
+  const hud=close&&following?'<small>'+name+' · Ranger</small><h3>'+near.r.name+'</h3><div>'+near.label+'</div>':a?text+'<div>'+a.label+' · '+a.age+' yr · '+round(a.light*100)+'% sky</div>':text
   if(q('.lwhud').innerHTML!==hud)q('.lwhud').innerHTML=hud
   frame=requestAnimationFrame(step)
  }
@@ -304,6 +349,12 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   keep();panel()
  }
  function click(id){
+  if(id==='rangers'){page='rangers';overlay=false;return panel()}
+  if(/^patrol\d$/.test(id)&&rangers[Number(id.at(-1))]){
+   const r=rangers[Number(id.at(-1))]
+   selection=sites[r.site];return enter(false,r)
+  }
+  if(id==='track'&&near&&!flight){follow(following?null:near.r);canvas.focus();return}
   if(id==='station'){choose(station,20);return enter(false)}
   if(id==='deck'&&!deck.hidden){reset();controls();return archive.show(hour)}
   if(id==='leaveDeck')return leaveDeck()
@@ -315,7 +366,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   if(id==='back')return end()
   if(id==='flying')return toggleFly()
   if(id==='walkPace'){cycleWalkPace();q('[data-lw=walkPace]').textContent=walkPace();return}
-  if(id==='auto'){auto=!auto;return controls()}
+  if(id==='auto'){following=null;auto=!auto;return controls()}
   if(id==='picture'){snap(canvas);return say('Photograph saved.')}
   if(id==='time'){hour=hour<540?750:hour<990?1100:hour<1230?1300:420;return controls()}
   if(id==='weather'){weather=(weather+1)%5;return controls()}
@@ -390,6 +441,11 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e}
  canvas.onpointermove=e=>{
   if(drag?.pointerId!==e.pointerId)return
+  if(following){
+   angle-=(e.clientX-drag.clientX)*.005
+   tilt=clamp(tilt-(e.clientY-drag.clientY)*.005,-1.3,1.25)
+   drag=e;return
+  }
   yaw+=(e.clientX-drag.clientX)*.005
   pitch=clamp(pitch-(e.clientY-drag.clientY)*.005,-1.52,1.45);drag=e
  }
