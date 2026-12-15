@@ -793,6 +793,14 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 #panel .fishTabs button{min-height:44px;color:var(--gold)}
 #panel [id^="fishSection"]{scroll-margin-top:20px}
 #near .watching:has([data-act^="fish"]) button{min-height:42px}
+
+/* Port Ellis live departures and arrivals. */
+#panel .flightStrip{display:block;background:#112c34;text-align:left;border-left:3px solid var(--gold);font-size:13px;color:var(--gold)}
+#flightStrip{display:block;margin:8px 0 10px;color:#f5f4e9;font-size:15px}
+#flightStrip span{display:grid;grid-template-columns:3em 1fr auto;gap:5px;align-items:baseline;padding:4px 0}
+#flightStrip i{font:12px system-ui;color:#b6c9ce}
+#flightStrip b{font:600 14px monospace}
+
 .localFood>div{padding:14px 16px;color:#fff3d5;border:1px solid #ffe6b559;outline:1px solid #ffe6b559;outline-offset:-5px;text-align:center}
 #panel .localFood>div small{color:inherit}
 #kitchenLabel:not(:empty){display:block;margin:5px 0}

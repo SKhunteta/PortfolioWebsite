@@ -1,0 +1,15 @@
+#panel .airPass{margin:12px 0 0;border-radius:6px;overflow:hidden;background:#f4ecd9;color:#1b3541;font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.airPass>div,.airMember,.airPass section div,.airPass footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.airPass>div,.airMember{background:#187272;color:#fff;padding:9px 12px}
+.airPass.airIN>div{background:#a13624}
+.airPass.airIA>div{background:#184943}
+.airPass svg,.airMember svg{width:29px;height:22px;stroke:none}
+.airPass span,.airMember span,.airPass footer b{margin-left:auto}
+.airPass section{padding:11px 13px}
+.airPass section div{margin-top:9px}
+.airPass strong{display:block;font:600 24px/1.4 system-ui,sans-serif;letter-spacing:.05em}
+#panel .airPass small{letter-spacing:.08em;color:#485e5e}
+.airPass footer{padding:7px 13px;border-top:1px dashed #728a83;color:#184943}
+#panel .airCall{margin:8px 0;font:italic 15px/1.4 Georgia,serif}
+.airMember{padding:15px 12px;border-radius:4px;background:#213957;border-bottom:4px solid #e59637}
+.airMember b{font-size:18px}

@@ -1,6 +1,8 @@
 // All distances are in the town's street frame. One continuous walk from the
 // landing to the gate, with the ramp and runway beyond the public fence.
+import {drawAirportHotel,inHotel} from './airportHotels.js'
 import {dressWalker,walkLegs} from './streetlife.js'
+import {crewVest} from './ellisair.js'
 import {working} from './workerScene.js'
 const {PI,abs,sin,cos,max,min,hypot,floor}=Math
 const ink=0x1e3440,copper=0xbd7740,cedar=0x8c4c2a,paper=0xf0e9d4,glass=0x7799a6,
@@ -31,7 +33,7 @@ export function offAirport(x,z,id){
 }
 export function airportCovered(x,z,id){
  const {half,back}=fields[id]
- return z>=back&&z<=front&&abs(x)<half||z>front&&z<front+3&&abs(x)<half*.64
+ return inHotel(id,x,z)||z>=back&&z<=front&&abs(x)<half||z>front&&z<front+3&&abs(x)<half*.64
 }
 export function drawRemoteAirport(a,id){
  const {flat,box,block,quad,tri,pole,sign,tree,lamp,table,facade,end,wood,concrete,asphalt}=a
@@ -76,6 +78,7 @@ export function drawRemoteAirport(a,id){
   for(let y of [.48,1.04])box(j-w-7,y,back-4.2,2,.065,.078,ink)
  }
  end()
+ if(hub)drawAirportHotel(a,9)
  // Exposed cedar ridge and broad windows on both the public and apron sides.
  flat(0,.092,mid,2*w,depth,small?0xd5a26f:0xd0c7b5,9,small?wood:concrete,w*.47,depth*.27)
  for(let k of [-1,1]){
@@ -124,7 +127,7 @@ export function drawRemoteAirport(a,id){
   solid(x,z,d+.08,1)
  }
  const desk=small?-3.5:-w*.5
- counter(desk,front-5,small?3.5:6,small?'CHECK IN  /  BAGS':'LONGWATER   •   CHECK IN')
+ counter(desk,front-5,small?3.5:6,small?'INLET AIR  /  BAGS':hub?'ELLIS AIR   /   INLET AIR':'ELLIS AIR  /  CHECK IN')
  board(desk,small?2.56:2.93,front-6.71,small?3.34:6.5,.59,routes)
  box(desk,(h+3)/2-.17,front-6.77,.06,h-2.5,.05,ink)
  if(small){
@@ -148,7 +151,10 @@ export function drawRemoteAirport(a,id){
   solid(x,z,6.8,3.2)
   board(x,2.8,z,5.7,.65,'01  /  BAGGAGE CLAIM')
   box(x,(h+2.8)*.5,z-.06,.06,h-2.79,.06,ink)
-  if(hub)counter(22,front-5,4.5,'RENTALS')
+  if(hub){
+   counter(22,front-5,4.5,'RENTALS')
+   board(22,2.63,front-.19,8,.76,'PROPELLER INN   /   AIR SERVICE',true,'#692c21')
+  }
   // Harbor cafe or Black Bear's little pub, against the runway windows.
   const u=5-w
   counter(u,back+7,6,hub?'THE HOLDING PATTERN':'BREAKWATER COFFEE')
@@ -255,6 +261,9 @@ export function remoteAirKit({box,quad,pole,end}){
   pole(k*1.1,.284,.73,.56,.19,ink,0,PI/2)
   const p=(z,y)=>[k*.067,y,z]
   quad(p(-5,1.6),p(-4.99,3.06),p(-4.48,3.06),p(-3.37,1.64),red)
+  // The white gull of Widow’s Inlet, painted on both sides of the rudder.
+  const wing=(z,y)=>[k*.076,y,z]
+  for(const s of [-1,1])quad(wing(-4.5,2.18),wing(-4.5+s*.37,2.59),wing(-4.5+s*.37,2.68),wing(-4.5,2.41),paper)
   box(k*1.3,1.78,-4.36,2.6,.105,.87,paper)
  }
  pole(0,.67,-4.5,.084,1.36,silver)
@@ -270,7 +279,7 @@ export function remoteAirKit({box,quad,pole,end}){
   }
   rotors.push(finish())
  }
- return {plane,rotors}
+ return {plane,rotors,uniform:crewVest({box,quad,end},true)}
 }
 
 // Minutes are measured against the actual timetable, so delays, missed
@@ -337,10 +346,15 @@ export function remoteAirActors(a,id){
   plane(actors.ellis,[156,0,back+5,PI],false)
  }
  const open=near<56||!small&&minute>=340&&minute<1275
+ if(hub)employee(24,-26.5,-122.66,'scan')
  if(!open)return
  function employee(i,x,z,task,angle=0){
   if(hypot(pos.x-x,pos.z-z)>50)return
   working(actors,actors.people[i],{id:i},{x,z,y:.096,a:angle,counter:true},task,t,push)
+  if(i===7||i===8||i===11){
+   const airline=small||hub&&i===11?actors.bush:actors.ellis
+   push(airline.uniform,x,.096+.016*sin((t+i)*3),z,angle)
+  }
  }
  function traveler(i,x,z,b,moving=false){
   const dist=hypot(pos.x-x,pos.z-z)

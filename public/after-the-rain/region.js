@@ -162,6 +162,16 @@ export function createMap(root,access,commit,leave){
   from=a;to=a===b?(a>=6?5:6):b
   frequency=access().region.sea.levels[match(from,to)]||1
  }
+ // Keep this map's selection, layers, zoom and pan across the forest atlas.
+ function forest(mode){
+  const scroll=q('aside').scrollTop
+  root.close()
+  leave(-5,mode,()=>{
+   root.showModal()
+   info()
+   q('aside').scrollTop=scroll
+  })
+ }
  function fit(){zoom=1;dx=dy=0}
  function seaView(on,dest){
   marine=on;fit();source=null
@@ -589,8 +599,8 @@ export function createMap(root,access,commit,leave){
  if(['sail','air','airHome','wharf','pier','spruceBoat'].includes(id)){
   root.close();leave(-3,{op:id,from,to:id==='airHome'?5:to});return
  }
- if(id==='surveyLine'){root.close();leave(-5,{link:planning?'h'+selected:'r'+chosen,style});return}
- if(id==='longwater'){root.close();leave(-5);return}
+ if(id==='surveyLine')return forest({link:planning?'h'+selected:'r'+chosen,style})
+ if(id==='longwater')return forest()
  if(id==='airport'){root.close();leave(-4);return}
  if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
  if(id==='exit'||id==='visit'){root.close();leave(id==='visit'?chosen:-1);return}
@@ -631,7 +641,7 @@ export function createMap(root,access,commit,leave){
  let i=points.findIndex(p=>p&&Math.hypot(p[0]-x,p[1]-y)<12)
  if(i<0)i=labels.findIndex(label=>label&&Math.abs(label[0]-x)<label[2]&&Math.abs(label[1]-y)<13)
  if(i<0)i=insets.find(p=>x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom)?.i??-1
- if(i===-5){root.close();leave(-5);return}
+ if(i===-5)return forest()
  if(i>=0){
   if(marine){
    if(source===null){source=i;pair(i,i===to?from:to)}

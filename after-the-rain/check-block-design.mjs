@@ -133,6 +133,32 @@ assert(g.validCity(copy))
 g.restoreCity(copy)
 assert.equal(copy.lots[48].tenants[0].k,28)
 assert.deepEqual(copy.region.grid[0],[park])
+// Complete the two other legal subdivisions. Reload from actual storage and
+// run visibility selection again so an invalid mesh cannot stall the next frame.
+for(const [i,w] of [[25,8],[26,10]]){
+ g.editor(i)
+ change('style',1,'select-one')
+ change('layout',4,'select-one')
+ change('w',w)
+ g.action('split')
+ g.submit()
+ if(g.review)g.action('hProceed')
+ g.drawBlock()
+ g.simulate(7)
+ assert.equal(g.coords[i].frontage,w)
+ assert(g.drawBlock().includes(g.actors.work.panes.get('wide'+w)))
+}
+assert(g.save())
+const reload=await loadGame(`
+ export {resumed,coords}
+ export function drawReload(){
+  moveActors(0)
+  selectVisible(false)
+  return [8,9,10].map(w=>moving.some(([mesh])=>mesh===actors.work.panes.get('wide'+w)))
+ }
+`)
+assert(reload.resumed)
+assert.deepEqual(reload.drawReload(),[true,true,true])
 g.visit()
 g.plotInput('w',9)
 g.plotAction('split')
