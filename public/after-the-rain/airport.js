@@ -1,10 +1,11 @@
+import {drawAirportHotel,inHotel} from './airportHotels.js'
 import {bagPose} from './ellisair.js'
 // Port Ellis Regional. Coordinates are in the same frame as the harbor,
 // so walking from the ferry to a gate never swaps the active district.
 const {abs,cos,sin,PI,hypot}=Math
 const ink=0x172e38,teal=0x185457,aluminum=0x93a3a5,white=0xeee9df,gold=0xe9ac51,oak=0xc99259,glow=0xffd499
 export const places={
- entry:[-36,-113.1,0,.128], check:[-38,-137.8,-.68,.118], bags:[-25,-138,1.06,.068],
+ hotel:[-55,-115,-.78,-.1],entry:[-36,-113.1,0,.128], check:[-38,-137.8,-.68,.118], bags:[-25,-138,1.06,.068],
  coffee:[-46.8,-160,-1.13,.1],float:[-55,-151,-PI/2,0],dock:[-102,-98,-1.56,.025],
  gate:[-28,-159,0,.045],stand:[-28,-168.7,.39,.105],deck:[-34,-162,.39,-.155],
  lift:[-19,-155,1.57,.04],longwater:[20,-148,0,.06],
@@ -19,7 +20,7 @@ export function outsidePublicArea(x,z){
  return x< -71.3||x>4&&z< -135
 }
 export function covered({x,y,z}){
- return y<7.8&&(eastHall(x,z)||x>=-62&&x<=-10&&z<=-136&&z>=-166||
+ return y<7.8&&(inHotel(5,x,z)||eastHall(x,z)||x>=-62&&x<=-10&&z<=-136&&z>=-166||
   x>-57&&x< -15&&z< -130&&z>=-136&&y<5||
   abs(x+66)<2.3&&z>-153&&z< -98&&y<4||
   abs(z+99.87)<3.5&&abs(x+85)<5.6&&y<3.3)
@@ -32,6 +33,7 @@ export function airportZone(x,z,roof=false){
   if(z> -145&&x<25)return 'Longwater baggage claim'
   return 'Longwater concourse'
  }
+ if(inHotel(5,x,z))return 'Runway House'
  if(z> -112||x>4)return ''
  if(z< -166)return 'Gate 2 apron'
  if(x< -62)return 'Floatplane walk'
@@ -44,6 +46,7 @@ export function airportZone(x,z,roof=false){
  return 'Departures'
 }
 export function airportMarks(landmark){
+ landmark('Runway House',-55,-115)
  landmark('Port Ellis Regional',-36,-125)
  landmark('Departures',-36,-143)
  landmark('Tidepool Coffee',-46,-157)
@@ -81,11 +84,13 @@ export function terminalScene(a){
  for(let i=-61;i<0;i+=5)flat(i,.072,-122,2.4,.12,gold)
  for(let j=-3;j<=3;j++)flat(-36+j*.98,.076,-122,.58,7.8,white)
  for(let z of [-114,-127])for(let x of [-60,-50,-22,-12]){
+  if(z===-114&&x<=-50)continue
   box(x,.28,z,4,.52,2,aluminum,0,concrete);box(x,.57,z,3.87,.07,1.88,0x44452a)
   tree(x,z,5.1+sin(x),0,.59);solid(x,z,4,2)
   lamp(x+2.42,z)
  }
  end()
+ drawAirportHotel(a,5)
  for(let z=-101;z>=-151;z-=5){
   box(-66,3.76,z,4.84,.18,5.02,teal)
   box(-66,3.59,z,4.5,.14,.26,oak,9,wood)
@@ -177,13 +182,13 @@ export function terminalScene(a){
  plaque(-36,5.33,-134.06,23.81,2.36,'P O R T   E L L I S    /    R E G I O N A L',0,'#103e44')
  plaque(-36,3.18,-135.67,4.14,.57,'DEPARTURES   ↑')
  plaque(-36,3.18,-136.33,4.14,.57,'EXIT   /   TOWN',PI)
+ plaque(-36,2.51,-136.33,6.6,.62,'RUNWAY HOUSE   /   AIR SERVICE',PI,'#184943')
  end()
  // Two staffed desks, destination board, queuing lanes.
  box(-46,3.04,-147.45,10.42,5.83,.46,ink)
- for(let i=0;i<3;i++)plaque(-46,4.94-i*.87,-147.18,9.81,.85,
-  ['DEPARTURES             GATE','IA  06     BELLHAVEN          1','IA  07     SPRUCE NARROWS    1'][i],0,'#102635',i?'#ffe9ae':'#7bdbc8')
- plaque(-46,2.33,-147.18,9.81,.85,'EA  21     SOUND LOOP         2',0,'#102635')
- plaque(-46,1.46,-147.18,9.81,.85,'LONGWATER    →    GATES  3 + 4',0,'#102635','#7bdbc8')
+ const board=['DEPARTURES             GATE','IA  06     BELLHAVEN          1','IA  07     SPRUCE NARROWS    1',
+  'EA  21     SOUND LOOP         2','EA   RHV    GLN    ICR       2','LONGWATER    →    GATES  3 + 4']
+ board.forEach((text,i)=>plaque(-46,5.36-i*.69,-147.18,9.81,.67,text,0,'#102635',i&&i<5?'#ffe9ae':'#7bdbc8'))
  solid(-46,-147.45,10.42,.46)
  for(let x of [-48.7,-43.3]){
   box(x,.633,-144,4.91,1.08,1.21,0xa36c43,9,wood);box(x,1.21,-144,5.02,.1,1.3,ivory)
@@ -219,6 +224,8 @@ export function terminalScene(a){
   solid(x,-143,9.7,4.24)
  }
  carousel(-18,'01')
+ plaque(-18,3.09,-143,7.36,.64,'RAINHAVEN  /  GLASS NARROWS  /  INLET CROWN',0,'#184943')
+ plaque(-18,3.09,-143.15,7.36,.64,'RAINHAVEN  /  GLASS NARROWS  /  INLET CROWN',PI,'#184943')
  // Espresso bar at the end of the west concourse
  box(-55.6,2.21,-155,11.4,4.33,.26,ink);solid(-55.6,-155,11.4,.27)
  plaque(-55.6,3.57,-155.16,10.91,1.25,'T I D E P O O L    /    COFFEE',PI,'#472919')
@@ -251,6 +258,7 @@ export function terminalScene(a){
  }
  for(let x of [-43,-35,-23])for(let z of [-156,-161.5])seatRow(x,z)
  plaque(-28,3.24,-165.51,5.04,.99,'2    SOUND LOOP')
+ plaque(-28,4.22,-165.51,10.7,.84,'2   /   RAINHAVEN   •   GLASS NARROWS   •   INLET CROWN',0,'#184943')
  plaque(-28,3.24,-166.44,5.04,.99,'2    ARRIVALS',PI)
  plaque(-60,3.28,-151.68,4.9,.88,'1    FLOAT A',PI/2)
  for(let k of [-1,1]){
@@ -466,7 +474,7 @@ export function concourseTraffic(push,person,kit,t,minute){
   const pose=[x,.07,-210,0]
   for(const part of [kit.gear,kit.plane,kit.rotors[0]])push(part,...pose)
   push(kit.stairs,x-3.48,.07,-203.66,PI/2)
-  person(x===4?7:10,x+4.6,-162.3,0,false,0,.12)
+  person(x===4?7:10,x+4.6,-162.3,0,false,0,.12,false,true)
   for(let i=0;i<5;i++){
    person(i+10,x-9.78+i*.89,-158.6,PI,false,0,.63,true)
    person(i+17,x+3.92+i%2*1.1,-159.7+Math.floor(i/2)*1.18,PI,false,0,.12)
@@ -480,7 +488,7 @@ export function concourseTraffic(push,person,kit,t,minute){
   const p=(t*1.17+i*23)%92,k=p<46?1:-1
   person([11,14,16,19][i],-6+Math.min(p,92-p),-154.6+k*.56,k*PI/2,true,1,.12)
  }
- person(minute<815?1:17,37,-139.7,PI,false,0,.12)
- person(minute<840?13:22,43,-139.7,PI,false,0,.12)
+ person(minute<815?1:17,37,-139.7,PI,false,0,.12,false,true)
+ person(minute<840?13:22,43,-139.7,PI,false,0,.12,false,true)
  person(28,19,-146.3,0,false,0,.12)
 }
