@@ -1,6 +1,6 @@
 import {protectedCount} from './housing.js'
 
-// Called once after the date rolls over. Scandals suspend recovery.
+// Called once after the date rolls over. Transport disruptions suspend recovery.
 export function driftTrust(s){
  if(s.day>0&&s.day%7===0&&!(s.trust<60&&s.scandal>0))s.trust+=Math.sign(60-s.trust)
 }
@@ -14,11 +14,9 @@ export const demolitionWarning=(old,p)=>
  (losesLandmark(old,p)?'<p role="alert"><strong>Residents love this building · −5 trust</strong></p>':'')+
  (spaceTrust(old,p)<0?'<p role="alert"><strong>Loss of public space · −2 trust</strong></p>':'')
 
-export function projectTrust(old,p,town,cleanAutomation=false){
+export function projectTrust(old,p,town){
  const homes=protectedCount(p,town)-protectedCount(old,town)
- // Do not stack a repeatable crew bonus on public space changes.
- const crew=cleanAutomation&&!publicSpace(old)&&!publicSpace(p)?1:0
- return spaceTrust(old,p)+(homes>0?Math.min(3,Math.ceil(homes/5)):0)+crew
+ return spaceTrust(old,p)+(homes>0?Math.min(3,Math.ceil(homes/5)):0)
 }
 
 // Credit a protected building once, even if it is released and listed again.

@@ -98,7 +98,7 @@ import {activity,milestones as residentMilestones} from './routines.js'
 import {peoplePanel,badge,impact} from './peoplePanel.js'
 import {walkGrid,pose} from './residentPaths.js'
 import {sculpt,validPlan,floorArea,N} from './architecture.js'
-import {matchesSite,varyConcept} from './commission.js'
+import {commissionRecord,matchesSite,restoreCommissions,varyConcept} from './commission.js'
 import {openDesk} from './architectDesk.js'
 import {formats,foodType,foodReport,foodForecast,foodMap,foodPrice,storeFrame} from './groceries.js'
 import {libraryReader} from './bookReader.js'
@@ -578,6 +578,7 @@ function checkSlot(){
 }
 addEventListener('storage',e=>{if(e.key===saveKey||e.key===null)checkSlot()})
 function restoreCity(s,addresses=coords){
+ restoreCommissions(s)
  restoreFinance(s)
  if(s.lots.length===24)s.lots.push(...init().lots.slice(24))
  applySplits(s,defaults,addresses,addresses===coords?siteNames:siteNames.slice())
@@ -619,7 +620,7 @@ function save(){
  return storeCity(state)
 }
 let curbDraft=null,inspection=null
-let viewing=null,selected=2,draft=null,preferred='Self',credit=0,cityBase,streetWidth=state.street
+let viewing=null,selected=2,draft=null,preferred='Self',cityBase,streetWidth=state.street
 const facade=(x,z,angle,fn)=>{ox=x;oz=z;rot=angle;fn();ox=oz=rot=0}
 function table(x,z,sx=1,venue=false){
  pole(x,.75,z,1,.07,0xd89758);pole(x,.375,z,.09,.75,black);pole(x,.035,z,.55,.065,steel)
@@ -3917,7 +3918,6 @@ function award(){
  let a=briefs[state.awards.length];if(!a||!a[4]())return
  state.cash+=a[3];state.awards.push(a[0]);history(a[0]+' · Civic grant '+money(a[3]));note('Brief fulfilled · '+a[0]+'   +'+money(a[3]))
 }
-const credits=['Disclose automation','Joint studio credit','Withhold authorship','Attribute to Vale Studio','Invent a studio history']
 function price(){
  let p=draft,o=state.lots[selected]
  let cost=(p.style==7?108+p.w*p.d*.31:p.style==6?58:p.style>=4?99:90+floorArea(p)*.145)+p.trees*9+37*p.art+28*p.cover+39*p.roof+33*p.fountain+13*p.light
@@ -3961,7 +3961,7 @@ function propose(source){
  if(p.style>=4){delete p.split;delete p.edge;p.set=0;setStalls(p,0)}
  if(foodType(p,0))storeDefaults(p)
  if(facility(p,0))communityDefaults(p)
- preferred=source;credit=0;proposed=designSignature(p);state.lastPip=state.seconds;focusSite();build();show()
+ preferred=source;proposed=designSignature(p);state.lastPip=state.seconds;focusSite();build();show()
 }
 function commissionIssue({cost,bot}){
  const o=state.lots[selected]
@@ -4051,7 +4051,7 @@ function submit(){
  if(proposed)state.taste[designSignature(p)==proposed?'accepted':'edited']++
  const design={...p};delete design.tenants;delete design.vacancy
  state.taste.built.push(design);state.taste.built=state.taste.built.slice(-20)
- let j={i:selected,left:seconds,duration:seconds,bot,cost,p:{...p,author:bot?['Autonomous works','Joint studio','Unsigned','Vale Studio','Atelier of the Sound'][credit]:({Self:'Chief Architect',Studio:'Eider Architects',Artist:'Alderton Arts Trust'})[preferred],original:preferred,risk:bot?credit:0,age:0,newWork:true,value:bot?[1,4,2,8,12][credit]:5}}
+ const j={i:selected,left:seconds,duration:seconds,bot,cost,p:commissionRecord(p,preferred)}
  // Freeze the cost shown at commissioning. A birthday during construction must not add a penalty.
  j.losesLandmark=losesLandmark(state.lots[selected],p)
  useBoards(state,quote.discount)
@@ -4082,9 +4082,8 @@ function finishJob(j){
  handover(state,coords,survey().housing.lease,0,j.i,name)
  syncPeople(state,coords);refresh(state)
  delete p.recognized
- const reward=changeTrust(state,projectTrust(o,p,0,j.bot&&!p.risk))
+ const reward=changeTrust(state,projectTrust(o,p,0))
  if(j.losesLandmark??losesLandmark(o,p))history('Residents mourn the loss of '+(o.customName||siteNames[j.i])+trustNote(changeTrust(state,-5)))
- if(p.risk==4)history('Atelier of the Sound recalls six winters spent drawing the light at '+name+' from the same borrowed room. The sketches have been promised to the municipal archive.')
  history(name+' · '+designName(p)+' / '+p.author+trustNote(reward),p.style===6?'detail':'project')
  note((nameText(p.customName)||foodType(p,0)?.brand||name)+' completed · '+p.author)
  metrics=survey();build();award();save()
@@ -4234,10 +4233,6 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  for(let [i,p] of state.lots.entries()){
  p.age++
  if(preservationTrust(p))history(cityName(i)+' · Landmark preserved'+trustNote(changeTrust(state,1)))
- if(p.risk>=2&&!p.exposed&&p.age>=2&&Math.random()<(p.risk-1)*.068){
- p.exposed=true;p.value-=10;state.trust=max(0,state.trust-p.risk*4);state.scandal=7
- let s='Quay Journal traced the plans for '+cityName(i)+' to a municipal design machine.';history(s);note(nameText(s))
- }
  if(p.newWork&&p.age==5){
  let s=p.style>=4&&p.style<6&&p.trees>=2?'The chess tables at '+cityName(i)+' have a waiting list.':p.art&&p.trees<2?'The new work at '+cityName(i)+' draws a crowd at the unveiling. The steps are empty again on Monday.':'People have started using '+cityName(i)+' as a meeting place.'
  if(p.style!=6){
@@ -4683,7 +4678,7 @@ function editor(i,assist=false){
  if(ride)exitTrain()
  if(draft||drawing)closePanel()
  financed=false;bondReview=0
- dismiss();review=null;selected=i;draft={...cityProject(i)};proposed=null;preferred='Self';credit=page=0
+ dismiss();review=null;selected=i;draft={...cityProject(i)};proposed=null;preferred='Self';page=0
  state.taste.visits[i]=(state.taste.visits[i]||0)+1
  curbDraft=state.frontWidths?.[i]??state.street
  panel='design';orbitDrag=false;focusSite();show()
@@ -5321,7 +5316,7 @@ function show(){
  let a=['Self','Studio','Artist','Pip','Robotics']
  html+=field('Design team',choose('designer',['Personal design','Eider Architects','Human artist','With Pip','Robotics bureau'],a.indexOf(preferred)))
  if(preferred!='Self')html+=btn('proposal',preferred=='Artist'?'Commission a sculpture preview':'Generate a proposal','action')
- if(price().bot)html+=field('Public record',choose('credit',credits,credit))+'<p>'+(credit>=2?'The original plans will remain in the municipal archive.':'The design team will be listed in the public register.')+'</p>'
+ if(price().bot)html+='<p>Uses one robotics crew. Changing teams affects price and timing. The same design earns the same trust and neighborhood character.</p>'
  html+='<hr>'+row('Current record',state.lots[selected].author)+row('Crews available',available()+' / '+state.fleet)
  const original=state.lots[selected],target=relocationTarget(selected)
  if(target>=0)html+=btn('move'+target,'Relocate original to '+cityName(target)+' · $160k','action')
@@ -7519,7 +7514,11 @@ function action(id){
  if(id=='delegate'){
  let row=state.lots.map((p,i)=>i).filter(i=>!coords[i].frontage&&!state.lots[i].protected&&!occupiedGarden(i)&&!state.jobs.find(j=>j.i==i)).sort((a,b)=>state.lots[a].trees-state.lots[b].trees).slice(0,3)
  if(available()<3||row.length<3)return note('Three available crews and three unprotected sites required.')
- if(spend(490))for(let i of row){let p=state.lots[i];state.jobs.push({i,bot:1,left:9+i%5,p:{...p,style:p.style==6?4:p.style,trees:5,cover:p.style<4,light:true,art:true,roof:p.style<4,author:'Autonomous works',newWork:true,age:0,value:2,risk:0}})}
+ if(spend(490))for(const i of row){
+  const p=state.lots[i]
+  const design={...p,style:p.style==6?4:p.style,trees:5,cover:p.style<4,light:true,art:true,roof:p.style<4}
+  state.jobs.push({i,bot:1,left:9+i%5,p:commissionRecord(design,'Robotics')})
+ }
  build()
  }
  metrics=survey();award();if(panel)show();save()
@@ -7589,8 +7588,7 @@ document.addEventListener('input',e=>{
   return
  }
  if(id=='quality'){quality=[0,410000,710000,1010000,1750000][n];try{localStorage.setItem('rain.graphics',quality)}catch{}resize();return}
- if(id=='designer'){preferred=['Self','Studio','Artist','Pip','Robotics'][n];credit=0;show();return}
- if(id=='credit'){credit=n;show();return}
+ if(id=='designer'){preferred=['Self','Studio','Artist','Pip','Robotics'][n];show();return}
  if(id==='soundSeason')return setSeason(n)
  if(id=='weather'){state.weather=n;rainLife.trackWeather(state);metrics=survey();save();return}
  if(id=='hour'){state.minute=n*60;metrics=survey();return}
