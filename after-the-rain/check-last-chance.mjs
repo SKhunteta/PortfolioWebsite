@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {lastChance,traces,buildings,blocked,safeLanding,traceAt,inTown,at,insideLot,lots,districts,mileposts,south,north,deckHeight} from '../public/after-the-rain/lastChance.js'
+import {drawBunker} from '../public/after-the-rain/chanceBunker.js'
+import {lastChance,bunker,traces,buildings,blocked,safeLanding,traceAt,inTown,at,insideLot,lots,districts,mileposts,south,north,deckHeight} from '../public/after-the-rain/lastChance.js'
 import {span} from '../public/after-the-rain/spruceSpan.js'
 import {records,byId,graves,families,evidence,papers,restoreChance} from '../public/after-the-rain/chanceArchive.js'
 import {localChoices,journal} from '../public/after-the-rain/chanceJournal.js'
@@ -39,6 +40,26 @@ for(const b of buildings){
  assert.equal(blocked(x+15*b.side,b.z),!!b.floors,b.id)
  const p=safeLanding(at(b.m,15*b.side))
  assert.ok(!blocked(p.x,p.z))
+}
+// The ridge road and doorway stay open. Both banks, cots, lockers and the
+// recorder desk stop a walker, including one landing from flight.
+assert.equal(byId.bunker.lot,bunker.id)
+for(let m=584;m<=600;m+=.25)assert.ok(!blocked(x,z-m))
+for(let d=0;d<13.2;d+=.1)assert.ok(!blocked(x-d,bunker.z))
+for(const [u,v] of [[-5,0],[0,7],[0,-7],[1,5],[1,-5],[-3,2],[4,1.5]]){
+ const p={x:bunker.x+u,z:bunker.z+v}
+ assert.ok(blocked(p.x,p.z))
+ safeLanding(p)
+ assert.ok(!blocked(p.x,p.z))
+}
+for(const winter of [false,true])for(const near of [false,true]){
+ const labels=[]
+ function part(x,y,z,w,h,d,color,...angles){
+  assert.ok([x,y,z,w,h,d,color,...angles].every(Number.isFinite))
+  assert.ok(w>0&&h>0&&d>0)
+ }
+ drawBunker({b:bunker,box:part,rock:part,paint:name=>labels.push(name),winter,near})
+ assert.equal(labels.includes('WEATHER POST'),near)
 }
 assert.equal(traceAt(x+25,z),undefined)
 assert.ok(blocked(x,z-403))
@@ -114,6 +135,24 @@ const move=p=>{here=safeLanding({...p})}
 const book=journal({append(){}},state,{move,go:move,reset(){},resume(){},save(){}})
 delete globalThis.document
 const choose=id=>book.click('lc:'+id,here,[])
+choose('route')
+assert.match(el.innerHTML,/lc:go:bunker/)
+choose('go:bunker')
+choose('find:bunker')
+assert.ok(!state.chance.found.includes('bunker'))
+choose('in:'+bunker.id)
+assert.equal(insideLot(here),bunker)
+assert.match(localChoices(here,[]).join(''),/Read the watch log/)
+here={x:bunker.x+3.1,z:bunker.z+5}
+assert.ok(!blocked(here.x,here.z))
+choose('find:bunker')
+assert.match(el.innerHTML,/lc:tape/)
+assert.match(el.innerHTML,/lc:go:wire/)
+assert.ok(restoreChance(state.chance).found.includes('bunker'))
+choose('close')
+choose('out')
+assert.equal(insideLot(here),undefined)
+assert.ok(!blocked(here.x,here.z))
 for(const r of records){
  choose('go:'+r.id)
  const lot=lots[r.lot]

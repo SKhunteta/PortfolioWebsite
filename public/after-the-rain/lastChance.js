@@ -29,7 +29,7 @@ export const districts=[
  [299,'Saint Agnes Hill','Church, cemetery, infirmary and school'],
  [333,'Upper Chance','Last cabins and hillside claims'],
  [380,'The Works','Stamp mill, tramway and No. 2 hoist'],
- [524,'The Headwaters','Discovery creek and the ridge observatory']
+ [524,'The Headwaters','Discovery creek, ridge observatory and abandoned military bunker']
 ].map(([m,name,tip])=>({m,name,tip,...at(m)}))
 export function district(m){
  if(m< -160)return m<south+130?districts[0].name:'Freight road · mile '+Math.floor((m-south)/1609.34)
@@ -78,7 +78,8 @@ export const buildings=[
  [-1,235,14,2,'BENEVOLENT HALL',0x944039],[1,249,10,1,'HO  •  NOODLES',0x978459],
  [-1,267,11,1,'INFIRMARY',0x7e8780],[1,299,12,2,'ST AGNES',0x9d9b82],
  [-1,321,11,1,'CLAIM  8',0x6d5b44],[1,343,11,1,'FARRIER',0x7e6340],
- [-1,383,13,1,'ENGINE SHED',0x9a593b],[1,584,11,1,'OBSERVATORY',0x62757a]
+ [-1,383,13,1,'ENGINE SHED',0x9a593b],[1,584,11,1,'OBSERVATORY',0x62757a],
+ [-1,598,12,1,'Bunker 06',0x787e74]
 ].map(([side,m,w,floors,sign,color])=>({ ...at(m,side*11),m,side,w,floors,sign,color,id:'lot'+(side<0?'W':'E')+m}))
 // Road houses, relay barns and abandoned settlements between landing and town.
 export const mileposts=[]
@@ -92,6 +93,7 @@ for(let mile=1;mile<=11;mile++){
  }
 }
 export const lots=Object.fromEntries(buildings.map(b=>[b.id,b]))
+export const bunker=lots.lotW598
 export const plotAt=m=>buildings.find(b=>b.m===m)
 export const insideLot=p=>buildings.find(b=>b.floors&&Math.abs(p.x-b.x)<3.82&&Math.abs(p.z-b.z)<b.w/2-.16)
 export function blocked(x,z){
@@ -100,9 +102,15 @@ export function blocked(x,z){
  if(Math.abs(m-510)<18.2&&dx>1.96&&dx<2.55)return true
  if(dx<1.28&&Math.abs(m-403)<1.6)return true
  if(Math.abs(dx-3.53)<.53&&Math.abs(m-8)<.54)return true
+ // The ridge bunker has earth banks outside and bunks and lockers along the walls.
+ const bx=x-bunker.x,bz=Math.abs(z-bunker.z)
+ if(bz<8.8&&bx> -6.95&&bx<4.74){
+  if(bx< -3.55||bz>5.55||bx>3.55&&bz>.71)return true
+  if(bz>4.1&&Math.abs(bx)<2.85||bx< -2.24&&bz<3.5)return true
+ }
  if(dx<6.6||dx>15.4)return false
  return buildings.some(b=>{
-  if(!b.floors)return false
+  if(!b.floors||b===bunker)return false
   const u=(x-b.x)*b.side,v=Math.abs(z-b.z)
   return Math.abs(u)<4.29&&v<b.w/2+.27&&(u>3.7||v>b.w/2-.28||u< -3.69&&v>.71||u>2.24&&v<1.45)
  })

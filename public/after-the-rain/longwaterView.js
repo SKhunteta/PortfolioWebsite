@@ -5,9 +5,10 @@ import {paintVillage} from './atlasSettlementScene.js'
 import {nearbyVillage,villageSolid,projectIncome} from './atlasSettlementModel.js'
 import {transitionScale,planHeight,wheelFactor,revealCamera} from './atlasZoom.js'
 import {rangers,patrol,nearbyRanger,cameraFor,rangerPanel,observeDuty,paintPatrol} from './forestRangers.js'
+import {sketchBunker} from './chanceBunker.js'
 import {sketchSpan} from './spruceSpan.js'
 import {journal,localChoices} from './chanceJournal.js'
-import {at,chain,district,insideLot,deckHeight,spruceSpan,mileposts,districts} from './lastChance.js'
+import {at,bunker,chain,district,insideLot,deckHeight,spruceSpan,mileposts,districts} from './lastChance.js'
 import {station,range,receiver,solid} from './listening.js'
 import {feedbackButton} from './feedback.js'
 import {townAnimals,animalParts,species,inFocus} from './lastChanceWildlife.js'
@@ -84,11 +85,16 @@ function fallback(canvas,f,season){
   if(!flight)sketchSpan(g,p,yaw,camera,horizon,season===3)
   const room=insideLot(p)
   for(const q of points){
-   if(q.side&&room===q)continue
-   const u=q.x-p.x,v=q.z-p.z,d=u*sin(yaw)-v*cos(yaw)
+   if(q.side&&room===q&&q!==bunker)continue
+   const offset=q===bunker?(room===bunker?-3.7:0):0
+   const u=q.x+offset-p.x,v=q.z-p.z,d=u*sin(yaw)-v*cos(yaw)
    if(q.village)continue
    if(d<=(q.kind ? .6 : 1)||d>600)continue
    const left=240+310*(u*cos(yaw)+v*sin(yaw))/d,b=horizon+(camera-height(q.x,q.z))*310/d
+   if(q===bunker){
+    sketchBunker(g,left,b,310/d,room===bunker,season===3)
+    continue
+   }
    if(q===station){
     g.save();g.translate(left,b);g.scale(310/d,310/d)
     g.fillStyle='#8e513b';g.fillRect(-4,-3,8,3)

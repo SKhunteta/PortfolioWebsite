@@ -1,4 +1,4 @@
-import {at,chain,buildings,insideLot,districts,mileposts,lots,traceAt,spruceSpan,lastChance} from './lastChance.js'
+import {at,bunker,chain,buildings,insideLot,districts,mileposts,lots,traceAt,spruceSpan,lastChance} from './lastChance.js'
 import {byId,records,papers,graves,evidence,families,timeline} from './chanceArchive.js'
 import {species} from './lastChanceWildlife.js'
 import {plate} from './chancePlates.js'
@@ -27,6 +27,7 @@ function plat(c){
 }
 export function localChoices(p,animals){
  const lot=insideLot(p),choices=[],t=traceAt(p.x,p.z)
+ if(lot===bunker)return [tab('find:bunker','Read the watch log'),tab('out','Step outside')]
  if(lot)return [tab('find:'+records.find(r=>r.lot===lot.id).id,lot.m===84?'Open box 17':lot.m===303?'Watch the relay':lot.m===299?'Pull the bell rope':lot.m===-85?'Play piano':'Open drawer','primary'),tab('out','Step outside')]
  const porch=buildings.find(b=>b.floors&&Math.abs(p.z-b.z)<=b.w/2+.1&&Math.abs(p.x-b.x)<=11.1)
  if(porch)choices.push(tab('in:'+porch.id,'Enter '+place(porch)))
@@ -51,9 +52,9 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
  function close(){
   modal.hidden=true;modal.replaceChildren();notice='';resume()
  }
- function page(title,html){
+ function page(title,html,year=1901){
   reset();modal.hidden=false
-  modal.innerHTML='<header><small>LAST CHANCE &nbsp; / &nbsp; 1901</small>'+tab('close','Back to town ×')+'</header>'+
+  modal.innerHTML='<header><small>LAST CHANCE &nbsp; / &nbsp; '+year+'</small>'+tab('close','Back to town ×')+'</header>'+
    '<nav>'+[['route','Travel'],['plat','Plat'],['history','Timeline'],['families','Families'],['gazette','Gazette'],['finds','Objects'],['wild','Wildlife']].map(([id,label])=>tab(id,label)).join('')+'</nav>'+
    '<main><h2>'+title+'</h2>'+html+'</main>'
   modal.scrollTop=0
@@ -61,6 +62,7 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
  }
  function toRecord(r){
   const b=lots[r.lot]
+  if(b===bunker)return go(at(b.m),-Math.PI/2)
   if(b)return go(at(b.m,b.side*(b.floors?4.75:8.55)),b.side*Math.PI/2)
   go({x:r.x,z:r.z+(r.kind==='Grave'?2.6:2.1)},0)
  }
@@ -76,12 +78,18 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
   if(r.id==='keys')h+='<div class="lckeys">'+[262,294,0,330,0,392,440,0].map((f,i)=>f?tab('key:'+f,'CDEFGABC'[i]):'<button disabled>×</button>').join('')+'</div>'
   if(r.id==='church')h+=tab('ring','Ring bell & scatter ravens')
   if(['keys','church','wire'].includes(r.id))h+=tab('sound',sound.on?'Mute sound':'Enable sound')
+  if(r.id==='ridge')h+=tab('go:bunker','Follow the path 14 m north to Bunker 06')
+  if(r.id==='bunker')h+=block('Field tape 06 · Side B',
+   '<p>Boots crunch in the snow, then stop. Under the hiss, five tones. Two short, one long, two short.</p>'+
+   tab('tape','Play field tape with sound','primary')+tab('sound',sound.on?'Mute sound':'Enable sound')+
+   '<output class="lctape" aria-live="polite"></output>')+
+   tab('go:ridge','Visit the ridge observatory')+tab('go:wire','Compare the telegraph strip')
   if(r.id==='dogs')h+=tab('wild','Meet the Chance Dogs')
   if(r.kind==='Grave')h+=tab('families','Check the household rolls')+tab('cemetery','Browse grave plots')
   if(['bell','home','hall','ledger','poster','survey','shares','discovery'].includes(r.id))h+=tab('families','Find related records')
   if(r.id==='river')h+=tab('go:discovery','Follow the Carry to the forks')
   h+=tab('go:'+r.id,'Return to this site')
-  page(r.name,h)
+  page(r.name,h,r.id==='bunker'?1969:undefined)
  }
  function adoption(){
   return block('Birch · '+c.trust+' / 3','<p>'+ (notice||'Visit the livery on separate outings. Stay close to the white-blazed dog and choose Sit with Birch. Come back from the atlas to visit again.')+'</p>'+
@@ -108,7 +116,7 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
    return move(at(b.m,b.side*(cmd==='in'?8.55:5)),b.side*Math.PI/2)
   }
   if(cmd==='find'){
-   if(!r||dist(p,r)>7.1)return
+   if(!r||(r.id==='bunker'?insideLot(p)!==bunker:dist(p,r)>7.1))return
    enter(c.found,r.id)
    if(r.lot)enter(c.visits,r.lot)
    if(r.id==='wire')lastSignal=performance.now()+2400
@@ -121,10 +129,19 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
    c.signatures.push(name+' · '+today());c.signatures=c.signatures.slice(-12);save()
    return showRecord(byId.register)
   }
+  if(cmd==='tape'&&has('bunker')){
+   const strip=modal.querySelector('.lctape')
+   if(!strip)return
+   if(!sound.on)sound.enable()
+   strip.textContent=sound.on?'  ♪  ·· — ··':'Audio unavailable ·· — ··'
+   sound.tape()
+   modal.querySelector('[data-lw="lc:sound"]').textContent=sound.on?'Mute sound':'Enable sound'
+   return
+  }
   if(cmd==='sound'){
    const wire=modal.querySelector('.lcwire'),keys=modal.querySelector('.lckeys')
    sound.enable()
-   if(!modal.hidden)showRecord(byId[wire?'wire':keys?'keys':'church'])
+   if(!modal.hidden)showRecord(byId[modal.querySelector('.lctape')?'bunker':wire?'wire':keys?'keys':'church'])
    else say(sound.on?'Local sounds on.':'Local sounds off.')
    return
   }
@@ -153,7 +170,7 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
   if(cmd==='cemetery')return page('Saint Agnes plots','<p>Pass the post office on the east side. Walk up to each marker to read it.</p>'+graves.map(route).join(''))
   if(cmd==='route')return page('Twelve miles north',
    '<p>Travel to a stop, then walk. Use E or tap a nearby doorway, drawer or marker. Press J to reopen this journal. Try Night for owls and Autumn for salmon.</p>'+
-   [byId.dogs,byId.press,byId.plates,byId.census,byId.keys,byId.church,byId.wire,byId.ridge].map(route).join('')+tab('cemetery','Cemetery plots')+
+   [byId.dogs,byId.press,byId.plates,byId.census,byId.keys,byId.church,byId.wire,byId.ridge,byId.bunker].map(route).join('')+tab('cemetery','Cemetery plots')+
    destinations.map((d,i)=>tab('to:'+i,'<b>'+d.name+'</b><span>'+(d.tip||'Relay barns and road house')+'</span>', 'lcroute')).join(''))
   if(cmd==='plat')return page('Reconstruct the valley',plat(c)+block('Parcel index',buildings.filter(b=>b.m>=-110&&b.m<400).sort((a,b)=>a.m-b.m).map(b=>tab('go:'+records.find(r=>r.lot===b.id).id,(c.visits.includes(b.id)?'✓ ':'')+place(b))).join('')))
   if(cmd==='families')return page('Five households',families.map(f=>{

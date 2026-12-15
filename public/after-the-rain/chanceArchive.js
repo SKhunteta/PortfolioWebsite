@@ -15,6 +15,8 @@ export const timeline=[
  [1910,'Bell Creek changes course through the hotel. The old channel never fills again.'],
  [1912,'The last commercial steamer takes the school piano south.'],
  [1938,'Ada Bell, the last permanent resident, dies in her cottage.'],
+ [1958,'An army weather detachment builds Bunker 06 above Two Baskets Bridge. Crews rotate in from Widow’s Inlet.'],
+ [1969,'The last two observers carry the weather station down the freight road in pieces. The concrete shell stays on the ridge.'],
  [1974,'The Longwater Historical Society installs the brass plaques.'],
  ['Today','Population 0. The river remains a working fishing ground. Visitors use the storm register at the gate.']
 ]
@@ -86,6 +88,7 @@ const objects=[
  ['tram',383,'Tram ticket','End of the electric line','Hotel to No. 2, via the school, five cents. The punched date is 2 December 1903. The clipping in the museum gives the wrong year.'],
  ['discovery',528,'Claim book','Above the forks · 1897','Tom Bell recorded three bottles of gravel from this bend. His sketch calls the reach Two Baskets, the name the Reed Water fishers gave him. He marked their landing with an X.'],
  ['ridge',584,'Instrument log','Ridge observation station','1911. Thermograph wick dry. Snow gauge split at the seam. The last observer stopped the clock and stacked twelve copper rain cups upside down on the sill.'],
+ ['bunker',598,'Military bunker','Bunker 06 · Last watch','14 November 1969. Snow at the pass. We took the aerial down at noon. At four the cups in the old observatory started ringing again. Holt carried the recorder across the road in his coat. You can hear him counting the steps back. Halfway through, he stops. Something keeps counting.'],
  ['river',-18712,'River history','Two Baskets and the Carry','Reed Water families call the landing Two Baskets, for the paired fish weirs, and the passage uphill the Carry. We renew the willow ribs together every spring. The freight road cut across our portage. Our crews still count the first run here each year. — Reed Water river council, 2042'],
  ['span',510,'Bridge','Two Baskets Bridge','The river council and the Historical Society rebuilt the foot crossing together in 1974. From the crown you can see the two willow weirs that gave this bend its name.'],
  ['bridge',451,'Railway','Broken trestle','The approach rails end in midair. The flood took out the central span. Follow the intact path on the west side up to the discovery bar.'],
