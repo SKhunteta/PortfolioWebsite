@@ -37,6 +37,14 @@ Open **Pip → Pip workshops & charging** to visit a staffed counter or a charge
 
 Only companions near the camera need individual movement. Charge and friendships persist across trips. Ordinary street poses are recreated on arrival. The city retains up to 128 inherited or independent Pips, favoring the regular cast and people the player knows.
 
+## Robotic forest rangers
+
+Choose **Explore → Robotic forest rangers** or open the Longwater atlas. Follow Bracken in Cathedral Groves, Sedge in Blackwater Muskeg or Rowan at Mill River in Lower Longwater. Walkers can also join a passing ranger within 18 metres. Drag to change the view. Walk, use the joystick or select **Stop following** to leave.
+
+Each circuit takes about a minute. Within 8 metres, stay through the middle of a stop to record soil sampling, balsam removal or care for an injured fawn. The results are under **Field notes → Robotic forest rangers**. Balsam is pulled once per outing. Later laps check for regrowth. The nine observations persist across saves and do not affect timber or cash.
+
+Run `node after-the-rain/check-forest-rangers.mjs` to check the routes, animations and saved observations.
+
 ## Longwater Listening Station and storm repairs
 
 Open **Explore → Longwater Listening Station** or choose the station in the Longwater forest atlas. On foot within 25 metres, **Listen to tapes** opens three nine-second recordings. Each has a pulse strip, a description and an operator’s note. Play starts audio only for that tape. Switching reels, leaving the archive or hiding the tab stops playback.

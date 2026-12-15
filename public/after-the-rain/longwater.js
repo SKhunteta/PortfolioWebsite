@@ -164,6 +164,7 @@ const point=p=>({x:p.x,z:p.z})
 export function restoreForest(s){
  const old=s.longwater||{}
  const f=s.longwater={projects:[],pins:[],
+  rangerNotes:Number.isInteger(old.rangerNotes)&&old.rangerNotes>=0&&old.rangerNotes<512?old.rangerNotes:0,
   seen:Array.from(new Set(Array.isArray(old.seen)?old.seen.filter(i=>Number.isInteger(i)&&regions[i]):[])),
   last:valid(old.last)?point(old.last):null}
  if(Array.isArray(old.projects))for(const p of old.projects.slice(0,200)){
