@@ -679,3 +679,53 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #panel .financeCard summary{padding:9px 0 2px;font-size:14px}
 .bondDesk{margin-top:12px}
 #letter .startFinance{display:block;font:13px/1.4 Arial,sans-serif;text-align:left;color:var(--gold);margin-top:8px}
+
+/* Keep the same direct link available when the HUD is hidden or still loading. */
+.feedbackButton{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;
+ min-width:44px;min-height:44px;padding:0 12px;touch-action:manipulation;pointer-events:auto;
+ color:var(--gold);font:600 13px system-ui;letter-spacing:normal;text-decoration:none;
+ background:#10191fed;border:var(--line);border-radius:5px
+}
+.feedbackButton::before{
+ content:"";width:19px;height:19px;background:currentColor;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8l-6 4v-4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM7 9h10M7 13h6'/%3E%3C/svg%3E") center/contain no-repeat
+}
+.feedbackButton:hover,.feedbackButton:focus-visible{color:white;background:#243944}
+.feedbackButton:focus-visible,.pipFeedback:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#giveFeedback{position:fixed;z-index:10;top:max(var(--pad),env(safe-area-inset-top));left:max(var(--pad),env(safe-area-inset-left))}
+#hud header{padding-left:calc(132px + env(safe-area-inset-left))}
+#giveFeedback:has(~ #hud.viewing){top:auto;left:auto;right:max(var(--pad),env(safe-area-inset-right));bottom:max(var(--pad),env(safe-area-inset-bottom))}
+#giveFeedback:has(~ #hud.watchingTown #watchBar.quiet):not(:hover,:focus){opacity:.45}
+.pipFeedback{display:flex;gap:9px;text-decoration:none;min-height:44px;pointer-events:auto}
+@media(max-width:1000px){
+ #giveFeedback{font-size:0;gap:0;padding:0}
+ #hud header{padding-left:calc(54px + env(safe-area-inset-left))}
+}
+@media(max-width:540px){
+ #brand,#brand span{min-width:0}
+ #brand span{font-size:11px;letter-spacing:.07em}
+ #brand small{max-width:100%;letter-spacing:.08em}
+ #hud header{gap:6px}
+ #status{flex:none;max-width:100%}
+ #status #clock{white-space:nowrap}
+ #status #balance{min-width:0}
+}
+@media(max-width:415px){
+ #brand span{font-size:0}
+ #brand small{font-size:10px;line-height:1.25;white-space:normal;letter-spacing:.04em;margin:0}
+}
+@media(max-width:364px){
+ #brand{display:none}
+ #hud header{justify-content:flex-end}
+}
+dialog .feedbackButton{font-size:0;gap:0;padding:0}
+:is(#dispatch,#calendarDialog,#importDialog,#rainLens) .feedbackButton{float:right;margin-left:6px}
+#stationStudio .feedbackButton{margin-left:auto}
+#architect .feedbackButton,#longwater .feedbackButton,#region .feedbackButton,#mapViewer .feedbackButton{position:absolute;z-index:2}
+#architect .feedbackButton{top:calc(var(--pad) + 42px);left:var(--pad)}
+#longwater .feedbackButton{top:60px;left:12px}
+#longwater:has(.lwfield:not([hidden])) .feedbackButton{left:auto;right:94px;top:12px}
+#longwater:has(.lwreceiver:not([hidden])) .feedbackButton{right:12px}
+#region .feedbackButton{left:var(--pad);bottom:calc(var(--pad) + 32px)}
+#mapViewer .feedbackButton{top:calc(64px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}

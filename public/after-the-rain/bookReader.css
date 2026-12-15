@@ -77,3 +77,8 @@
 #bookReader .binding.long b{font-size:10.6px}
 #bookReader .binding.long svg{max-height:35px}
 #readAloud{white-space:pre-line}
+
+@media(max-width:385px){
+ .readingBar:has([data-read="larger"]) strong{display:none}
+ .readingBar:has([data-read="larger"]){justify-content:space-between}
+}

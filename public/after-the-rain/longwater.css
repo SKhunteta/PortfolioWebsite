@@ -28,7 +28,7 @@
 #longwater .lwclose{position:absolute;top:12px;right:12px;padding:9px 14px;background:#122529ee}
 #longwater .lwnorth{position:absolute;right:18px;bottom:16px;text-align:center;pointer-events:none}
 #longwater .lwfield{position:absolute;inset:0;overflow:hidden}
-#longwater .lwhud{position:absolute;top:14px;left:14px;padding:12px 15px;max-width:calc(100% - 138px);background:#0c1e23dc;border-radius:5px;pointer-events:none}
+#longwater .lwhud{position:absolute;top:14px;left:14px;padding:12px 15px;max-width:calc(100% - 160px);background:#0c1e23dc;border-radius:5px;pointer-events:none}
 #longwater .lwhud h3{margin:2px 0}
 #longwater .lwhud div{font-size:12px;color:#dae5e0}
 #longwater .lwstrip{background:#0b2026ed;padding:5px;border-radius:6px;position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;display:flex;flex-wrap:wrap;justify-content:center}

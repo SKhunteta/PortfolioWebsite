@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 import {paintPlan,drawPlan} from './cartography.js'
 import {valid,routeName} from './bus.js'
 import {laneValid,dockValid} from './bikes.js'
@@ -44,7 +45,7 @@ export function streetPlanner({state,id,name,plan,land,pos,commit,leave}){
  let mode=Object.keys(tools)[0],edits=original,start=null,preview=null,w,h,k,ox,oz
  const root=document.createElement('dialog')
  root.id='dispatch';root.className='streetEditor';root.setAttribute('aria-label','Street grid')
- root.innerHTML=`<section><header><small>Public works &nbsp; / &nbsp; ${name}</small><h2>${island?'Paths & boardwalks':'Street grid'}</h2></header>
+ root.innerHTML=`<section><header>${feedbackButton}<small>Public works &nbsp; / &nbsp; ${name}</small><h2>${island?'Paths & boardwalks':'Street grid'}</h2></header>
  <div class="streetPlan"><canvas aria-label="Edit the local street plan"></canvas></div>
  <footer>${island?'Public paths':'White · Street &nbsp; / &nbsp; Gold · Walk'} &nbsp; / &nbsp; Mint · Change &nbsp; / &nbsp; Blue · You</footer></section>
  <aside><button class="dismiss" data-do="exit" aria-label="Close street grid">×</button>

@@ -1,3 +1,4 @@
+import {feedbackButton,feedbackTarget} from './feedback.js'
 import {mapBoards} from './mapBoards.js'
 import {bearBall} from './blackBear.js'
 import {openMaps,mapsOpen} from './mapViewer.js'
@@ -4075,6 +4076,7 @@ function openBooks(id){
   meet:!forestWindow.open&&!viewing&&!roadTrip&&!ride&&!escort&&!excursion&&!draft?pid=>journalAction(String(pid)):null})
 }
 const calendarDialog=$('#calendarDialog'),importDialog=$('#importDialog')
+for(const dialog of [calendarDialog,importDialog])dialog.insertAdjacentHTML('afterbegin',feedbackButton)
 function confirmImport(incoming,reset){
  $('#currentDate').textContent=dateStr()
  $('#incomingDate').textContent=civicDate(incoming.day)
@@ -4193,9 +4195,9 @@ $('nav').innerHTML=navigation.map(([act,key,title])=>btn(act,icon(key)+title,'',
 $('#design').innerHTML=icon('camera')+'Views'
 $('#settings').innerHTML=icon('setup')
 if(!resumed){
- const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? Send feedback from ${icon('setup')} Settings.”</span>`
+ const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? <u>Send feedback</u>.”</span>`
  $('#letter .letterCopy').insertAdjacentHTML('beforeend',btn('economy','Start with $2M · See income & bonds','startFinance'))
- $('#letter').insertAdjacentHTML('beforeend',btn('office',hint,'pipFeedback'))
+ $('#letter').insertAdjacentHTML('beforeend',`<a class="pipFeedback" ${feedbackTarget} title="Send feedback (opens in a new tab)">${hint}</a>`)
 }
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
 const paceButton=$('#walkSpeed'),crouchButton=$('#crouch'),observeButton=$('#observe')
@@ -4948,8 +4950,8 @@ function pipPanel(){
  return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')
 }
 const feedbackLinks=`<div class="feedback">
- <a href="https://after-the-rain-feedback.coatedcycle1.chatgpt.site/" target="_blank" rel="noopener noreferrer">${icon('mail')} Send feedback</a>
- <span>Opens a private submission form in a new tab.</span>
+ <a ${feedbackTarget}>${icon('mail')} Send feedback</a>
+ <span>Opens a private form in a new tab. Screenshots and recordings are optional.</span>
 </div>`
 
 function show(){

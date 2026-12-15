@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 // The plates load only when opened. Detail positions are fractions of each
 // illustration, independent of the live planning map and its survey coordinates.
 const plates={
@@ -30,6 +31,7 @@ function mount(root){
   </div>
   <button class="mv-close" aria-label="Close maps" title="Close maps (Esc)" autofocus>×</button>
  </div>
+ ${feedbackButton}
  <div class="mv-stage">
   <img draggable="false" hidden alt="">
   <span role="status"></span>

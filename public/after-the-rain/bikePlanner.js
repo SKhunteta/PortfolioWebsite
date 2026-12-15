@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
 import {roadsFor,lengthOf} from './bus.js'
 import {sketch,laneValid,laneQuote,dockCost,placeDock,network,bikeShift,served,upkeep,limits,laneInk,dockInk} from './bikes.js'
@@ -7,7 +8,7 @@ export function bikePlanner({state,id,homes,name,here,pos,plan,commit,leave}){
  const root=document.createElement('dialog')
  root.id='dispatch';root.className='bikes'
  root.setAttribute('aria-label','Bike lane and bike share planner')
- root.innerHTML=`<section><header><small>Alderton Transit &nbsp; / &nbsp; Active travel</small><h2>${name}</h2></header>
+ root.innerHTML=`<section><header>${feedbackButton}<small>Alderton Transit &nbsp; / &nbsp; Active travel</small><h2>${name}</h2></header>
  <div class="streetPlan"><canvas aria-label="Paint bike lanes and place bike-share docks on the street map"></canvas></div>
  <footer><span style="color:${laneInk}">━ Bike lane</span> · <span style="color:${dockInk}">■ Dock</span> · <span style="color:#89dfd0">● Within ${limits.reach} m of a dock</span> · <span style="color:#f8a096">○ Not yet</span></footer></section>
  <aside><button class="dismiss" aria-label="Close bike planner" data-b="exit">×</button>

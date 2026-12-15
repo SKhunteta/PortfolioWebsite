@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 // Carstensen, Armstrong & O’Clair, pp. 220, 230–232. Two little worlds at
 // the edge of a shower. Durations are compressed for the Sound's clock.
 import {minutesPerSecond} from './calendar.js'
@@ -223,7 +224,7 @@ export function inspect(s,d,api){
  const lens=document.createElement('dialog')
  lens.id='rainLens'
  lens.setAttribute('aria-labelledby','rainSubject')
- lens.innerHTML='<small>Hand lens &nbsp; / &nbsp; '+labels[o.phase]+'</small><h2 id="rainSubject">'+o.title+'</h2>'+
+ lens.innerHTML=feedbackButton+'<small>Hand lens &nbsp; / &nbsp; '+labels[o.phase]+'</small><h2 id="rainSubject">'+o.title+'</h2>'+
   '<div class="rainArt">'+lensArt(d===4,o.phase)+'</div><p>'+o.text+'</p>'+
   '<div><button type="button" aria-pressed="false">Magnify</button><button type="button" aria-pressed="false">Pause</button><button type="button">Put lens away</button></div>'
  document.body.append(lens)

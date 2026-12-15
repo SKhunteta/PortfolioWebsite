@@ -1,4 +1,5 @@
 import {station,range,receiver,solid} from './listening.js'
+import {feedbackButton} from './feedback.js'
 import {openMaps} from './mapViewer.js'
 import {auroraStrength,paintAurora} from './aurora.js'
 import {standReader,describe,reclaim} from './forestLife.js'
@@ -82,7 +83,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
  const month=citySeason(s).month,civic=month<3||month===12?3:month<6?0:month<9?1:2
  let season=civic
  const q=sel=>root.querySelector(sel)
- root.innerHTML='<div class="lwmap"><canvas aria-label="Longwater survey map"></canvas><div class="lwtools">'+btn('plus','＋','')+btn('minus','−','')+btn('fit','Fit','')+btn('land','Land use','')+'</div>'+btn('exit','Return','lwclose')+'<small class="lwnorth">▲<br>N</small></div><aside></aside><div class="lwfield" hidden><canvas aria-label="Explore Longwater in 3D"></canvas><div class="lwhud"></div>'+btn('exit','Return','lwclose')+'<div class="lwstick"><i></i></div><div class="lwtip"></div><div class="lwstrip"></div></div>'
+ root.innerHTML=feedbackButton+'<div class="lwmap"><canvas aria-label="Longwater survey map"></canvas><div class="lwtools">'+btn('plus','＋','')+btn('minus','−','')+btn('fit','Fit','')+btn('land','Land use','')+'</div>'+btn('exit','Return','lwclose')+'<small class="lwnorth">▲<br>N</small></div><aside></aside><div class="lwfield" hidden><canvas aria-label="Explore Longwater in 3D"></canvas><div class="lwhud"></div>'+btn('exit','Return','lwclose')+'<div class="lwstick"><i></i></div><div class="lwtip"></div><div class="lwstrip"></div></div>'
  const aside=q('aside'),field=q('.lwfield'),canvas=q('.lwfield canvas'),stick=q('.lwstick'),tip=q('.lwtip')
  field.insertAdjacentHTML('beforeend',btn('deck','Listen to tapes','lwdeck'))
  const deck=q('.lwdeck'),archive=receiver(field,btn)
