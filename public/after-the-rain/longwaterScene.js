@@ -1,3 +1,4 @@
+import {villageScene,villageWalkers} from './atlasSettlementScene.js'
 import {onCircuit} from './forestRangers.js'
 import {rangerScene} from './rangerScene.js'
 import {station,range} from './listening.js'
@@ -93,7 +94,8 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
  const sun=new T.DirectionalLight(0xffe6b6,2.05);sun.position.set(-.75,.86,.38)
  scene.background=sky;scene.fog=new T.FogExp2(sky,.00045);scene.add(hemi,sun)
  const dummy=new T.Object3D(),tint=new T.Color()
- let receiver,ranger
+ let receiver,ranger,walkers
+ const villages=state.projects.filter(p=>p.village?.population)
  const turnout=(x,z)=>abs(x-station.x+9)<4&&z>station.z+7&&z<station.z+46
  const points=[station,...sites,...gates.filter(Boolean),...state.projects]
  // A clearing around a landing, or a level building pad blending into the slope.
@@ -241,7 +243,8 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
     box(a,1.2,b+3.06,1.25,2.4,.13,0x45382d)
     box(a,.15,b+4,8,.3,2,0xb0916d);box(a+2,h+2,b,1,3,1,0x504b47)
    }
-   if(p.use!=null){
+   if(p.village)villageScene(p,y,group,box,near,winter)
+   else if(p.use!=null){
     const count=[1,1,3,6,8,1,1][p.use]
     for(let l=0;l<count;l++)hut(count===1?0:(l%2?9:-9),-7+floor(l/2)*10,l%2?0x9e523b:0xd9b37e,p.use===4&&l<2)
     if(p.use===5||p.use===6){
@@ -353,7 +356,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   return u>v?nw*(1-u)+local(a+4,b)*(u-v)+se*v:nw*(1-v)+local(a,b+4)*(v-u)+se*u
  }
  let herd=null
- function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0,patrol=null){
+ function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0,patrol=null,lift=0){
   const {x,z}=p
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
@@ -367,6 +370,9 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   }
   stream(x,z,flight&&!low)
   works.animate(p,time,flight)
+  const village=!flight&&villages.find(q=>hypot(q.x-x,q.z-z)<80)
+  if(village)walkers??=villageWalkers(scene,cube,plain)
+  walkers?.draw(village,village?height(village.x,village.z):0,time,hour)
   if(patrol&&!flight){
    ranger??=rangerScene({scene,cube,geo,hold,ground:rangerGround})
    ranger.draw(patrol,time)
@@ -378,12 +384,12 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   }else receiver?.hide()
   sea.position.set(x,0,z)
   const y=local(x,z)
-  eye.position.set(x,max(0,y)+(flight?low?90:1050:y<0?.86:1.74),z)
+  eye.position.set(x,max(0,y)+lift+(flight?low?90:1050:y<0?.86:1.74),z)
   eye.rotation.set(pitch,-yaw,0,'YXZ')
   const day=clamp(.6+.9*cos((hour-780)*PI/720),.24,1)
   sky.set(weather===2?0x97c7e2:0xbdcdd0).multiplyScalar(day)
   dome.visible=aurora>0;dome.position.copy(eye.position);polarSky.set(aurora,time)
-  scene.fog.color.copy(sky);scene.fog.density=flight?.000077:weather===2?.0016:weather===3?.0085:.0045
+  scene.fog.color.copy(sky);scene.fog.density=flight?.000077:(weather===2?.0016:weather===3?.0085:.0045)/(1+lift*.02)
   sun.intensity=day*(weather===2?2.6:1.36);hemi.intensity=day*1.85
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}
   const a=time-herd.t,u=herd.x-6+a*.55,v=herd.z-7+sin(a*.36)*1.2,b=local(u,v)
@@ -395,6 +401,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   return y
  }
  return {draw,dispose(){
+  walkers?.dispose()
   ranger?.dispose()
   receiver?.dispose()
   works.dispose()

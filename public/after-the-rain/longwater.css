@@ -77,3 +77,18 @@
 #longwater .lwhud:has(~.lwtrack:not([hidden])){max-width:calc(100% - 170px);overflow-wrap:anywhere}
 #longwater .lwcard b{color:#f1d7a6}
 @media(max-width:385px){#longwater .lwtrack{top:121px}}
+/* Keep the back action, feedback link and field status separate when an
+   outing began in the world atlas. */
+#longwater:has(.lwfield:not([hidden])):not(:has(.lwreceiver:not([hidden]))) .feedbackButton{right:132px}
+#longwater .lwfield .lwhud{max-width:calc(100% - 198px);overflow-wrap:anywhere}
+#longwater .lwclose{min-height:44px}
+@media(max-width:360px){
+ #longwater .lwtools button{padding:5px 7px}
+ #longwater .lwfield .lwhud{padding:9px;font-size:12px}
+ #longwater .lwfield .lwhud small{font-size:10px;letter-spacing:.04em}
+}
+@media(max-width:360px),(max-height:550px){
+ #longwater .lwstrip{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x}
+ #longwater .lwstrip button{white-space:nowrap;flex:none}
+ #longwater .lwtip,#longwater .lwstick{bottom:76px}
+}

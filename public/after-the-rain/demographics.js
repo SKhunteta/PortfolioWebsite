@@ -75,8 +75,10 @@ export function demographics(s,metrics,view,btn,row){
   }else out+='<p>A five-year projection appears after 90 days of records.</p>'
   if(d<0)out+='<hr><small>Compare towns</small>'+places.map(i=>btn('censusTown-'+i,name(i)+' · '+fmt(live?counts[i]:y.areas[i].end)+' &nbsp; ('+signed((live?counts[i]:y.areas[i].end)-y.areas[i].start)+')','action')).join('')
   if(d<0&&live&&s.north){
-   const total=portsNorth.reduce((a,q)=>a+s.north.towns[q.id].count,0)
+   const settlements=s.longwater?.projects?.filter(p=>p.village)||[]
+   const total=portsNorth.reduce((a,q)=>a+s.north.towns[q.id].count,0)+sum(settlements,p=>p.village.population)
    out+='<hr><small>Longwater · Northern communities</small>'+portsNorth.map(q=>row(q.name,fmt(s.north.towns[q.id].count))).join('')+
+    (settlements.length?'<small>Longwater · Settlements</small>'+settlements.map(p=>row(p.name,fmt(p.village.population))).join('')+btn('worldMap','Manage settlements','action'):'')+
     row('Longwater residents',fmt(total))+row('Sound and Longwater',fmt(total+now))+btn('north-board','Northern routes','action')
   }
  }else if(tab===1){

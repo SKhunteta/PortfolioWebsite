@@ -1,3 +1,5 @@
+import {cameraToAtlas,planHeight,aerialAngles,wheelFactor,revealCamera} from './atlasZoom.js'
+import {worldToLocal as atlasLocal} from './atlasGeo.js'
 import {roadTraffic,driving as drivingTrip,crossesDrive} from './roadTraffic.js'
 import {roofOptions,roofIndex,setRoof,roofDetail,arcadeFloors} from './rooftops.js'
 import {streetAt,streetReport,frontageRoad,drawCurbs} from './siteSurvey.js'
@@ -7,6 +9,8 @@ import * as pipSurprises from './pipSurprises.js'
 import {feedbackButton,feedbackTarget} from './feedback.js'
 import {mapBoards} from './mapBoards.js'
 import {bearBall} from './blackBear.js'
+import {showAtlas} from './atlas.js'
+import {advanceSettlements} from './atlasSettlement.js'
 import {openMaps,mapsOpen} from './mapViewer.js'
 import {shipKit} from './marineHighway.js'
 import {remoteAirKit} from './remoteAirports.js'
@@ -4228,7 +4232,8 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  if(midnight){
   if(!tutorial)ageCars(state,endingPlan)
   communityNight(state,coords)
-  state.minute-=1440;state.day++;advanceTimeline(state);beforeCensus=openCensusDay(state);driftTrust(state);syncPeople(state,coords)
+  state.minute-=1440;state.day++
+  advanceTimeline(state);beforeCensus=openCensusDay(state);driftTrust(state);syncPeople(state,coords)
   pipStreet.daily(state,coords)
   northDay(state)
   const f=season(state)
@@ -4302,7 +4307,10 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   const text='Highway '+number+' opened · '+stopName(a)+' – '+stopName(b)
   history(text,'project');note(text)
  })
- if(!tutorial)forestDay(state,(text,kind='detail')=>history(text,kind))
+ if(!tutorial){
+  forestDay(state,(text,kind='detail')=>history(text,kind))
+  advanceSettlements(state,(text,kind)=>{history(text,kind);note(text)})
+ }
  closeCensusDay(state,beforeCensus,profiles)
  if(!tutorial)councilDay(state,roster(state),coords,travelPlan(state),(d,label,met)=>{
   const delta=changeTrust(state,met?2:-2)
@@ -4396,9 +4404,9 @@ function confirmImport(incoming,reset){
   importDialog.showModal()
  })
 }
-function planAdvance(choice){
+function planAdvance(choice,site){
  if(tutorial||roadTrip||escort||excursion||ride||viewing||changing)return note('Finish the current journey or practice first.')
- const days=skipLength(state.day,choice)
+ const days=site?choice:skipLength(state.day,choice)
  const end=state.day+days,years=state.timeline.years.length
  const title=$('#advanceTitle'),detail=$('#advanceDetail'),bar=$('#advanceBar')
  const start=$('#advanceStart'),stop=$('#advanceStop')
@@ -4430,7 +4438,8 @@ function planAdvance(choice){
    metrics=survey();build();dirty=false
    if(!mode&&!platform&&!onRoof&&blocked(pos.x,pos.z))walkAt(pos.x,pos.z,yaw,pitch)
    const saved=save()
-   if(choice==='season'||choice==='year'||state.timeline.years.length>years)openPanel('timeline')
+   if(site)openAtlas({...site,scale:.24,connection:true})
+   else if(choice==='season'||choice==='year'||state.timeline.years.length>years)openPanel('timeline')
    else show()
    note(saved&&saveStatus==='ok'?'City clock · '+dateStr():saveMessages[saveStatus])
   }
@@ -5290,16 +5299,16 @@ function hubPanel(){
  if(panel==='walkLoops')return head('Auto-walk')+
   '<p>Start at the first stop and follow a loop through '+place+'. Drag to look around. Move or press Stop to take over.</p>'+
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
- if(panel==='views')return head('Camera')+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll to zoom. Choose District orbit to rotate.</p>'+automatic+
+ if(panel==='views')return head('Camera')+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll out to the world map and back in to walk. Choose District orbit to rotate.</p>'+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+link('worldMap','Travel anywhere · Towns & forest')+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ if(panel==='explore')return head('Explore')+link('worldMap','World atlas · Towns & forest')+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+(tutorial?'':link('forestRangers','Robotic forest rangers · Follow a patrol')+link('listeningStation','Longwater Listening Station · Play tapes'))+(!tutorial&&!ride?link('repairs','Storm repairs · Watch the machines'):'')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(transportPanels.includes(panel))return transportPanel(state,town,panel,{head,row,btn,field,choose,money:roadMoney,coords,address,people:roster(state)})
  if(panel==='cars')return head('Cars & parking')+garageDirectory()+btn('transport','Daily travel & policy','storyLink')+registry(state,town,carPage,{btn,row,address,people:roster(state)},inspectedCar)
  if(panel==='fuel')return head('EV charging & gas')+fuelPanel(state,town,{row,btn,money})
- if(panel==='buildMenu')return head('Build')+link('plan','Pan across town')+(tutorial?'':'<p>Check payback before you build. Pay in full or finance with 20% down.</p>')+link('dining','Restaurants & fast food')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
+ if(panel==='buildMenu')return head('Build')+(tutorial?'':btn('newSettlement','Start a settlement · Connect to a town','action'))+link('plan','Pan across town')+(tutorial?'':'<p>Check payback before you build. Pay in full or finance with 20% down.</p>')+link('dining','Restaurants & fast food')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
   (!tutorial?link('coast','Coast Road · Develop land'):'')+link('grid',town>=6?'Paths & boardwalks':'Street grid · Design a block')+(!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
@@ -5616,7 +5625,9 @@ function districtOrbit(){
  tilt=town?.47:.42
  radius=min(200,(town?88:116)*max(1,f/W))
 }
+let aerialStart=null
 function setMode(k,mark=null){
+ aerialStart=null
  if(k)onRoof=false
  if(following){returnPier();if(!k)return}
  dismiss();if(ride&&k===0)return exitTrain()
@@ -6040,7 +6051,7 @@ canvas.onpointermove=e=>{
  if(sightseeing?.back)return revealControls()
  let p=pointers.get(e.pointerId);if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.d+=abs(dx)+abs(dy)
- if(pointers.size==2){let [a,b]=[...pointers.values()],d=hypot(a.x-b.x,a.y-b.y);if(pinch)zoomCity(pinch/max(1,d));pinch=d;a.d=b.d=10;a.grab=b.grab=null;return}
+ if(pointers.size==2){let [a,b]=[...pointers.values()],d=hypot(a.x-b.x,a.y-b.y);if(pinch)zoomCity(pinch/max(1,d),(a.x+b.x)/2,(a.y+b.y)/2);pinch=d;a.d=b.d=10;a.grab=b.grab=null;return}
  if(escort){
   if(p.d>=7)orbitResident(dx*.005,dy*.005)
   return
@@ -6050,7 +6061,7 @@ canvas.onpointermove=e=>{
  if(sightseeing?.path)sightseeing.lookUntil=t+2.5
  if(roadTrip?.scenery)roadTrip.manual=true
  if(tutorial?.step===0&&p.d>22)lesson(1)
- const pan=(drawing||draft)&&!orbitDrag||mode===2&&!draft&&!drawing&&!away()&&!roadTrip&&!excursion&&!sightseeing
+ const pan=(drawing||draft)&&!orbitDrag||mode===2&&!draft&&!drawing&&!state.north.trip&&!roadTrip&&!excursion&&!sightseeing
  if(pan&&!review&&!viewing&&!e.shiftKey){
  if(p.grab){
  if(p.d<7)return
@@ -6064,7 +6075,7 @@ canvas.onpointermove=e=>{
  return
  }
  if(mode===0){if(state.north.trip?.guided&&(dx||dy))state.north.trip.guided=false;turnGoal+=dx*.0042;lookGoal=clamp(lookGoal-dy*.0042,-1.45,1.44)}
- else if(mode!==3){azimuth+=dx*.005;tilt=clamp(tilt+dy*.004,drawing?.41:.035,1.535)}
+ else if(mode!==3){aerialStart=null;azimuth+=dx*.005;tilt=clamp(tilt+dy*.004,drawing?.41:.035,1.535)}
 }
 canvas.onpointerup=e=>{
  const p=pointers.get(e.pointerId)
@@ -6075,18 +6086,81 @@ canvas.onpointerup=e=>{
  else inspect(e.clientX,e.clientY,e.pointerType==='touch')
 }
 canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
-function zoomCity(scale){
- if(!Number.isFinite(scale)||scale<=0||photo||viewing||following||sightseeing||ride||escort||roadTrip||excursion||landing||away()||mode===3)return
+// An aerial handoff is free exploration. It never interrupts a journey or
+// discards a draft, and revisiting the same town does not count a new arrival.
+function atlasWalk(id,x,z){
+ if(!Number.isInteger(id)||id<0||id>10)return
+ if(!Number.isFinite(x)||!Number.isFinite(z))return explorePlace(id)
+ const point=atlasLocal(id,x,z)
+ if(id===1?point.x===-11&&point.z===-65:!point.x&&!point.z)return explorePlace(id)
+ if(!atlasCamera(id,x,z))return
+ landNearAim()
+}
+// A roof, harbour basin or runway can fill the centre of a close view.
+// Search outward for a public spot facing the selection before falling back
+// to the town entrance. Use the live walls, including player construction.
+function landNearAim(){
+ note('')
+ const {x,z}=aim
+ if(!blocked(x,z))return walkAt(x,z,aerialStart?.heading??yaw)
+ for(let r=1;r<=42;r++){
+  for(let i=0;i<24;i++){
+   const angle=i*PI/12,u=x+sin(angle)*r,v=z+cos(angle)*r
+   if(!blocked(u,v))return walkAt(u,v,-angle,.12)
+  }
+ }
+ explorePlace(away()?state.north.at:town)
+ note('No public path nearby · Arrived at the town entrance')
+}
+function atlasCamera(id,x,z){
+ if(!Number.isInteger(id)||id<0||id>10||!Number.isFinite(x)||!Number.isFinite(z))return
+ if(ride||roadTrip||excursion||escort||tutorial||changing||viewing||state.north.trip||cycling||drawing||draft||hallDraft||sightseeing||following)return note('Finish the current activity first.')
+ const here=away()?state.north.at:town,same=here===(id===1?0:id)
+ const previous=same&&mode===2&&aerialStart
+ if(!same)explorePlace(id)
+ const point=atlasLocal(id,x,z)
+ setMode(2)
+ aerialStart=previous||{heading:same?yaw:0,pitch:1.09}
+ aim.set(point.x,2,point.z)
+ radius=planHeight;azimuth=yaw=turnGoal=0;tilt=PI/2;pitch=lookGoal=-tilt
+ pos.set(aim.x,aim.y+radius,aim.z)
+ pointers.clear();pinch=0;keys={};velocity.set(0,0,0)
+ revealCamera(canvas)
+ note((id>=8?northName(id):stopName(id))+' · Zoom in to walk')
+ return true
+}
+function zoomCity(scale,cx=innerWidth/2,cy=innerHeight/2){
+ if(!Number.isFinite(scale)||scale<=0||photo||viewing||following||sightseeing||ride||escort||roadTrip||excursion||landing||state.north.trip||mode===3)return
  if(!mode){
   if(scale<=1||panel||cycling||platform||onRoof||tutorial)return
   setMode(2);radius=46
-  note('City view · Drag to pan · Tap a property or street')
- }else if(mode===2&&!panel&&!drawing&&scale<1&&radius*scale<12)return setMode(0)
- radius=clamp(radius*scale,7,220)
+  note('City view · Drag to pan · Zoom out for the world map')
+ }
+ const free=mode===2&&!panel&&!drawing&&!draft&&!hallDraft&&!sketching&&!tutorial&&!cycling
+ const next=radius*scale
+ if(free){
+  if(next<12&&scale<1)return landNearAim()
+  if(!aerialStart)aerialStart={heading:azimuth,pitch:tilt}
+  // Keep the ground under the pinch midpoint or mouse fixed during descent.
+  // Use the target orbit, not the rendered camera that eases behind it.
+  if(scale<1&&tilt>.5&&f>0){
+   const u=(cx/innerWidth-.5)*W/f,v=(.5-cy/innerHeight)*H/f
+   const k=(radius-next)/max(.2,sin(tilt)-v*cos(tilt))
+   aim.x+=k*(u*sin(tilt)*cos(azimuth)+v*sin(azimuth))
+   aim.z+=k*(u*sin(tilt)*sin(azimuth)-v*cos(azimuth))
+  }
+  const angles=aerialAngles(aerialStart.heading,aerialStart.pitch,next)
+  azimuth=angles.azimuth;tilt=angles.tilt
+  if(next>planHeight&&scale>1){
+   radius=planHeight;pointers.clear();pinch=0
+   return openAtlas(cameraToAtlas(away()?state.north.at:town,aim,innerHeight,innerWidth,next))
+  }
+ }
+ radius=clamp(next,7,planHeight)
 }
 canvas.onwheel=e=>{
  e.preventDefault()
- zoomCity(Math.exp(clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)*.0013,-.7,.7)))
+ zoomCity(wheelFactor(e,innerHeight),e.clientX,e.clientY)
 }
 let stick=$('#stick')
 function steer(e){
@@ -6110,7 +6184,7 @@ function download(href,name){let a=document.createElement('a');a.href=href;a.dow
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
  if(leavingDraft)return
- if(mapsOpen())return
+ if(mapsOpen()||atlasWindow.open)return
  if(away()){
   if(e.ctrlKey||e.metaKey||e.altKey)return
   if(e.code==='Escape')return photo?togglePhoto():closePanel()
@@ -6815,7 +6889,7 @@ function forestVisit(mode='explore',backToMap){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(audio&&!muted)audio.suspend()
  openForest(forestWindow,state,town,mode,{
-  backToMap,
+  backToMap,returnAtlas:openAtlas,
   northern:()=>northShow('board'),
   person:id=>action('ps-'+id),
   returnMap:(link,style)=>openMap(link[0]==='h'?roads[+link[1]].a:+link[1],false,link[0]==='h',{link,style}),
@@ -6847,11 +6921,53 @@ function explorePlace(id){
  updateNav();save()
  note((north?northName(id):stopName(id))+' · Explore')
 }
+const atlasWindow=$('#worldAtlas')
+function openAtlas(options={}){
+ if(atlasWindow.open||leavingDraft)return
+ if(tutorial)return openMap(null,false,false,null,'network')
+ if(ride||roadTrip||excursion||escort||changing||viewing||state.north.trip||cycling||sightseeing||following)return note('Finish the current activity before opening the atlas.')
+ if(dirtyDesign())return navigateDesign(()=>openAtlas(options))
+ closePanel();dismiss();keys={};pointers.clear();velocity.set(0,0,0);stick.onpointercancel()
+ showAtlas(atlasWindow,state,options,{
+  coords,planFor,metrics,date:dateStr(),town:away()?state.north.at:town,pos:mode===2?aim:pos,
+  commit(message){
+   refresh(state);history(message,'project');metrics=survey()
+   return save()?'':saveMessages[saveStatus]
+  },
+  leave(){last=performance.now();keys={}},
+  advance:planAdvance,visit:atlasWalk,camera:atlasCamera,forest:forestVisit,resume:openAtlas,
+  region:(id,view)=>openMap(id,view==='ferries',false,null,view),
+  regional:(link,style)=>openMap(link[0]==='h'?roads[+link[1]].a:+link[1],false,link[0]==='h',{link,style}),
+  preview(id,x,z){
+   if(id>=2&&id<8&&atlasCamera(id,x,z))startLot(atlasLocal(id,x,z))
+  },
+  inspect(id,index,x,z){
+   if(!atlasCamera(id,x,z))return
+   if(id<8&&Number.isInteger(index)&&(id?parcels:state.lots)[index])surveySite({index})
+  },
+  coast(index,edit){
+   if(!Number.isInteger(index)||index<0||index>=coast.blocks*8)return
+   if(away()||town!==0)explorePlace(0)
+   travelTo=5
+   boardRegion(false,'walk')
+   if(!roadTrip?.coast)return
+   roadTrip.s=coast.first+12+24*floor(index/2)
+   roadTrip.offset=index%2?6.6:-6.6
+   yaw=turnGoal=index%2?PI/2:-PI/2
+   if(edit){
+    Object.assign(coastView,{block:floor(index/8),lot:floor(index%8/2),side:index%2,scope:0,kind:1})
+    openPanel('coast')
+   }
+  },
+  north:()=>northShow('board')
+ })
+}
 const regionWindow=$('#region')
 function openMap(target,marine=false,highways=false,survey=null,view='local'){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,previewStation,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district,backToMap)=>{
  last=performance.now()
+ if(i===-7)return openAtlas({focus:district})
  if(i===-6)return explorePlace(district)
  if(i===-5)return forestVisit(district,backToMap)
  if(i===-4)return airportAction('airport')
@@ -6982,7 +7098,7 @@ function natureAction(id){
 }
 function action(id){
  if(leavingDraft)return
- if(id==='cityView'&&!panel)return setMode(mode?0:2)
+ if(id==='cityView'&&!panel)return mode===2&&aerialStart?landNearAim():setMode(mode?0:2)
  if(panel==='inspect'){
   const {index,point,garden,road}=inspection
   if(id==='editStreet')return editGrid(road.link)
@@ -6996,7 +7112,8 @@ function action(id){
  }
  if(id==='startPlace')return explorePlace(+$('#startTown').value)
  if(id==='values')return openMap(town,false,false,null,'values')
- if(id==='worldMap')return openMap(null,false,false,null,'network')
+ if(id==='newSettlement')return openAtlas({settle:true})
+ if(id==='worldMap')return openAtlas()
  if(id==='panDrag'){orbitDrag=!orbitDrag;return show()}
  if(id==='recenter')return focusSite()
  if(id==='spinLeft'||id==='spinRight'){azimuth+=id==='spinLeft'?-.45:.45;return}
@@ -7511,7 +7628,7 @@ function action(id){
  if(id==='scenic'||/^(flight|backPier|pierWalk|watchMoose|glacier|work|mark|vtab|atTime|local-)/.test(id))return townAction(id)
  }
  if(id=='lesson')return startLesson()
- if(id=='metro'||id=='guidemap'){if(tutorial&&tutorial.step<5)return note('Finish the practice home first.');return openMap(null,false,false,null,'network')}
+ if(id=='metro'||id=='guidemap'){if(tutorial&&tutorial.step<5)return note('Finish the practice home first.');return openAtlas()}
  if(tutorial){
  if(id.startsWith('guide')||id=='endlesson')return guideAction(id)
  if(id=='design'&&tutorial.step<3)return guideAction('guidesite')
@@ -7906,7 +8023,7 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 function updateFrame(now){
- if(mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
+ if(mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||atlasWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}

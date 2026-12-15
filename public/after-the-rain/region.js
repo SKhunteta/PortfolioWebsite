@@ -186,7 +186,7 @@ export function createMap(root,access,commit,leave){
  <div class="mapHeading"><small></small><h2></h2></div>${feedbackButton}<div class="scaleBar"></div><div class="mapKey" hidden>You are here</div>
  <div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit map">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div>
  <aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button>
- <div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>
+ <button class="action" data-map="atlas">← World atlas</button><div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>
  <div id="destinations"></div>
  <div class="layers"><button data-map="layer0"></button><button data-map="layer1"></button><button data-map="layer2">Rail</button></div>
  <button class="action" data-map="highways">Build highways</button>
@@ -421,6 +421,7 @@ export function createMap(root,access,commit,leave){
   else networkView()
  }
  function info(){
+ q('[data-map=atlas]').hidden=access().tutorial
  root.classList.toggle('maritime',marine)
  const {state,coords,current,tutorial}=access()
  const shortcuts=q('#destinations')
@@ -554,6 +555,7 @@ export function createMap(root,access,commit,leave){
  root.onclick=e=>{
  let b=e.target.closest('[data-map]');if(!b)return
  let id=b.dataset.map
+ if(id==='atlas'&&!access().tutorial){root.close();leave(-7,chosen);return}
  if(id==='jump'&&!access().tutorial){
   const dest=+q('#mapGo').value
   root.close();leave(-6,dest);return
@@ -659,6 +661,6 @@ export function createMap(root,access,commit,leave){
   prices=view==='values';probe=null
   plans.clear();style=survey?.style||0;chosen=i;local=view!=='network'||access().tutorial;corridor=planning=false;root.showModal()
   if(highways&&!access().tutorial){fit();return selectRoad(survey?+survey.link[1]:defaultRoute(i),style)}
-  seaView(sea)
+  seaView(sea,view==='ferries'?i:undefined)
  }
 }

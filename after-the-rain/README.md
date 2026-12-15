@@ -2,6 +2,17 @@
 
 A browser-based vertical slice set in the fictional city of Alderton, on 13 November 2042. Alderton has 48 editable parcels, 24 in the original district and 24 in Eastbank. The outer towers are fixed buildings. Walk the lanes between them in North Basin and Eastbank, continue south to the gardens, or follow West Promenade onto the two public piers.
 
+## World atlas
+
+Use **Map** or zoom out from street level to the aerial view and continue out to the atlas. Choose **Territory** for the entire survey, **Sound** for the urban region or **Locate me** for the current district. Drag the chart, scroll or pinch to zoom and tap a marker or terrain to inspect it. With the canvas focused, arrow keys pan, plus and minus zoom, and Enter selects the centre. Zoom fully in on a location to enter its 3D view. The clock pauses in the atlas.
+
+- **Explore** lists towns, trailheads, player settlements, pins and projects. Select a building to inspect it, or use **Manage the network** for transit and station controls. The illustrated maps remain available under Explore in the main game.
+- **Layers** combines eleven views of the same survey. Select a marker or lot to read the active data. Accessibility reports straight-line distances. The aerial town plans use local metres. The 3.07 km playable Coast Road compresses the distance between the two survey anchors and preserves the order of all 224 lots.
+- **Build → Draw infrastructure** previews a route and its cost before funding. Named rail and highway links use the regional approval screen. Local projects affect the forest and nearby settlements. A local road by itself does not schedule intertown service.
+- **Build → Start a settlement** or **Map → Start a settlement** finds open land. You can also tap a site yourself. Choose an inhabited origin, compare cost, capacity and clearing, then fund the connection. **Advance to opening** runs the normal calendar and returns to the site. To come back later, look for **Ready to settle** on the map. Name your village and found it, or connect a housing lane within 1 km of an unclaimed workplace to let a hamlet form overnight.
+- **Supply routes** lists active and suspended connections. Roads, commuter rail, hiking trails and airstrips create physical works. Ferry, floatplane and Mill River services use the surveyed shore or river corridor. A trail supports 18 people, a floatplane 150 and frequent ferries 1,600. The weakest link on the best route back to a regional town limits growth. Populated villages can supply other settlements. Add a second route for resilience.
+- **Restore access** flags isolated settlements, including centres imported without a route. Prices rise, businesses earn less and families start leaving after two days of reserves. Residents protest on day five. Restore service to bring families back, even after abandonment. The Longwater census counts these communities separately from the Sound's household roster.
+
 ## Running the game
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the game](http://127.0.0.1:8080/after-the-rain/). With the portfolio's regular `npm run dev` server, open `/after-the-rain/index.html`: the dev server answers `/after-the-rain/` with the React site. The production build serves both paths.
