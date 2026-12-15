@@ -80,6 +80,7 @@ assert.match(flat.innerHTML,/B2/)
 assert.ok(g.viewing.room.enclosed)
 g.action('flatBack')
 assert.equal(g.draft.garage,2)
+g.action('resetDraft')
 g.action('close')
 
 g.action('economy')

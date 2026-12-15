@@ -1,10 +1,10 @@
 import {lotUse} from './fuel.js'
 // A name, lease, age or an unused slider from a previous style is not a redesign.
 export function matchesSite(p,site){
- if(p.style!==site.style)return false
+ if(p.split||p.edge!==site.edge||p.style!==site.style)return false
  if(p.style>=8)return true // fixed grocery formats
  const keys=['trees','art','fountain','light']
- if(p.style<4)keys.push('garage','layout','offices','reserve','w','h','d','bays','mat','set','roof','cover')
+ if(p.style<4)keys.push('garage','stalls','layout','offices','reserve','w','h','d','bays','mat','set','roof','cover')
  if(p.style<4&&!p.layout)keys.push('shop')
  if(p.style<4&&p.cover&&site.cover&&!!p.arcade!==!!site.arcade)return false
  if(p.style===6&&lotUse(p)!==lotUse(site))return false

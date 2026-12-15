@@ -12,11 +12,11 @@ export function fittings(p,prefix,field,choose){
  const sizes=Array.from(areas,([area,n])=>(n>1?n+' × ':'')+area+' m²').join(' / ')
  const floors=Array.from({length:p.h+1},(_,i)=>i?i===p.h?'All '+i:String(i):'None')
  return field('Commercial use',choose(prefix+'layout',layouts,layout))+
- (layout?'<p>The tenant determines the storefront. Choose Flexible shop to set it yourself.</p>':field('Storefront',choose(prefix+'shop',fronts,p.shop)))+
+ (layout?'<p>Changing use brings in a matching operator. Extra units remain available to lease.</p>':field('Storefront',choose(prefix+'shop',fronts,p.shop)))+
  (p.style<4?field('Office floors',choose(prefix+'offices',floors,offices))+
  '<p>'+offices+' of '+p.h+' upper floors for offices · '+(p.h-offices)+' for housing</p>':'')+
  '<p>'+units.length+' commercial '+(units.length===1?'unit':'units')+' · '+sizes+
- (cost?' · $'+cost+'k fit-out':'')+'. Changing the ground-floor use ends existing leases.</p>'
+ (cost?' · $'+cost+'k fit-out':'')+'. Changing the ground-floor use replaces existing leases.</p>'
 }
 export function localPanel(s,d,c,view,offer,kit){
  const {row,btn,money,address}=kit

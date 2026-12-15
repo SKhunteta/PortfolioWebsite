@@ -49,6 +49,7 @@ export function acquisitions(s,d,coords){
  if(!s?.housing||!coords)return []
  const options=[]
  stock(s,d).forEach((p,site)=>{
+  if(!d&&coords[site]?.frontage)return
   if((p.style>=4&&p.style!==7)||p.protected||p.costco||p.offices||p.office)return
   const {x,z,name}=d?p:coords[site]
   if(!d&&(s.jobs.some(j=>j.i===site)||s.gardens.some(g=>Math.abs(x-g.x)<=8&&Math.abs(z-g.z)<=7.5)))return

@@ -40,7 +40,7 @@ export function normalizeRegion(s){
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
  for(let i=2;i<8;i++){
  a.plots[i]=restore(r.plots?.[i])
- if(i>=6)for(const p of a.plots[i]){setUse(p,0);delete p.garage}
+ if(i>=6)for(const p of a.plots[i]){setUse(p,0);delete p.garage;delete p.stalls;delete p.extraBays;delete p.requiredParking}
  if(i<6&&r.stations?.[i]&&typeof r.stations[i]==='object')a.stations[i]=stationDesign(r.stations[i])
  if(i<6)a.rail[i]=r.rail?.[i]===true
  if(a.rail[i]&&Number.isFinite(r.age?.[i]))a.age[i]=Math.min(1e6,Math.max(0,r.railClock==='days'?r.age[i]:stationAgeFromSeconds(r.age[i])))

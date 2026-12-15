@@ -287,6 +287,9 @@ def test_game(browser, url):
         page.select_option('#layout', label='Flexible shop')
         assert page.locator('#shop').count() == 1
         assert 'Preview' in page.locator('[data-act=suggest]').inner_text()
+        page.select_option('#parcel', value='4')
+        page.locator('#designExit [data-choice=stay]').click()
+        assert page.input_value('#parcel') == '2' and page.input_value('#h') == '7'
         act(page, 'resetDraft')
         page.select_option('#style', label='Cedar frame')
         act(page, 'submit')
@@ -302,6 +305,7 @@ def test_game(browser, url):
             }""")
         act(page, 'hRevise')
         act(page, 'close')
+        page.locator("#designExit [data-choice=discard]").click()
         page.keyboard.press('1')  # Exit the design camera before checking walking controls.
         page.locator('#crouch').wait_for()
         # Exercise the hint layout without waiting for the guide timer.
@@ -371,6 +375,20 @@ def test_game(browser, url):
             page.keyboard.press('Escape')
             page.locator(dialog).wait_for(state='hidden')
         print('Feedback reachable inside maps, Longwater and planners without losing the current view')
+        act(page, 'buildMenu')
+        act(page, 'grid')
+        canvas = page.locator('#dispatch canvas')
+        rect = canvas.bounding_box()
+        scale = min((rect['width'] - 18) / 236, (rect['height'] - 18) / 170)
+        # Eastbank, one block north of Willow Street.
+        canvas.tap(position={'x': rect['width']/2 + 54*scale, 'y': rect['height']/2})
+        page.locator('#section [data-part="6"]').check()
+        page.locator('#section [data-part="7"]').check()
+        assert page.locator('#footOnly').is_checked()
+        page.locator('[data-do=stage]').click()
+        page.locator('[data-do=apply]').click()
+        assert saved(page)['region']['grid'][0][0][4:] == ['walk', [12, 8, 2, 0, 0, 0, 1, 1]]
+        print('Block selection, pedestrianization, market and park persisted on mobile')
 
     assert not errors, errors
 

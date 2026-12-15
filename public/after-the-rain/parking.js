@@ -4,7 +4,7 @@ import {garage} from './garages.js'
 // Municipal construction and budget values are in thousands.
 const mainland=[0,2,3,4,5]
 const curbLabels=['Keep street','Replace cycle space','Replace trees','Narrow sidewalk']
-const rates=[0,1,2,4,8],permits=[0,25,50,100,200],ratios=[0,.25,.5,1]
+const rates=[0,1,2,4,8],permits=[0,25,50,100,200],ratios=[...new Set([0,.25,.5,1,...Array.from({length:20},(_,i)=>(i+1)/20)])]
 const choices={curb:[0,1,2,3],hourly:rates,permit:permits,minimum:ratios}
 const fallback=Object.freeze({curb:0,hourly:0,permit:0,minimum:0})
 export function restoreParking(saved){
@@ -59,9 +59,10 @@ export function parkingMinimum(s,d,p,old,capacity){
  return {cost,notice,bays:base+built+extra,needed}
 }
 
-export function changeParking(s,d,id,n){
+export function changeParking(s,d,id,n,slider=false){
  if(!mainland.includes(d)||typeof id!=='string'||!id.startsWith('park-'))return 'Choose a mainland district.'
  const key=id.slice(5)
+ if(key==='minimum'&&slider)n=ratios.indexOf(n/20)
  if(!Object.hasOwn(choices,key)||!Number.isInteger(n)||n<0||n>=choices[key].length)return 'Select an available policy.'
  const value=choices[key][n],current=parkingPolicy(s.region,d)[key]
  if(value===current)return ''
@@ -216,6 +217,10 @@ export function parkingBudget(s,lots=s.lots,books=[]){
  }
  return {fees:Math.round(fees*1e5)/1e5,upkeep}
 }
+export function minimumExample(n){
+ const bays=Math.ceil(20*n)
+ return 'For 20 new homes without optional parking · '+bays+' underground bays · $'+bays*30+'k construction · $'+(bays*250).toLocaleString('en-US')+'/day upkeep.'
+}
 export function parkingPanel(s,d,book,{btn,row,field,choose}){
  if(!mainland.includes(d))return '<p>Car parking is available in mainland towns.</p>'
  const p=parkingPolicy(s.region,d),q=book?.summary(s.minute),b=localBudget(s,d,d?s.region.plots[d]:s.lots,book)
@@ -233,8 +238,9 @@ export function parkingPanel(s,d,book,{btn,row,field,choose}){
    row('No space found',q.rejected+' / '+q.demand):'')+
   row('Daily meters · permits',dollars(b.visitorRevenue)+' · '+dollars(b.permitRevenue))+
   row('Daily upkeep',dollars(1000*b.upkeep))+
-  '<hr><small>Apartment requirements</small>'+choice('minimum','Minimum', ['None','1 per 4 homes','1 per 2 homes','1 per home'])+
-  '<p>Applies to new homes. Extra underground bays add $30k each and $250/day in upkeep. Larger requirements can make private projects unaffordable.</p>'+
+  '<hr><small>Apartment requirements</small>'+field('Bays / home','<input type="range" aria-label="Minimum bays per home" id="park-minimum" min="0" max="20" value="'+Math.round(p.minimum*20)+'"><output>'+p.minimum.toFixed(2)+'</output>')+
+  '<p id="permitExample" aria-live="polite">'+minimumExample(p.minimum)+'</p>'+
+  '<p>Existing homes keep their parking. Extra underground bays add $30k each and $250/day in upkeep. Larger requirements can make private projects unaffordable.</p>'+
   '<hr><small>Parking structures</small><p>Choose a parking lot, then select Multistory garage under Lot use. Three floors reserve 18 spaces. Six visitor bays occupy the top floor. Switch the design to apartments to reclaim the site.</p>'+
   btn('buildMenu','Build or convert a lot','action')+btn('cars','Cars & parking · See inside garages','action')
 }

@@ -17,7 +17,7 @@ export function validPlan(plan,h){
 }
 export function floorArea(p,skipFirst=false){
  const levels=p.plan?p.plan.cells.reduce((sum,[h,,,base])=>sum+Math.max(0,h-Math.max(+skipFirst,base)),0)/(N*N):p.h-skipFirst
- return p.w*p.d*levels
+ return p.w*(p.d-(p.r!=null?p.set||0:0))*levels
 }
 // Use the most common occupied finish for the podium and neighborhood survey.
 export function dominant(plan){

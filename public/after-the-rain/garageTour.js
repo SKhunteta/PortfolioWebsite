@@ -13,7 +13,7 @@ export function garageLevels(p,basin=false){
   add(basin?'Visitors':'Visitor roof',1+rows*width,6,true)
  }else if(p?.style<4){
   const base=garage(p).spaces
-  for(let i=0;i<base;i+=4)add(p.garage===1?'Ground':'B'+(1+i/4),1+i,4)
+  for(let i=0;i<base;i+=4)add(p.garage===1?'Ground':'B'+(1+i/4),1+i,Math.min(4,base-i))
   for(let i=0;i<extraBays(p);i+=4)add('Annex '+(1+i/4),base+i+1,Math.min(4,p.extraBays-i))
  }
  return levels

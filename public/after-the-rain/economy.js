@@ -502,3 +502,24 @@ export function balance(s,d){
  }
  return net
 }
+
+// A deliberate use conversion includes the first operator. Secondary units
+// remain available for recruitment. Ordinary renovations never revive a
+// closed business, and the preview cannot allocate a real lease or staff.
+export function openingTenant(p,old,d){
+ if(!frontage(p,d))return
+ const layout=p.layout||0
+ if(frontage(old,d)&&(old.layout||0)===layout&&(layout||old.shop===p.shop))return
+ const area=spaces(p).find(u=>u.j===0)?.area
+ const preferred=layout?[0,10,2,17,8,20,16,12,19,9,11,2][layout]:[0,1,2,3,4,30,28][p.shop]
+ const fits=f=>f&&f.uses.includes(layout)&&f.min<=area&&(layout||f.shop===p.shop)
+ const f=fits(sectors[preferred])?sectors[preferred]:sectors.find(fits)
+ return f||null
+}
+export function fitFront(s,p,old,d){
+ const f=openingTenant(p,old,d)
+ if(!f)return p
+ if(!s)return {...p,shop:f.shop,tenants:[{k:f.k,name:f.name,opening:0}]}
+ open(s,{p,d,j:0},f.k,{jobs:f.jobs,opening:0})
+ return p
+}

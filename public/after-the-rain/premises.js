@@ -1,3 +1,4 @@
+import {parkingArea} from './garages.js'
 import {menuFor,restaurants} from './restaurants.js'
 // Indices are persistent save IDs. Layout zero also accepts the original grants.
 export const layouts=['Flexible shop','Two retail units','Commercial kitchen','Public market · 4 stalls','Offices','Business incubator · 3 desks','Medical suite','Workshop','Warehouse','Hotel','Manufacturing','Food hall · 3 kitchens']
@@ -14,7 +15,7 @@ export const groundCount=p=>({1:2,3:4,5:3,11:3})[layoutOf(p)]||1
 export const spaces=p=>Array.from({length:groundCount(p)+upper(p)},(_,j)=>{
  const ground=j<groundCount(p),level=j-groundCount(p)+1
  const fraction=ground?1/groundCount(p):p.plan?p.plan.cells.filter(([h,,,b])=>h>=level&&b<level).length/36:1
- return {j,layout:ground?layoutOf(p):4,area:Math.round(p.w*p.d*fraction),label:ground?'Street '+(j+1):'Office floor '+level}
+ return {j,layout:ground?layoutOf(p):4,area:Math.max(0,Math.round((p.w*(p.d-(p.r!=null?p.set||0:0))-(ground?parkingArea(p):0))*fraction)),label:ground?'Street '+(j+1):'Office floor '+level}
 }).filter(u=>u.area)
 export const fitCost=p=>fitting[layoutOf(p)]+upper(p)*35
 export const officeArea=p=>upper(p)?spaces(p).filter(u=>u.j>=groundCount(p)).reduce((n,u)=>n+u.area,0):0
