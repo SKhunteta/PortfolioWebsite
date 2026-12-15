@@ -1,3 +1,4 @@
+import {foodById,packagedFood} from './regionalFood.js'
 import {foodType,storeFrame} from './groceries.js'
 const ink=0x223a3a,cream=0xffedcb,glass=0x7cafa3,light=0xffe2a4
 const goods=[0xc65337,0xf8c769,0x478880,0xf5edc6,0x81a848,0x8685a6,0xe88a43]
@@ -82,12 +83,18 @@ export function groceryScene(p,id,api,citySite,preview=false){
  fixture(0,B+.59,S*2-.6,.98,2.52,ink)
  for(let j=0;j<doors;j++){
   const x=(j-(doors-1)/2)*cw
+  const local=foodById[['ellis','rainshadow','glacier','narrows','alderton'][j]]
+  if(local)sign(x,2.48,B+1.26,cw-.08,.25,local.name,local.color,'#fff1cb',true)
   box(x,1.53,B+1.1,cw-.09,2.04,.044,0x588188)
   box(x,2.47,B+1.18,cw-.15,.052,.074,light,1)
   for(let r=0;r<4;r++){
    box(x,.58+r*.47,B+1.17,cw-.15,.06,.13,cream)
    for(let k=-1;k<=1;k++){
     const u=x+k*cw*.27
+    if(local&&r===2){
+     packagedFood(local,u,.61+r*.47,B+1.23,api)
+     continue
+    }
     box(u,.79+r*.47,B+1.16,cw*.23,.32,.1,goods[(r+j+k+1)%7])
     wall(u,.78+r*.47,B+1.22,cw*.15,.077,cream)
     if(r%2)box(u,.96+r*.47,B+1.16,cw*.09,.043,.07,ink)
@@ -117,6 +124,12 @@ export function groceryScene(p,id,api,citySite,preview=false){
    }
   }
   box(x,1.55,z,1.14,.09,len+.04,ink)
+  if(j===0||j===(large?2:1)){
+   const r=j===0?foodById.longwater:foodById.soundcoffee
+   const edge=z+len/2
+   sign(x,1.39,edge+.044,1.14,.24,r.name,r.color,'#fff1cb',true)
+   for(const k of [-1,1])packagedFood(r,x+k*.23,1.595,edge-.19,api)
+  }
   if(warehouse){
    // Stacked cases on orange pallet beams above the picking shelves.
    const bays=ceil(len/3)
