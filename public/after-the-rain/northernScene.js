@@ -3,7 +3,7 @@ import {blackBear,drawBear,animateBear} from './blackBear.js'
 import {widowsInlet,drawWidow} from './widowsInlet.js'
 import {airportSites,drawRemoteAirport,offAirport,airportCovered,remoteAirActors} from './remoteAirports.js'
 import {shipPlaces,shipBounds,shipFloor,shipCovered,drawShip,shipActors} from './marineHighway.js'
-import {airMovements,routesNorth,nowNorth,huntingDay} from './northernRoutes.js'
+import {airMovements,routesNorth,nowNorth,huntingDay,spruceRoute} from './northernRoutes.js'
 import {dateOf} from './calendar.js'
 import {dressWalker,walkLegs,childAt} from './streetlife.js'
 import {venueActors} from './venue.js'
@@ -12,7 +12,7 @@ const {hypot,atan2,PI,abs,floor,sin,cos}=Math
 export const villages={8:mercyHarbor,9:blackBear,10:widowsInlet}
 const scenes={8:drawMercy,9:drawBear,10:drawWidow}
 const deck=Object.entries(shipPlaces).map(([name,[x,z,yaw]])=>({name,x,z,yaw,kind:'deck'}))
-const landing={name:'Marine Highway landing',kind:'ferry',x:-81,z:0,yaw:PI/2,story:'Baggage and foot passengers use the center lane. Mail, food and vehicles arrive here from Port Ellis.'}
+const landing={name:'Marine Highway landing',kind:'ferry',x:-81,z:0,yaw:PI/2,story:'Baggage and foot passengers use the center lane. Mail, food and vehicles arrive here from Port Ellis. The Kittiwake sails to Spruce Narrows.'}
 const places={}
 for(const id of [8,9,10])places[id]=[landing,...airportSites(id),...villages[id].sites]
 export const northernSites=n=>n.trip?deck:places[n.at]
@@ -54,7 +54,7 @@ function scenery(a){
  }
 }
 export function drawNorth(a,n){
- if(n.trip)return atSea(n)?drawShip(a):scenery(a)
+ if(n.trip)return atSea(n)?drawShip(a,spruceRoute(routesNorth[n.trip.id])):scenery(a)
  const {box,flat,sign,pole,end,wood,facade,block}=a
  flat(-1260,-.7,0,2400,3000,0x2a5261,7)
  flat(530,-.05,0,1180,2000,a.snow?0xdde4de:0x657149,0,a.concrete,104,190)
@@ -94,7 +94,7 @@ export function townEvent(s,p){
 }
 export function actorsNorth(a,s){
  const {pos,actors,push,t,blocked}=a,n=s.north,id=n.at
- if(atSea(n))return shipActors(a)
+ if(atSea(n))return shipActors(a,s)
  if(aloft(n)){
   const r=routesNorth[n.trip.id],kit=r.to===10||r.from===10?actors.bush:actors.ellis,p=flightFrame(s)
   push(kit.plane,...p);push(kit.rotors[floor(t*27)%8],...p)

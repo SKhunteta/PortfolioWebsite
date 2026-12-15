@@ -11,8 +11,8 @@ import {ports} from '../public/after-the-rain/passage.js'
 import {encodeCity} from '../public/after-the-rain/save.js'
 
 const g=await loadGame(`
- export {action,state,pos,moveActors,blocked,btn,row,parseCity,restoreCity,validCity,northRun,status}
- export function start(){town=state.location=5;build()}
+ export {action,state,pos,moveActors,blocked,btn,row,parseCity,restoreCity,validCity,northRun,status,watchCameraBow,visitDock}
+ export function start(id=5){town=state.location=id;build()}
  export function checkActors(){
   for(const [model,x,y,z,angle] of moving){
    if(!model?.n||![x,y,z,angle].every(Number.isFinite))throw Error('Invalid model or transform')
@@ -50,7 +50,8 @@ const locals=villages[10].locals
 assert.equal(new Set(locals.map(p=>p.name)).size,113)
 assert.equal(locals.filter(p=>p.job==='Student').length,11)
 assert.equal(new Set(locals.map(p=>p.house)).size,50)
-assert.equal(routesNorth.length,14)
+assert.equal(routesNorth.length,20)
+assert.ok(chart.includes("Spruce Narrows"))
 assert.equal(routesNorth.filter(r=>r.from===5&&r.to===10&&!r.sea).length,0)
 for(const r of routesNorth){
  assert.ok(routesNorth.some(q=>q.from===r.to&&q.to===r.from&&q.sea===r.sea))
@@ -117,4 +118,38 @@ for(const id of [0,10,12,13,9,4,5,2,11,1,6,7,8,3]){
  }
 }
 assert.equal(s.north.at,5)
-console.log('Northern towns, 14 directional routes, all local stops, seasonal timetable, transfers, food and mid-crossing saves passed')
+g.start(7)
+g.visitDock()
+for(const id of [14,15,16,17,18,19]){
+ const r=routesNorth[id],n=s.north
+ const ticket=northernPanel(s,s.location,'ticket',id,g.btn,g.row)
+ assert.ok(ticket.includes('Spruce Narrows')&&ticket.includes('Kittiwake'))
+ const next=nextNorth(r,nowNorth(s))
+ g.action('north-watch'+id)
+ assert.equal(n.at,r.from)
+ assert.equal(n.trip.guided,true)
+ g.northRun(.2);roundtrip()
+ if(id===14){
+  g.action('north-visit5')
+  assert.ok(!n.trip.guided)
+  assert.ok(g.pos.y<0)
+  g.action('north-watch')
+  assert.ok(n.trip.guided)
+ }
+ if(id===15||id===18){
+  for(let i=0;i<1500&&n.trip;i++){
+   g.northRun(.2)
+   if(!n.trip)break
+   g.watchCameraBow(.2);g.moveActors(.2);g.checkActors()
+  }
+  assert.ok(!n.trip)
+  assert.equal(n.views,id===15?15:255)
+ }else g.action('north-arrive')
+ if(id===14)assert.equal(n.views,0,'Skipping should not award sightings')
+ assert.equal(nowNorth(s),next.arrive)
+ assert.equal(s.location,r.to===7?7:5)
+ assert.equal(n.at,r.to===7?5:r.to)
+ assert.ok(!g.blocked(g.pos.x,g.pos.z))
+ roundtrip()
+}
+console.log('Northern towns, 20 directional routes, all local stops, seasonal timetable, transfers, food and mid-crossing saves passed')

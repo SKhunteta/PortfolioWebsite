@@ -3,8 +3,9 @@ import {bearBall} from './blackBear.js'
 import {openMaps,mapsOpen} from './mapViewer.js'
 import {shipKit} from './marineHighway.js'
 import {remoteAirKit} from './remoteAirports.js'
+import {passageKit,passageWatch,watchBow} from './sprucePassage.js'
 import {northernPanel} from './northernPanel.js'
-import {clockNorth,northName,nowNorth,nextNorth,routesNorth,restoreNorth,northDay,northFreight} from './northernRoutes.js'
+import {clockNorth,northName,nowNorth,nextNorth,routesNorth,restoreNorth,northDay,northFreight,spruceRoute,departurePort} from './northernRoutes.js'
 import {drawNorth,actorsNorth,northernSites,northBounds,insideNorth,closestNorth,floorNorth,flightFrame,villages,atSea,aloft} from './northernScene.js'
 import {diningDay} from './dining.js'
 import {menusAt,menuFor,restaurant,service as restaurantService} from './restaurants.js'
@@ -1929,6 +1930,7 @@ for(let i=-3;i<=3;i++)box(i*.39,2.2,0,.39,.21,1.45,i%2?0xffedc6:0xaa3e33)
 box(0,.84,0,2.36,.14,.95,0x886044)
 for(let i=-2;i<=2;i++)box(i*.45,1.02,0,.39,.22,.64,i%2?0xdf9b32:0x86974f)
 actors.stall=end(0,0,0,0,false)
+actors.spruce=passageKit({box,quad,tri,pole,end})
 actors.longwaterShip=shipKit({box,quad,tri,end})
 actors.bush=remoteAirKit({box,quad,pole,tri,end})
 actors.basketball=bearBall({ball,tri,end})
@@ -2107,7 +2109,7 @@ function northNavigation(){
 }
 function northLocation(){
  const n=state.north
- return n.trip?(atSea(n)?'M/V Fireweed':'Flight')+' → '+northName(routesNorth[n.trip.id].to):northName(n.at)
+ return n.trip?(spruceRoute(routesNorth[n.trip.id])?'M/V Kittiwake':atSea(n)?'M/V Fireweed':'Flight')+' → '+northName(routesNorth[n.trip.id].to):northName(n.at)
 }
 function northReset(){
  closePanel();tour.stop();keys={};pointers.clear();stick.onpointercancel()
@@ -2115,17 +2117,21 @@ function northReset(){
  velocity.set(0,0,0);arrivalTime=-200
  if(photo)togglePhoto()
 }
-function northEnter(r,cargo){
+function northEnter(r,cargo,guided=false){
  const n=state.north
- if(town!==5||n.trip||r?.from!==n.at||cargo&&(!r.sea||r.from!==5))return
+ if(![5,7].includes(town)||n.trip||r?.from!==departurePort(state,town)||cargo&&(!r.sea||r.from!==5))return
  if(cargo&&state.cash<2)return note('A grocery pallet costs $2k.')
  const {depart}=nextNorth(r,nowNorth(state))
  northReset()
  if(cargo)state.cash-=2
  northTripTime(depart)
- n.trip={id:r.id,depart,fast:false,cargo};n.visit=0
+ n.at=r.from;n.trip={id:r.id,depart,fast:false,cargo};n.visit=0
+ if(spruceRoute(r))n.trip.guided=guided
  northNavigation();build()
- if(r.sea)northGo(0)
+ if(r.sea){
+  northGo(0)
+  if(guided){watchCameraBow(0,true);note('Bow view · Tap the scenery to hide controls')}
+ }
  else{note('In flight to '+northName(r.to));northCamera()}
  save()
 }
@@ -2134,7 +2140,9 @@ function northArrive(){
  if(!j)return
  const r=routesNorth[j.id]
  northReset();northTripTime(j.depart+r.minutes)
- n.at=r.to;n.trip=null;n.visit=r.sea?0:1
+ town=state.location=r.to===7?7:5
+ n.at=r.to===7?5:r.to;n.trip=null;n.visit=r.sea?0:1
+ if(town===7)state.region.life[7].visits=(state.region.life[7].visits||0)+1
  const p=n.towns[n.at]
  if(p){
   p.visits++
@@ -2156,7 +2164,8 @@ function northCamera(){
 let voyageAutosave=0
 function northRun(dt){
  const j=state.north.trip,r=routesNorth[j.id]
- const speed=(r.sea?8:2.5)*(j.fast?4:1)
+ const view=passageWatch(state)
+ const speed=(view?r.minutes/view.duration:r.sea?8:2.5)*(j.fast?4:1)
  const next=nowNorth(state)+dt*speed
  if(next>=j.depart+r.minutes)return northArrive()
  const elapsed=dt*speed/minutesPerSecond
@@ -2178,12 +2187,21 @@ function northAction(act){
  if(j){
   if(act==='arrive')return northArrive()
   if(act==='fast'){j.fast=!j.fast;if(panel)show();return note(j.fast?'Journey · 4×':'Journey · Normal speed')}
-  if(act.startsWith('visit'))return northGo(+act.slice(5))
+  if(act==='watch'&&spruceRoute(routesNorth[j.id])){
+   j.guided=!j.guided;closePanel()
+   if(j.guided){northGo(0);watchCameraBow(0,true)}
+   save();return
+  }
+  if(act.startsWith('visit')){
+   if(j.guided)j.guided=false
+   return northGo(+act.slice(5))
+  }
   return northShow('guide')
  }
  const [,key,k]=act.match(/^([a-z]+)(\d*)$/)||[]
  const i=k?Number(k):-1
- if(key==='ticket'&&routesNorth[i]?.from===n.at)return northShow(key,i)
+ if(key==='watch'&&spruceRoute(routesNorth[i]))return northEnter(routesNorth[i],false,true)
+ if(key==='ticket'&&routesNorth[i]?.from===departurePort(state,town))return northShow(key,i)
  if(key==='board'&&i>=0||key==='cargo')return northEnter(routesNorth[i],key==='cargo')
  if(key==='pier'&&n.at===5)return visitDock()
  if(key==='board'||key==='chart'||!p)return northShow(key==='chart'?'chart':'board')
@@ -2220,7 +2238,9 @@ function northStatus(){
  if(!panel){
   if(j){
    const r=routesNorth[j.id],progress=clamp(floor((nowNorth(state)-j.depart)*100/r.minutes),0,99)
-   near=btn('north-guide',northName(r.to)+' · '+progress+'% · '+clockNorth(j.depart+r.minutes))
+   const view=passageWatch(state)
+   near=view?btn('north-watch',(j.guided?'◉ ':'Watch · ')+view.sight.name+' · '+progress+'%')+
+     btn('north-guide',j.guided?'On board':'Guide'):btn('north-guide',northName(r.to)+' · '+progress+'% · '+clockNorth(j.depart+r.minutes))
   }else if(!mode){
    const i=closestNorth(n,pos)
    if(i>=0){
@@ -2433,6 +2453,7 @@ function islandPanel(){
  return '<small>Inside Passage &nbsp; / &nbsp; '+dateStr()+'</small><h2>'+p.name+'</h2><p>'+p.detail+'</p>'+
  row('Ferry lines',edges(town).filter(i=>s.levels[i]).length)+row('Visits',state.region.life[town].visits||1)+
  btn('passage','Inside Passage · Departures','primary')+btn('airHome','Floatplane to Port Ellis','action')+
+ (town===7?btn('north-board','Longwater · Scenic sailings','primary'):'')+
  (town===6?btn('yard','Bellhaven Shipyard','action'):'')+
  btn('wharf','Design ferry terminal','action')+btn('groceries','Grocery stores & supermarkets','action')+btn('newLot','Build anywhere','action')+
  (parcels.length?btn('lots','My projects · '+parcels.length,'action'):'')+
@@ -2446,6 +2467,7 @@ function visitDock(air=false){
 }
 function marineAction({op,from,to}){
  if(tutorial||town!==from||!ports[town])return
+ if(op==='spruceBoat'&&town===7)return northShow('board')
  if(op==='wharf')return beginHall()
  if(op==='pier')return visitDock()
  startSailing(to,op!=='sail')
@@ -3517,14 +3539,14 @@ function snapshot(){
  if(!gpu)return canvas
  // Snapshot requests may arrive between animation frames after buffer discard.
  selectVisible(false)
- gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true,mirrorHeight(),nightSky())
+ gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true,mirrorHeight(),nightSky(),spruceRoute(routesNorth[state.north.trip?.id])?state.minute:-1)
  const shot=document.createElement('canvas');shot.width=W;shot.height=H
  const c=shot.getContext('2d');c.drawImage(gpu.surface,0,0);c.drawImage(canvas,0,0)
  return shot
 }
 function render(){
  const quick=!gpu&&reduced;selectVisible(quick)
- if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight(),nightSky())}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
+ if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight(),nightSky(),spruceRoute(routesNorth[state.north.trip?.id])?state.minute:-1)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
  if(!gpu){
  updateSoftwareSky(nightSky())
  let key=[W,H,f,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet,round(tideOffset(state,town)*100)].join('-')
@@ -4156,7 +4178,7 @@ function status(){
  if(!panel&&!mode&&ports[town]&&!platform&&!ride){
   if(town>=6)near=''
   const [x,z]=ports[town].berth
-  if(abs(pos.z-z)<7&&pos.x<ports[town].hall+24)near=(town===5?btn('north-board','Longwater'):'' )+btn('mapsSound','Maps')+btn('passage','Inside Passage · Departures')+(!tutorial&&whales.grounds[town]?btn('humpbacks','Whale watching'):'')+btn('wharf','Design terminal')
+  if(abs(pos.z-z)<7&&pos.x<ports[town].hall+24)near=([5,7].includes(town)?btn('north-board','Longwater'):'' )+btn('mapsSound','Maps')+btn('passage','Inside Passage · Departures')+(!tutorial&&whales.grounds[town]?btn('humpbacks','Whale watching'):'')+btn('wharf','Design terminal')
   if(town>=6&&abs(pos.z+44)<5&&pos.x< -44)near=btn('airHome','Floatplane to Port Ellis')
  }
  if(following&&!panel)near=btn('backPier','Back to terminal')
@@ -5121,7 +5143,29 @@ function watchCamera(dt){
  walkingSteps(step,dt)
  pos.y=1.67+.012*sin(bob*2)
 }
+function watchCameraBow(dt,snap=false){
+ const v=passageWatch(state),j=state.north.trip
+ if(!v)return false
+ if(j.guided&&(joy.x||joy.y||['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].some(k=>keys[k])))j.guided=false
+ if(j.guided){
+  const shot=watchBow(v)
+  const k=snap?1:1-Math.exp(-dt*3.3)
+  pos.set(shot.x,2.48+.042*sin(t*1.27),-25.45)
+  yaw=turnGoal=yaw+angleDelta(shot.yaw,yaw)*k
+  pitch=lookGoal=pitch+(shot.pitch+.004*sin(t*.84)-pitch)*k
+ }
+ const q=v.sight,bit=1<<q.id
+ // Only count the whale during the actual breach, not the empty approach.
+ const visible=q.id===1?abs(v.ahead+5)<5:abs(v.ahead)<37
+ if(!panel&&visible&&!(state.north.views&bit)&&pos.z< -19&&
+    abs(angleDelta(yaw,v.bearing))<Math.atan(W/(2*f))&&abs(pitch-v.elevation)<.48){
+  state.north.views|=bit
+  if(!photo)note(state.north.views===255?'All eight Kittiwake sightings logged':'Sightings · '+q.name+'  ✓')
+ }
+ return !!j.guided
+}
 function camera(dt){
+ if(state.north.trip&&watchCameraBow(dt))return
  if(aloft(state.north))return northCamera()
  if(sightseeing)return watchCamera(dt)
  if(following){
@@ -5233,12 +5277,12 @@ function hitCar(ray){
 function inspect(x,y,touch=false){
  if(ports[town]&&!mode&&!viewing&&!photo&&!roadTrip&&!excursion&&!escort&&!aloft(state.north)){
   const ray=screenRay(x,y)
-  const map=(town===5&&boards.hit(state.north,ray))||
+  const map=((town===5||atSea(state.north))&&boards.hit(state.north,ray))||
    (!away()&&boards.hitHall(ports[town],(hallDraft||state.region.sea.halls[town]).bays,ray))
   if(map)return action(map==='sound'?'mapsSound':'mapsNorth')
  }
  if(away()){
-  if(photo)return togglePhoto()
+  if(photo||state.north.trip?.guided)return togglePhoto()
   const i=closestNorth(state.north,pos)
   return !state.north.trip&&i>=0?northShow('site',i):northShow('guide')
  }
@@ -5359,7 +5403,7 @@ canvas.onpointermove=e=>{
  aim.z=clamp(aim.z-scale*(dx*sin(a)+dy*cos(a)/sin(tilt)),town===4?-220:-112,112)
  return
  }
- if(mode===0){turnGoal+=dx*.0042;lookGoal=clamp(lookGoal-dy*.0042,-1.45,1.44)}
+ if(mode===0){if(state.north.trip?.guided&&(dx||dy))state.north.trip.guided=false;turnGoal+=dx*.0042;lookGoal=clamp(lookGoal-dy*.0042,-1.45,1.44)}
  else if(mode!==3){azimuth+=dx*.005;tilt=clamp(tilt+dy*.004,drawing?.41:.035,1.535)}
 }
 canvas.onpointerup=e=>{
@@ -6883,7 +6927,7 @@ function loop(now){
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
- if(state.north.trip)northRun(dt)
+ if(state.north.trip){if(panel!=='north'||!spruceRoute(routesNorth[state.north.trip.id]))northRun(dt)}
  else if(!viewing&&!review&&!sketching&&panel!=='people'&&panel!=='north')simulate(dt)
  if(snowCover!==(state.weather===4)||streetSeason!==streetKey())build()
  wet=[.86,.17,0,1,.12][state.weather]
@@ -6897,7 +6941,7 @@ function loop(now){
  if(!mode&&ports[town]){
   const port=ports[town]
   if(!away()&&abs(pos.x-port.hall)<24&&abs(pos.z-port.berth[1])<20)boards.approach(town===5?1:0)
-  if(town===5&&!aloft(state.north)&&(away()||pos.z< -113)){
+  if((town===5||atSea(state.north))&&!aloft(state.north)&&(away()||pos.z< -113)){
    boards.approach(0);boards.approach(1)
   }
  }
