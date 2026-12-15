@@ -136,6 +136,8 @@ import {ports,match,edges,plans,paints,rooms,lineCost,setService,fleetStats,hall
 import {islandLand,islandWater,terminal,boats,skerries} from './islands.js'
 import * as pipStreet from './pipStreet.js'
 import * as pipMemory from './pipMemory.js'
+import {correction} from './robotMotion.js'
+import {crewKit,shark} from './robotCulture.js'
 import * as pipWorks from './pipInfrastructure.js'
 import {trainCompanions} from './pipMobility.js'
 import {streetFleet} from './fleet.js'
@@ -1077,6 +1079,7 @@ function drawPip(push,x,y,z,facing,walking=false){
   const echo=machine.companion(state.firstMachine,'city',t)
   if(echo){mood=echo.amber?'amber':echo.mood;y+=echo.lift}
  }
+ y+=correction(t)
  push(actors.pip,x,y,z,pipHeading)
  pipWorks.trim(state,push,actors,x,y,z,pipHeading)
  push(actors.eyes[mood],x,y,z,pipHeading)
@@ -1178,6 +1181,7 @@ function buildActors(){
  let signals=[0xff421e,0x4ce3ac,0xffb41f].map(col=>{ball(0,0,0,.284,.284,.164,col,1);return end(0,0,0,0,false)})
  box(0,0,0,1.43,.46,.93,0xe9a344);box(0,-.18,0,.68,.19,.99,steel)
  for(let i of [-1,1]){pole(.77*i,.08,0,.72,.32,steel);pole(.77*i,-.095,0,.54,.069,warm,1)}
+ shark({box,tri,ball})
  let drone=end(0,0,0,0,false)
  return {freight:freightKit({box,ball,end}),ocean,fleet,works,bikes,cars,pods,lightsEV,train,cabin,ferry,people,regulars,pip,eyes,signals,drone}
 }
@@ -2041,6 +2045,7 @@ const birchPos=new V()
 box(0,0,0,.069,.069,.069,0x182c35)
 actors.clockPin=end(0,0,0,0,false)
 actors.pipWild=pipSurprises.kit({tri,end,ball})
+actors.crew=crewKit({box,pole,ball,tri,end})
 actors.pipTrim=pipWorks.kit({box,ball,pole,end})
 actors.repairs=repairKit({box,end})
 let repairPreview=null
@@ -3734,7 +3739,7 @@ function moveActors(dt){
  if(repairPreview&&(t-repairPreview.at>=repairDuration||repairPreview.town!==town||repairPreview.state!==state))repairPreview=null
  const repairs=roadTrip||viewing||drawing||tutorial?[]:scheduledRepairs(state,town,streetWidth,t,repairPreview)
  if(repairs.length)drawRepairs(repairs,pos,actors.repairs,push)
- if(!roadTrip&&!viewing&&!drawing)pipWorks.draw(state,town,t,pos,actors,push)
+ if(!roadTrip&&!viewing&&!drawing)pipWorks.draw(state,town,t,pos,actors,push,tutorial?null:tone)
  if(!roadTrip&&!viewing&&!drawing)streetMoment(state,town,t,pos,actors,push,dressWalker,walkLegs)
  if(ports[town])harborActors(push)
  if(town===4||town===6)industryMotion(town,state.region.industry,actors,push,state.seconds)
@@ -3754,7 +3759,7 @@ function moveActors(dt){
  for(let z of [-100,-50,0,50])for(let k of [-1,1])push(actors.signals[red?0:amber?2:1],k*(streetWidth+.55),3.74+(red?.39:amber?0:-.39),z+k*5.37+.227)
  for(let j of state.jobs){
  let c=coords[j.i]
- for(let k of [-1,1])push(actors.drone,c.x+sin(c.angle)*10.25,3.9+2.1*cos(t*1.45+k),c.z+sin(t*.84)*6.9*k,t*1.45)
+ for(let k of [-1,1])push(actors.drone,c.x+sin(c.angle)*10.25,3.9+2.1*cos(t*1.45+k)+correction(t,k+1),c.z+sin(t*.84)*6.9*k,t*1.45)
  }
  let carCount=roadTrip&&!roadTrip.marine&&!roadTrip.train?0:clamp(round(metrics.driving*.22),4,22)
  const drivers=vehicleTraffic(state,0).ambient

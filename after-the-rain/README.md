@@ -61,6 +61,14 @@ Open **Pip → Pip workshops & charging** to visit a staffed counter or a charge
 
 Only companions near the camera need individual movement. Charge and friendships persist across trips. Ordinary street poses are recreated on arrival. The city retains up to 128 inherited or independent Pips, favoring the regular cast and people the player knows.
 
+### Robot culture
+
+Watch a pair of Pips meet. Each aerial tips in time with its own chirp. Look for the same double lift on machines around the Sound, including the shark-painted construction drones. Bracken carries a patch of moss on each shoulder.
+
+**Pip → Pip workshops & charging** offers a local walk to each scene. In Alderton, three crew Pips take their noon break beside the Quay Pip Museum until 1 pm. At Orchard Repairs in Alder Flats, a retired street sweeper holds a flower garden. In Spruce Narrows, watch the postal walker deliver letters between 8 am and 7 pm. Its bags carry stickers from Mercy Harbor, Black Bear and Widow’s Inlet.
+
+These details are optional and independent of The First Machine. Run `node after-the-rain/check-robot-culture.mjs` to check the animation timing, audio range, schedules and walk destinations.
+
 ## Robotic forest rangers
 
 Choose **Explore → Robotic forest rangers** or open the Longwater atlas. Follow Bracken in Cathedral Groves, Sedge in Blackwater Muskeg or Rowan at Mill River in Lower Longwater. Walkers can also join a passing ranger within 18 metres. Drag to change the view. Walk, use the joystick or select **Stop following** to leave.

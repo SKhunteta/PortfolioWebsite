@@ -1,5 +1,7 @@
 import {walkBody,walkLegs} from './streetlife.js'
 import {bookRoom} from './bookshop.js'
+import {drawFriend} from './fleet.js'
+import {planter,post,mailbox,deliver,lunch} from './robotCulture.js'
 import {dayTrips} from './valley.js'
 
 const {sin,cos,PI,hypot}=Math
@@ -115,11 +117,26 @@ export function scene(s,d,api){
    box(0,.69,-.419,.15,1.33,.12,ink)
    box(0,1.39,-.419,.51,.49,.114,ink)
    for(let j=0;j<3;j++)box(0,1.28+.104*j,-.352,.265,.045,.031,light,1)
-   box(0,1.74,-.18,.86,.078,.89,cedar,0,wood)
+   if(d===0&&a===fixed[0][0]){
+    box(1.3,1.83,0,3.52,.12,1.82,cedar,0,wood)
+    box(1.3,1.89,0,3.64,.07,1.9,ink)
+    for(const u of [0,2.78])box(u,.92,-.58,.087,1.81,.09,ink)
+    box(1.62,1.76,-.22,2.27,.047,.08,cream,1)
+    box(1.7,1.71,.873,2.46,.23,.09,ink)
+    sign(1.7,1.71,.923,2.4,.201,'QUAY   /   CREW CHARGING','#193345','#9ef5dc')
+   }else box(0,1.74,-.18,.86,.078,.89,cedar,0,wood)
   })
   end()
  }
+ if(d===2){
+  facade(x-2.7,z+.97,.27,()=>planter(api))
+  end()
+  walls.push([x-2.7,z+.97,.48,.48,1.5])
+ }
  if(d===7){
+  facade(post.x,post.z,PI/2,()=>mailbox(api))
+  end()
+  walls.push([post.x,post.z,.21,.28,1.34])
   facade(...memorial,0,()=>{
    classic(api,0xad824a)
    sign(0,.23,.463,.88,.27,'17   /   2032','#293933','#e5ba77')
@@ -144,9 +161,12 @@ export function trim(s,push,actors,x,y,z,a){
  const pair=actors.pipTrim?.[s.pipWorks?.trim]
  if(pair)push(pair,x,y,z,a)
 }
-export function draw(s,d,t,pos,actors,push){
+export function draw(s,d,t,pos,actors,push,tone){
+ if(d===0)lunch(s,t,fixed[0][0],pos,actors,push,tone)
  const o=local(d)
- if(!o||!active(s,o)||hypot(o.x-pos.x,o.z-pos.z)>42)return
+ if(!o||!active(s,o))return
+ if(d===7)deliver(t,pos,actors.crew,push)
+ if(hypot(o.x-pos.x,o.z-pos.z)>42)return
  const {x,z}=o
  function person(i,u,v,a,staff){
   if(hypot(x+u-pos.x,z+v-pos.z)<.64)return
@@ -158,7 +178,7 @@ export function draw(s,d,t,pos,actors,push){
  // The factory's moving rack returns out of sight between cycles.
  const pass=t%10
  const u=d===5?-.94+.24*pass:.38
- if(d!==5||pass<8)push(actors.fleet.friends[d===5?4:3],x+u,d===5?1.16:1.46+.08*sin(2*t),z+.84,.72*sin(1.7*t))
+ if(d!==5||pass<8)drawFriend(actors.fleet,push,d===5?4:3,x+u,d===5?1.16:1.46+.08*sin(2*t),z+.84,.72*sin(1.7*t),t,2.1)
  if((s.minute+3*d)%22<15)person(20+d,-.78,1.85,PI-.28+.1*cos(t),false)
 }
 export function panel(s,d,pos,btn){
@@ -174,6 +194,9 @@ export function panel(s,d,pos,btn){
   (here?'<p>'+o.story+'</p>':'<p>Visit during opening hours to collect a local finish for your Pip.</p>')
  if(at)html+=btn('pipWorks-buy-'+o.d,'Fit '+o.finish+' · '+(o.d?'$1,000 from treasury':'Free museum pair'),'primary')
  else if(here&&!open&&!onHand)html+='<p>The staff return at '+o.opens+':00.</p>'
+ if(d===0)html+='<p>From noon to 1 pm the work crews trade chirps beneath the charging canopy next door.</p>'+btn('pipWorks-lunch','Walk to the crew canopy','action')
+ if(d===2)html+='<p>The last municipal sweeper from the orchard roads spends retirement tending flowers just left of the counter.</p>'+btn('pipWorks-planter','Visit Public Works 04','action')
+ if(d===7)html+='<p>During workshop hours, look for three stickers on the mail carrier’s bags. Mercy Harbor sent the lighthouse, Black Bear the bear and Widow’s Inlet the fjord.</p>'+btn('pipWorks-post','Watch the island post','action')
  if(d===7)html+=btn('pipWorks-bronze','Visit the storm memorial','action')
  html+='<h3>Your Pip · '+(current?.finish||'Original ceramic')+'</h3>'
  for(const i of parts?.owned||[])if(i!==parts.trim)html+=btn('pipWorks-fit-'+i,'Wear '+sites[i].finish,'action')
@@ -189,6 +212,18 @@ export function action(s,d,id,{pos,walkAt,note,show,save,tutorial}){
  if(id==='pipWorks-visit'){
   walkAt(o.x+.32,o.z+5.17,-.07,-.046)
   return note(o.label+' · Open Pip workshops & charging here for local finishes.')
+ }
+ if(id==='pipWorks-lunch'&&d===0){
+  walkAt(o.x+4.06,o.z+4.12,0,-.25)
+  return note('Quay crews · Lunch break from noon to 1 pm.')
+ }
+ if(id==='pipWorks-planter'&&d===2){
+  walkAt(o.x-2.23,o.z+3.15,-.21,-.31)
+  return note('Public Works 04 · Retired from street sweeping.')
+ }
+ if(id==='pipWorks-post'&&d===7){
+  walkAt(post.x-3.74,post.z+4.11,0,-.21)
+  return note('Island post · Deliveries from 8 am to 7 pm at the red box.')
  }
  if(id==='pipWorks-bronze'&&d===7){
   walkAt(memorial[0],memorial[1]+2.78,0,-.29)

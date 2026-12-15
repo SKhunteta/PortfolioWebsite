@@ -60,7 +60,7 @@ export function rangerScene({scene,cube,geo,hold,ground}){
   frame(x,y,z,a)
   const gait=distance*PI/.66
   const work=q.task===2
-  const h=1.27+.035*cos(gait*2)*stride-.24*action+.012*sin(t*2.6)
+  const h=1.27+q.lift+.035*cos(gait*2)*stride-.24*action+.012*sin(t*2.6)
   for(const side of [-1,1])for(const end of [-1,1]){
    // Opposite feet swing together. Solve each knee against the height of
    // its own boot, keeping the lower link clear of the other leg.
@@ -83,6 +83,13 @@ export function rangerScene({scene,cube,geo,hold,ground}){
   box(0,h,-.04,.96,.51,1.55,rubber)
   oval(0,h+.24,-.07,1.13,.68,1.83,r.paint)
   for(const k of [-1,1]){
+   if(r.moss){
+    for(let i=0;i<5;i++){
+     const z=.49-i*.153
+     oval(k*.5,h+.413+.02*sin(i*3+k),z,.28,.17,.29,i%2?0x718935:0x91a842)
+     oval(k*.603,h+.365,z,.106,.14+.13*cos(i+k)**2,.108,i%2?0xa8bb4d:0x557333)
+    }
+   }
    box(k*.49,h+.24,-.11,.17,.3,1.29,r.paint)
    box(k*.59,h+.27,-.1,.045,.074,1.19,enamel)
    box(k*.37,h+.5,-.32,.07,.09,.92,graphite)

@@ -1,8 +1,9 @@
+import {correction} from './robotMotion.js'
 import {inks} from './bus.js'
 const {PI}=Math
 export function streetFleet({box,ball,pole,end,sign,facade}){
  const part=()=>end(0,0,0,0,false),dark=0x17252c,white=0xeeeadd,warm=0xffe1ad,glass=0x203645
- const buses=[],friends=[]
+ const buses=[],friends=[],chassis=[],aerials=[]
  let coach
  for(const [i,colour] of [...inks,'#f4aa36'].entries()){
   const paint=parseInt(colour.slice(1),16)
@@ -60,6 +61,7 @@ export function streetFleet({box,ball,pole,end,sign,facade}){
    }
    pole(0,.367,0,.18,.31,dark)
    box(0,.239,.293,.21,.04,.029,warm,1)
+   chassis[i]=part()
   }else{
    pole(0,-.187,0,.21,.081,dark)
    pole(0,-.236,0,.154,.02,0x9cf5fe,1)
@@ -68,11 +70,25 @@ export function streetFleet({box,ball,pole,end,sign,facade}){
   ball(0,y,.079,i===4?.398:.49,.37,.344,0x101d2b,9)
   for(let s of [-1,1]){
    ball(s*.081,y+.015,.246,.054,i===3?.065:.09,.029,i%3?0x8ff9fb:0xffea96,1)
-   if(i===1||i===4)pole(.187*s,y+.19,0,.058,.226,paint,0,-s*.5)
-   else ball(s*.266,y-.046,0,.111,.186,.156,white)
+   if(i===4)pole(.187*s,y+.19,0,.058,.226,paint,0,-s*.5)
+   else if(i!==1)ball(s*.266,y-.046,0,.111,.186,.156,white)
   }
-  if(i!==1){pole(.106,y+.233,0,.016,.205,dark,0,-.25);ball(.13,y+.34,0,.056,.056,.056,warm,1)}
   friends.push(part())
+  // Bake only the moving aerial, pivoted at its socket. The twin aerial
+  // model keeps its original silhouette when at rest.
+  aerials[i]=Array.from({length:6},(_,frame)=>{
+   if(i===1){
+    for(const s of [-1,1]){
+     const a=s*.5+frame*.15
+     pole(.136*s+.113*Math.sin(a),y+.11+.113*Math.cos(a),0,.058,.226,paint,0,-a)
+    }
+   }else{
+    const a=.25+frame*.19,dx=.21*Math.sin(a),dy=.21*Math.cos(a)
+    pole(.08+dx/2,y+.13+dy/2,0,.018,.21,dark,0,-a)
+    ball(.08+dx,y+.13+dy,0,.06,.06,.06,warm,1)
+   }
+   return part()
+  })
  }
  // Interior faces forward (+Z). Keep the street visible through the windshield.
  box(0,.41,0,2.5,.16,8.6,0x344348);box(0,2.78,0,2.5,.2,8.6,white)
@@ -90,5 +106,11 @@ export function streetFleet({box,ball,pole,end,sign,facade}){
    }
   }
  }
- return {buses,coach,friends,interior:part()}
+ return {buses,coach,friends,chassis,aerials,interior:part()}
+}
+export function drawFriend(fleet,push,k,x,y,z,a,t,phase,tilt=0){
+ if(fleet.chassis[k])push(fleet.chassis[k],x,y,z,a)
+ const h=y+correction(t,phase)
+ push(fleet.friends[k],x,h,z,a)
+ push(fleet.aerials[k][Math.round(tilt*5)],x,h,z,a)
 }

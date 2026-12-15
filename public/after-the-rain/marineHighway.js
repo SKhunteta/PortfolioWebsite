@@ -1,3 +1,4 @@
+import {correction} from './robotMotion.js'
 // M/V Fireweed. The camera and ferry share one frame. The rolling shore,
 // wake and wildlife translate aft so the player can walk during a crossing.
 import {passageWatch,passageActors} from './sprucePassage.js'
@@ -359,7 +360,7 @@ export function shipActors(a,s){
  // Walk the outside lane, pausing to turn before each return.
  const u=t%71,b=min(1,max(0,(u-34)/1.5)),c=min(1,max(0,(u-69.5)/1.5))
  person(14,-7.57,-17+min(34,u)-min(34,max(0,u-35.5)),PI*(b+c),u<34||u>35.5&&u<69.5)
- const p=[.51*sin(t*.32),1.45+.085*sin(t*2),-3+17.6*sin(t*.097),.71*sin(.91*t)+PI*(1-Math.tanh(8*cos(t*.097)))/2]
+ const p=[.51*sin(t*.32),1.45+correction(t)+.085*sin(t*2),-3+17.6*sin(t*.097),.71*sin(.91*t)+PI*(1-Math.tanh(8*cos(t*.097)))/2]
  push(actors.pip,...p)
  push(actors.eyes[t%4<.13?'blink':'curious'],...p)
 }
