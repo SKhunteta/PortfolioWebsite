@@ -1,3 +1,5 @@
+import {station,range} from './listening.js'
+import {listeningScene} from './listeningScene.js'
 import {auroraGLSL} from './aurora.js'
 import {forestScenery} from './forestScenery.js'
 import {standReader} from './forestLife.js'
@@ -89,12 +91,15 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
  const sun=new T.DirectionalLight(0xffe6b6,2.05);sun.position.set(-.75,.86,.38)
  scene.background=sky;scene.fog=new T.FogExp2(sky,.00045);scene.add(hemi,sun)
  const dummy=new T.Object3D(),tint=new T.Color()
- const points=[...sites,...gates.filter(Boolean),...state.projects]
+ let receiver
+ const turnout=(x,z)=>abs(x-station.x+9)<4&&z>station.z+7&&z<station.z+46
+ const points=[station,...sites,...gates.filter(Boolean),...state.projects]
  // A clearing around a landing, or a level building pad blending into the slope.
  function local(x,z){
   const y=height(x,z)
   for(const p of points)if(abs(p.x-x)<55&&abs(p.z-z)<55){
    const d=hypot(p.x-x,p.z-z)
+   if(p===station&&d<44)return y+(height(p.x,p.z)-y)*clamp((44-d)/18,0,1)
    if(p.use!=null&&d<50)return y+(height(p.x,p.z)-y)*clamp((50-d)/20,0,1)
    if(d<30)return y+(height(p.x,p.z)-y)*clamp((30-d)/12,0,1)
   }
@@ -126,7 +131,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   const groundAt=marks.length?local:height
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const u=x+i*step,v=z+j*step,y=groundAt(u,v),r=region(u,v),k=j*(n+1)+i
-   const onTrail=marks.some(p=>p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60)
+   const onTrail=turnout(u,v)||marks.some(p=>p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60)
    const ice=y>(winter?230:r===3?1350:1510)+hash(u,v)*75
    const col=onTrail?0xb89a71:ice?(r===3?0xc3e8f1:0xf1f4f9):y>1070?0x7c8585:y<3?0xa5997b:r===5?0x99804a:
     winter?0xc2d2cf:size>256?0x35584a:[0x70913d,0x55753e,0x616735][season]
@@ -152,7 +157,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    for(let i=x;i<x+size;i+=spacing)for(let j=z;j<z+size;j+=spacing){
     const u=i+1+hash(i,j)*(spacing-2),v=j+1+hash(i,j,5)*(spacing-2)
     const y=groundAt(u,v),r=region(u,v),q=hash(i,j,17)
-    if(y<1||marks.some(p=>hypot(u-p.x,v-p.z)<(p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
+    if(y<1||turnout(u,v)||marks.some(p=>hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
     const a=stand(u,v,r,y)
     const tall=y<1070&&q>(a?1-a.density:r===5?.77:r===7?.36:.09)
     if(a&&size===128&&hash(i,j,74)<a.logs){
@@ -209,7 +214,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    const gap=software?8:4
    for(let i=x;i<x+size;i+=gap)for(let j=z;j<z+size;j+=gap){
     const u=i+hash(i,j,49)*3,v=j+hash(i,j,44)*3,y=groundAt(u,v)
-    if(y<1||y>1020||hash(i,j,29)<.26||marks.some(p=>p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7))continue
+    if(y<1||turnout(u,v)||y>1020||hash(i,j,29)<.26||marks.some(p=>p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7))continue
     const groundCover=stand(u,v,region(u,v),y)
     if(groundCover&&hash(i,j,26)>groundCover.browse)continue
     const s=.34+hash(i,j,90)*.77
@@ -220,6 +225,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    }
   }
   for(const p of marks){
+   if(p===station)continue
    const u=p.x,v=p.z,y=height(u,v)
    if(u<x||v<z||u>=x+size||v>=z+size)continue
    const box=(dx,dy,dz,w,h,d,color,roll=0)=>put(cube,color,u+dx,y+dy,v+dz,w,h,d,0,0,roll)
@@ -345,12 +351,19 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   if(!w||!h)return
   const ratio=min(1.5,Math.sqrt((software?172000:660000)/(w*h)))
   const clip=flight&&!low?15:.25
-  if(eye.near!==clip){eye.near=clip;eye.updateProjectionMatrix()}
+  // Keep the full pair of dishes in frame in portrait orientation.
+  const fov=68+clamp((h/w-1)*28,0,36)*clamp((50-range(p))/25,0,1)
+  if(eye.near!==clip||eye.fov!==fov){eye.near=clip;eye.fov=fov;eye.updateProjectionMatrix()}
   if(canvas.width!==floor(w*ratio)||canvas.height!==floor(h*ratio)){
    renderer.setSize(floor(w*ratio),floor(h*ratio),false);eye.aspect=w/h;eye.updateProjectionMatrix()
   }
   stream(x,z,flight&&!low)
   works.animate(p,time,flight)
+  const nearStation=range(p)<(flight?1700:650)
+  if(nearStation){
+   receiver??=listeningScene({scene,cube,geo,hold,height:local,winter,textures})
+   receiver.draw(time,hour)
+  }else receiver?.hide()
   sea.position.set(x,0,z)
   const y=local(x,z)
   eye.position.set(x,max(0,y)+(flight?low?90:1050:y<0?.86:1.74),z)
@@ -363,13 +376,14 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}
   const a=time-herd.t,u=herd.x-6+a*.55,v=herd.z-7+sin(a*.36)*1.2,b=local(u,v)
   const patch=stand(herd.x,herd.z,region(herd.x,herd.z),local(herd.x,herd.z))
-  deer.visible=!flight&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
+  deer.visible=!flight&&hypot(u-station.x,v-station.z)>22&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
   deer.position.set(u,b+.045*sin(4*a),v)
   legs.forEach((l,i)=>l.rotation.z=.25*sin(4*a)*(i===0||i===3?1:-1))
   renderer.render(scene,eye)
   return y
  }
  return {draw,dispose(){
+  receiver?.dispose()
   works.dispose()
   for(const g of tiles.values())release(g)
   for(const o of [...geometry,...materials,...textures])o.dispose()
