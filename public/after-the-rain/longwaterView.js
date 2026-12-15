@@ -1,9 +1,16 @@
+import * as machine from './firstMachine.js'
+import {byId} from './chanceArchive.js'
 import {paintVillage} from './atlasSettlementScene.js'
 import {nearbyVillage,villageSolid,projectIncome} from './atlasSettlementModel.js'
 import {transitionScale,planHeight,wheelFactor,revealCamera} from './atlasZoom.js'
 import {rangers,patrol,nearbyRanger,cameraFor,rangerPanel,observeDuty,paintPatrol} from './forestRangers.js'
+import {sketchSpan} from './spruceSpan.js'
+import {journal,localChoices} from './chanceJournal.js'
+import {at,chain,district,insideLot,deckHeight,spruceSpan,mileposts,districts} from './lastChance.js'
 import {station,range,receiver,solid} from './listening.js'
 import {feedbackButton} from './feedback.js'
+import {townAnimals,animalParts,species,inFocus} from './lastChanceWildlife.js'
+import {lastChance,traces,coda,inTown,traceAt,blocked,safeLanding,buildings} from './lastChance.js'
 import {openMaps} from './mapViewer.js'
 import {auroraStrength,paintAurora} from './aurora.js'
 import {standReader,describe,reclaim} from './forestLife.js'
@@ -16,7 +23,7 @@ import {season as citySeason} from './seasons.js'
 import {atlas} from './longwaterAtlas.js'
 import {settlementRoads} from './forestScenery.js'
 import {createView} from './longwaterScene.js'
-const {sin,cos,PI,hypot,min,max,round}=Math
+const {sin,cos,PI,hypot,min,max,round,abs}=Math
 const btn=(id,label,style='action')=>'<button type="button" data-lw="'+id+'" class="'+style+'">'+label+'</button>'
 const bar=(...buttons)=>'<div class="lwbar">'+buttons.join('')+'</div>'
 const money=n=>'$'+n.toLocaleString('en-US')+'k'
@@ -30,10 +37,10 @@ function fallback(canvas,f,season){
  const g=canvas.getContext('2d')
  canvas.width=480;canvas.height=280
  let strip,lastSky=-1
- return {dispose(){},draw(p,yaw,pitch,flight,time,weather,hour,aurora,ranger,lift=0){
+ return {dispose(){},draw(p,yaw,pitch,flight,time,weather,hour,aurora,ranger,lift=0,animals=[]){
   const village=nearbyVillage(f,p.x,p.z)
   const pad=village?height(village.x,village.z):null
-  const y=roads.sample(p.x,p.z)??pad??height(p.x,p.z),camera=max(y,0)+lift+(flight?1500:2)
+  const y=deckHeight(p.x,p.z)??roads.sample(p.x,p.z)??pad??height(p.x,p.z),camera=max(y,0)+lift+(flight?1500:2)
   g.fillStyle='#b6d2d9';g.fillRect(0,0,480,280)
   const horizon=140+max(-.42,pitch)*290
   if(aurora){
@@ -53,6 +60,10 @@ function fallback(canvas,f,season){
    g.globalCompositeOperation='source-over'
   }
   const points=[station,...f.projects,...surveyForest().sites]
+  if(inTown(p.x,p.z,600)){
+   points.push(...buildings,{...traces.at(-1),z:lastChance.z-409},...animals)
+   points.sort((a,b)=>Math.hypot(b.x-p.x,b.z-p.z)-Math.hypot(a.x-p.x,a.z-p.z))
+  }
   for(let i=0;i<480;i+=2){
    const a=(i-240)/310,dx=sin(yaw)+a*cos(yaw),dz=-cos(yaw)+a*sin(yaw)
    let bottom=280
@@ -69,10 +80,13 @@ function fallback(canvas,f,season){
     }
    }
   }
+  if(!flight)sketchSpan(g,p,yaw,camera,horizon,season===3)
+  const room=insideLot(p)
   for(const q of points){
+   if(q.side&&room===q)continue
    const u=q.x-p.x,v=q.z-p.z,d=u*sin(yaw)-v*cos(yaw)
    if(q.village)continue
-   if(d<=1||d>600)continue
+   if(d<=(q.kind ? .6 : 1)||d>600)continue
    const left=240+310*(u*cos(yaw)+v*sin(yaw))/d,b=horizon+(camera-height(q.x,q.z))*310/d
    if(q===station){
     g.save();g.translate(left,b);g.scale(310/d,310/d)
@@ -84,6 +98,26 @@ function fallback(canvas,f,season){
     }
     g.restore();continue
    }
+   if(q.kind){
+    // Project a side view of the same articulated parts on low-power devices.
+    const scale=310/d,dir=cos(q.yaw-yaw)<0?-1:1
+    g.save();g.translate(left,b-q.y*scale);g.scale(dir*scale,scale)
+    animalParts(q,(point,color,x,y,z,w,h,depth,roll,tilt)=>{
+     g.fillStyle='#'+color.toString(16).padStart(6,'0')
+     g.beginPath()
+     g.ellipse(x,-y,w,h*(point ? .5 : 1)+abs(sin(tilt))*depth,-roll,0,2*PI)
+     g.fill()
+    })
+    g.restore()
+    continue
+   }
+   if(q.side||q.id==='hoist'){
+    const scale=310/d,w=(q.w||6)*scale,h=(q.side?q.floors*3.44+.7:16)*scale
+    g.fillStyle=q.color?'#'+q.color.toString(16):'#66503c';g.fillRect(left-w/2,b-h,w,h)
+    g.fillStyle='#352f2b';g.fillRect(left-w/2,b-h,w,.4*scale)
+    if(q.floors)for(const k of [-1,1])g.fillRect(left+k*w*.25-scale,b-2.6*scale,2*scale,1.6*scale)
+    continue
+   }
    g.fillStyle='#965c3e';g.fillRect(left-600/d,b-1200/d,1200/d,1200/d)
   }
   for(const q of f.projects)if(q.village&&distance(p,q)<600)
@@ -92,8 +126,10 @@ function fallback(canvas,f,season){
   return y
  }}
 }
-export function openForest(root,s,town,mode,{save,close,record,snap,guide,people=()=>new Map(),staff=()=>{},returnMap,person,northern,backToMap,returnAtlas}){
+export function openForest(root,s,town,mode,{save,close,record,snap,guide,people=()=>new Map(),staff=()=>{},returnMap,person,northern,backToMap,returnAtlas,unmuted=false}){
  const {sites,zone,height,gates,land}=surveyForest(),f=s.longwater
+ const lead=mode?.lead
+ if(lead)mode='explore'
  const target=mode?.atlasPoint
  const fromAtlas=target&&Number.isFinite(target.x)&&Number.isFinite(target.z)
  const worldButton=returnAtlas&&(!fromAtlas||backToMap)?btn('world','World map',''):''
@@ -101,7 +137,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
  const month=citySeason(s).month,civic=month<3||month===12?3:month<6?0:month<9?1:2
  let season=civic
  const q=sel=>root.querySelector(sel)
- root.innerHTML=feedbackButton+'<div class="lwmap"><canvas aria-label="Longwater survey map"></canvas><div class="lwtools">'+btn('plus','＋','')+btn('minus','−','')+btn('fit','Fit','')+btn('land','Land use','')+'</div>'+btn('exit',returnLabel,'lwclose')+'<small class="lwnorth">▲<br>N</small></div><aside></aside><div class="lwfield" hidden><canvas aria-label="Explore Longwater in 3D"></canvas><div class="lwhud"></div>'+btn('exit',returnLabel,'lwclose')+'<div class="lwstick"><i></i></div><div class="lwtip"></div><div class="lwstrip"></div></div>'
+ root.innerHTML=feedbackButton+'<div class="lwmap"><canvas aria-label="Longwater survey map"></canvas><div class="lwtools">'+btn('plus','＋','')+btn('minus','−','')+btn('fit','Fit','')+btn('land','Land use','')+'</div>'+btn('exit',returnLabel,'lwclose')+'<small class="lwnorth">▲<br>N</small></div><aside></aside><div class="lwfield" hidden><canvas aria-label="Explore Longwater in 3D"></canvas><div class="lwhud"></div><div class="lwrelic" hidden></div>'+btn('exit',returnLabel,'lwclose')+'<div class="lwstick"><i></i></div><div class="lwtip"></div><div class="lwstrip"></div></div>'
  const aside=q('aside'),field=q('.lwfield'),canvas=q('.lwfield canvas'),stick=q('.lwstick'),tip=q('.lwtip')
  field.insertAdjacentHTML('beforeend',btn('deck','Listen to tapes','lwdeck'))
  const deck=q('.lwdeck'),archive=receiver(field,btn)
@@ -121,7 +157,72 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   return dot(c)
  }
  function leaveDeck(){archive.close();canvas.focus()}
- let page=typeof mode?.link==='string'?'forestry':mode,selection=sites[0],use=0,overlay=page==='build'||page==='forestry',alert='',view=null,flight=false,auto=false
+ let page=typeof mode?.link==='string'?'forestry':mode==='ruins'?'explore':mode,selection=mode==='ruins'?lastChance:sites[0],use=0,overlay=page==='build'||page==='forestry',alert='',view=null,flight=false,auto=false
+ const relic=q('.lwrelic')
+ let nearby=null,reading=false,watching,watched=0
+ const tally=()=>f.traces.length+' / '+traces.length
+ function notebook(){
+  return '<h3>Last Chance · '+tally()+'</h3>'+btn('ruins','Visit the ghost town')+btn('lcstart','1901 journal · '+f.chance.found.length+' objects')+
+   '<details class="lwreport"><summary>Wildlife · '+f.sightings.length+' / '+Object.keys(species).length+'</summary>'+
+   '<p>On foot, keep an animal in view for a moment. Look over the freight gate, down by the school and across from the post office.</p>'+
+   f.sightings.map(id=>'<div class="lwcard"><h3>'+species[id][0]+'</h3><p>'+species[id][1]+'</p></div>').join('')+'</details>'+
+   traces.filter(t=>f.traces.includes(t.id)).map(t=>'<div class="lwcard"><small>'+t.name+'</small><h3>'+t.title+'</h3><p>'+t.text+'</p>'+btn('trace'+t.id,'Walk here')+'</div>').join('')+
+   (f.traces.length===traces.length?'<p class="lwguide">'+coda+'</p>':'')
+ }
+ let caseOpen=false
+ function visitLead(id){
+  if(book.open)book.close()
+  if(view)end(true)
+  selection=id==='station'?station:id==='hoist'?traces.at(-1):lastChance
+  enter(false)
+  if(byId[id]&&id!=='hoist'&&id!=='station')book.click('lc:go:'+id,pos,wildlife)
+  say(id==='hoist'?'Look for the lift at the headframe. Choose Investigate here.':id==='station'?'Choose Investigate here to compare the dishes.':'Enter the doorway or inspect the marker. Choose Investigate here to log a clue.')
+ }
+ function openCase(){
+  const place=view&&!flight?machine.location(pos):''
+  if(book.open)book.close()
+  if(archive.open)leaveDeck()
+  caseOpen=true;reset()
+  machine.open(s,{save,unmuted:unmuted||book.audible,weather,place,page:place?'here':'home',go:visitLead,
+   done(failed){
+    caseOpen=false;last=performance.now()
+    if(view){canvas.focus();findTrace();controls();if(failed)say('Save failed. Export your city from Controls.')}
+    else panel(true)
+   }})
+ }
+ let wildlife=[],focused=null,wasTown=false
+ const showCase=()=>!s.firstMachine?.started||s.firstMachine.enabled
+ const book=journal(field,f,{showCase,unmuted,save:keep,say,today:()=>new Date(Date.UTC(2042,10,13+s.day)).getUTCFullYear(),
+  reset(){reset();tip.hidden=true;reading=false;relic.hidden=true},
+  resume(){last=performance.now();nearby=null;findTrace();controls();canvas.focus()},
+  go(p,a){move(p,a);say('Look around, then choose a nearby object or doorway.')},move})
+ function move(p,a,tilt=-.09){
+  reset();flight=false;pos=safeLanding(dot(p));yaw=a;pitch=tilt;watching=focused=null;watched=0;wildlife=[]
+  f.last=dot(pos);keep();controls();findTrace();canvas.focus()
+ }
+ function findTrace(){
+  if(reading||book.open||caseOpen)return
+  const here=inTown(pos.x,pos.z)
+  if(wasTown!==here){wasTown=here;controls()}
+  nearby=flight?null:traceAt(pos.x,pos.z)||null
+  let actions=flight||!here?'':localChoices(pos,wildlife).join('')
+  const place=flight||!showCase()?'':machine.location(pos)
+  if(place&&place!=='cemetery')actions+=btn('machine',s.firstMachine?.enabled?'Investigate here':'The First Machine · Optional','')
+  relic.hidden=!actions
+  if(relic.dataset.list!==actions||relic.querySelector('h3')){
+   relic.dataset.list=actions;relic.innerHTML=actions
+  }
+ }
+ function inspect(){
+  if(!nearby)return
+  if(reading){reading=false;nearby=null;findTrace();canvas.focus();return}
+  const t=nearby
+  reset();controls();reading=true;tip.hidden=true
+  if(!f.traces.includes(t.id)){f.traces.push(t.id);keep()}
+  relic.innerHTML='<small>Last Chance · '+tally()+'</small><h3>'+t.title+'</h3><p>'+t.text+'</p>'+
+   (f.traces.length===traces.length?'<p class="lwguide">'+coda+'</p>':'')+btn('inspect','Back to the street','primary')
+  relic.scrollTop=0;relic.querySelector('button').focus({preventScroll:true})
+ }
  if(fromAtlas){
   const p={x:clamp(target.x,0,width*1000-1),z:clamp(target.z,0,length*1000-1)}
   selection=[...f.projects,...sites,station,...f.pins,...gates].find(q=>q&&distance(p,q)<.05)||p
@@ -180,7 +281,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   const scroll=keepScroll?aside.scrollTop:0
   const p=selection,r=location(),c=zone[key(p.x,p.z)],project=f.projects.indexOf(p),pin=f.pins.indexOf(p)
   const terrain=height(p.x,p.z)<0?'Open water':classes[c]||'Coastal margin'
-  const label=p.label||p.name||regions[r][0]
+  const label=p.label||p.name||(inTown(p.x,p.z)?lastChance.name:regions[r][0])
   const list=(array,id,render)=>array.map((a,i)=>a?btn(id+i,'<span>'+render(a,i)+'</span><b>'+(id==='site'&&f.seen.includes(i)?'✓':'→')+'</b>','lwloc'+(a===selection?' selected':'')):'').join('')
   let h='<small>After the Rain &nbsp; / &nbsp; Forest atlas</small><h2>Longwater</h2>'+
    bar(...['explore','build','journal'].map((id,i)=>btn(id,['Explore','Land use','Field notes'][i],page===id?'current':'')))
@@ -194,7 +295,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   }else if(page==='journal'){
    h+='<h3>Field notes · '+f.seen.length+' / 8</h3><p>Visit each trailhead to record Pip’s observation.</p>'+
     f.seen.map(i=>'<div class="lwcard"><small>'+sites[i].name+'</small><p>'+sites[i].tip+'</p>'+btn('site'+i,sites[i].label)+'</div>').join('')+
-    '<h3>Saved places</h3>'+list(f.pins,'pin',p=>p.name+'<em>'+coords(p)+'</em>')+
+    notebook()+'<h3>Saved places</h3>'+list(f.pins,'pin',p=>p.name+'<em>'+coords(p)+'</em>')+
     '<h3>Projects · +'+money(income(f))+' per budget</h3>'+list(f.projects,'project',p=>p.name+'<em>'+uses[p.use][0]+'</em>')
   }else{
    if(page==='build')h+='<p>70% protected · 17,400 km² open to proposals. Tap the map to place a project.</p><div class="lwkey">'+classes.map((v,i)=>'<div><i style="background:'+colors[i]+'"></i> '+[45,25,20,10][i]+'% '+v+'</div>').join('')+'</div>'
@@ -205,12 +306,16 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
     const rangerIndex=rangers.findIndex(r=>p===sites[r.site])
     if(rangerIndex>=0)h+=btn('patrol'+rangerIndex,'Follow '+rangers[rangerIndex].name+' · Forest ranger')
     const stand=readStand(p)
-    if(stand&&project<0)h+='<p>'+describe(stand)+'</p>'
+    if(inTown(p.x,p.z))h+='<p>Population 0 · Field notes '+tally()+'</p>'
+    else if(stand&&project<0)h+='<p>'+describe(stand)+'</p>'
     if(p===sites[0])h+='<p>Compare the slope 64 m west with the river bottom 64 m east. Follow the old road north after a winter storm.</p>'
     if(gates.includes(p))h+='<p>Forest approach outside '+p.name+'. Return takes you back to '+gates[town].name+'.</p>'
     h+=bar(btn('walk',height(p.x,p.z)<0?'Paddle here':'Walk here','primary'),btn('flight','Fly over','action'))+
      bar(btn('zoom','Zoom here',''),btn('mark',pin>=0?'Remove pin':'Save pin',''))+
      (project>=0?btn('build','Manage project'):'')
+    if(inTown(p.x,p.z))h+=bar(btn('lcstart','1901 journal','primary'),btn('lcbridge','Two Baskets Bridge'))+
+     '<p>Explore ten districts. Hold wildlife in view, then tap Photo. Turn on local sound on the walking bar.</p>'+
+     '<details class="lwreport"><summary>Districts &amp; mile stops</summary>'+[...districts,...mileposts].map((d,i)=>btn('lcd'+i,d.name,'lwloc')).join('')+'</details>'
    }else if(project>=0){
     h+='<p>'+uses[p.use][0]+' · +'+money(projectIncome(p,uses[p.use][2],f))+' per budget</p>'+btn('walk','Visit project','primary')+(returnAtlas&&(p.village||p.use===3)?btn('supply','Settlement connections · Map'):'')+btn('remove','Remove and begin regrowth')
    }else{
@@ -224,7 +329,8 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
    }
    h+='</div><div role="status" class="lwalert">'+alert+'</div>'
    if(page==='explore'){
-    h+=btn('station','Visit Longwater Listening Station')+btn('maps','Illustrated maps')+btn('northern','Longwater towns · Flights & ferries')
+    if(p!==lastChance)h+=btn('ruins','Last Chance · Gold Rush ghost town','lwtree')
+    h+=btn('machine',machine.label(s))+btn('station','Visit Longwater Listening Station')+btn('maps','Illustrated maps')+btn('northern','Longwater towns · Flights & ferries')
     h+=bar(btn('season',seasons[season]+(season===civic?' · City':' · Preview')+' ↻',''),btn('gate'+town,gates[town].name+' trail',''))
     if(f.last)h+=btn('resume','Resume last outing')
     h+='<h3>Trailheads · '+f.seen.length+' / 8</h3>'+list(sites,'site',p=>p.name+'<em>'+p.label+'</em>')+
@@ -242,10 +348,10 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
  function reset(){touches.clear();keys={};auto=false;drag=null;axis=[0,0];stick.firstChild.style.transform=''}
  function end(leaving=false){
   if(!view)return
-  archive.close();deck.hidden=track.hidden=true;near=following=null
+  book.stop();wildlife=[];focused=null;archive.close();deck.hidden=track.hidden=true;near=following=null
   cancelAnimationFrame(frame)
   f.last=dot(pos);keep();view.dispose();view=null;stopRain()
-  reset();field.hidden=true
+  reset();nearby=null;reading=false;relic.hidden=true;field.hidden=true
   q('.lwmap').hidden=aside.hidden=false
   if(leaving)return
   if(page==='forestry'){selection=f.last;map.focus(f.last,120);panel()}else choose(f.last,12)
@@ -266,7 +372,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   exit()
   backToMap?.()
  }
- function safeLanding(){
+ function stationLanding(){
   if(!flight&&villageSolid(f,pos.x,pos.z))pos.x=nearbyVillage(f,pos.x,pos.z).x
   if(!flight&&solid(pos.x,pos.z))pos={x:pos.x,z:station.z+3}
  }
@@ -274,13 +380,14 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   following=null
   lift=targetLift=0
   flight=!flight;pitch=flight?-.55:0
-  safeLanding()
-  if(!flight)observe()
+  stationLanding()
+  if(!flight){safeLanding(pos);observe()}
+  findTrace()
   controls()
  }
  function controls(){
   const paddling=height(pos.x,pos.z)<0
-  q('.lwstrip').innerHTML=worldButton+btn('back','Forest map','')+btn('guide','Read guide','')+btn('flying',flight?'Land':'Fly','')+btn('auto',auto?'Stop':flight?'Auto-fly':paddling?'Auto-paddle':'Auto-walk','')+(flight||paddling?'':btn('walkPace',walkPace(),''))+btn('weather',['Rain','Cloud','Clear','Storm','Snow'][weather],'')+btn('time',['Dawn','Noon','Dusk','Night'][hour<540?0:hour<990?1:hour<1230?2:3],'')+btn('picture','Photo','')
+  q('.lwstrip').innerHTML=worldButton+btn('back','Forest map','')+(s.firstMachine?.enabled?btn('machine','Casebook',''):'')+(inTown(pos.x,pos.z)?btn('lc:route','1901 journal','')+btn('lc:sound',book.audible?'Mute':'Sound on',''):'')+btn('guide','Read guide','')+btn('flying',flight?'Land':'Fly','')+btn('auto',auto?'Stop':flight?'Auto-fly':paddling?'Auto-paddle':'Auto-walk','')+(flight||paddling?'':btn('walkPace',walkPace(),''))+btn('weather',['Rain','Cloud','Clear','Storm','Snow'][weather],'')+btn('time',['Dawn','Noon','Dusk','Night'][hour<540?0:hour<990?1:hour<1230?2:3],'')+btn('picture','Photo','')
  }
  function say(message){
   tip.textContent='Pip  /  '+message;tip.hidden=false;timer=performance.now()+7500
@@ -308,26 +415,43 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
    const portrait=root.clientWidth<root.clientHeight
    pos.z+=portrait?22:16;yaw=0;pitch=portrait?.17:.245
   }
-  safeLanding()
+  stationLanding()
   if(!air&&selection.village){pos.z+=24.5;pitch=.04}
   else if(!air&&selection.use!=null)pos.z+=12.4
   const job=footprint(f)(pos.x,pos.z)
-  lowerFlight=!!job
+  const ruins=inTown(pos.x,pos.z)
+  if(ruins){
+   if(weather===2)weather=1
+   yaw=0
+   if(!air){
+    safeLanding(pos)
+    if(selection===traces.at(-1)){pos.z+=12;pitch=.24}
+    if(selection===lastChance){
+     pos.z+=clamp(6.8*root.clientHeight/root.clientWidth-8,1,12)
+     pitch=0
+    }
+   }
+  }
+  lowerFlight=!!job||ruins
+  if(air&&ruins){pos.z+=62;pitch=-.71}
   if(air&&job){pos.z+=60;pitch=-.96}
   if(!air&&job){
    pos.z+=12;pitch=-.055
   }
   q('.lwmap').hidden=aside.hidden=true;field.hidden=false;reset()
-  elapsed=0
+  watching=null;watched=0;elapsed=0
   if(ranger){
    follow(ranger)
    pos=rangerCamera(patrol(ranger,sites[ranger.site],0))
   }
   checkedBerry=false;travel=0;started=last=performance.now();nextSave=0
   const berry=()=>s.journal?.pages.find(p=>p.id==='berry')?.entries[0]?.phase
-  view=createView(canvas,f,season,berry,lowerFlight,s.vehicles?.cars)||fallback(canvas,f,season)
+  view=createView(canvas,f,season,berry,lowerFlight,s.vehicles?.cars,s.firstMachine)||fallback(canvas,f,season)
   controls()
+  findTrace()
   if(!air&&range(pos)<25)say('The public tapes are under the eaves. Try Noon for the lunch shift or Dusk for the shuttle home.')
+  else if(ruins&&air)say('Fly north along the freight road. Land to inspect the ruins.')
+  else if(ruins)say('Tap a doorway or press E to inspect. Open the 1901 journal with J for the Gazette, dogs, cemetery and bridge.')
   else if(job?.w.retired!=null||job?.w.open&&job.w.points.length===1)say('Watch for returning seedlings. Open Sites in the atlas to replant or build here.')
   else if(job)say(job.w.open?'Follow the clearing to inspect this route. Tap Atlas to see its impact.':'Watch the crews here. Return to town to advance the construction clock.')
   else say('Drag to look. Use the stick or WASD to move. Tap Pace or hold Shift for 4×. Water launches your kayak.')
@@ -338,7 +462,12 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   frame=requestAnimationFrame(step)
  }
  function step(now){
-  if(archive.open||document.querySelector('#bookReader')?.open){last=now;frame=requestAnimationFrame(step);return}
+  if(caseOpen){last=now;frame=requestAnimationFrame(step);return}
+  if(book.open){
+   if(!flight)book.tick(pos,wildlife,weather,false)
+   last=now;frame=requestAnimationFrame(step);return
+  }
+  if(archive.open||reading||document.querySelector('#bookReader')?.open){last=now;frame=requestAnimationFrame(step);return}
   const dt=min(.2,(now-last)*.001),time=(now-started)*.001;last=now
   elapsed+=dt
   const turn=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.6
@@ -350,9 +479,18 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   const paddling=height(pos.x,pos.z)<0
   const speed=flight?96:paddling?4.5:walkSpeed(keys,1.9)
   const delta=dt*speed/max(1,hypot(side,forward))
-  const x=clamp(pos.x+delta*(forward*sin(yaw)+side*cos(yaw)),0,width*1000-1)
-  const z=clamp(pos.z+delta*(side*sin(yaw)-forward*cos(yaw)),0,length*1000-1)
-  // Keep walkers outside the receiver house and the concrete dish piers.
+  let x=clamp(pos.x+delta*(forward*sin(yaw)+side*cos(yaw)),0,width*1000-1)
+  let z=clamp(pos.z+delta*(side*sin(yaw)-forward*cos(yaw)),0,length*1000-1)
+  if(!flight){
+   // Substeps keep the player inside the bridge rails and doorway jambs at 4x.
+   const count=Math.max(1,Math.ceil(Math.hypot(x-pos.x,z-pos.z)/.28))
+   const dx=(x-pos.x)/count,dz=(z-pos.z)/count
+   x=pos.x;z=pos.z
+   for(let j=0;j<count;j++){
+    if(!blocked(x+dx,z))x+=dx
+    if(!blocked(x,z+dz))z+=dz
+   }
+  }
   if(following){
    const next=rangerCamera(patrol(following,sites[following.site],elapsed))
    travel+=distance(next,pos);pos=next
@@ -375,14 +513,39 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   lift+=(targetLift-lift)*(1-Math.exp(-dt*5))
   if(Math.abs(lift-targetLift)<.1)lift=targetLift
   const rise=min(1,lift/95),bearing=Math.atan2(sin(yaw),cos(yaw))
-  const y=view.draw(pos,bearing*(1-rise),pitch-(PI/2+pitch)*rise,flight,time,weather,hour,aurora,near,lift)
+  const here=inTown(x,z)
+  const moving=hypot(side,forward)>.1
+  const party={dog:f.chance.dog,walker:{x:x+2.18*sin(yaw-.38),z:z-2.18*cos(yaw-.38),moving:moving?1:0}}
+  const animals=wildlife=townAnimals(pos,time,season,hour,flight,party,book.alarm)
+  findTrace()
+  const previousSound=book.audible
+  if(here&&!flight)book.tick(pos,animals,weather,true)
+  else if(book.audible)book.silence()
+  if(previousSound!==book.audible)controls()
+  const y=view.draw(pos,bearing*(1-rise),pitch-(PI/2+pitch)*rise,flight,time,weather,hour,aurora,near,lift,animals)
+  const focus=focused=animals.length?inFocus(animals,pos,yaw,pitch,canvas.width/canvas.height):null
+  if(focus!==watching){watching=focus;watched=0}
+  if(focus&&!f.sightings.includes(focus)){
+   watched+=dt
+   if(watched>=.65){f.sightings.push(focus);keep()}
+  }
   if(!flight&&paddling!==(height(pos.x,pos.z)<0))controls()
-  rain(time);if(now>timer)tip.hidden=true
+  if(here&&insideLot(pos)&&!flight)stopRain();else rain(time);if(now>timer)tip.hidden=true
+  const ruins=inTown(x,z)
   const village=nearbyVillage(f,pos.x,pos.z)
-  const name=village?village.name+' · '+village.village.population+' residents':range(pos)<40?'Listening station':regions[region(pos.x,pos.z)][0],c=zone[key(pos.x,pos.z)]
-  const text='<small>'+seasons[season]+' · '+(flight?'Flight':y<0?'Kayak':'On foot')+' · '+((round(yaw*180/PI)%360+360)%360)+'°</small><h3>'+name+'</h3><div>'+ (y<0?'Open water':classes[c]||'Coast')+' · '+round(max(0,y))+' m · '+(travel>=1000?(travel/1000).toFixed(1)+' km':round(travel)+' m')+' travelled</div>'
-  const a=!flight&&!village&&readStand(pos)
-  const hud=close&&following?'<small>'+name+' · Ranger</small><h3>'+near.r.name+'</h3><div>'+near.label+'</div>':a?text+'<div>'+a.label+' · '+a.age+' yr · '+round(a.light*100)+'% sky</div>':text
+  const name=ruins?(insideLot(pos)?.sign||(Math.abs(chain(pos)-510)<19?'Two Baskets Bridge':district(chain(pos)))):village?village.name+' · '+village.village.population+' residents':range(pos)<40?'Listening station':regions[region(x,z)][0],c=zone[key(x,z)]
+  const place=focus?species[focus][0]+(f.sightings.includes(focus)?' ✓':' …'):y<0?'Open water':classes[c]||'Coast'
+  const text='<small>'+seasons[season]+' · '+(flight?'Flight':y<0?'Kayak':'On foot')+' · '+((round(yaw*180/PI)%360+360)%360)+'°</small><h3>'+name+'</h3><div>'+place+' · '+round(max(0,y))+' m · '+(travel>=1000?(travel/1000).toFixed(1)+' km':round(travel)+' m')+' travelled</div>'
+  const a=!ruins&&!flight&&!village&&readStand(pos)
+  const next=ruins&&!flight&&traces.find(t=>!f.traces.includes(t.id)&&t.z<pos.z-14)
+  let hud=text
+  if(ruins)hud+='<div>Last Chance · '+f.chance.found.length+' finds · '+tally()+(next?' · '+next.name+' '+round(distance(pos,next))+' m N':'')+'</div>'
+  else if(a)hud+='<div>'+a.label+' · '+a.age+' yr · '+round(a.light*100)+'% sky</div>'
+  if(close&&following)hud='<small>'+name+' · Ranger</small><h3>'+near.r.name+'</h3><div>'+near.label+'</div>'
+  if(s.firstMachine?.enabled&&!flight&&(ruins||range(pos)<=25)){
+   const place=machine.location(pos),echo=machine.companion(s.firstMachine,place,time)
+   if(echo)hud+='<div class="fm-echo"><i style="color:'+(echo.amber?'#ffbf60':'#88ffff')+'">▮ ▮</i> Pip '+(place==='cemetery'?'pauses at the graves':place==='plates'?'scans the negative':place==='hoist'?'turns toward the lift':'listens')+'</div>'
+  }
   if(q('.lwhud').innerHTML!==hud)q('.lwhud').innerHTML=hud
   frame=requestAnimationFrame(step)
  }
@@ -398,16 +561,28 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   keep();panel()
  }
  function click(id){
+  if(id==='machine')return openCase()
   if(id==='rangers'){page='rangers';overlay=false;return panel()}
   if(/^patrol\d$/.test(id)&&rangers[Number(id.at(-1))]){
    const r=rangers[Number(id.at(-1))]
    selection=sites[r.site];return enter(false,r)
   }
   if(id==='track'&&near&&!flight){follow(following?null:near.r);canvas.focus();return}
+  if(id==='lcstart'){selection=lastChance;enter(false);click('lc:route');return}
+  if(id==='lcbridge'){selection=spruceSpan;return enter(false)}
+  if(id.startsWith('lcd')){selection=[...districts,...mileposts][+id.slice(3)];return enter(false)}
+  if(id.startsWith('lc:')){
+   book.click(id,pos,wildlife);controls();return
+  }
+  if(book.open)return
   if(id==='station'){choose(station,20);return enter(false)}
   if(id==='deck'&&!deck.hidden){reset();controls();return archive.show(hour)}
   if(id==='leaveDeck')return leaveDeck()
   if(archive.open)return archive.click(id,hour)
+  if(id==='inspect')return inspect()
+  if(reading&&id!=='exit'&&id!=='back')return
+  if(id==='ruins'){page='explore';overlay=false;return choose(lastChance,450)}
+  if(id.startsWith('trace')){selection=traces.find(t=>t.id===id.slice(5));return enter(false)}
   if(id==='maps')return openMaps('longwater')
   if(id==='northern'){exit();return northern()}
   if(id==='guide'){reset();controls();return guide()}
@@ -421,7 +596,19 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   if(id==='flying')return toggleFly()
   if(id==='walkPace'){cycleWalkPace();q('[data-lw=walkPace]').textContent=walkPace();return}
   if(id==='auto'){following=null;auto=!auto;return controls()}
-  if(id==='picture'){snap(canvas);return say('Photograph saved.')}
+  if(id==='picture'){
+   if(focused){
+    const photo=document.createElement('canvas')
+    photo.width=192;photo.height=round(192*canvas.height/canvas.width)
+    if(photo.height>192){photo.width=round(192*canvas.width/canvas.height);photo.height=192}
+    photo.getContext('2d').drawImage(canvas,0,0,photo.width,photo.height)
+    f.chance.album[focused]=photo.toDataURL('image/jpeg',.68)
+    if(!f.sightings.includes(focused))f.sightings.push(focused)
+    if(!f.chance.photos.includes(focused))f.chance.photos.push(focused)
+    keep()
+   }
+   snap(canvas);return say(focused?species[focused][0]+' added to Wildlife.':'Photograph saved.')
+  }
   if(id==='time'){hour=hour<540?750:hour<990?1100:hour<1230?1300:420;return controls()}
   if(id==='weather'){weather=(weather+1)%5;return controls()}
   if(id==='zoom')return map.focus(selection,160)
@@ -483,10 +670,14 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   if(id)click(id)
  }
  root.onchange=e=>{if(work.change(e.target.id,e.target.value))return panel(true);if(e.target.id==='lwuse'){use=+e.target.value;alert='';panel()}}
- root.oncancel=e=>{e.preventDefault();archive.open?leaveDeck():view?end():goBack()}
+ root.oncancel=e=>{e.preventDefault();archive.open?leaveDeck():book.open?book.close():reading?inspect():view?end():goBack()}
  root.onkeydown=e=>{
   e.stopPropagation()
   if(!view||archive.open)return
+  if(book.open)return
+  if(e.code==='KeyJ'&&!e.repeat&&inTown(pos.x,pos.z)&&!reading)return click('lc:route')
+  if(e.code==='KeyE'&&!e.repeat&&!relic.hidden)return relic.querySelector('button')?.click()
+  if(reading)return
   keys[e.code]=true
   if(e.code.startsWith('Arrow'))e.preventDefault()
   if(e.code==='KeyM')end()
@@ -537,7 +728,9 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
  root.showModal()
  if(fromAtlas&&mode.enter)return enter(false,null,true)
  if(fromAtlas||mode==='forestry')map.focus(selection,fromAtlas?380:120)
+ if(mode==='ruins')map.focus(selection,450)
  panel()
  if(mode==='build')click('near')
  if(mode==='station')click('station')
+ if(lead)visitLead(lead)
 }

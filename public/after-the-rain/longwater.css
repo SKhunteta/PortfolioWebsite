@@ -73,6 +73,65 @@
 #longwater .lwreceiver [role=status]{font-size:13px}
 #longwater .lwfield:has(.lwreceiver:not([hidden]))>:not(canvas):not(.lwreceiver){visibility:hidden}
 @media(max-width:600px){#longwater .lwdeck{top:132px}}
+#longwater .lwrelic{position:absolute;top:142px;left:14px;z-index:1;max-width:calc(100% - 28px)}
+#longwater .lwrelic:has(h3){background:#102429f7;border:1px solid #bfa67c;border-radius:8px;top:50%;left:50%;transform:translate(-50%,-50%);padding:18px;width:min(390px,92%);max-height:85%;overflow:auto;overscroll-behavior:contain}
+#longwater .lwrelic h3{font:22px Georgia;margin:8px 0}
+#longwater .lwrelic p{color:#f3e7d1;font-size:16px;margin:10px 0}
+#longwater .lwrelic button{padding:8px 14px}
+@media(max-width:520px) and (orientation:portrait){
+ #longwater .lwrelic{top:172px}
+ #longwater .lwhud{max-width:calc(100% - 114px);padding:8px 10px}
+}
+@media(max-height:480px){
+ #longwater .lwrelic{top:12px;left:auto;right:104px}
+ #longwater .lwrelic:has(h3){right:auto}
+ #longwater .lwfield:has(.lwrelic:not([hidden])) .lwhud{max-width:calc(100% - 355px);padding:7px 10px}
+}
+#longwater .lwrelic:not(:has(h3)){display:flex;gap:5px;flex-wrap:wrap;max-width:min(460px,90%);max-height:25%;overflow:auto}
+#longwater .lwrelic:not(:has(h3)) button{background:#122928ee;border:1px solid #deb470;color:#ffe8bb;font-size:13px}
+#longwater .lwfield:has(.lcbook:not([hidden]))>:not(canvas):not(.lcbook){visibility:hidden}
+#longwater .lcbook{position:absolute;inset:0;margin:auto;width:min(630px,96%);height:fit-content;max-height:94%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#102a2bfa;color:#fff7dc;border:1px solid #b5955b;border-radius:10px;box-shadow:0 20px 120px #0009;z-index:5}
+#longwater .lcbook header{display:flex;align-items:center;justify-content:space-between;gap:6px;position:sticky;top:0;z-index:1;background:#102a2b;padding:8px 15px;border-bottom:1px solid #b5955b}
+#longwater .lcbook small{font:600 11px system-ui;letter-spacing:2px;color:#edcd95}
+#longwater .lcbook nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 14px 0}
+#longwater .lcbook button{padding:8px 12px;border:1px solid #97b6ae65;background:#1f4141;color:#eaf5e9;font:600 13px system-ui;margin:2px}
+#longwater .lcbook button:is(:focus-visible,:hover),#longwater .lcbook .primary{background:#edcc8b;color:#203939}
+#longwater .lcbook main{padding:17px 22px 26px}
+#longwater .lcbook h2{font:normal 29px/1.13 Georgia;margin:0 0 14px}
+#longwater .lcbook p{font:17px/1.48 Georgia;color:#ebead8;margin:10px 0;white-space:normal;overflow-wrap:anywhere}
+#longwater .lcbook section{border-top:1px solid #c8c6a84a;padding:16px 0}
+#longwater .lcbook h3{font:21px Georgia;color:#f2cb87}
+#longwater .lcbook .lcroute{display:block;width:100%;text-align:left;margin:5px 0;padding:12px}
+#longwater .lcroute span{display:block;font:14px Georgia;color:#b8d4cb;margin:4px 0}
+#longwater .lcroute:hover span{color:inherit}
+#longwater .lcbook article,#longwater .lcplate{background:#ecdebc;color:#2e281f;padding:16px;border:5px double #554832;margin:10px 0;font-family:Georgia}
+#longwater .lcbook article :is(p,h3,small){color:inherit}
+#longwater .lcbook article h3{font-weight:bold;margin:10px 0;border-block:2px solid;padding:8px 0}
+#longwater .lcbook article footer{border-top:1px solid;padding:10px 0;font-size:14px}
+#longwater .lcbook svg,#longwater .lcbook img{display:block;width:100%;margin-bottom:10px}
+#longwater .lcplate{padding:6px;font:14px Georgia}
+#longwater .lcmap{max-width:440px;margin:auto;font:12px Georgia;fill:#352e23}
+#longwater .lcwire,#longwater .lcslate{background:#142420;border:5px solid #604830;margin:15px 0;padding:15px;text-align:center;font:18px/1.6 monospace}
+#longwater .lcwire i{display:block;background:#d59c5f;width:120px;height:8px;transform-origin:left;margin:12px auto 22px}
+#longwater .lcwire.pulse i{animation:lcstrike .15s 6}
+@keyframes lcstrike{50%{transform:rotate(7deg)}}
+#longwater .lckeys{display:flex;margin-bottom:14px}
+#longwater .lckeys button{flex:1;padding:56px 0 5px;background:#e7dcba;color:#342717}
+#longwater .lckeys button:disabled{background:#5b4b33}
+@media(max-width:600px){
+ #longwater .lcbook main{padding:14px}
+ #longwater .lcbook button{padding:6px 9px}
+ #longwater .lwstrip button{padding:6px}
+ #longwater .lwtip{bottom:140px}
+ #longwater .lwstick{bottom:138px}
+}
+#longwater .lcbook svg{height:auto;stroke:none}
+#longwater .lcmap svg{fill:#352e23}
+#longwater .lcbook header{left:auto;right:auto}
+#longwater .lcbook nav{position:static;inset:auto;width:auto;height:auto;max-width:none;transform:none;align-items:stretch;pointer-events:auto}
+#longwater .lcbook nav button{min-width:0;margin:0;flex:0 0 auto;flex-direction:row}
+#longwater .lcbook nav button::after{display:none}
+#longwater .lcbook .lcmap text{stroke:none;fill:#352e23}
 #longwater .lwtrack{position:absolute;right:14px;top:66px;padding:9px 14px;background:#193934f5;border:1px solid #e5bf86;color:#ffe2a5}
 #longwater .lwhud:has(~.lwtrack:not([hidden])){max-width:calc(100% - 170px);overflow-wrap:anywhere}
 #longwater .lwcard b{color:#f1d7a6}

@@ -1,8 +1,12 @@
+import {drawPolicy} from './machinePolicy.js'
 import {villageScene,villageWalkers} from './atlasSettlementScene.js'
 import {onCircuit} from './forestRangers.js'
 import {rangerScene} from './rangerScene.js'
 import {station,range} from './listening.js'
 import {listeningScene} from './listeningScene.js'
+import {animalParts} from './lastChanceWildlife.js'
+import {inTown,lastChance,deckHeight,grade} from './lastChance.js'
+import {drawLastChance} from './lastChanceScene.js'
 import {auroraGLSL} from './aurora.js'
 import {forestScenery} from './forestScenery.js'
 import {standReader} from './forestLife.js'
@@ -44,7 +48,7 @@ function sceneryTexture(){
  const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping
  return tex
 }
-export function createView(canvas,state,season,berry=()=>null,low=false,cars=[]){
+export function createView(canvas,state,season,berry=()=>null,low=false,cars=[],machine=null){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true})
  if(!gl)return null
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
@@ -138,7 +142,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   const onRoad=(u,v)=>graded&&works.roads.sample(u,v,1.8)!=null
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const u=x+i*step,v=z+j*step,y=groundAt(u,v),r=region(u,v),k=j*(n+1)+i
-   const onTrail=turnout(u,v)||marks.some(p=>p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60)
+   const onTrail=turnout(u,v)||inTown(u,v)&&abs(u-lastChance.x)<5||marks.some(p=>p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60)
    const ice=y>(winter?230:r===3?1350:1510)+hash(u,v)*75
    const col=onTrail?0xb89a71:ice?(r===3?0xc3e8f1:0xf1f4f9):y>1070?0x7c8585:y<3?0xa5997b:r===5?0x99804a:
     winter?0xc2d2cf:size>256?0x35584a:[0x70913d,0x55753e,0x616735][season]
@@ -164,7 +168,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    for(let i=x;i<x+size;i+=spacing)for(let j=z;j<z+size;j+=spacing){
     const u=i+1+hash(i,j)*(spacing-2),v=j+1+hash(i,j,5)*(spacing-2)
     const y=groundAt(u,v),r=region(u,v),q=hash(i,j,17)
-    if(y<1||onRoad(u,v)||turnout(u,v)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||inTown(u,v)&&abs(u-lastChance.x)<(v<8950&&v>8880||v>27872||v<8735&&v>8650?32:17)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
     const a=stand(u,v,r,y)
     const tall=y<1070&&q>(a?1-a.density:r===5?.77:r===7?.36:.09)
     if(a&&size===128&&hash(i,j,74)<a.logs){
@@ -221,7 +225,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    const gap=software?8:4
    for(let i=x;i<x+size;i+=gap)for(let j=z;j<z+size;j+=gap){
     const u=i+hash(i,j,49)*3,v=j+hash(i,j,44)*3,y=groundAt(u,v)
-    if(y<1||onRoad(u,v)||turnout(u,v)||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||inTown(u,v)&&abs(u-lastChance.x)<16||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
     const groundCover=stand(u,v,region(u,v),y)
     if(groundCover&&hash(i,j,26)>groundCover.browse)continue
     const s=.34+hash(i,j,90)*.77
@@ -308,6 +312,8 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
     sign.position.set(u+post,y+1.44,v-5.87);sign.userData.sign=true;group.add(sign)
    }
   }
+  drawLastChance({group,put,cube,stone,cone,winter,height},x,z,size)
+  drawPolicy(machine,{T,group,put,cube,height},x,z,size)
   works.draw(put,x,z,size,flight)
   finish();return group
  }
@@ -361,8 +367,62 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   const nw=local(a,b),se=local(a+4,b+4)
   return u>v?nw*(1-u)+local(a+4,b)*(u-v)+se*v:nw*(1-v)+local(a,b+4)*(v-u)+se*u
  }
+ // Share two draw calls across the visible animals. Their positions are
+ // local to the street so that small features survive float32 rounding.
+ let animals=null
+ function animateTown(list){
+  if(!animals&&!list?.length)return
+  if(!animals){
+   animals=[stone,cone].map(g=>{
+    const mesh=new T.InstancedMesh(g,plain,512)
+    mesh.position.set(lastChance.x,height(lastChance.x,lastChance.z),lastChance.z)
+    mesh.frustumCulled=false
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    scene.add(mesh)
+    return mesh
+   })
+  }
+  for(const mesh of animals)mesh.count=0
+  for(const a of list||[]){
+   const c=cos(a.yaw),s=sin(a.yaw)
+   animalParts(a,(point,color,x,y,z,w,h,d,roll,tilt)=>{
+    const mesh=animals[+point],i=mesh.count++
+    dummy.position.set(a.x-lastChance.x+c*x+s*z,a.y+y+height(a.x,a.z)-animals[0].position.y,a.z-lastChance.z-s*x+c*z)
+    dummy.rotation.set(tilt,a.yaw,roll,'YZX')
+    dummy.scale.set(w,h,d);dummy.updateMatrix()
+    mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,tint.set(color))
+   })
+  }
+  for(const mesh of animals){
+   mesh.visible=mesh.count>0
+   if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}
+  }
+ }
+ // A single additive batch for the fourteen lanterns, allocated on approach.
+ let lamps
+ function bridgeLights(p,day){
+  const visible=Math.abs(p.x-lastChance.x)<145&&Math.abs(p.z-lastChance.z+510)<185
+  if(!visible){if(lamps)lamps.visible=false;return}
+  if(!lamps){
+   const img=document.createElement('canvas')
+   img.width=img.height=64
+   const ctx=img.getContext('2d'),halo=ctx.createRadialGradient(32,32,0,32,32,32)
+   for(const [stop,alpha] of [[0,1],[.17,.98],[.3,.34],[.6,.083],[1,0]])halo.addColorStop(stop,'rgba(255,255,255,'+alpha+')')
+   ctx.fillStyle=halo;ctx.fillRect(0,0,64,64)
+   const map=new T.CanvasTexture(img);textures.push(map)
+   const pos=[]
+   for(let m=492;m<=528;m+=6)for(const side of [-1,1]){
+    pos.push(side*2.23,deckHeight(lastChance.x,lastChance.z-m)-grade(510)+1.86,510-m)
+   }
+   const dots=geo(new T.BufferGeometry())
+   dots.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   const mat=hold(new T.PointsMaterial({map,color:0xffb457,depthWrite:false,transparent:true,size:2.9,blending:T.AdditiveBlending}))
+   lamps=new T.Points(dots,mat);lamps.position.set(lastChance.x,grade(510),lastChance.z-510);scene.add(lamps)
+  }
+  lamps.visible=true;lamps.material.opacity=.15+(.99-day)*.99
+ }
  let herd=null
- function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0,patrol=null,lift=0){
+ function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0,patrol=null,lift=0,animalsInView){
   const {x,z}=p
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
@@ -388,11 +448,13 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    receiver??=listeningScene({scene,cube,geo,hold,height:local,winter,textures})
    receiver.draw(time,hour)
   }else receiver?.hide()
+  animateTown(animalsInView)
   sea.position.set(x,0,z)
-  const y=works.roads.sample(x,z)??local(x,z)
+  const y=(!flight?deckHeight(x,z):null)??works.roads.sample(x,z)??local(x,z)
   eye.position.set(x,max(0,y)+lift+(flight?low?90:1050:y<0?.86:1.74),z)
   eye.rotation.set(pitch,-yaw,0,'YXZ')
   const day=clamp(.6+.9*cos((hour-780)*PI/720),.24,1)
+  bridgeLights(p,day)
   sky.set(weather===2?0x97c7e2:0xbdcdd0).multiplyScalar(day)
   dome.visible=aurora>0;dome.position.copy(eye.position);polarSky.set(aurora,time)
   scene.fog.color.copy(sky);scene.fog.density=flight?.000077:(weather===2?.0016:weather===3?.0085:.0045)/(1+lift*.02)
@@ -400,7 +462,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}
   const a=time-herd.t,u=herd.x-6+a*.55,v=herd.z-7+sin(a*.36)*1.2,b=local(u,v)
   const patch=stand(herd.x,herd.z,region(herd.x,herd.z),local(herd.x,herd.z))
-  deer.visible=!flight&&(!patrol||!onCircuit(patrol.site,u,v))&&hypot(u-station.x,v-station.z)>22&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
+  deer.visible=!flight&&!inTown(u,v,6)&&(!patrol||!onCircuit(patrol.site,u,v))&&hypot(u-station.x,v-station.z)>22&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
   deer.position.set(u,b+.045*sin(4*a),v)
   legs.forEach((l,i)=>l.rotation.z=.25*sin(4*a)*(i===0||i===3?1:-1))
   renderer.render(scene,eye)
@@ -411,6 +473,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
   ranger?.dispose()
   receiver?.dispose()
   works.dispose()
+  if(animals)for(const mesh of animals)mesh.dispose()
   for(const g of tiles.values())release(g)
   for(const o of [...geometry,...materials,...textures])o.dispose()
   renderer.resetState();renderer.dispose()

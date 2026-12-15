@@ -1,4 +1,5 @@
 import {station} from './listening.js'
+import {lastChance,traces,inTown,spruceSpan,districts,mileposts} from './lastChance.js'
 import {portsNorth} from './northernRoutes.js'
 import {surveyForest,width,length,colors,hash,inside,clamp} from './longwater.js'
 import {isCut,pieces,workPoint} from './forestFootprint.js'
@@ -98,6 +99,15 @@ export function atlas(canvas,f,select){
   }
   if(!land)mark(station,zoom<2?'':'Listening station','#91e1bd',-1,0,'town')
   if(!land)for(const q of portsNorth)mark(q,q.name,'#ffc64d',1,0,'town')
+  if(!land){
+   if(scale>.12){
+    g.strokeStyle='#dca85e';g.lineWidth=3
+    g.beginPath();g.moveTo(...project(districts[0]));g.lineTo(...project(spruceSpan));g.stroke()
+    for(const q of [...mileposts,districts[0],spruceSpan])mark(q,q.name,'#9bdcca',1,0,'town')
+    for(const t of traces.slice(1))mark(t,scale>.24?t.name:'','#f0b575',t.metres===124||t.metres===284?-1:1,0,'town')
+   }
+   mark(lastChance,'Last Chance','#f0b575',-1,zoom===1?-8:0)
+  }
   for(const q of [...f.pins,...f.projects])mark(q,zoom>22?q.name:'',q.use==null?'#87dfdd':'#ffa96e',1,0,'town')
   function corridor(q,planned){
    if(!q?.points?.length)return
@@ -136,7 +146,7 @@ export function atlas(canvas,f,select){
   if(p){
    const [u,v]=project(p)
    g.lineWidth=2;g.strokeStyle='#fff1bd';g.beginPath();g.arc(u,v,11,0,7);g.stroke()
-   if(zoom>60){
+   if(zoom>60&&(land||scale<=.12||!inTown(p.x,p.z))){
     const [ax,ay]=project({x:floor(p.x/1000)*1000,z:floor(p.z/1000)*1000})
     g.strokeRect(ax,ay,scale*1000,scale*1000)
     if(land)g.strokeRect(u-32*scale,v-32*scale,64*scale,64*scale)

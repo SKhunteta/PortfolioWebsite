@@ -1,3 +1,6 @@
+import {restoreChance} from './chanceArchive.js'
+import {restoreSightings} from './lastChanceWildlife.js'
+import {inTown,lastChance,restoreTraces,edge as townEdge,grade,creek} from './lastChance.js'
 import {accessLimit,restoreLinks,retired,at} from './settlementLinks.js'
 import {charter,projectIncome,localMarkup} from './atlasSettlementModel.js'
 import {restoreIndustry,overlapWork,localDiscount,useBoards,readTrees,logLimit} from './forestIndustry.js'
@@ -87,7 +90,11 @@ export function surveyForest(){
   const a=x*.001-.5,b=z*.001-.5,i=floor(a),j=floor(b)
   const base=mix(mix(at(i,j),at(i+1,j),a-i),mix(at(i,j+1),at(i+1,j+1),a-i),b-j)
   const amp=min(1,abs(base)/12)
-  return base+amp*(noise(x/165,z/165)*11+noise(x/39,z/39)*2.1+noise(x/8,z/8)*.34)
+  const y=base+amp*(noise(x/165,z/165)*11+noise(x/39,z/39)*2.1+noise(x/8,z/8)*.34)
+  // Cut a level bench under the old freight road. Feather it back into the ridge.
+  if(!inTown(x,z,36))return y
+  const edge=townEdge(x,z)
+  return mix(grade(lastChance.z-z,x-lastChance.x)-8*creek(lastChance.z-z),y,clamp(edge/36,0,1))
  }
  function find(rx,rz,rank){
   let best=Infinity,p
@@ -167,7 +174,7 @@ const clean=name=>typeof name==='string'?name.replace(/[<>&]/g,'').trim().slice(
 const point=p=>({x:p.x,z:p.z})
 export function restoreForest(s){
  const old=s.longwater||{}
- const f=s.longwater={projects:[],pins:[],
+ const f=s.longwater={projects:[],pins:[],chance:restoreChance(old.chance),traces:restoreTraces(old.traces),sightings:restoreSightings(old.sightings),
   rangerNotes:Number.isInteger(old.rangerNotes)&&old.rangerNotes>=0&&old.rangerNotes<512?old.rangerNotes:0,
   seen:Array.from(new Set(Array.isArray(old.seen)?old.seen.filter(i=>Number.isInteger(i)&&regions[i]):[])),
   last:valid(old.last)?point(old.last):null}
