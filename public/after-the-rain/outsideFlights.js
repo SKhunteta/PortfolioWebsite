@@ -3,7 +3,7 @@ import {outsideBoard,nextOutside,outsidePorts} from './outsidePorts.js'
 import {boardingPass,awardFlight} from './airline.js'
 
 const stops={
- RHV:{
+ KSD:{
   landmark:'An observation spire and a lone volcano above the ferry docks',
   intro:'South across the straits, ferries unload beneath a hilltop market. A single white volcano rises behind the skyline.',
   short:'The gate smells of coffee. Every paper cup carries a little map of the islands, and Pip finds the ferry you saw on approach.',
@@ -13,7 +13,7 @@ const stops={
   skyline:'M0 85V76H53V84H88V69H96V51H104V60H110V41H125V65H134V56H146V78H150V45H156V39H169V73H175V61H183V80H192V72H223V85Z',
   detail:'<path fill="#163844" d="M50 84L58 44 47 41 58 38 60 15 62 38 73 41 62 44 70 84H66L60 56 54 84Z"/><path stroke="#ffda93" d="M54 41H66M115 48V57M161 45V54"/>'
  },
- GLN:{
+ CIN:{
   landmark:'A suspension bridge crossing a mountain inlet beside glass towers',
   intro:'A ring of blue glass towers hugs the seawall. Floatplanes taxi under the north shore peaks, just east of the suspension bridge.',
   short:'The airport train glides past, reflected in the terminal windows. A seaplane pilot at the counter orders tea in two languages.',
@@ -23,7 +23,7 @@ const stops={
   skyline:'M143 85V69H158V53H169V81H175V65H186V44H196V76H200V50H211V65H219V33H227V52H236V60H244V42H259V68H267V47H276V74H281V39H294V59H303V70H320V85Z',
   detail:'<path stroke="#173e49" stroke-width="3" d="M0 70L154 66M28 43V86M111 40V85"/><path stroke="#173e49" d="M0 62L28 45Q71 91 111 42L153 64"/><path stroke="#83c3b4" d="M190 47V69M223 38V64M250 47V63M286 43V68"/>'
  },
- ICR:{
+ KNH:{
   landmark:'Two snowbound ranges above a freight yard at the head of a tidal inlet',
   intro:'Northwest, where the inlet forks, cargo aircraft turn over silver mudflats. Snowfields hang above the rail yards.',
   short:'A tug hauls bright red mail bins past a freighter. Pip reads the stencil on the last one. “Widow’s Inlet, via Black Bear.”',
@@ -37,9 +37,9 @@ const stops={
 
 function postcard(port){
  const a=stops[port.code]
- const boat=port.code==='RHV'?
+ const boat=port.code==='KSD'?
   '<path fill="#f2e6c7" d="M142 97H149V91H162V88H166V91H177V97H185L181 102H147Z"/><path stroke="#173842" stroke-dasharray="2 3" d="M152 94H175"/>':
-  port.code==='GLN'?
+  port.code==='CIN'?
   '<path fill="#faefce" d="M147 90H164L173 84H187L193 91H198L195 95H171L150 93Z"/><path fill="#c8542c" d="M147 90L144 81H150L157 91ZM165 84L183 81L192 84Z"/><path stroke="#132e3c" d="M185 87H188M172 89H181M176 95L174 99M186 95L188 99M167 100H194L197 98"/>':
   '<path fill="#ae4733" d="M125 96H204L198 103H129Z"/><path fill="#fdf2d8" d="M132 96V88H142V96ZM130 89V86H145V89Z"/><path stroke="#e3c285" stroke-width="4" stroke-dasharray="9 5" d="M150 93H200"/>'
  return '<svg role="img" aria-label="'+a.landmark+'" viewBox="0 0 320 116" style="display:block;width:100%;height:auto;stroke:none;border-radius:5px;margin:10px 0">'+

@@ -187,7 +187,7 @@ export function terminalScene(a){
  // Two staffed desks, destination board, queuing lanes.
  box(-46,3.04,-147.45,10.42,5.83,.46,ink)
  const board=['DEPARTURES             GATE','IA  06     BELLHAVEN          1','IA  07     SPRUCE NARROWS    1',
-  'EA  21     SOUND LOOP         2','EA   RHV    GLN    ICR       2','LONGWATER    →    GATES  3 + 4']
+  'EA  21     SOUND LOOP         2','EA   KSD    CIN    KNH       2','LONGWATER    →    GATES  3 + 4']
  board.forEach((text,i)=>plaque(-46,5.36-i*.69,-147.18,9.81,.67,text,0,'#102635',i&&i<5?'#ffe9ae':'#7bdbc8'))
  solid(-46,-147.45,10.42,.46)
  for(let x of [-48.7,-43.3]){
@@ -224,8 +224,8 @@ export function terminalScene(a){
   solid(x,-143,9.7,4.24)
  }
  carousel(-18,'01')
- plaque(-18,3.09,-143,7.36,.64,'RAINHAVEN  /  GLASS NARROWS  /  INLET CROWN',0,'#184943')
- plaque(-18,3.09,-143.15,7.36,.64,'RAINHAVEN  /  GLASS NARROWS  /  INLET CROWN',PI,'#184943')
+ plaque(-18,3.09,-143,7.36,.64,'KINGSOUND  /  CROWN INLET  /  KNIK HARBOR',0,'#184943')
+ plaque(-18,3.09,-143.15,7.36,.64,'KINGSOUND  /  CROWN INLET  /  KNIK HARBOR',PI,'#184943')
  // Espresso bar at the end of the west concourse
  box(-55.6,2.21,-155,11.4,4.33,.26,ink);solid(-55.6,-155,11.4,.27)
  plaque(-55.6,3.57,-155.16,10.91,1.25,'T I D E P O O L    /    COFFEE',PI,'#472919')
@@ -258,7 +258,7 @@ export function terminalScene(a){
  }
  for(let x of [-43,-35,-23])for(let z of [-156,-161.5])seatRow(x,z)
  plaque(-28,3.24,-165.51,5.04,.99,'2    SOUND LOOP')
- plaque(-28,4.22,-165.51,10.7,.84,'2   /   RAINHAVEN   •   GLASS NARROWS   •   INLET CROWN',0,'#184943')
+ plaque(-28,4.22,-165.51,10.7,.84,'2   /   KINGSOUND   •   CROWN INLET   •   KNIK HARBOR',0,'#184943')
  plaque(-28,3.24,-166.44,5.04,.99,'2    ARRIVALS',PI)
  plaque(-60,3.28,-151.68,4.9,.88,'1    FLOAT A',PI/2)
  for(let k of [-1,1]){

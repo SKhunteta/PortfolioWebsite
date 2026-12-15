@@ -10,7 +10,7 @@ const {min,max,floor,ceil}=Math
 const day=1440
 const hubs=[5,9],hotels={5:airportHotels[5].name,9:airportHotels[9].name}
 const services={med:'Medical evacuation',clinic:'Visiting specialist',mail:'Air mail',food:'Fresh produce',fish:'Seafood export'}
-const names=id=>id===11?'Rainhaven':northName(id)
+const names=id=>id===11?'Kingsound':northName(id)
 const credit=(a,s,n)=>{s.cash+=n;a.net+=n}
 const whole=(v,lo,hi,otherwise=0)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi?v:otherwise
 const getRoute=(from,to)=>routesNorth.find(r=>!r.sea&&r.from===from&&r.to===to)
@@ -79,7 +79,7 @@ function settle(s,f){
  if(key==='fish'){
   const fee=handling(cases)
   credit(a,s,fee)
-  return 'Rainhaven · '+cases+' seafood cases unloaded · +$'+fee+'k'
+  return 'Kingsound · '+cases+' seafood cases unloaded · +$'+fee+'k'
  }
  if(key==='med'){
   const gain=changeTrust(s,1)
@@ -206,7 +206,7 @@ export function panel(s,{btn,row,money}){
   return row(name,s.north.towns[id].stock+' days')+(q?link('food-'+id,'Send to '+name+' · '+arrival(q)):'')
  }).join('')
  h+=card('Fresh produce','One $3k pallet at a time, up to one per day. Adds three days of groceries on arrival, capped at 21 days.'+(a.flights.some(f=>f.key==='food')?' A pallet is on the way.':a.last.food===s.day?' Today’s run is complete.':''),produce)
- h+=card('Seafood to Rainhaven',fish?cases+' cases of packed seafood ready at the co-op. Earn '+money(handling(cases))+' in freight fees at '+arrival(fish)+'. The pier markets and smokehouse have first pick.':
+ h+=card('Seafood to Kingsound',fish?cases+' cases of packed seafood ready at the co-op. Earn '+money(handling(cases))+' in freight fees at '+arrival(fish)+'. The pier markets and smokehouse have first pick.':
   a.flights.some(f=>f.key==='fish')?'Cold freight booked.':a.last.fish===s.day?'Today’s shipment arrived.':'No wholesale cases available. Check the catch and quotas at the pier.',
   fish?link('fish','Load the next flight · '+stampNorth(fish.flights[0].depart)):'')
  h+='<hr><small id="airportHotels">Overnight airport hotels</small><p>Lease rooms for stranded passengers. Airlines pay $1k per six guests or part thereof at midnight. A crew room is included for your party.</p>'

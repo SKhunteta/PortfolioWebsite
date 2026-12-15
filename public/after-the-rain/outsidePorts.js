@@ -1,9 +1,9 @@
 // Both directions use the Port Ellis clock. The paired departures leave room
 // for a turnaround at each outstation and share Gate 2 back on the Sound.
 export const outsidePorts=[
- {id:11,code:'RHV',name:'Rainhaven',minutes:125,departures:[390,780,1120],turn:50},
- {id:12,code:'GLN',name:'Glass Narrows',minutes:95,departures:[480,960],turn:55},
- {id:13,code:'ICR',name:'Inlet Crown',minutes:155,departures:[550],turn:50}
+ {id:11,code:'KSD',name:'Kingsound',minutes:125,departures:[390,780,1120],turn:50},
+ {id:12,code:'CIN',name:'Crown Inlet',minutes:95,departures:[480,960],turn:55},
+ {id:13,code:'KNH',name:'Knik Harbor',minutes:155,departures:[550],turn:50}
 ]
 
 const outward=[],inward=[]

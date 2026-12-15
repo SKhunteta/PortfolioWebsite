@@ -2474,7 +2474,7 @@ function aviationAction(id){
 function airportPanel(){
  if(town!==5){
   const rail=state.region.rail[5]&&(town===0||state.region.rail[town])
-  return '<small>Port Ellis Regional</small><h2>Airport transfer</h2><p>Take a floatplane to the islands or fly north to Longwater. Gate 2 serves Rainhaven, Glass Narrows and Inlet Crown. The flight board also has freight contracts, relief flights and Coast Club passes.</p>'+
+  return '<small>Port Ellis Regional</small><h2>Airport transfer</h2><p>Take a floatplane to the islands or fly north to Longwater. Gate 2 serves Kingsound, Crown Inlet and Knik Harbor. The flight board also has freight contracts, relief flights and Coast Club passes.</p>'+
    (town>=6?btn('airportPlane','Fly to Port Ellis','primary'):btn('airportCar','Pip · Call an airport car','primary')+
    (rail?btn('airportTrain','Train to Port Ellis and transfer','action'):''))+
    '<p>Arrive at the departure hall after the ride. Use Arrive now to skip the journey.</p>'

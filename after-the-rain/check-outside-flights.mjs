@@ -4,6 +4,11 @@ import {outsidePorts,outsideBoard,nextOutside} from '../public/after-the-rain/ou
 import {nowNorth} from '../public/after-the-rain/northernRoutes.js'
 import {encodeCity} from '../public/after-the-rain/save.js'
 
+// These IDs also select the postcard bits and the routes in saved passes.
+assert.deepEqual(outsidePorts.map(p=>[p.id,p.name,p.code]),[
+ [11,'Kingsound','KSD'],[12,'Crown Inlet','CIN'],[13,'Knik Harbor','KNH']
+])
+
 // Each service appears once, even at the threshold between two days.
 for(const now of [0,389.99,390,390.01,640,690,691,1439.95,1440,345677]){
  const {departures,arrivals}=outsideBoard(now)
@@ -40,6 +45,7 @@ for(const p of outsidePorts)for(const city of [false,true]){
  g.action('outside-ticket-'+key)
  if(city)g.action('outside-ticket-'+choice)
  assert.match(g.outsidePage(),/Boarding pass/)
+ assert.ok(g.outsidePage().includes('PEL → '+p.code))
  assert.ok(g.outsidePage().includes('outside-fly-'+choice+'"'))
  assert.equal(nowNorth(s),now)
  g.action('outside-fly-'+choice)
