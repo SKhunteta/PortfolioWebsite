@@ -665,3 +665,17 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #balance em{display:block;color:var(--gold);font:500 11px/1.2 Arial,sans-serif;margin-top:2px}
 #flat #bayInfo{font-size:13px;margin:3px 0}
 @media(max-width:590px){#balance em{font-size:10px}}
+
+/* Treasury and the two construction desks */
+#panel .projectWarning:not(:empty){margin:8px 0;color:var(--gold);font:13px/1.4 Arial,sans-serif}
+#panel .financeCard{background:#172f34;border:var(--line);border-radius:5px;padding:12px;margin:12px 0}
+#panel .financeCard p{font-size:13px;margin:8px 0;line-height:1.4}
+.financePair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:7px 0;color:#c2ccd0;font-size:12px}
+.financePair b{display:block;font:19px/1.4 Georgia;color:#fff4de;font-variant-numeric:tabular-nums}
+#panel .financeCard b{color:#ffedc9}
+#panel .financeCard .buttons button{margin:0;width:auto;padding:8px 6px;min-height:40px;font-size:13px}
+#panel .financeCard .financeRisk{color:#ffcfab;border-left:2px solid #ffab78;padding-left:8px}
+#panel .financeCard details{margin:3px 0 0;border-top:var(--line)}
+#panel .financeCard summary{padding:9px 0 2px;font-size:14px}
+.bondDesk{margin-top:12px}
+#letter .startFinance{display:block;font:13px/1.4 Arial,sans-serif;text-align:left;color:var(--gold);margin-top:8px}
