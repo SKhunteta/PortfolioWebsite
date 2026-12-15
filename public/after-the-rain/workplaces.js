@@ -14,6 +14,7 @@ export function venueType(p,d){
  const b=p.tenants?.[0]
  const primary=active(b)&&({0:'cafe',5:'bar',28:'bar',35:'bar'})[b.k]
  if(primary)return primary
+ if(active(b)&&menuFor(b)?.taproom)return 'taproom'
  if(p.tenants?.some(b=>active(b)&&menuFor(b)))return 'restaurant'
  if(!signs(p).length)return p.shop===6?'bar':p.shop===0?'cafe':undefined
 }

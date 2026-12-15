@@ -3,12 +3,17 @@
 import {quietActors} from './quiet.js'
 import {childAt} from './streetlife.js'
 import {season,callAt} from './seasons.js'
+import {foodByWalk} from './regionalFood.js'
 import {byWalk} from './sound.js'
 const {PI,sin,cos}=Math
 const pine=0x214447,ink=0x24323a,cream=0xf6e7c8,copper=0xb06739,red=0xad4235,gold=0xe7b75e
 export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
  const f=season(s)
  const board=(y,z,w,text,bg='#234045')=>sign(0,y,z,w,Math.max(.26,w*.145),text,bg,'#ffeac0',true)
+ const ad=(key,y,z,w)=>{
+  const r=foodByWalk[key]
+  sign(0,y,z,w,w*.17,r.name,r.color,'#fff1cb',true)
+ }
  // A waist-high shelf has a lip that keeps wet paper off the pavement.
  function shelf(w=1.8){
   for(const x of [-1,1])box(x*(w/2-.12),.46,0,.09,.92,.37,pine)
@@ -98,7 +103,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    }
    board(.77,.36,1.8,'SECOND TIDE')
   },-.95)
-  display('green',5.5,()=>counter('PIER COFFEE'),-2.7)
+  display('green',5.5,()=>{counter('PIER COFFEE');ad('green',.66,.49,2.15)},-3.95)
   display('green',6,()=>{
    box(0,.14,0,3.4,.28,2.8,copper,0,wood)
    for(const x of [-1.55,1.55])for(const z of [-1.2,1.2])box(x,1.61,z,.12,3,.12,cream)
@@ -148,7 +153,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    board(1.03,.09,1.82,'MONTANE  /  1909')
   },-.96)
   display('stacks',1.18,()=>{shelf();books();board(.77,.35,1.74,'RAIN LOANS')})
-  display('eastbank',2.4,()=>bills('NIGHT MARKET',3),1)
+  display('eastbank',2.4,()=>{bills('NIGHT MARKET',3);ad('eastbank',1.18,.13,1.97)},1)
   display('basin',4,()=>{shelf();for(let i=0;i<6;i++)pole(0,1.06+i*.078,0,.67,.071,i%2?gold:copper)
    board(.73,.36,2.1,'BASIN ROPEWORKS')})
  }
@@ -170,7 +175,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    }
    board(.73,.35,2.35,'PACKHOUSE SUPPER')
   })
-  display('cream',2.45,()=>{shelf();for(const x of [-.51,0,.51])pole(x,1.13,0,.44,.25,gold)})
+  display('cream',2.45,()=>{shelf();ad('cream',.78,.36,1.8);for(const x of [-.51,0,.51])pole(x,1.13,0,.44,.25,gold)})
  }
  if(d===4){
   display('iceprint',3.4,()=>{
@@ -180,6 +185,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    box(0,2.3,0,1.7,.1,.15,pine)
    box(.71,1.46,.09,.094,.1,.11,gold,1)
    board(1.21,.1,2.2,'LODGE   /   1909')
+   ad('iceprint',2.3,.1,1.96)
   },-.88)
   display('gauge',3.7,()=>{
    box(0,1.13,0,.29,2.1,.09,cream)
@@ -195,7 +201,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    }
    board(.75,.35,2.24,'FAMILY SALT')
   })
-  display('wings',4,()=>bills('FLIGHTSEEING'),1.41)
+  display('wings',4,()=>{bills('FLIGHTSEEING');ad('wings',1.18,.13,1.97)},1.41)
  }
  if(d===6){
   display('tin',3,()=>{
@@ -206,7 +212,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    }
    board(.74,.35,2,'SECOND BELL')
   })
-  display('lift',4,()=>{shelf();for(let i=0;i<6;i++)box(i*.26-.65,1.08,0,.18,.1,.39,gold)},1.5)
+  display('lift',4,()=>{shelf();ad('lift',.76,.36,1.88);for(let i=0;i<6;i++)box(i*.26-.65,1.08,0,.18,.1,.39,gold)},1.5)
  }
  if(d===7){
   display('chair',3.8,()=>{
@@ -216,7 +222,7 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    for(const k of [-1,1])quad([0,.93,-.21],[k*.38,.68,-.21],[k*.38,.68,.25],[0,.93,.25],cream)
    board(1.23,-.27,1,'READING')
   })
-  display('light',3.6,()=>bills('FLASH COUNT',3),2)
+  display('light',3.6,()=>{bills('FLASH COUNT',3);ad('light',1.18,.13,1.97)},2)
  }
 }
 

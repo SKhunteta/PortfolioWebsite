@@ -15,6 +15,7 @@ import {northernPanel} from './northernPanel.js'
 import {clockNorth,northName,nowNorth,nextNorth,routesNorth,restoreNorth,northDay,northFreight,spruceRoute,departurePort} from './northernRoutes.js'
 import {drawNorth,actorsNorth,northernSites,northBounds,insideNorth,closestNorth,floorNorth,flightFrame,villages,atSea,aloft} from './northernScene.js'
 import {diningDay} from './dining.js'
+import {foodById,packagedFood} from './regionalFood.js'
 import {menusAt,menuFor,restaurant,service as restaurantService} from './restaurants.js'
 import {nameHTML,nameText,stationDesign,halfSpan,standard} from './stationDesign.js'
 import {stationModel} from './stationScene.js'
@@ -61,7 +62,7 @@ import {roads,roadDay,roadImpact,tripRoad,stacked} from './highways.js'
 import {advanceFleet,station,uses,lotUse,setUse,useOptions,equipment,fuelPanel,stationScene} from './fuel.js'
 import {parkingRow,groundTree,parkingLifts,deckScene,arcade,arcadePosts} from './grounds.js'
 import {streetObjects,streetMoment,eveningKit,liner} from './streetObjects.js'
-import {fieldBook,nearby} from './fieldBook.js'
+import {foodGuide,fieldBook,nearby} from './fieldBook.js'
 import {byWalk,localWalks,yardOptions} from './sound.js'
 import {localRoll} from './locals.js'
 import {restoreTimeline,advanceTimeline,recordDailyHighlights,recordMoment,timelinePanel} from './timeline.js'
@@ -734,10 +735,22 @@ function interior(w,d,shop,brand,bakery=false,venue=false,sx=1,menus=[]){
   const span=min(8,w*.88/menus.length)
   menus.forEach((r,j)=>{
    const x=span*(j-(menus.length-1)/2)
-   sign(x,2.86,-d/2+1.4,span*.96,.6,r.type.toUpperCase(),r.color,'#ffedbe',true)
+   if(r.product)packagedFood(r,x*.56,1.2,-.61,{box,sign})
+   sign(x,2.86,-d/2+1.4,span*.96,.6,(r.product?r.name:r.type).toUpperCase(),r.color,'#ffedbe',true)
    sign(x,2.31,-d/2+1.4,span*.96,.42,r.hours,'#202d30','#ffd991')
   })
- }else sign(0,2.67,-d/2+1.4,w*.55,.72,brand||shops[shop],'#432712','#ffe0a9',true)
+ }else{
+  sign(0,2.67,-d/2+1.4,w*.55,.72,brand||shops[shop],'#432712','#ffe0a9',true)
+  if(venue||bakery){
+   // Existing businesses carry local products without changing their leases.
+   const stock=shop===6?[foodById.narrows,foodById.rainshadow]:[foodById.soundcoffee,foodById.longwater]
+   stock.forEach((r,j)=>{
+    const side=j?1:-1
+    packagedFood(r,side*.24,1.2,-.6,{box,sign})
+    sign(side*w*.14,2.04,-d/2+1.4,w*.27,.4,r.name,r.color,'#fff1cb',true)
+   })
+  }
+ }
 }
 function groceryGeometry(p,id,coord,preview=false){
  const f=storeFrame(p,coord)
@@ -766,7 +779,7 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
  const desk=!local&&office(p),floors=!local&&!p.plan?upper(p):0
  const venue=venueType(p,local?town:0)
  if(desk)enter=true
- else if(venue){enter=true;shop=venue==='bar'?6:0}
+ else if(venue){enter=true;shop=venue==='bar'||venue==='taproom'?6:0}
  else if(seller){shop=1;enter=true}
  else{
   if(operator)shop=sectors[operator.k].shop
@@ -938,8 +951,9 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
  if(enter&&!desk&&(seller||!labels.length||operator&&!operator.opening)){
  if(!venue){table(-w*.3,F+1.47);if(!garage(p).spaces&&!p.extraBays)table(w*.31,F+1.47)}
  box(-2,.6,F+1.22,.86,1.2,.11,0x775338)
- sign(-2,.82,F+1.29,.8,.225,!seller&&operator?.k===6?'FRESH BREAD':shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N')
- sign(-2,.51,F+1.29,.8,.15,!seller&&operator?.k===6?'06   –   16':shop==6?'16   –   01':'08   –   22')
+ const kitchen=menuFor(operator)
+ sign(-2,.82,F+1.29,.8,.225,kitchen?.product||(!seller&&operator?.k===6?'FRESH BREAD':shop==0?'E S P R E S S O':shop==6?'T A P S':'O P E N'),kitchen?.color)
+ sign(-2,.51,F+1.29,.8,.15,kitchen?.hours||(!seller&&operator?.k===6?'06   –   16':shop==6?'16   –   01':'08   –   22'))
  for(let j=-3;j<=3;j++){let u=j*W/8;box(u,3.22,F+.37,.5,.06,.2,warm,1)}
  }
  }
@@ -1674,7 +1688,7 @@ function addPublicRoom(p,id,coord,opensAt=0){
   const fixtures=[[0,-1,w*.3,.62],[0,.6-d/2,w/2,.55]]
   for(const k of [-1,1])fixtures.push([k*tableX(w),tableZ(d),.75/sx+.21,.5])
   walls.push(...bookWalls(room,fixtures))
-  venueRooms.push({room,id,bar:venue==='bar',cafe:venue==='cafe',menus:menusAt(p)})
+  venueRooms.push({room,id,bar:venue==='bar'||venue==='taproom',taproom:venue==='taproom',cafe:venue==='cafe',menus:menusAt(p)})
   return
  }
  if(!bookseller(p,town))return
@@ -4563,9 +4577,10 @@ function status(){
   else if(spot?.park&&!near)near=btn('books','Read on the bench')
   else if(spot?.venue)near=(near.includes('notice-')||spot.venue==='air'?near:'')+btn('books',spot.venue==='library'?'Library · Read':'Browse books')
   if(!ride&&!viewing&&pos.y<4){
-   const inside=v=>v.menus?.length&&!closedForWork(v.id)&&inBookRoom(v.room,pos)
-   const kitchen=venueRooms.find(inside)||bookRooms.find(inside)
-   if(kitchen)near=(spot?.venue?near:'')+btn('menus-'+kitchen.id,'Restaurant menu')
+   const inside=v=>inBookRoom(v.room,pos)&&!closedForWork(v.id)
+   const room=venueRooms.find(inside)||bookRooms.find(v=>v.menus?.length&&inside(v))
+   if(room?.menus.length)near=(spot?.venue?near:'')+btn('menus-'+room.id,'Restaurant menu')
+   else if(room&&!near)near=btn('foodGuide','Food of the Sound')
   }
  }
  if(!panel&&!mode&&!ride&&!tutorial&&!landing&&!drawing&&!viewing&&!following&&!roadTrip&&!excursion){
@@ -4744,7 +4759,7 @@ function groceriesPanel(){
  const a=foodReport(state,coords,town)
  let html='<small>'+(dayTrips[town]||'Alderton')+' · Food access</small><h2>Groceries</h2>'+
   row('Households in reach',a.served+' / '+a.homes)+row('Sales tax / period','+'+money(a.income))+
-  btn('food-build0','Add grocery store · 38 m','primary')+btn('food-build1','Add supermarket · 78 m','action')+foodMap(a,town)+
+  btn('food-build0','Add grocery store · 38 m','primary')+btn('food-build1','Add supermarket · 78 m','action')+btn('foodGuide','On the shelves · Food of the Sound','action')+foodMap(a,town)+
   '<p>Occupied homes'+(town?' and existing cottages':'')+' count once, at the nearest store in range. Distances are straight lines within the district. Each group of up to 35 households generates $1k per period.</p>'
  if(a.farthest)html+=row('Outside coverage',address(town,a.farthest.i))+
   btn('food-locate'+a.farthest.i,'Inspect '+a.farthest.count+' underserved '+(a.farthest.count===1?'home':'homes'),'action')
@@ -5070,10 +5085,11 @@ function updateFlat(){
  $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
- btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatPhoto','Photo')+btn('books','Read')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
+ btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
  build();standInFlat(false)
 }
 function standInFlat(window){
+ $('#kitchenLabel').textContent=''
  const r=viewing.room,[x,z]=r.world(window?r.windowU:.14,window?r.Z-.57:-r.Z+1.33)
  const look=W<H?(r.home.reverse?-.17:.16):.025
  pos.set(x,r.y+1.59,z);yaw=turnGoal=PI-r.a-(window?0:look);pitch=lookGoal=window?-.17:-.135
@@ -5089,7 +5105,7 @@ function leaveFlat(){
 let offer=-1,econView='overview',plannedLayout=0
 function shopAction(id){
  if(tutorial)return note('Exit practice to invite a business.')
- if(id==='commerce'||id==='dining'||id.startsWith('menus-')){
+ if(id==='commerce'||id==='dining'||id.startsWith('dining-')||id.startsWith('menus-')){
   offer=-1;econView=id==='commerce'?'overview':'opportunities-'+id;plannedLayout=0
   if(panel!=='commerce')openPanel('commerce')
   else show()
@@ -5138,7 +5154,7 @@ let fieldKey=''
 const coastView={block:0,side:0,lot:0,scope:1,kind:1}
 const censusView={town:-1,year:-1,tab:0}
 let carPage=0,inspectedCar=0
-const hubs=[...transportPanels,'fisheries','cars','fuel','population','nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
+const hubs=[...transportPanels,'fisheries','cars','fuel','population','nature','naturalist','field','foodGuide','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
 let communityTab=0
 function communityDefaults(p){
  Object.assign(p,{w:16,d:14,set:0,trees:0,light:true,cover:false,roof:false,art:false,fountain:false})
@@ -5189,6 +5205,7 @@ function hubPanel(){
  const firms=link('commerce','Local economy · Invite businesses')
  if(panel==='fisheries')return fishery.panel(state,town,{btn,row,money})
  if(panel==='nature'||panel==='naturalist')return nature.panel(state,town,btn,pos,t,nearbyLife(),panel==='naturalist')
+ if(panel==='foodGuide')return head('Food of the Sound')+foodGuide(state,town,btn,address)
  if(panel==='field')return link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
  if(panel==='population')return demographics(state,metrics,censusView,btn,row)
  if(panel==='timeline')return timelinePanel(state,btn,row)
@@ -5199,7 +5216,7 @@ function hubPanel(){
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
  if(panel==='views')return head('Camera')+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll to zoom. Choose District orbit to rotate.</p>'+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+link('worldMap','Travel anywhere · Towns & forest')+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ if(panel==='explore')return head('Explore')+link('worldMap','Travel anywhere · Towns & forest')+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+(tutorial?'':link('forestRangers','Robotic forest rangers · Follow a patrol')+link('listeningStation','Longwater Listening Station · Play tapes'))+(!tutorial&&!ride?link('repairs','Storm repairs · Watch the machines'):'')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
@@ -6944,6 +6961,17 @@ function action(id){
  }
  if(viewing){
   if(id==='garageEntry'&&viewing.garage)standInGarage()
+  else if(id==='flatKitchen'&&!viewing.garage){
+   const r=viewing.room
+   standInFlat(false)
+   const [targetX,targetZ]=r.world(-r.X+1.4,-r.Z+.4)
+   const [x,z]=r.world(-r.X+1.95,-r.Z+1.54)
+   // Stay on the entry side of any furniture in the smaller layouts.
+   for(let n=20;n>0;n--)r.step(pos,(x-pos.x)/n,(z-pos.z)/n)
+   yaw=turnGoal=Math.atan2(targetX-pos.x,pos.z-targetZ)
+   pitch=lookGoal=-Math.atan2(.5,hypot(targetX-pos.x,targetZ-pos.z))
+   $('#kitchenLabel').textContent=r.food.name+' · '+r.food.product
+  }
   else if(id==='flatPhoto')capture()
   else if(id==='flatBack')leaveFlat()
   else if(id==='flatDesign'){
@@ -7151,10 +7179,10 @@ function action(id){
    tour.stop();following=false
    // Leave room for the counter and its customers in a portrait viewport.
    const {x,z,yaw:dir,key}=spot
-   const side=({market:-1.1,exchange:-.95,debate:.9,music:-4.15,arcade:-4.15,porch:-.9,hotel:-.96,eastbank:1.38,gauge:-2.05,wings:1.41,lift:1.5,light:2})[key]||0
+   const side=({green:-3.25,market:-1.1,exchange:-.95,debate:.9,music:-4.15,arcade:-4.15,porch:-.9,hotel:-.96,eastbank:1.38,gauge:-2.05,wings:1.41,lift:1.5,light:2})[key]||0
    const back=['pier','clock','green','basin','gauge','light','lift'].includes(key)?0:2.5
    const dx=x-sin(dir)*back+cos(dir)*side,dz=z+cos(dir)*back+sin(dir)*side
-   const tilt=key==='iceprint'?.105:['clock','pier','green'].includes(key)?.10:-.09
+   const tilt=key==='iceprint'?.105:['clock','pier'].includes(key)?.10:-.09
    if(blocked(dx,dz))walkAt(x,z,dir,tilt)
    else walkAt(dx,dz,dir,tilt)
    return pipSays(spot.pip)
@@ -7286,7 +7314,7 @@ function action(id){
    return walkAt(m.x,m.z,m.x< -45||m.x>0?PI/2:-1.48,.04)
   }
  }
- if(id.startsWith('eco-')||id==='dining'||id.startsWith('menus-')||id==='commerce'||id==='shopSite'||/^(offer|shopVisit|invite|dineIn)-/.test(id))return shopAction(id)
+ if(id.startsWith('eco-')||id==='dining'||id.startsWith('dining-')||id.startsWith('menus-')||id==='commerce'||id==='shopSite'||/^(offer|shopVisit|invite|dineIn)-/.test(id))return shopAction(id)
  if(id==='groceries'||id.startsWith('food-'))return groceryAction(id)
  if(id==='yard'||id==='hydro'){
   if(tutorial)return note('Finish practice to manage regional works.')

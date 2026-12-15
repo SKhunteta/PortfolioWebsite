@@ -172,7 +172,7 @@ export function drawShip(a,spruce=false){
  pole(-3.5,1.91,3,.62,.09,brass)
  box(-3.19,1.38,3,.21,.07,.07,cream)
  for(let i=0;i<7;i++)pole(-3.2,1.17,.34+i*.25,.14,.25,cream,9)
- for(const [z,text] of [[-2.6,'BREAKFAST   •   OATS & BERRIES'],[0,'HOT SOUP   •   SOURDOUGH'],[2.6,'FRESH COFFEE   •   TEA']])
+ for(const [z,text] of [[-2.6,'BREAKFAST   •   OATS & BERRIES'],[0,'SOUP • LONGWATER SOURDOUGH'],[2.6,'SOUND COFFEE COMPANY • TEA']])
   plaque(-5.66,2.12,z,2.43,.59,text,PI/2)
  for(const z of [-4,-1,2,5]){
   table(4,z);solid(4,z,2.01,.98)

@@ -1,3 +1,4 @@
+import {regionalFood} from './regionalFood.js'
 // Stable menu keys live on leases. All kitchens share the existing restaurant
 // sector, its finite pool of customers, hiring rules and cruise trade.
 const formats={
@@ -85,12 +86,16 @@ const groups=[
   ['ice','Ice cream parlor','Fog & Frost','counter',12,22,'provisions','Huckleberry swirl, salted caramel, lemon sorbet']
  ]]
 ]
-export const restaurants=groups.flatMap(([group,items])=>items.map(([id,type,name,format,start,end,input,menu])=>{
+export const regionalGroup='Food of the Sound'
+const menus=groups.flatMap(([group,items])=>items.map(([id,type,name,format,start,end,input,menu])=>
+ ({group,id,type,name,format,start,end,input,menu})))
+export const restaurants=menus.concat(regionalFood.map(r=>({...r,group:regionalGroup}))).map(r=>{
+ const {format,start,end}=r
  const [grant,jobs,min,color]=formats[format]
  const hour=h=>String(h).padStart(2,'0')+':00'
  const hours=end===24?'Open 24/7':hour(start)+'–'+hour(end)
- return {id,group,type,name,format,start,end,input,menu,grant,jobs,min,color,hours}
-}))
+ return {color,...r,grant,jobs,min,hours}
+})
 const byId=new Map(restaurants.map(r=>[r.id,r]))
 export const restaurant=id=>byId.get(id)
 export const menuFor=b=>b?.k===2?restaurant(b.cuisine):undefined

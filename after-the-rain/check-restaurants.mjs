@@ -10,9 +10,9 @@ import {roster} from '../public/after-the-rain/people.js'
 import {kitchenShift,diningDay} from '../public/after-the-rain/dining.js'
 import {itinerary} from '../public/after-the-rain/routines.js'
 
-assert.equal(restaurants.length,60)
-assert.equal(new Set(restaurants.map(q=>q.name)).size,60)
-assert.equal(restaurants.filter(q=>q.format==='fast').length,12)
+assert.equal(restaurants.length,67)
+assert.equal(new Set(restaurants.map(q=>q.name)).size,67)
+assert.equal(restaurants.filter(q=>q.format==='fast').length,14)
 for(const r of restaurants){
  assert.equal(restaurant(r.id),r)
  assert.ok(r.menu&&r.hours&&r.name&&r.type&&r.grant>0)
@@ -170,4 +170,4 @@ game.build()
 assert.ok(game.venueRooms.find(v=>v.id===0).bar)
 assert.ok(draw(30).length>0)
 assert.ok(draw(600).includes(actors.meals.tray))
-console.log('60 restaurant menus, direct leases, hours, food hall traffic, shifts, visits, regional counters and save round trips passed')
+console.log('67 restaurant menus, direct leases, hours, food hall traffic, shifts, visits, regional counters and save round trips passed')

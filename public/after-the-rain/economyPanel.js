@@ -1,5 +1,5 @@
 import {diningDay,kitchenShift} from './dining.js'
-import {restaurants,restaurant,menuFor,service} from './restaurants.js'
+import {restaurants,restaurant,menuFor,service,regionalGroup} from './restaurants.js'
 import {markets,balance,policies,upkeep,packages,bids,choices,suitability,founders,accounts} from './economy.js'
 import {businessFor,sectors,layouts,publiclyRun,fitCost,spaces,upper,layoutOf} from './premises.js'
 import {placeName,roster,clock} from './people.js'
@@ -35,7 +35,7 @@ export function localPanel(s,d,c,view,offer,kit){
  const slots=f=>f.uses.map(j=>layouts[j]).join(', ')+' · '+f.min+' m² minimum'
  const build=(l=0)=>go('plan-'+l,'Plan '+layouts[l].toLowerCase())
  const dining=go(route+'-dining','Restaurants & fast food · '+restaurants.length+' menus',true)
- const menuLine=r=>line(r.type+' · '+(r.end===24?r.hours:'<span data-service="'+r.id+'">'+(service(r,s.minute)?'Open':'Closed')+'</span> · '+r.hours))+line(r.menu)
+ const menuLine=r=>line(r.type+' · '+(r.end===24?r.hours:'<span data-service="'+r.id+'">'+(service(r,s.minute)?'Open':'Closed')+'</span> · '+r.hours))+line(r.menu)+(r.story?line(r.story):'')
  const options=founders(m,towns)
  const current=trade(d?s.region.plots[d]:s.lots,c,d,m.food.points,s.region)
  const here=['overview','opportunities','businesses','policies']
@@ -115,7 +115,7 @@ export function localPanel(s,d,c,view,offer,kit){
    const root=route+'-dining',r=restaurant(a)
    const groups=[...new Set(restaurants.map(q=>q.group))]
    const fits=q=>!unit||suitability(m,unit,businessFor({k:2,cuisine:q.id}))
-   const item=q=>go(root+'-'+q.id,q.type+' · '+money(q.grant),false,!fits(q))
+   const item=q=>go(root+'-'+q.id,(q.product?q.name:q.type)+' · '+money(q.grant),false,!fits(q))
    if(!r){
     if(!focused&&m.units.some(u=>menuFor(u.b)))h+=go('opportunities-menus','Local menus & hours',true)
     if(groups[k]){
@@ -123,7 +123,8 @@ export function localPanel(s,d,c,view,offer,kit){
      return h+restaurants.filter(q=>q.group===groups[k]).map(item).join('')
     }
     h+=line(focused?'Choose a menu for this unit. Dimmed options need more space.':'Choose a menu, then a location. One grant opens the kitchen immediately.')
-    h+='<div class="cuisineGroups">'+groups.map((g,i)=>go(root+'-'+i,g)).join('')+'</div>'
+    h+=go(root+'-'+groups.indexOf(regionalGroup),regionalGroup+' · 7 local kitchens',true)
+    h+='<div class="cuisineGroups">'+groups.map((g,i)=>g===regionalGroup?'':go(root+'-'+i,g)).join('')+'</div>'
     h+='<hr><small>Featured kitchens</small>'+['indian','thai','chinese','ethiopian','diner','rail','drive','vadapav'].map(id=>item(restaurant(id))).join('')
     return h+(focused?'':go('opportunities','All business opportunities'))
    }
