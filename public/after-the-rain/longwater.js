@@ -133,7 +133,7 @@ export function checkSite(f,p,use){
  if(f.projects.length>=200)return 'Forest project limit reached.'
  if([...sites,...gates.filter(Boolean),...f.projects].some(q=>hypot(q.x-p.x,q.z-p.z)<110))return 'Keep 110 m clear of other projects and trailheads.'
  if(f.links?.some(l=>!retired(f,l)&&hypot(l.x-p.x,l.z-p.z)<110&&(!at(l,p)||![3,4].includes(use))))return 'Keep this site clear for the funded settlement connection.'
- if(overlapWork(f,p,46))return 'Keep buildings clear of forest works.'
+ if(overlapWork(f,p,46,false,use===3||use===4))return 'Keep buildings clear of forest works.'
  const base=height(p.x,p.z)
  for(const i of [-32,0,32])for(const j of [-32,0,32]){
   const x=p.x+i,z=p.z+j,y=height(x,z)

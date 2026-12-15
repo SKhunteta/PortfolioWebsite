@@ -3,7 +3,7 @@
 import {surveyForest,checkSite,inside,width,centre,key} from './longwater.js'
 import {portsNorth} from './northernRoutes.js'
 import {corridorQuote,capacityError,startWork} from './forestIndustry.js'
-import {dist,point,lerp,lineLength} from './forestFootprint.js'
+import {dist,point,lerp,lineLength,workPath} from './forestFootprint.js'
 
 export const modes={
  road:{name:'Road',type:'road',limit:800},
@@ -122,6 +122,12 @@ function servicePath(a,b,mode){
  }
  return {path:[a,b]}
 }
+const roadAccess=(a,b)=>({from:point(a),to:point(b),gate:roots().some(q=>at(q,a))})
+function matchesRoad(w,a,b){
+ const t=90/dist(a,b)
+ return w.type==='road'&&!w.link&&!w.style&&w.points.length===2&&t<=.425&&
+  dist(w.points[0],lerp(a,b,t))<.01&&dist(w.points[1],lerp(b,a,t))<.01
+}
 function alignment(f,a,b,type){
  if(type==='airstrip'){
   for(let i=0;i<16;i++){
@@ -133,7 +139,7 @@ function alignment(f,a,b,type){
  }
  const t=90/dist(a,b)
  if(t>.425)return {error:'Leave at least 215 m for the two approaches.'}
- return corridorQuote(f,type,[lerp(a,b,t),lerp(b,a,t)])
+ return corridorQuote(f,type,[lerp(a,b,t),lerp(b,a,t)],0,'',type==='road'?roadAccess(a,b):null)
 }
 export function quoteLink(f,p,from,mode){
  if(!Object.hasOwn(modes,mode)||!from||!origins(f,p).some(a=>at(a,from)))return {error:'Choose a connected, inhabited origin.'}
@@ -144,12 +150,12 @@ export function quoteLink(f,p,from,mode){
  if(f.links.length>=320)return {error:'Route register full.'}
  if(linksAt(f,p).some(l=>l.mode===mode&&at(l.from,from)))return {error:'Already scheduled. Manage this route above.'}
  const a=point(from),b=point(p),m=modes[mode]
- const {path,error}=servicePath(a,b,mode)
+ const {path:route,error}=servicePath(a,b,mode)
  if(error)return {error}
- const km=lineLength(path)/1000
- if(mode==='trail'&&km>12)return {error:'Trail supplies are limited to 12 km. Choose a nearer town.'}
+ if(mode==='trail'&&lineLength(route)>12000)return {error:'Trail supplies are limited to 12 km. Choose a nearer town.'}
  const work=m.type?alignment(f,a,b,m.type):null
  if(work&&capacityError(f,work))return {error:capacityError(f,work)}
+ const path=work?.access?workPath(work):route,km=lineLength(path)/1000
  const cost=work?.cost??Math.ceil(m.fee+km*(mode==='ferry'?1.5:.7))
  const due=work?.due??f.day+Math.ceil(2+km/35)
  const upkeep=(m.run||0)+(work?Math.ceil(cost*.003):0)
@@ -182,13 +188,27 @@ export function restoreLinks(f,old){
    const w=f.works[l.work]
    if(!Number.isInteger(l.work)||w?.type!==type||w.due!==l.due||w.cost!==l.cost||w.points.length!==2)continue
    if(type==='airstrip'?w.points.some(q=>dist(q,l)>400):dist(w.points[0],l.from)>91||dist(w.points[1],l)>91)continue
+   if(type==='road'){
+    if(w.access||!matchesRoad(w,l.from,l))continue
+    w.access=roadAccess(l.from,l)
+   }
    link.work=l.work
   }else if(servicePath(l.from,l,l.mode).error)continue
   f.links.push(link)
  }
+ // Removing an origin cancels the supply service, but leaves the paid
+ // road in place. Restore its ends only if they match the surveyed trunk.
+ f.works.forEach((w,i)=>{
+  const a=old.works?.[i]?.access
+  if(!w.access&&valid(a?.from)&&valid(a?.to)&&matchesRoad(w,a.from,a.to)){
+   w.access=roadAccess(a.from,a.to)
+  }
+ })
 }
 const paths=new WeakMap()
-export function linkPath(l){
+export function linkPath(l,f){
+ const work=f?.works?.[l.work]
+ if(work?.access)return workPath(work)
  if(!paths.has(l))paths.set(l,servicePath(l.from,l,l.mode).path)
  return paths.get(l)
 }

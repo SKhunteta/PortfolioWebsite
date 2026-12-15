@@ -1,12 +1,65 @@
 import {pieces,isCut,footprint,workPoint,lerp,dist,facilities} from './forestFootprint.js'
 import {surveyForest,hash} from './longwater.js'
 import * as T from './three.js'
-const {hypot,abs,cos,sin,atan2,ceil,PI,max}=Math
+const {hypot,abs,cos,sin,atan2,ceil,PI,max,min,floor}=Math
+
+// Both renderers use the same grades, including the level pad at each end.
+// Index only surface sections, so the canopy stays intact over tunnels.
+export function settlementRoads(f){
+ const {height}=surveyForest(),tiles=new Map(),grades=new Map()
+ for(const w of f.works||[]){
+  if(!w.access||w.retired!=null)continue
+  const {from,to}=w.access
+  function level(p){
+   for(const end of [from,to])if(dist(end,p)<=30)return height(end.x,end.z)
+   return height(p.x,p.z)
+  }
+  for(const s of pieces(w)){
+   if(s.bore)continue
+   const a=level(s.a),b=level(s.b)
+   const line={s,a,b,dx:(s.b.x-s.a.x)/s.length,dz:(s.b.z-s.a.z)/s.length}
+   grades.set(s,line)
+   const extent=s.length/2+s.r+18
+   for(let i=floor((s.m.x-extent)/128);i<=floor((s.m.x+extent)/128);i++)
+    for(let j=floor((s.m.z-extent)/128);j<=floor((s.m.z+extent)/128);j++){
+     const key=i+2048*j
+     if(!tiles.has(key))tiles.set(key,[])
+     tiles.get(key).push(line)
+    }
+  }
+ }
+ function nearby(x,z,size){
+  if(!grades.size)return false
+  for(let i=x;i<x+size;i+=128)for(let j=z;j<z+size;j+=128)if(tiles.has(i/128+2048*(j/128)))return true
+  return false
+ }
+ // Cut or fill every terrain vertex
+ // within a diagonal of the asphalt, even when a hill crosses the verge.
+ function sample(x,z,margin=0){
+  const lines=tiles.get(floor(x/128)+2048*floor(z/128))
+  if(!lines)return
+  let result
+  for(const {s,a,b,dx,dz} of lines){
+   const u=x-s.a.x,v=z-s.a.z,d=u*dx+v*dz
+   if(d< -margin||d>s.length+margin)continue
+   const t=d/s.length
+   const width=s.approach?s.widthA+(s.widthB-s.widthA)*max(0,min(1,t)):facilities.road[1]*.72
+   if(abs(u*dz-v*dx)>width*.5+margin)continue
+   // A margin may cross the end of an approach. Keep that overlap
+   // flush with the building pad instead of extending the grade uphill.
+   const y=s.approach&&t<0&&dist(s.site,s.a)<=30?a:
+    s.approach&&t>1&&dist(s.site,s.b)<=30?b:a+(b-a)*t
+   if(result===undefined||y<result)result=y
+  }
+  return result
+ }
+ return {grades,nearby,sample}
+}
 
 // Draw each piece on the terrain once, even across a tile boundary.
 // Distant tiles keep a simple strip. Nearby tiles carry ties, paint and piers.
 export function forestScenery(f,{cube,timber,stone,scene,cars=[]}){
- const {height}=surveyForest(),at=footprint(f)
+ const {height}=surveyForest(),at=footprint(f),roads=settlementRoads(f)
  const list=f.works.filter(w=>w.retired==null).map(w=>{
   const all=pieces(w)
   return {w,all,center:workPoint(w)}
@@ -30,10 +83,17 @@ export function forestScenery(f,{cube,timber,stone,scene,cars=[]}){
     const rail=w.type==='single'||w.type==='double',power=w.type==='power',path=w.type==='cycle'||w.type==='trail'
     const angle=atan2(s.b.x-s.a.x,s.b.z-s.a.z),deck=w.style===3&&w.open?8:0
     const width=w.type==='estate'?8:w.type==='airstrip'?38:Math.min(26,facilities[w.type][1]*.72)
-    const count=close?ceil(s.length/5):1
+    const grade=roads.grades.get(s)
+    // Use finer strips where the road narrows. Keep the painted dashes
+    // at the original five-metre spacing through the transition.
+    const steps=s.approach&&close?6:1
+    const count=close||s.approach?ceil(s.length/5)*steps:1
     for(let k=0;k<count;k++){
      const a=lerp(s.a,s.b,k/count),b=lerp(s.a,s.b,(k+1)/count),m=lerp(a,b,.5)
-     const h0=height(a.x,a.z),h1=height(b.x,b.z),h=(h0+h1)/2+deck
+     const h0=grade?grade.a+(grade.b-grade.a)*k/count:height(a.x,a.z)
+     const h1=grade?grade.a+(grade.b-grade.a)*(k+1)/count:height(b.x,b.z)
+     const h=(h0+h1)/2+deck
+     const span=s.approach?s.widthA+(s.widthB-s.widthA)*(k+.5)/count:width
      const length=hypot(h1-h0,s.length/count),tilt=-atan2(h1-h0,s.length/count)
      function strip(dx,dy,wide,thick,long,color){
       put(cube,color,m.x+dx*cos(angle),h+dy,m.z-dx*sin(angle),wide,thick,long,tilt,angle,0)
@@ -46,7 +106,7 @@ export function forestScenery(f,{cube,timber,stone,scene,cars=[]}){
       for(const j of [-2,0,2])strip(j,13,.08,.08,length+.1,0x25272d)
       continue
      }
-     strip(0,-.1,width,.6,length+.32,!w.open?0x967251:rail?0x766e62:path?0xb49971:0x474d4d)
+     strip(0,-.1,span,.6,length+.32,!w.open?0x967251:rail?0x766e62:path?0xb49971:0x474d4d)
      if(!w.open||!close)continue
      if(deck&&!k)put(cube,0x929b97,a.x,h0+3.75,a.z,4,8.3,1.3,0,angle)
      if(rail){
@@ -54,10 +114,10 @@ export function forestScenery(f,{cube,timber,stone,scene,cars=[]}){
        strip(offset,.24,3.4,.1,.25,0x43382a)
        for(const j of [-.8,.8])strip(offset+j,.34,.13,.19,length+.14,0xb7b5a6)
       }
-     }else if(!path){
-      strip(0,.23,.17,.04,length*.68,0xecd490)
+     }else if(!path&&span>=7){
+      if(steps===1||k%steps>0&&k%steps<5)strip(0,.23,.17,.04,steps===1?length*.68:length+.04,0xecd490)
       for(const j of [-1,1]){
-       strip(j*(width/2-.42),.23,.14,.04,length+.1,0xe9e6d3)
+       strip(j*(span/2-.42),.23,.14,.04,length+.1,0xe9e6d3)
        if(width>18)strip(j*width*.25,.23,.14,.04,length*.64,0xe9e6d3)
        if(deck)strip(j*width*.5,.64,.26,.9,length+.1,0x9dadae)
        if(w.type==='estate'&&k===0){
@@ -171,5 +231,5 @@ export function forestScenery(f,{cube,timber,stone,scene,cars=[]}){
   crew.position.set(a,height(x+a,z+3)-height(x,z),3)
   crew.rotation.y=cos(time*.45)>0?1.5:-1.5
  }
- return {at,draw,animate,dispose(){scene.remove(rig);for(const {body} of movers)scene.remove(body);for(const m of mats.values())m.dispose()}}
+ return {at,roads,draw,animate,dispose(){scene.remove(rig);for(const {body} of movers)scene.remove(body);for(const m of mats.values())m.dispose()}}
 }
