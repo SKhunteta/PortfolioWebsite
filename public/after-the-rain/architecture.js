@@ -1,3 +1,4 @@
+import {roofIndex,roofDetail} from './rooftops.js'
 // A row runs left to right when viewed from the street. Row zero is the back.
 // Each bay holds [top floor, cladding, window treatment, skipped floors]. The ground-floor
 // storefront spans the parcel, so a zero is a roof terrace, not a tunnel.
@@ -17,7 +18,8 @@ export function validPlan(plan,h){
 }
 export function floorArea(p,skipFirst=false){
  const levels=p.plan?p.plan.cells.reduce((sum,[h,,,base])=>sum+Math.max(0,h-Math.max(+skipFirst,base)),0)/(N*N):p.h-skipFirst
- return p.w*(p.d-(p.r!=null?p.set||0:0))*levels
+ const over=p.cover&&p.arcade&&p.overArcade?(p.plan?p.plan.cells.slice(-N).reduce((sum,[h,,,base])=>sum+Math.max(0,h-Math.max(+skipFirst,base)),0)/N:levels):0
+ return p.w*((p.d-(p.r!=null?p.set||0:0))*levels+3.5*over)
 }
 // Use the most common occupied finish for the podium and neighborhood survey.
 export function dominant(plan){
@@ -81,8 +83,11 @@ export function sculpt(p,{wall,box,flat,turn,tree,materials,win}){
   }
   flat(x,y+.012,z,dx,dz,0x929a98,0,materials[2],dx/4,dz/4)
   if(p.roof&&gardens<6&&(i*7%11<2||h===p.h&&gardens===0)){
-   box(x,y+.24,z,dx*.7,.43,dz*.7,0xb09f8c)
-   tree(x,z,2.5+i%3*.4,i%3,y+.45)
+   if(roofIndex(p)>1)roofDetail(roofIndex(p),x,y+.02,z,dx*.86,dz*.84,box)
+   else{
+    box(x,y+.24,z,dx*.7,.43,dz*.7,0xb09f8c)
+    tree(x,z,2.5+i%3*.4,i%3,y+.45)
+   }
    gardens++
   }
  })

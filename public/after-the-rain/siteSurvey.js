@@ -1,0 +1,51 @@
+import {streets,blocks,additions,same} from './streetGrid.js'
+import {section,surfaces} from './streetSection.js'
+
+export function streetAt(d,grid,x,z){
+ const editable=blocks(d).concat(additions(d,grid))
+ let nearest=null
+ for(const link of editable.concat(streets(d))){
+  const [l,t,r,b]=link
+  const gap=Math.hypot(Math.max(l-x,0,x-r),Math.max(t-z,0,z-b))
+  const road=grid.find(a=>same(a,link))||[l,t,r,b,d>=6?'walk':'road']
+  const limit=road[5]?road[5][0]/2:road[4]==='walk'?2:5
+  if(gap<=limit&&(!nearest||gap<nearest.gap))nearest={gap,link,road,editable:editable.includes(link)&&d<6}
+ }
+ return nearest
+}
+export function streetReport({road,editable},width,row,btn){
+ const [l,t,r,b,kind]=road
+ const [,lane,walk,mat,trees]=section(road,12)
+ return '<small>Street inspection</small><h2>'+(kind==='walk'?'Pedestrian path':'Street')+' · '+(r-l+b-t)+' m</h2>'+
+  row('Alignment',r===l?'North–south':'East–west')+row('Surface',surfaces[mat])+
+  row('Centre width',(road[5]||kind==='walk'?lane:width*2)+' m')+
+  (road[5]?row('Each sidewalk',walk+' m')+row('Tree cover',trees+' / 4'):'')+
+  (editable?btn('editStreet','Edit this block','primary'):'<p>This route stays open for regional access.</p>'+btn('grid','Open street planner','action'))
+}
+
+// Address IDs are stable even after subdivision. Only the curb on the
+// selected side moves. The central rail reservation and piers stay clear.
+export function frontageRoad(c,grid){
+ const x=({19:0,37:51,68:51,86:103,120:103,138:155})[c.x]
+ if(x===undefined)return null
+ const block=grid.find(([a,b,u,v])=>a===x&&u===x&&b<=c.z&&v>=c.z)
+ if(block?.[4]==='walk'||block?.[5])return null
+ return {x,side:Math.sign(c.x-x),length:c.frontage||18}
+}
+export function drawCurbs(s,coords,{flat,asphalt,paving,white,end},selected=-1,preview){
+ let drew=false
+ for(const c of coords){
+  const width=c.id===selected?preview:s.frontWidths?.[c.id]
+  if(![4,5,6].includes(width)||width===s.street)continue
+  const road=frontageRoad(c,s.region.grid[0])
+  if(!road)continue
+  const {x,side,length}=road
+  // Cover the former kerb, then draw the new lane edge and sidewalk.
+  const band=(a,b,h,color,m,tex)=>flat(x+side*(a+b)/2,h,c.z,b-a,length,color,m,tex,(b-a)/3,length/4)
+  band(.08,width,.091,white,6,asphalt)
+  band(width,6.46,.098,0xe1d8bc,5,paving)
+  band(width-.38,width-.24,.104,0xf5ebcc,0,0)
+  drew=true
+ }
+ if(drew)end()
+}

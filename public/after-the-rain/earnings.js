@@ -37,9 +37,9 @@ export function earnings(state,town,brief,b,forecast,{money,signed,btn,row,open,
     btn('parking','Set parking rates','action'):'')+'</article>'
  const f=b.factors
  const line=(name,n)=>n?row(name,signed(n)):''
- return summary+'<details id="dailyBudget"'+(open?' open':'')+'><summary>Daily budget breakdown</summary>'+
+ return '<div class="landSummary">'+row('Land tax per day',signed(b.landTax))+btn('values','View land values on the map','action')+'</div>'+summary+'<details id="dailyBudget"'+(open?' open':'')+'><summary>Daily budget breakdown</summary>'+
   '<small>Income & adjustments</small>'+
-  row('Business taxes',signed(b.shopsTax))+row('Grocery sales tax',signed(b.foodIncome))+
+  row('Land tax',signed(b.landTax))+row('Business taxes',signed(b.shopsTax))+row('Grocery sales tax',signed(b.foodIncome))+
   line('Local rents, loans & policies',b.local)+row('Ferry fares',signed(b.fares))+
   line('Shipyard & power, net',b.power)+line('Longwater projects',b.forest)+line('Coho landings',b.salmon)+
   line('Coast Road taxes',b.coastTax)+line('Charging & gas',b.fuel.fees)+line('Parking lifts',b.fees)+row('Meters & permits',signed(b.curb.fees))+

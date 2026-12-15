@@ -1,3 +1,5 @@
+import {valuation,valueLayer,assessment,legend} from './landValue.js'
+import {portsNorth} from './northernRoutes.js'
 import {feedbackButton} from './feedback.js'
 import {restoreCoast} from './coastRoad.js'
 import {stationDesign} from './stationDesign.js'
@@ -167,6 +169,7 @@ export function createMap(root,access,commit,leave){
   pair(id,dest??(id>=6?5:6))
   info();q('aside').scrollTop=0
  }
+ let prices=false,model=null,probe=null
  let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],buses=true,places=true
  root.innerHTML=`<div class="mapStage">
  <canvas id="cartography" aria-label="Regional map"></canvas>
@@ -174,9 +177,10 @@ export function createMap(root,access,commit,leave){
  <div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit map">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div>
  <aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button>
  <div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>
+ <div id="destinations"></div>
  <div class="layers"><button data-map="layer0"></button><button data-map="layer1"></button><button data-map="layer2">Rail</button></div>
  <button class="action" data-map="highways">Build highways</button>
- <button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="longwater">Longwater Rainforest</button><button class="action" data-map="buses">Draw bus routes</button>
+ <button class="primary" data-map="passage">Inside Passage</button><button class="action" data-map="buses">Draw bus routes</button>
  <div id="placeInfo"></div><div id="policies"></div><button data-map="exit" class="action">Close map</button></aside>`
  const c=q('canvas'),g=c.getContext('2d'),plans=new Map()
  function plan(i){
@@ -204,6 +208,7 @@ export function createMap(root,access,commit,leave){
   const [l,t,r,b]=p.bounds
   g.save();g.beginPath();g.rect(...scaled(l,t),(r-l)*s,(b-t)*s);g.clip()
   drawPlan(g,p,ox,oy,s)
+  if(prices&&model)valueLayer(g,model,p.bounds,xy,s)
   transit(g,p,region,seconds,xy,layers[2],buses)
   g.restore()
   scaleBar()
@@ -232,13 +237,17 @@ export function createMap(root,access,commit,leave){
    }
   }
   if(!p.id)cityStops.forEach(([x,z],i)=>label({name:towns[i][0],x,z},true,i))
-  if(places){
+  if(places&&!prices){
    const major=m=>m.custom||m.station||/station$|East road|Cedar walk|Coach stop|Regional|Ferry landing|West Fork Bridge|Hydro|Shipyard|Light$|Red Bridge|Supermarket|Grocery store/.test(m.name)
    for(const m of p.marks.filter(major))label(m,true)
    for(const m of p.marks.filter(m=>!major(m))){
     if(!p.id&&zoom<1.55&&!['Salt Market','Ferry Green','Terminal Yard','Rainier Books','Montane','Old Exchange','Eastbank · 9'].includes(m.name))continue
     label(m)
    }
+  }
+  if(prices&&probe){
+   const [x,y]=scaled(...probe)
+   dot(x,y,6,'#101d26');g.strokeStyle='#fff';g.stroke()
   }
   if(here){
    const [x,y]=scaled(pos.x,pos.z)
@@ -354,6 +363,15 @@ export function createMap(root,access,commit,leave){
    g.save();g.translate(ox,oy);g.scale(s,s)
    seaChart(g,s,r,marine?match(from,to):-1,berthAt);g.restore()
   }
+  if(!access().tutorial&&!marine&&!planning){
+   const [x,y]=scaled(272,176)
+   const label='Longwater forest'
+   g.font='bold 13px Arial'
+   const half=g.measureText(label).width/2+9,u=Math.max(half+5,x)
+   g.fillStyle='#204f44';g.fillRect(u-half,y-15,half*2,30)
+   g.fillStyle='#d0f1cd';g.fillText(label,u,y+4)
+   insets.unshift({i:-5,left:u-half,right:u+half,top:y-16,bottom:y+16})
+  }
   for(const {number,i,x,y} of shields){
    const active=planning&&selected===i
    dot(x,y,planning?13:9,active?'#2477a8':'#77532f');g.font='bold 12px Arial';g.fillStyle='#fff0d0';g.fillText(number,x,y+4)
@@ -394,13 +412,26 @@ export function createMap(root,access,commit,leave){
  }
  function info(){
  root.classList.toggle('maritime',marine)
+ const {state,coords,current,tutorial}=access()
+ const shortcuts=q('#destinations')
+ shortcuts.hidden=planning||marine||corridor||tutorial
+ const district=chosen===1?0:chosen
+ model=null
+ if(!shortcuts.hidden){
+  const options=chartTowns.map((t,i)=>[i,t[0]]).concat(portsNorth.map(p=>[p.id,p.name]))
+  shortcuts.innerHTML='<small>Viewing from '+(portsNorth.find(p=>p.id===state.north?.at)?.name||chartTowns[current][0])+'</small><div class="jumpRow"><select id="mapGo" aria-label="Explore destination">'+options.map(([i,name])=>'<option value="'+i+'" '+(i===chosen?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-map="jump">Go now</button></div>'+
+   '<div class="jumpRow"><button data-map="values" aria-pressed="'+prices+'">Land values</button><button data-map="longwater">Explore forest</button></div>'
+  if(prices){
+   model=valuation(state,district,coords)
+   shortcuts.innerHTML+='<div class="valueLegend">'+legend+'</div><div id="mapValue">'+(probe?assessment(model,...probe):'Tap the map for a price per m².')+'</div><p>Daily land tax is 0.2% of assessed parcel value. Parks and civic sites are exempt. Prices change with development and transit.</p>'
+  }
+ }
  const title=planning?'Highways':marine?(source===null?'Inside Passage':'Choose destination'):corridor?'Mill River':local?chosen<2?'Alderton':chartTowns[chosen][0]:'Alderton Sound'
  q('.mapHeading small').textContent=(corridor&&!marine?'Quay – Stillwater  /  2.4 km':local&&!marine?'Local map  /  ↑ North':'Regional network')+'  /  '+access().year
  q('.mapHeading h2').textContent=title
  q('.mapKey').hidden=marine||!local||(chosen===1?0:chosen)!==access().current
  c.setAttribute('aria-label',title+(local&&!marine?' street map':' route map'))
  q('[data-map=highways]').style.display=planning||marine||access().tutorial?'none':''
- q('[data-map=longwater]').style.display=planning||access().tutorial?'none':''
  q('[data-map=river]').style.display=access().tutorial?'none':''
  for(const id of ['local','network','river']){
   const a=q('[data-map='+id+']'),on=!marine&&id===(corridor?'river':local?'local':'network')
@@ -505,13 +536,22 @@ export function createMap(root,access,commit,leave){
  if(planning&&(id==='exit0'||id==='exit1')){
   kinds[+id.at(-1)]=v;consent=null;info();return
  }
- if(id==='town'){chosen=v;style=0;fit();info()}
+ if(id==='mapGo'&&v>=8)return
+ if(id==='town'||id==='mapGo'){chosen=v;style=0;probe=null;fit();info()}
  else if(['roads','auto'].includes(id))change(id,v)
  }
  const magnify=k=>{let before=zoom;zoom=Math.min(corridor?12:5,Math.max(1,zoom*k));dx*=zoom/before;dy*=zoom/before;draw()}
  root.onclick=e=>{
  let b=e.target.closest('[data-map]');if(!b)return
  let id=b.dataset.map
+ if(id==='jump'&&!access().tutorial){
+  const dest=+q('#mapGo').value
+  root.close();leave(-6,dest);return
+ }
+ if(id==='values'){
+  prices=!prices;local=true;probe=null;fit();info();return
+ }
+ if(['local','network','river','passage','highways'].includes(id)){prices=false;probe=null}
  if(id==='designStation'){
   const i=chosen,{region,previewStation}=access()
   editStation(towns,i,region.stations,previewStation,design=>{
@@ -583,9 +623,15 @@ export function createMap(root,access,commit,leave){
   if(shield)selectRoad(shield.i)
   return
  }
+ if(prices&&model&&local&&!marine&&!corridor){
+  probe=[(x-ox)/s,(y-oy)/s]
+  q('#mapValue').innerHTML=assessment(model,...probe)
+  draw();return
+ }
  let i=points.findIndex(p=>p&&Math.hypot(p[0]-x,p[1]-y)<12)
  if(i<0)i=labels.findIndex(label=>label&&Math.abs(label[0]-x)<label[2]&&Math.abs(label[1]-y)<13)
  if(i<0)i=insets.find(p=>x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom)?.i??-1
+ if(i===-5){root.close();leave(-5);return}
  if(i>=0){
   if(marine){
    if(source===null){source=i;pair(i,i===to?from:to)}
@@ -599,8 +645,9 @@ export function createMap(root,access,commit,leave){
  root.oncancel=e=>{e.preventDefault();root.close();leave(-1)}
  root.onclose=()=>{if(!root.open)plans.clear()}
  new ResizeObserver(draw).observe(c)
- return (i,sea=false,highways=false,survey=null)=>{
-  plans.clear();style=survey?.style||0;chosen=i;local=true;corridor=planning=false;root.showModal()
+ return (i,sea=false,highways=false,survey=null,view='local')=>{
+  prices=view==='values';probe=null
+  plans.clear();style=survey?.style||0;chosen=i;local=view!=='network'||access().tutorial;corridor=planning=false;root.showModal()
   if(highways&&!access().tutorial){fit();return selectRoad(survey?+survey.link[1]:defaultRoute(i),style)}
   seaView(sea)
  }

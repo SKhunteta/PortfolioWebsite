@@ -243,7 +243,6 @@ html::selection,body::selection{background:transparent}
 #impact{padding:12px 0;color:#cededc;line-height:1.6}
 #impact strong{color:#a2e2cb}
 #dispatch summary,#panel summary{cursor:pointer;color:var(--gold);padding:7px 0}
-nav button[data-act=buildMenu]{color:var(--gold)}
 #design{background:#10191fe8;color:#eee6d5;border:var(--line)}
 #design:hover{background:#23363b}
 nav button{min-width:78px}
@@ -755,6 +754,36 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 #panel .pipHead h2{margin:3px 0}
 #panel .pipHead{margin-right:28px}
 #panel .primary[data-act="pipLife-watch"],#panel .primary[data-act^="pipWorks-buy-"]{color:#1a2125}
+
+/* A first visit and later moves share the same set of destinations. */
+.startPick{display:block;color:var(--gold);font:21px/1.22 Georgia,serif;margin:0 0 6px}
+.startPick select,#mapGo{display:block;min-width:0;max-width:none;width:100%;min-height:44px;background:#22343b;border:var(--line);border-radius:4px;color:#fff;padding:6px 9px;font:16px system-ui}
+.startPick select{margin-top:10px}
+#letter .letterCopy p{font:14px/1.4 system-ui;color:#d7e1de}
+#letter .letterCopy .action{color:#152329;background:var(--gold);min-height:42px}
+#letter .primary{color:var(--gold);background:none;border:var(--line);margin-top:7px}
+#letter:not(.hide)~#landTool{visibility:hidden}
+@media(max-height:700px),(max-width:364px){
+ #letter .letterCopy p{display:none}
+ #letter .startPick{font-size:17px}
+ #letter .startPick select{margin-top:4px}
+ #letter .letterCopy .startFinance{margin-top:4px}
+ #letter .primary{padding:8px;min-height:40px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #letter .letterCopy .startFinance{display:none}
+ #letter .startPick{font-size:15px;margin:0}
+ #letter .startPick select{font-size:14px;min-height:34px;margin:4px 0}
+ #letter .letterCopy .action{min-height:34px}
+}
+.jumpRow,.valueLegend{display:flex;gap:6px;margin:9px 0;align-items:stretch}
+.jumpRow button{min-height:42px;flex:1;padding:5px 9px;border:var(--line);border-radius:4px}
+.jumpRow [data-map=jump]{flex:none;background:var(--gold);color:#18272b}
+.jumpRow [aria-pressed=true]{background:#345951;color:#ffdeab}
+.valueLegend span{flex:1;padding-top:4px;text-align:center;font-size:12px}
+#mapValue{color:var(--gold)}
+.landSummary{padding:8px 14px 12px;border-left:2px solid var(--gold);background:#24383e}
+#designExit .feedbackButton{float:right}
 #sceneRecovery{width:min(390px,92vw);max-height:90dvh;padding:22px;border:1px solid #71827d;border-radius:18px;background:#16272b;color:#f6eddb;font:15px/1.5 system-ui;overflow-wrap:anywhere}
 #sceneRecovery::backdrop{background:#0a171ca6}
 #sceneRecovery .incident{color:#f4cb8e;user-select:text}

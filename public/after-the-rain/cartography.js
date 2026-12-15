@@ -1,3 +1,4 @@
+import {drawCurbs} from './siteSurvey.js'
 import {nameText} from './stationDesign.js'
 import {corridors,streetScene} from './streetGrid.js'
 import {localWalks} from './sound.js'
@@ -101,6 +102,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   industrySites(id,region.industry,api)
  }
  streetScene(id,edits,api,state.street)
+ if(!id)drawCurbs(state,coords,api)
  if(ports[id]){
   terminal(api,id,region.sea.halls[id])
   if(id<6)landmark('Ferry landing',...ports[id].berth)

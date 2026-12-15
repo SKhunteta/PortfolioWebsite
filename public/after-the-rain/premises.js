@@ -88,6 +88,8 @@ export function readSpace(p,q,d){
  if(layoutOf(p))q.layout=p.layout
  if(upper(p))q.offices=upper(p)
  if(q.cover&&p.arcade===true)q.arcade=true
+ if(q.arcade&&q.style<4&&p.overArcade===true)q.overArcade=true
+ if(q.roof&&[2,3,4].includes(p.roofUse))q.roofUse=p.roofUse
  for(const {j,layout,area} of spaces(q)){
   const b=p.tenants?.[j],f=Number.isInteger(b?.k)&&businessFor(b)
   if(!f||area<f.min||!f.uses.includes(layout)||!bounded(b.uid)||typeof b.name!=='string'||!b.name.trim()||/[<>]/.test(b.name))continue

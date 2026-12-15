@@ -80,7 +80,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  if(a){
   out+='<div class="now"><small>'+clock(s.minute)+' · '+placeName(a.d)+'</small><h3>'+a.label+'</h3>'+
    (a.next?'Next · '+clock(a.next.t)+' '+a.next.to.label:'Tomorrow · '+clock(steps[1].t)+' '+steps[1].label)+'</div>'+
-   button('follow','Follow '+p.name.split(' ')[0],'primary')
+   button('follow','Follow '+p.name.split(' ')[0]+' · '+placeName(a.d),'primary')+'<p>The camera follows them across towns. Stop to return to your starting view.</p>'
  }else out+='<p class="petition">'+(p.status==='remembered'?'In memory · '+dayLabel(e.died):p.status==='away'?'Moved away · '+dayLabel(e.left):'In the housing queue · '+(8-s.housing.cycle+h.since)+' periods remaining')+'</p>'
  out+='<div class="tabs">'+['Day','Household','Journal'].map((n,i)=>button('view'+i,n,v.view===i?'active':'')).join('')+'</div>'
  if(v.view===0){
