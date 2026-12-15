@@ -128,6 +128,7 @@ import {touchesCat,petCat,purr,drawPetHeart} from './catTouch.js'
 import {pickFacade,apartmentBays} from './apartmentEntry.js'
 import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
+import {lobbyNotes,lobbyRoom,paintHandwriting} from './lobby.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
 import {rentCapPercent,stressDays,shares,capacity,grant,hearing,asking,rentBudget,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
 import {concourseTraffic,outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
@@ -140,6 +141,8 @@ import {correction} from './robotMotion.js'
 import {crewKit,shark} from './robotCulture.js'
 import * as pipWorks from './pipInfrastructure.js'
 import {trainCompanions} from './pipMobility.js'
+import {everydayKit,together,eveningGlow,paintEvening} from './everyday.js'
+import {busLifeKit,busLife} from './busLife.js'
 import {streetFleet} from './fleet.js'
 import * as fishery from './fisheries.js'
 import * as fishing from './fishingScene.js'
@@ -308,7 +311,9 @@ const signs=new Map(),liveSigns=new Set()
 let chunkSigns=null
 function paintSign(c,w,h,str,bg,fg,serif){
  fill(c,bg,0,0,w,h);c.font=(serif?'44px Georgia':'bold 38px Arial')
- c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)
+ c.fillStyle=fg
+ if(serif==='hand')return paintHandwriting(c,str)
+ c.textAlign='center';c.textBaseline='middle';c.fillText(str,w/2,h/2+2,475)
 }
 function label(str,bg='#172427',fg='#ffe3b2',serif=false){
  const key=JSON.stringify([str,bg,fg,serif])
@@ -2063,6 +2068,8 @@ actors.ellis=airportModels({box,quad,tri,pole,ball,end})
 actors.book=openBook({quad,end})
 actors.drinks=drinks({quad,end})
 actors.meals=meals({box,pole,end})
+actors.busLife=busLifeKit({box,ball,quad,end,stampMesh})
+actors.everyday=everydayKit({box,ball,pole,quad,tri,end},actors.people)
 actors.work=workerKit(actors,{walker:kit.walker,box,quad,tri,wall,end})
 Object.assign(actors,errands({box,ball,pole,end}))
 actors.industry=movingKit({box,pole,end})
@@ -2181,6 +2188,11 @@ function assembleDistrict(){
  footways=null;neighbors=[];shoreWalks=null
  if(snowCover!==(state.weather===4)){chunks.clear();snowCover=state.weather===4}
  cacheKey=''
+ if(viewing?.lobby){
+  world=[];lights=[];ptr=base;ox=oz=rot=0
+  viewing.roomMesh=viewing.room.draw({box,ball,pole,sign,wood,end})
+  return
+ }
  if(away())return northWorld()
  if(town){buildVillage()}else{
  world=cityWorld.slice();ptr=base;walls=cityWalls.slice();lights=harborLights.slice();lots=[];seed=7156
@@ -3102,6 +3114,7 @@ function routeActors(push){
   if(!crossesDrive(roadTrip,l.path)){
    clearTraffic(b.x,b.z,b.angle)
    push(onboard?fleet.interior:kit.bus,b.x,.088,b.z,b.angle)
+   if(onboard||hypot(pos.x-b.x,pos.z-b.z,pos.y-1)<36)busLife(actors,push,b,onboard,l.slot,busClock(),wet,state.minute)
   }
   for(let s of stopsOf(l)){
    const v=curb(l,s,streetWidth),d=hypot(v.x-pos.x,v.z-pos.z)
@@ -3725,6 +3738,7 @@ function moveActors(dt){
  }
  if(roadTrip?.scenery&&pos.z>260){journeyActors(push);return}
  let {train,ferry,people}=actors
+ if(viewing?.lobby)return
  if(viewing?.garage){
   const room=viewing.room
   for(const {car,x,z} of room.cars)drawCar(push,car,x,room.y,z,room.a)
@@ -3787,7 +3801,11 @@ function moveActors(dt){
  }
  const close=hypot(distance,pos.y-1)<=max(17,f*.048)
  let y=i>=23&&i<26?7.78:.04
- if(beat)sidewalkWalker(actors,push,i,beat,state.minute,wet>.32,close,x,y,z,a,beat.clock*5.9+i)
+ if(beat){
+  const phase=beat.clock*5.9+i
+  if(beat.task!=='chat'||!together(actors,push,i,beat,wet>.32,close,x,y,z,a,phase,sunsetLight()))
+   sidewalkWalker(actors,push,i,beat,state.minute,wet>.32,close,x,y,z,a,phase)
+ }
  else{
   dressWalker(p,i,state.minute,wet>.32&&y<1,close,push,x,y+abs(sin(t*5+i))*.037*walk,z,a)
   walkLegs(p,close,push,x,y,z,a,t*5.9+i,walk)
@@ -3865,16 +3883,20 @@ const lookouts={
  5:{name:'South Pier',x:-118,z:53},6:byWalk.lift,7:byWalk.light
 }
 const nightSky=()=>auroraStrength(state.day,state.minute,state.weather,season(state).month)
-let plainSky=null,skyTime=-1
+const sunsetLight=()=>town===0&&!away()?eveningGlow(state.minute,state.weather):0
+let plainSky=null,skyTime=-1,paintedGlow=0
 function updateSoftwareSky(strength){
- if(!strength&&!plainSky)return
+ const glow=Math.round(sunsetLight()*48)/48
+ if(!strength&&(!plainSky&&!glow||glow&&glow===paintedGlow))return
  // Limit repaints to four per second, including when standing still.
  if(strength&&t-skyTime<.25)return
- const pixels=new Uint8ClampedArray(mem,textures[0][0],2048*270*4)
+ const pixels=new Uint8ClampedArray(mem,textures[0][0],2048*348*4)
  if(!plainSky)plainSky=pixels.slice()
  else pixels.set(plainSky)
  paintAurora(pixels,strength,t)
- if(!strength)plainSky=null
+ if(glow)paintEvening(pixels,glow)
+ paintedGlow=glow
+ if(!strength&&!glow)plainSky=null
  skyTime=strength?t:-1
  cacheKey=''
 }
@@ -3882,14 +3904,14 @@ function snapshot(){
  if(!gpu)return canvas
  // Snapshot requests may arrive between animation frames after buffer discard.
  selectVisible(false)
- gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true,mirrorHeight(),nightSky(),spruceRoute(routesNorth[state.north.trip?.id])?state.minute:-1)
+ gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,true,mirrorHeight(),nightSky(),spruceRoute(routesNorth[state.north.trip?.id])?state.minute:-1,sunsetLight())
  const shot=document.createElement('canvas');shot.width=W;shot.height=H
  const c=shot.getContext('2d');c.drawImage(gpu.surface,0,0);c.drawImage(canvas,0,0)
  return shot
 }
 function render(){
  const quick=!gpu&&reduced;selectVisible(quick)
- if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight(),nightSky(),spruceRoute(routesNorth[state.north.trip?.id])?state.minute:-1)}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
+ if(gpu)try{gpu.draw(ctx,W,H,f,pos,yaw,pitch,light,wet,t,visibleActors,visibleWorld,reflectedWorld,reflectedActors,false,mirrorHeight(),nightSky(),spruceRoute(routesNorth[state.north.trip?.id])?state.minute:-1,sunsetLight())}catch(e){console.warn(e);gpu?.surface.remove();gpu=null;cacheKey='' }
  if(!gpu){
  updateSoftwareSky(nightSky())
  let key=[W,H,f,revision,round(pos.x*300),round(pos.y*300),round(pos.z*300),round(yaw*1500),round(pitch*1500),round(light*55),wet,round(tideOffset(state,town)*100)].join('-')
@@ -5197,7 +5219,21 @@ function enterFlat(hit=null){
  startInterior({p,level:max(upper(p)+1,Math.ceil(p.h/2)),side:0,index:currentSite(),...hit})
  updateFlat()
 }
+function visitLobby(){
+ const v=viewing
+ v.stopPurr?.();v.stopPurr=null;v.catParts=null;v.lobby=true
+ const notes=lobbyNotes(town,v.index,state.day)
+ v.room=lobbyRoom(notes)
+ $('#flat').innerHTML='<small>Lobby · Neighbours</small><div>'+
+  btn('readNotes','Read notes')+btn('toFlat','Return to apartment','action')+btn('flatPhoto','Photo')+
+  btn('flatBack',v.bay!=null?'Back outside':'Back to design','primary')+'</div><small id="lobbyText" aria-live="polite"></small>'
+ build()
+ pos.set(0,1.59,W<H?1.41:.44)
+ yaw=turnGoal=pitch=lookGoal=0
+ velocity.set(0,0,0)
+}
 function updateFlat(){
+ viewing.lobby=false
  const v=viewing,{p,level,side}=v
  v.stopPurr?.();v.stopPurr=null;v.catParts=null
  const site=town?null:coords[v.index],direct=v.bay!=null
@@ -5211,7 +5247,7 @@ function updateFlat(){
  $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
- btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
+ btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatLobby','Lobby notes')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
  build();standInFlat(false)
 }
 function standInFlat(window){
@@ -7269,6 +7305,13 @@ function action(id){
  }
  if(viewing){
   if(id==='garageEntry'&&viewing.garage)standInGarage()
+  else if(id==='flatLobby')visitLobby()
+  else if(id==='toFlat')updateFlat()
+  else if(id==='readNotes'){
+   const label=$('#lobbyText')
+   label.textContent=label.textContent?'':viewing.room.notes.map(lines=>lines.join(' ')).join('\n')
+   $('#flat [data-act="readNotes"]').textContent=label.textContent?'Hide notes':'Read notes'
+  }
   else if(id==='flatKitchen'&&!viewing.garage){
    const r=viewing.room
    standInFlat(false)

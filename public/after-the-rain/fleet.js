@@ -95,17 +95,22 @@ export function streetFleet({box,ball,pole,end,sign,facade}){
  box(0,1.59,-4.29,2.48,2.42,.1,dark)
  box(0,.87,4.26,2.44,.8,.16,dark)
  for(let s of [-1,1]){
-  box(s*1.21,.88,0,.14,.97,8.5,0x637980)
+  // Keep the front boarding step clear on the door side.
+  box(s*1.21,.88,s<0?-.65:0,.14,.97,s<0?7.2:8.5,0x637980)
   box(s*.8,2.69,0,.085,.06,7.5,warm,1)
   for(let i=-3;i<=3;i++){
    box(s*1.2,2,i*1.38,.09,1.42,.1,dark)
    pole(s*.63,1.62,i*1.38,.041,2.25,0xf1ba55)
    if(i<2){
-    box(s*.89,.92,i*1.38,.66,.18,.63,0x15615c)
+    box(s*.89,.92,i*1.38,.66,.18,i===1&&s<0?1.05:.63,0x15615c)
     box(s*.89,1.28,i*1.38-.3,.66,.82,.14,0x15615c)
    }
   }
  }
+ box(.73,1.19,3.19,.59,.95,.15,0x1b3941)
+ box(.73,.94,3.49,.59,.15,.56,0x1b3941)
+ box(.73,1.24,4.02,.93,.59,.45,dark)
+ box(.73,1.33,3.88,.48,.055,.15,0x111c20)
  return {buses,coach,friends,chassis,aerials,interior:part()}
 }
 export function drawFriend(fleet,push,k,x,y,z,a,t,phase,tilt=0){

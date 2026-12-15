@@ -132,23 +132,28 @@ function schedule(l,works){
  if(cache.has(l))return cache.get(l)
  const stops=l.stops,loop=looped(l),times=[]
  let total=0
- const add=(from,to)=>{
+ const add=(from,to,hold=false)=>{
   // Temporary running allowance of one extra second per six metres.
   const duration=1.2+Math.abs(to-from)/7+(works?affectedMetres(l.path,from,to)/6:0)
-  times.push({from,to,start:total,duration})
-  total+=duration+3
+  // Every third circuit the driver gives a runner three extra seconds
+  // at the origin. Keep this in service time, including off-camera.
+  const dwell=hold?6:3
+  times.push({from,to,start:total,duration,dwell})
+  total+=duration+dwell
  }
- for(let i=1;i<stops.length;i++)add(stops[i-1],stops[i])
- if(!loop)for(let i=stops.length-1;i;i--)add(stops[i],stops[i-1])
+ for(let lap=0;lap<3;lap++){
+  for(let i=1;i<stops.length;i++)add(stops[i-1],stops[i],lap===2&&i===1)
+  if(!loop)for(let i=stops.length-1;i;i--)add(stops[i],stops[i-1])
+ }
  const data={times,total,loop}
  cache.set(l,data);return data
 }
 export function busDelay(l){
- return Math.round(schedule(l,true).total)-Math.round(schedule(l,false).total)
+ return Math.round(schedule(l,true).total/3)-Math.round(schedule(l,false).total/3)
 }
 function legAt(l,seconds,{total,times}){
  const elapsed=((seconds-l.start+2.45)%total+total)%total
- const index=times.findIndex(v=>elapsed<v.start+v.duration+3)
+ const index=times.findIndex(v=>elapsed<v.start+v.duration+v.dwell)
  return {index:Math.max(index,0),elapsed}
 }
 // Keep the bus and any player aboard at the same point in the same leg when
@@ -158,23 +163,24 @@ export function retimeBus(l,seconds,works){
  if(before.total===after.total)return
  const {index,elapsed}=legAt(l,seconds,before)
  const prior=before.times[index],next=after.times[index]
- const travel=elapsed-prior.start-3
- const offset=next.start+3+(travel<=0?travel:travel*next.duration/prior.duration)
+ const travel=elapsed-prior.start-prior.dwell
+ const offset=next.start+next.dwell+(travel<=0?travel:travel*next.duration/prior.duration)
  l.start=seconds+2.45-offset
 }
 export function busAt(l,seconds,width=5,works=false){
  const plan=schedule(l,works),{times,total,loop}=plan,n=l.stops.at(-1)
  const {index,elapsed}=legAt(l,seconds,plan)
- const {from,to,start,duration}=times[index]
- const u=clamp((elapsed-start-3)/duration,0,1),forward=to>from
+ const {from,to,start,duration,dwell}=times[index]
+ const u=clamp((elapsed-start-dwell)/duration,0,1),forward=to>from
  const ease=u<.2?u*u/.32:u>.8?1-(1-u)**2/.32:(u-.1)/.8
  const s=from+(to-from)*ease
  const at=v=>locate(l.path,loop?(v+n)%n:v)
  const p=at(s-4),q=at(s+4),mid=at(s)
  let angle=Math.atan2(q.x-p.x,q.z-p.z)+(forward?0:Math.PI)
  let offset=-1.95-(Math.min(width,5)-5)*.35
- // Ease the bus round the terminal in the three-second layover.
+ // Complete the turn before a passenger approaches the doors.
  if(!loop&&(from===0||from===n))angle-=Math.PI*(1-clamp((elapsed-start)/2.45,0,1))
  return {x:(p.x+2*mid.x+q.x)/4+Math.cos(angle)*offset,z:(p.z+2*mid.z+q.z)/4-Math.sin(angle)*offset,angle,
-  stopped:elapsed-start<3,stop:from,next:to,remaining:Math.ceil(start+3+duration-elapsed),period:Math.round(total)}
+  stopped:elapsed-start<dwell,stop:from,next:to,remaining:Math.ceil(start+dwell+duration-elapsed),
+  runner:dwell>3&&elapsed-start>=2.45&&elapsed-start<dwell?elapsed-start-2.45:null,period:Math.round(total/3)}
 }

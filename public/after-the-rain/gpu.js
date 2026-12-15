@@ -37,6 +37,7 @@ uniform vec4 orientation;
 uniform vec2 scale;
 uniform float reflected;
 uniform vec4 env;
+uniform float eveningGlow;
 uniform vec4 strait; // local sun direction, negative w outside the Narrows
 float dusk(){return 1.-smoothstep(.0,.45,abs(strait.y));}
 vec3 airColor(){
@@ -63,6 +64,11 @@ vec3 sky(vec3 dir){
   base=mix(base,mix(vec3(.35,.35,.47),vec3(.98,.97,.92),noon),cloud*.54);
   base+=vec3(1.,.66,.32)*(.37*pow(sun,17.)+.8*pow(sun,380.)+1.7*smoothstep(.99945,.9997,sun))*(1.-.9*env.y);
   return mix(base,vec3(.52,.65,.71)*(.2+.8*env.x),env.y*.43);
+ }
+ if(eveningGlow>0.){
+  float west=max(0.,-normalize(dir.xz).x);
+  float haze=clamp((uv.y*512.-88.)/166.,0.,1.)*clamp((348.-uv.y*512.)/65.,0.,1.);
+  c=clamp(c+vec3(.408,-.051,-.306)*eveningGlow*west*west*west*haze,0.,1.);
  }
  return c*(vec3(.12,.20,.29)+env.x*vec3(.94,.84,.73));
 }
@@ -263,7 +269,7 @@ export function gpuRenderer(memory,textures,shadow){
  if(g.getError()!==g.NO_ERROR)throw Error('Unable to upload geometry')
  check=true
  }
- function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false,mirrorY=0,aurora=0,minute=-1){
+ function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false,mirrorY=0,aurora=0,minute=-1,glow=0){
  if(!main||surface.width!=W||surface.height!=H){
  if(main)for(let a of [main,mirror]){g.deleteFramebuffer(a.fb);g.deleteTexture(a.color);g.deleteTexture(a.z)}
  surface.width=W;surface.height=H;main=target(W,H);mirror=target(W/4,H/4);check=true
@@ -281,6 +287,7 @@ export function gpuRenderer(memory,textures,shadow){
  // On deck the waterline can be well below the street plane.
  g.uniform3f(u('eye'),eye.x,half?eye.y-2*mirrorY:eye.y,eye.z);g.uniform2f(u('scale'),2*f/W,2*f/H);g.uniform2f(u('size'),W,H)
  const angle=(minute-360)*Math.PI/720
+ g.uniform1f(u('eveningGlow'),glow)
  g.uniform4f(u('strait'),.84*Math.cos(angle),Math.sin(angle),-.5426*Math.cos(angle),minute)
  g.uniform4f(u('env'),day,wet,(minute<0?.0031+.0039*wet:.00235+.00155*wet)/(1+eye.y*.008),t)
  if(p==sky.p){g.uniform2f(u('polarSky'),aurora,t);g.drawArrays(g.TRIANGLES,0,3);continue}

@@ -175,7 +175,7 @@ export function sidewalkBeat(id,t){
  const period=17+id%7+hold,offset=id*7.31%period,local=mod(t+offset,period)
  const elapsed=local-period+hold,walking=elapsed<0||!hold
  const u=walking?0:clamp(min(elapsed,hold-elapsed)/.55)
- return {task,walking,turn:u*u*(3-2*u),clock:t-floor((t+offset)/period)*hold-max(0,elapsed)}
+ return {task,walking,elapsed,turn:u*u*(3-2*u),clock:t-floor((t+offset)/period)*hold-max(0,elapsed)}
 }
 
 export function sidewalkWalker(actors,push,id,beat,minute,rain,close,x,y,z,heading,phase){
