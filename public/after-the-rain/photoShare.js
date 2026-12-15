@@ -2,7 +2,8 @@ import {feedbackButton} from './feedback.js'
 
 const destinations={
  Threads:'https://www.threads.com/intent/post',
- Bluesky:'https://bsky.app/intent/compose'
+ Bluesky:'https://bsky.app/intent/compose',
+ X:'https://x.com/intent/tweet'
 }
 let latest,notice,timeout,activeDialog
 export const hasPhoto=()=>!!latest
@@ -61,7 +62,7 @@ export function sharePhoto(shot=latest){
   <div class="photoCaption"></div>
   <button class="primary" hidden>Share photo via apps…</button>
   <p role="status"></p>
-  <div class="photoTargets"><button>Threads</button><button>Bluesky</button></div>
+  <div class="photoTargets"></div>
   <div class="photoTools"><button>Copy photo</button><a>Save JPEG</a></div>`
  const find=selector=>dialog.querySelector(selector)
  const preview=find('img'),status=find('[role=status]'),native=find('.primary'),copy=find('.photoTools button'),save=find('.photoTools a')
@@ -104,9 +105,12 @@ export function sharePhoto(shot=latest){
   try{await copyImage();status.textContent='Photo copied. Paste it into your post.'}
   catch{status.textContent='Couldn’t copy. Save the JPEG and attach it to your post.'}
  }
- for(const button of dialog.querySelectorAll('.photoTargets button')){
-  const site=button.textContent
-  const url=new URL(destinations[site])
+ const targets=find('.photoTargets')
+ for(const [site,endpoint] of Object.entries(destinations)){
+  const button=document.createElement('button')
+  button.textContent=site
+  targets.append(button)
+  const url=new URL(endpoint)
   url.searchParams.set('text',caption)
   button.onclick=async()=>{
    let copied=false
