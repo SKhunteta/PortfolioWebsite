@@ -118,11 +118,16 @@ function outerWalks(){
   box(x,.51,z,w,1.02,d,0x818d89,0,concrete)
   box(x,1.06,z,w+.04,.1,d+.04,steel)
  }
- for(const z of [north-.36,south+.36])rail((west+east)/2,z,east-west+1,.22)
+ rail((west+east)/2,north-.36,east-west+1,.22)
+ // Keep the southern road and both verges clear when a streamed route
+ // continues beyond the Quay. Preserve the boundary in the local view.
+ for(const [a,b] of [[west-.5,-10],[10,east+.5]])rail((a+b)/2,south+.36,b-a,.22)
  rail(east+.36,(north+south)/2,.22,south-north)
  rail(west-.45,-206,.22,136)
  rail(west-.45,140,.22,40)
  end()
+ rail(0,south+.36,20,.22)
+ end().approach=true
 }
 function roads(streetWidth,parkingCurb=0){
  overhead(0,streetWidth,{pole,box,quad,end})
