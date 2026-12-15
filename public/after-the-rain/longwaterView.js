@@ -1,3 +1,4 @@
+import {openMaps} from './mapViewer.js'
 import {auroraStrength,paintAurora} from './aurora.js'
 import {standReader,describe,reclaim} from './forestLife.js'
 import {footprint} from './forestFootprint.js'
@@ -65,7 +66,7 @@ function fallback(canvas,f,season){
   return y
  }}
 }
-export function openForest(root,s,town,mode,{save,close,record,snap,guide,people=()=>new Map(),staff=()=>{},returnMap,person}){
+export function openForest(root,s,town,mode,{save,close,record,snap,guide,people=()=>new Map(),staff=()=>{},returnMap,person,northern}){
  const {sites,zone,height,gates,land}=surveyForest(),f=s.longwater
  const month=citySeason(s).month,civic=month<3||month===12?3:month<6?0:month<9?1:2
  let season=civic
@@ -100,6 +101,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   drops.stroke()
  }
  const map=atlas(q('.lwmap canvas'),f,p=>{
+  if(p.code&&page==='explore'){exit();return northern()}
   if(page==='forestry'){selection=p;work.tap(p);panel(true)}
   else choose(p)
  })
@@ -157,6 +159,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
    }
    h+='</div><div role="status" class="lwalert">'+alert+'</div>'
    if(page==='explore'){
+    h+=btn('maps','Illustrated maps')+btn('northern','Longwater towns · Flights & ferries')
     h+=bar(btn('season',seasons[season]+(season===civic?' · City':' · Preview')+' ↻',''),btn('gate'+town,gates[town].name+' trail',''))
     if(f.last)h+=btn('resume','Resume last outing')
     h+='<h3>Trailheads · '+f.seen.length+' / 8</h3>'+list(sites,'site',p=>p.name+'<em>'+p.label+'</em>')+
@@ -270,6 +273,8 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   keep();panel()
  }
  function click(id){
+  if(id==='maps')return openMaps('longwater')
+  if(id==='northern'){exit();return northern()}
   if(id==='guide'){reset();controls();return guide()}
   if(id==='exit')return exit()
   if(id==='back')return end()
