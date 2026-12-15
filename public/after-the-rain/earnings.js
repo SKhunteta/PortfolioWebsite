@@ -15,11 +15,12 @@ function shipyard(state,money){
  ).join(' ')
 }
 
-export function earnings(state,town,brief,b,forecast,{money,signed,btn,row,open}){
+export function earnings(state,town,brief,b,forecast,{money,signed,btn,row,open,closing}){
  const note=b.shortfall?'Today’s budget leaves '+money(b.shortfall)+' unfunded. Cut upkeep or add income.':
   b.rebate?'Residents get '+money(b.rebate)+' of surplus above the '+money(b.reserve)+' reserve limit. You keep grants and shipyard payouts.':
-  forecast.net<0?(b.income<0?'Upkeep exceeds receipts. Review the daily costs below.':'Rail construction takes more than today’s operating surplus.'):
-  'Taxes and fees settle at midnight. Upkeep, public services and rail work come out first.'
+  forecast.net<0?(b.income<0?'Upkeep exceeds receipts. Review the daily costs below.':
+   closing.net<0?'Tonight’s settlement draws on savings. Check the income already paid and loan payments below.':'Rail construction costs more than the remaining income tonight.'):
+  'Daily income is what remains after upkeep and public services. The midnight forecast includes remaining income, debt payments and rail work.'
  const summary='<p>'+note+'</p>'+(!state.speed?btn('weather','Clock paused · Set speed','action'):'')
  let h='<h3>How to earn money</h3>'
  if(brief){
@@ -30,7 +31,7 @@ export function earnings(state,town,brief,b,forecast,{money,signed,btn,row,open}
  }
  h+='<article class="report"><small>Shipyard contracts</small><p>'+shipyard(state,money)+'</p>'+
   btn('yard','View Bellhaven Shipyard','action')+'</article>'+
-  '<article class="report"><small>Daily income</small><p>Improve parks and streets to raise beauty and satisfaction. Both add to daily income. Fill vacant storefronts to collect business taxes. Place grocers near homes that lack a store to increase sales tax.</p>'+
+  '<article class="report"><small>Daily income</small><p>Improve parks and streets to raise beauty and satisfaction. Both add to daily income. Apartments contribute through residents and occupied homes. The city does not collect each tenant’s rent. Fill vacant storefronts to collect business taxes. Place grocers near homes that lack a store to increase sales tax.</p>'+
   btn('commerce','Invite businesses','action')+btn('groceries','Find gaps in grocery access','action')+
   (town<6?'<p>Charge visitors by the hour and residents for public parking permits. Apartment garages cost upkeep and earn no permit fees.</p>'+
     btn('parking','Set parking rates','action'):'')+'</article>'
@@ -52,7 +53,8 @@ export function earnings(state,town,brief,b,forecast,{money,signed,btn,row,open}
   line('Curbs, decks & required bays',-b.curb.upkeep)+line('Apartment garages',-b.garages)+
   row('Buildings & grounds',signed(-b.sites))+row('Rail upkeep',signed(-b.rail))+row('Ferry upkeep',signed(-b.ferries))+
   row('Public services',signed(-b.services))+line('Resident rebates',-b.rebate)+line('Unfunded costs',b.shortfall)+
-  row('Operating balance',signed(b.income))+row('Rail construction',signed(-forecast.paid))+
+  row('Full day operating balance',signed(b.income))+line('Already paid today',-state.finance.advanced)+
+  line('Loan payments',-closing.paid)+row('Rail construction',signed(-forecast.paid))+
   row('Midnight forecast',signed(forecast.net))+row('Operating reserve limit',money(b.reserve))+
   '<p>Public services take 75% of the surplus after upkeep. The reserve grows with infrastructure, up to $6M. Residents receive new surplus above the limit. Grants and contract payouts are separate.</p></details>'+h
 }

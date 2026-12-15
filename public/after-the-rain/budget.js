@@ -46,8 +46,11 @@ export function dailyBudget(state,lots,operations,fleet,books){
  const reserve=Math.min(6000,3000+20*upkeep)
  // Only new operating surpluses are rebated. Never confiscate a grant or an
  // older save's balance, and do not let a deficit compound into permanent debt.
- const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash))
- const shortfall=Math.max(0,-surplus-Math.max(0,state.cash))
+ // Add back today's paid portion when testing reserve headroom. Then
+ // reconcile only the unpaid portion, including any change in the forecast.
+ const advanced=state.finance?.advanced??0
+ const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash+advanced))
+ const shortfall=Math.max(0,advanced-(surplus-services-rebate)-Math.max(0,state.cash))
  const income=surplus-services-rebate+shortfall
- return {receipts,coastTax,coastCare,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,sites,rail,ferries,services,reserve,rebate,shortfall,income}
+ return {receipts,upkeep,coastTax,coastCare,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,sites,rail,ferries,services,reserve,rebate,shortfall,income}
 }
