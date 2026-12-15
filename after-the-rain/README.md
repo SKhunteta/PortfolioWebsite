@@ -462,6 +462,19 @@ Select the treasury, then **Housing & residents**. Market shows signed rents, va
 
 Run `node after-the-rain/check-housing.mjs` from the repository root to verify the lease cycle, affordability, displacement, service coverage, save migration and walkthrough bounds.
 
+## Working fisheries
+
+Open **Manage → Fisheries** or **Explore → Fishing**. The same board appears at the seaward ends of the fishing piers in Bellhaven and Spruce Narrows.
+
+- **Join a crew** for a 56-second dawn run. Switch between the deck and a trailing view, drag to look around, or take a photo. Tap **Haul now** on station to operate the winch. The crew will do it if you stay in the camera view. Leaving early returns you to the pier. These visits pause the city clock. Repeating them never credits a second landing.
+- **Fish from a pier** and tap **Reel in** within four seconds of the float dipping. The log keeps the ten most recent releases with species, length, date and location.
+- **Second Bell** lands West Fork coho in Bellhaven from July through November. Protecting fish improves the next June brood, which returns three years later. Habitat and sediment still affect the run. Quotas use civic dates, even during a festival preview.
+- **Copper Kettle** lands Dungeness crab from November through March. The stock index falls by 0.03 points per case and recovers 0.12 points a day, twice that with eelgrass. Pots close below 30% and reopen at 45%.
+- **Little Wren** works oyster rafts in Spruce Narrows year-round. Two new rafts mature after 30 days. They supplement the original raft.
+- **Markets** sell up to four cases of each species per day, or ten after expansion. The smokehouse preserves up to 24 remaining coho cases. Wholesale supply feeds the regional business model through the existing freight and ferry connections. The city earns coho landing fees once, plus shellfish, market and processing fees. The three cooperative boats and their crews are separate from privately recruited employers and their individual payrolls.
+
+Run `node after-the-rain/check-fisheries.mjs` for ten years of harvest decisions, the three voyages, pier fishing, cash flow and save restoration.
+
 ## Bellhaven Shipyard and Stillwater Hydro
 
 Open **Treasury → Shipyard & hydropower** from any district. Both projects use reserved waterfront sites. Older cities start with both projects unfunded and no change in revenue.

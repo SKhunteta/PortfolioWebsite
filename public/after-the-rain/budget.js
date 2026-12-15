@@ -5,7 +5,7 @@ import {parkingBudget} from './parking.js'
 import {garage} from './garages.js'
 import {fuelReport} from './fuel.js'
 import {roadBudget} from './highways.js'
-import {run} from './salmon.js'
+import {report} from './fisheries.js'
 import {floorArea} from './architecture.js'
 import {income as forestIncome} from './longwater.js'
 
@@ -31,7 +31,8 @@ export function dailyBudget(state,lots,operations,fleet,books){
  const rail=3*(r.rail.filter(Boolean).length-1)+state.transit
  // Ferry operating costs are already in fleet.net. Split them out once for display.
  const ferries=fleet.upkeep
- const salmon=Number.isSafeInteger(state.day)?run(state).fees:0
+ const fish=Number.isSafeInteger(state.day)?report(state):null
+ const salmon=fish?.salmon.fees??0,fishFees=fish?.fees??0
  const {upkeep:highways,fees,parking}=roadBudget(r,lots)
  const garages=[lots,...r.plots.slice(2,6)].reduce((n,sites)=>n+sites.reduce((sum,p)=>sum+garage(p).upkeep,0),0)
  const fuel=fuelReport(r,lots)
@@ -39,7 +40,7 @@ export function dailyBudget(state,lots,operations,fleet,books){
  const road=frontage(r)
  const coastTax=Math.round(road.jobs*.018+road.people*.004)
  const coastCare=Math.round(road.sites*.18+road.people*.002)
- const receipts=coastTax+curb.fees+fuel.fees+fees+operations+salmon+forest+fleet.net+ferries
+ const receipts=coastTax+curb.fees+fuel.fees+fees+operations+salmon+fishFees+forest+fleet.net+ferries
  const upkeep=coastCare+forestCare+roadCare+curb.upkeep+sites+rail+ferries+highways+parking+garages+fuel.upkeep
  const surplus=receipts-upkeep
  const services=Math.floor(Math.max(0,surplus)*.75)
@@ -52,5 +53,5 @@ export function dailyBudget(state,lots,operations,fleet,books){
  const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash+advanced))
  const shortfall=Math.max(0,advanced-(surplus-services-rebate)-Math.max(0,state.cash))
  const income=surplus-services-rebate+shortfall
- return {receipts,upkeep,coastTax,coastCare,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,sites,rail,ferries,services,reserve,rebate,shortfall,income}
+ return {receipts,upkeep,coastTax,coastCare,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,fishFees,sites,rail,ferries,services,reserve,rebate,shortfall,income}
 }

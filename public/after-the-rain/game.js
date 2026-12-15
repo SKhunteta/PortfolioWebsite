@@ -125,6 +125,8 @@ import * as pipMemory from './pipMemory.js'
 import * as pipWorks from './pipInfrastructure.js'
 import {trainCompanions} from './pipMobility.js'
 import {streetFleet} from './fleet.js'
+import * as fishery from './fisheries.js'
+import * as fishing from './fishingScene.js'
 import * as whales from './whaleWatch.js'
 import {harbor,seaLife,spray} from './harbor.js'
 import {kitOfParts,westFork,stage,erect,spanSeconds} from './works.js'
@@ -600,6 +602,7 @@ function restoreCity(s,addresses=coords){
  buildTravel(s,roster(s),addresses)
  restoreTimeline(s)
  nature.restore(s)
+ fishery.restore(s)
  pipMemory.restore(s)
  pipWorks.restore(s)
  pipStreet.restore(s,addresses)
@@ -1687,7 +1690,7 @@ function buildVillage(){
  const cleared=parcels.map(p=>footprint(p,.22)).concat(corridors(town,state.region.grid[town]))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
- settlementScene({...context(),highway:roadTrip?.highway,glacierLife:state.glacierLife,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
+ settlementScene({...context(),fishery:state.fishery,highway:roadTrip?.highway,glacierLife:state.glacierLife,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
  tree:(x,z,...rest)=>{if(keep(x,z,.6))tree(x,z,...rest)},
  lamp:(x,z,...rest)=>{if(keep(x,z,.23))lamp(x,z,...rest)},
  bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark})
@@ -2032,6 +2035,7 @@ actors.spruce=passageKit({box,quad,tri,pole,end})
 actors.longwaterShip=shipKit({box,quad,tri,end})
 actors.bush=remoteAirKit({box,quad,pole,tri,end})
 actors.basketball=bearBall({ball,tri,end})
+actors.fishing=fishing.kit({box,quad,tri,pole,ball,end})
 actors.watch=whales.watchKit({box,quad,tri,pole,ball,end})
 actors.marine=boats({box,quad,pole,tri,end})
 // A folding placard shared by the neighbourhood associations.
@@ -2083,7 +2087,7 @@ function rebuildChunk(key,hash,make){
  }
 }
 let visibleWorld=[],reflectedWorld=[],visibleActors=[],reflectedActors=[]
-const mirrorHeight=()=>away()?(atSea(state.north)?-5:-.7):excursion?.kind==='humpbacks'?excursion.frame.water:0
+const mirrorHeight=()=>away()?(atSea(state.north)?-5:-.7):(excursion?.kind==='humpbacks'||excursion?.kind==='fishing')?excursion.frame.water:0
 function selectVisible(quick){
  const reflection=2*mirrorHeight()
  visibleWorld.length=reflectedWorld.length=visibleActors.length=reflectedActors.length=0
@@ -2664,6 +2668,7 @@ function harborActors(push){
  if(!roadTrip?.air)push(actors.plane,-73,p.water+tideOffset(state,town)+.05*sin(t),-44,PI/2)
 }
 function islandActors(push){
+ if(!viewing&&!drawing&&!roadTrip)fishing.draw(state,town,t,pos,actors,push,excursion?.kind==='fishing'?excursion:null)
  if(town===6&&state.region.industry.job){
   const worker=actors.people[22],x=-59.1,z=36.2
   walkBody(worker,true,push,x,.06,z,PI/2)
@@ -2814,12 +2819,69 @@ function waterSound(frequency){
  gain.gain.setValueAtTime(.001,start);gain.gain.linearRampToValueAtTime(.34,start+.087);gain.gain.exponentialRampToValueAtTime(.001,start+1.87)
  src.start();src.stop(start+1.9)
 }
-function startOuting(kind,line=null){
+function fishingAction(key){
+ if(tutorial||away()||panel!=='fisheries')return
+ if(/^jump-[0-3]$/.test(key)){
+  const section=$('#fishSection'+key.at(-1))
+  if(section)section.scrollIntoView({block:'start'})
+  return
+ }
+ if(key==='river')return openPanel('hydro')
+ if(/^(cast-[67]|pier-[67]|boat-[012]|cannery-6)$/.test(key)){
+  if(cycling)return note('Return your bike before visiting the pier.')
+  const [activity,n]=key.split('-'),i=Number(n)
+  const boat=activity==='boat'?fishery.boats[i]:null
+  if(boat&&!fishery.report(state).cases[i])return note('No sailing today.')
+  const d=boat?boat.town:i
+  if(ride)exitTrain()
+  closePanel();mode=0;following=false;tour.stop();undoLot=null;hideTip()
+  if(town!==d){
+   town=state.location=d;arrivalTime=-200;arrivalRail=false
+   pipMemory.arrive(state,town);build()
+  }
+  if(activity==='cannery'){walkAt(-36,21.7,PI/2,.05);save();return}
+  walkAt(-60.85,47.81,-.88,-.12)
+  if(activity!=='pier')startOuting('fishing',null,boat?{i}:{cast:fishery.cast(state,d)})
+  save();return
+ }
+ const text=fishery.change(state,key)
+ if(!text)return note('Insufficient municipal funds or project already built.')
+ if((key==='market'&&town>=6)||(key==='smoke'&&town===6))build()
+ if(!key.includes('-'))history(text,'project')
+ metrics=survey();save();show();note(text)
+}
+
+function fishingCamera(e,dt){
+ const age=t-e.start
+ if(!e.cast&&age>=fishing.duration){
+  state.fishery.sailed[e.i]++;save();leaveOuting()
+  return note(fishery.boats[e.i].name+' · Catch delivered to the pier.')
+ }
+ if(!e.cast&&age>=24&&e.haul==null)e.haul=e.start+24
+ const frame=fishing.frame(state,town,e,t)
+ if(frame.dip&&!e.frame?.dip)waterSound(970)
+ e.frame=frame
+ const v=fishing.view(e)
+ pos.set(v.x,v.y,v.z)
+ if(e.reset||t>=e.lookUntil){
+  turnGoal=v.yaw;lookGoal=v.pitch
+  if(e.reset){yaw=v.yaw;pitch=v.pitch;e.reset=false}
+ }
+ const blend=1-Math.exp(-dt*5)
+ yaw+=angleDelta(turnGoal,yaw)*blend;pitch+=(lookGoal-pitch)*blend
+}
+function startOuting(kind,line=null,fishingTrip=null){
  if(ride)exitTrain()
  closePanel();tour.stop();dismiss();following=false;mode=0;landing=null;platform=0;keys={};velocity.set(0,0,0)
  const bus=line&&localBus(line)
  excursion={kind,line,start:t,angle:bus?.angle||0}
  if(kind==='airliner'||kind==='coffee'){onRoof=false}
+ else if(kind==='fishing'){
+  onRoof=false;stick.onpointercancel()
+  Object.assign(excursion,fishingTrip,{view:'follow',reset:true,lookUntil:0})
+  f=focalLength();fishingCamera(excursion,0)
+  if(fishingTrip.cast)waterSound(710)
+ }
  else if(kind==='humpbacks'){
   onRoof=false;stick.onpointercancel()
   Object.assign(excursion,watchTrip(t),{view:'deck',reset:true,lookUntil:0})
@@ -2848,6 +2910,11 @@ function leaveOuting(){
  const e=excursion
  if(!e)return
  excursion=null
+ if(e.kind==='fishing'){
+  if(photo)togglePhoto()
+  f=focalLength()
+  return walkAt(-69.8,46,-PI/2,-.16)
+ }
  if(e.kind==='humpbacks'){
   if(photo)togglePhoto()
   f=focalLength();harborWatch=watchTrip(t)
@@ -2872,6 +2939,7 @@ function leaveOuting(){
 }
 function outingCamera(dt){
  const e=excursion,age=t-e.start
+ if(e.kind==='fishing')return fishingCamera(e,dt)
  if(e.kind==='humpbacks')return whaleCamera(e,dt)
  if(e.kind==='airliner')return flyCamera(e,dt)
  if(e.kind==='coffee')pos.set(-49.21,1.31,-162.55)
@@ -3013,6 +3081,7 @@ function workActors(push){
 }
 function outingHud(){
  const e=excursion
+ if(e.kind==='fishing')return fishing.hud(e,btn)
  if(e.kind==='humpbacks')return '<div class="journey watching"><div class="watchInfo"><small>'+e.frame.phase+
   '</small><span>'+whales.grounds[town].name+'</span></div>'+
   btn('glass',e.view==='glass'?'Deck':'Binoculars')+btn('watchBoat',e.view==='follow'?'Deck':'Follow boat')+
@@ -3650,7 +3719,7 @@ function randStable(i){return cycle(sin(i*38.2)*982,1)}
 // Widen portrait interiors to show the furnishings beside the aisle.
 function focalLength(){
  if(excursion?.view==='glass')return min(W*1.85,H*2.17)
- if(excursion?.kind==='humpbacks'&&W<H)return H*.56
+ if((excursion?.kind==='humpbacks'||excursion?.kind==='fishing')&&W<H)return H*.56
  return max(H*(viewing&&W<H?.56:.785),W*.428)
 }
 function resize(){
@@ -3749,6 +3818,7 @@ function render(){
  ctx.stroke()
  }
  ctx.globalCompositeOperation='source-over'
+ if(excursion?.cast)fishing.rod(ctx,project,W,H,excursion)
  if(excursion?.kind==='humpbacks')whales.blow(ctx,project,f,excursion.frame)
  if(excursion?.kind==='orca')spray(ctx,(x,y,z)=>project(x,y+tideOffset(state,town),z),f,(t-excursion.start)%15)
  if(drawing&&!photo&&!viewing)surveyOutline()
@@ -4129,6 +4199,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  recordDailyHighlights(state)
  if(sum(state.housing.areas,d=>d.wins)>wins)note('Transit campaign won · Residents thanked the city')
  else if(!tutorial&&totals(state,town).petitions>last)note('Tenants petition for transit · See Manage → Housing')
+ if(!tutorial)fishery.daily(state)
  const repayment=settleFinance(state,metrics.budget)
  if(repayment&&!skipping)note('Treasury · '+roadMoney(repayment)+' in loan payments')
  state.scandal=max(0,state.scandal-1)
@@ -4177,7 +4248,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  }
  if(p.newWork&&p.age==20&&p.value>=7&&!p.protected)history('Neighbors collected signatures to protect '+cityName(i)+'.')
  }
- metrics=survey();award();save();if(['commerce','economy','pip','mail','housing','yard','hydro','groceries','timeline','population','weather','ride','fuel','cars',...transportPanels].includes(panel))show()
+ metrics=survey();award();save();if(['fisheries','commerce','economy','pip','mail','housing','yard','hydro','groceries','timeline','population','weather','ride','fuel','cars',...transportPanels].includes(panel))show()
  if(!review&&panel==='design')refreshDesk()
  if(!skipping&&!review&&$('#leaseInfo')&&scheme())$('#leaseInfo').innerHTML=leaseInfo(scheme())
  }
@@ -4501,6 +4572,8 @@ function status(){
   if(pipWorks.near(town,pos))near=btn('pipWorks','Visit Pip workshop')
   else if(!near)near=pipStreet.prompt(pos,btn)
  }
+ if(town>=6&&abs(pos.z-46)<2.2&&pos.x< -60&&!tutorial&&!mode&&!panel&&!landing&&!drawing&&!viewing&&!following&&!ride)
+  near=btn('fisheries','Pier market · Fish or join a crew')
  if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
  $('#hud').classList.toggle('hiking',!!(roadTrip?.walk||roadTrip?.coast))
@@ -4599,7 +4672,7 @@ function closePanel(done=false){
  updateNav()
 }
 function updateNav(){
- const active=!panel||panel==='inspect'?'explore':['pipWorks','pipLives'].includes(panel)?'pip':transportPanels.includes(panel)?'manage':['cars','fuel','plots','design','village'].includes(panel)?'buildMenu':['community','journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries'].includes(panel)?'manage':panel
+ const active=!panel||panel==='inspect'?'explore':['pipWorks','pipLives'].includes(panel)?'pip':transportPanels.includes(panel)?'manage':['cars','fuel','plots','design','village'].includes(panel)?'buildMenu':['community','journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries','fisheries'].includes(panel)?'manage':panel
  $('nav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===active))
 }
 function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;tone(880,.035,.23);tone(1320,.024,.17,.14)}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show();$('#panel').scrollTop=0}
@@ -5065,7 +5138,7 @@ let fieldKey=''
 const coastView={block:0,side:0,lot:0,scope:1,kind:1}
 const censusView={town:-1,year:-1,tab:0}
 let carPage=0,inspectedCar=0
-const hubs=[...transportPanels,'cars','fuel','population','nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
+const hubs=[...transportPanels,'fisheries','cars','fuel','population','nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
 let communityTab=0
 function communityDefaults(p){
  Object.assign(p,{w:16,d:14,set:0,trees:0,light:true,cover:false,roof:false,art:false,fountain:false})
@@ -5114,6 +5187,7 @@ function hubPanel(){
  const local=town?link('town','Explore '+place):''
  const notes=link('neighbors','Hear from neighbors')
  const firms=link('commerce','Local economy · Invite businesses')
+ if(panel==='fisheries')return fishery.panel(state,town,{btn,row,money})
  if(panel==='nature'||panel==='naturalist')return nature.panel(state,town,btn,pos,t,nearbyLife(),panel==='naturalist')
  if(panel==='field')return link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
  if(panel==='population')return demographics(state,metrics,censusView,btn,row)
@@ -5125,7 +5199,7 @@ function hubPanel(){
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
  if(panel==='views')return head('Camera')+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll to zoom. Choose District orbit to rotate.</p>'+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+link('worldMap','Travel anywhere · Towns & forest')+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ if(panel==='explore')return head('Explore')+link('worldMap','Travel anywhere · Towns & forest')+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+(tutorial?'':link('forestRangers','Robotic forest rangers · Follow a patrol')+link('listeningStation','Longwater Listening Station · Play tapes'))+(!tutorial&&!ride?link('repairs','Storm repairs · Watch the machines'):'')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
@@ -5137,7 +5211,7 @@ function hubPanel(){
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
   link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
- if(panel==='manage')return head('Manage')+link('economy','Treasury · Income & municipal bonds')+link('population','Population & migration')+(town<6?link('transport','Transportation & hearings'):'')+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
+ if(panel==='manage')return head('Manage')+link('economy','Treasury · Income & municipal bonds')+link('population','Population & migration')+link('fisheries','Fisheries · Fleet, quotas & markets')+(town<6?link('transport','Transportation & hearings'):'')+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
   notes+link('housing','Housing & residents')+(town<6?link('cars','Cars & parking'):'')+firms+link('groceries','Grocery access')+bus+
   link('hydro','Stillwater hydropower')+link('yard','Bellhaven Shipyard')
  const people=voices(state,coords,town,address)
@@ -5876,7 +5950,7 @@ canvas.onpointermove=e=>{
   return
  }
  if(p.d<3)return
- if(excursion?.kind==='humpbacks')excursion.lookUntil=t+3
+ if(excursion?.kind==='humpbacks'||excursion?.kind==='fishing'&&!excursion.cast)excursion.lookUntil=t+3
  if(sightseeing?.path)sightseeing.lookUntil=t+2.5
  if(roadTrip?.scenery)roadTrip.manual=true
  if(tutorial?.step===0&&p.d>22)lesson(1)
@@ -7003,6 +7077,22 @@ function action(id){
  if(id==='shuttle'&&town===4&&forkAge()>=spanSeconds)return startOuting('shuttle')
  if(excursion){
   if(id==='leaveOuting')return leaveOuting()
+  if(excursion.kind==='fishing'){
+   const e=excursion
+   if(id==='camera')return togglePhoto()
+   if(id==='fishReel'&&e.cast){
+    if(e.result){
+     e.cast=fishery.cast(state,town);e.start=t;e.result=null;e.release=null;e.reset=true
+     waterSound(710)
+    }else if(fishery.reel(state,e,t))waterSound(1210)
+    save()
+   }
+   if(!e.cast&&id==='fishHaul'&&t-e.start>=16&&t-e.start<24&&e.haul==null){
+    e.haul=t;e.view='deck';e.reset=true;waterSound(990)
+   }
+   if(!e.cast&&id==='fishView'){e.view=e.view==='follow'?'deck':'follow';e.reset=true}
+   return
+  }
   if(excursion.kind==='humpbacks'){
    if(id==='camera')return togglePhoto()
    if(id==='glass'||id==='watchBoat'){
@@ -7023,6 +7113,7 @@ function action(id){
   }
   return
  }
+ if(id.startsWith('fish-'))return fishingAction(id.slice(5))
  if(id==='screensaver')return startSightseeing()
  if(id.startsWith('loop-'))return startSightseeing(Number(id.slice(5)))
  if(!tutorial&&id!=='design')record(state,id)
@@ -7702,10 +7793,12 @@ function updateFrame(now){
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
  if(state.north.trip){if(panel!=='north'||!spruceRoute(routesNorth[state.north.trip.id]))northRun(dt)}
- else if(!leavingDraft&&!viewing&&!review&&!sketching&&panel!=='people'&&panel!=='north')simulate(dt)
+ else if(!leavingDraft&&!viewing&&!review&&!sketching&&panel!=='people'&&panel!=='north'&&excursion?.kind!=='fishing')simulate(dt)
  if(snowCover!==(state.weather===4)||streetSeason!==streetKey())build()
  wet=[.86,.17,0,1,.12][state.weather]
- light=.13+.87*clamp(.65+.82*cos((state.minute-770)*PI/720))
+ // A compressed dawn watch leaves the civic calendar and payroll untouched.
+ const skyMinute=excursion?.kind==='fishing'&&!excursion.cast?270+3*(t-excursion.start):state.minute
+ light=.13+.87*clamp(.65+.82*cos((skyMinute-770)*PI/720))
  trainTime+=dt
  let before=pos.clone(),head=yaw,view=pitch
  if(escort)residentCamera(dt);else if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)

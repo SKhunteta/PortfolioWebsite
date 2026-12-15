@@ -1,3 +1,4 @@
+import {report as landings} from './fisheries.js'
 import {restaurant} from './restaurants.js'
 import {roadExposure,footfallLoss} from './roadEnvironment.js'
 import {exitsFor} from './highways.js'
@@ -134,6 +135,7 @@ export function markets(s,c,tradeDay=s.day){
  const r=s.region,e=s.economy,people=[...roster(s).values()].filter(worker)
  const power=powerReport(s,true)
  const calendar=tradeDay===s.day?s:{day:tradeDay,sound:s.sound,region:r}
+ const fish=landings(s,tradeDay)
  const towns=[]
  for(const d of districts){
   const policy=e.policy[d],food=foodReport(s,c,d),housing=totals(s,d),sites=stock(s,d)
@@ -173,7 +175,8 @@ export function markets(s,c,tradeDay=s.day){
   if(food.stores.length)m.needs.provisions=(m.needs.provisions||0)+food.stores.length*3
   if(d===6&&m.yard)m.needs.parts=(r.industry.job?6:2)
   if(d===2||d===3)m.output.produce=(m.output.produce||0)+(r.works[d]===2?6:2)
-  if(d===6)m.output.catch=(m.output.catch||0)+2
+  if(fish.supply[d])m.output.catch=(m.output.catch||0)+fish.supply[d]
+  if(d===6&&fish.provisions)m.output.provisions=(m.output.provisions||0)+fish.provisions
   if(d===4)m.output.logs=(m.output.logs||0)+2
   for(const a of food.points){
    const closest=new Map()

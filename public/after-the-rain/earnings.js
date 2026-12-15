@@ -41,7 +41,7 @@ export function earnings(state,town,brief,b,forecast,{money,signed,btn,row,open,
   '<small>Income & adjustments</small>'+
   row('Land tax',signed(b.landTax))+row('Business taxes',signed(b.shopsTax))+row('Grocery sales tax',signed(b.foodIncome))+
   line('Local rents, loans & policies',b.local)+row('Ferry fares',signed(b.fares))+
-  line('Shipyard & power, net',b.power)+line('Longwater projects',b.forest)+line('Coho landings',b.salmon)+
+  line('Shipyard & power, net',b.power)+line('Longwater projects',b.forest)+line('Coho landings',b.salmon)+line('Shellfish, markets & smokehouse',b.fishFees)+
   line('Coast Road taxes',b.coastTax)+line('Charging & gas',b.fuel.fees)+line('Parking lifts',b.fees)+row('Meters & permits',signed(b.curb.fees))+
   '<details><summary>City & town operations · '+signed(b.civic)+'</summary><small>Before rounding</small>'+
   row('Alderton population',signed(f.population))+line('Housing & waiting list',f.housing)+line('Town development',f.towns)+
