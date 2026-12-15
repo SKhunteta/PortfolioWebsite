@@ -1,5 +1,5 @@
 import {inks} from './bus.js'
-const {PI,sin,cos}=Math
+const {PI}=Math
 export function streetFleet({box,ball,pole,end,sign,facade}){
  const part=()=>end(0,0,0,0,false),dark=0x17252c,white=0xeeeadd,warm=0xffe1ad,glass=0x203645
  const buses=[],friends=[]
@@ -91,9 +91,4 @@ export function streetFleet({box,ball,pole,end,sign,facade}){
   }
  }
  return {buses,coach,friends,interior:part()}
-}
-export function companion({friends},push,i,x,y,z,a,clock){
- const k=i%6,wheel=k%2===0,side=i%4===1?1:-1
- const dx=side*(wheel?.94:.78),dz=-.43+.13*sin(clock*1.21+i)
- push(friends[k],x+cos(a)*dx+sin(a)*dz,y+(wheel?.006:1.42+.074*cos(clock*2.63+i)),z-sin(a)*dx+cos(a)*dz,a+.18*sin(clock*1.96+i))
 }

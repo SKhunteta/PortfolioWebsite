@@ -27,6 +27,16 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Keep one tab open for the city. If you see **Saving off**, export any changes you want to keep in this tab. Close the other game tab, then choose **Controls and saves → Reload saved city** to resume the saved copy.
 - If browser storage is full or blocked, **Import city** offers to open a valid file for this session only. Cancel to keep your current game. Continuing leaves your browser save untouched and disables saving in this tab. **Export city** before closing or reloading. Once storage is available, reload and import your latest file to resume saving.
 
+## Meet the Pips
+
+Tap a companion on foot or open **Pip → Meet the Pips**. Pick a nearby companion to see its activity, model, battery, interests and friends. On an open stretch of pavement, **Watch on the street** frames the Pip for up to ten seconds. Drag or walk to take the camera back. A resident’s **Day** page also links to their Pip. Nicknames are local to the saved city.
+
+On Alderton’s east sidewalk, look for the station cat. Listen for chirps when two Pips meet. A reunion on another day can introduce their people. Pips can learn interests on the job and return to a former address on Sunday mornings after their person dies. Your own Pip keeps dated encounters, city changes, return visits and photographs under **Pip → Memories & photographs**.
+
+Open **Pip → Pip workshops & charging** to visit a staffed counter or a charger. Pick up the free finish at the Quay Pip Museum. The six other locations each offer a different finish for a one-time $1,000 from the city treasury. Visit Spruce Narrows for the storm memorial. Public charging is free and automatic. To add a charging bench, give a building at least 4 m of setback and change **Setback use**.
+
+Only companions near the camera need individual movement. Charge and friendships persist across trips. Ordinary street poses are recreated on arrival. The city retains up to 128 inherited or independent Pips, favoring the regular cast and people the player knows.
+
 ## Longwater Listening Station and storm repairs
 
 Open **Explore → Longwater Listening Station** or choose the station in the Longwater forest atlas. On foot within 25 metres, **Listen to tapes** opens three nine-second recordings. Each has a pulse strip, a description and an operator’s note. Play starts audio only for that tape. Switching reels, leaving the archive or hiding the tab stops playback.

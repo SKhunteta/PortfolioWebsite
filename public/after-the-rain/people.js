@@ -97,7 +97,7 @@ export function initPeople(s,coords){
  }
  syncPeople(s,coords)
 }
-function personal(s,id,origin,h,born){
+export function personal(s,id,origin,h,born){
  const role=s.people.cast.indexOf(id),c=cast[role],family=Math.floor(id/4),part=id%4,u=seed(id)
  const local=localById.get(id)
  if(local){

@@ -746,3 +746,12 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 #designExit p{color:#c2d3d0;line-height:1.45}
 #designExit button{width:100%;margin:5px 0;min-height:44px}
 #designExit [data-choice="discard"]{color:#ffb799}
+
+/* Pip directory shares the field journal's single-column phone layout. */
+#panel .pipCard,#panel .pipHead{display:flex;align-items:center;gap:12px;text-align:left;overflow-wrap:anywhere}
+#panel .pipCard svg,#panel .pipHead svg{flex:none;stroke:none;width:42px;height:42px}
+#panel .pipCard{font-size:13px;line-height:1.45;padding:8px 12px;color:#c1d3d8}
+#panel .pipCard b{font-size:16px;color:#ffebc8}
+#panel .pipHead h2{margin:3px 0}
+#panel .pipHead{margin-right:28px}
+#panel .primary[data-act="pipLife-watch"],#panel .primary[data-act^="pipWorks-buy-"]{color:#1a2125}
