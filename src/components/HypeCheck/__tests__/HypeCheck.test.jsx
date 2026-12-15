@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import HypeCheck from "..";
 import { TERMS, CHOICES, KNOWLEDGE_CUTOFF } from "../constants";
@@ -33,12 +33,12 @@ const currentTermFrom = (heading) => {
 
 // Answer the current quiz round correctly and advance. Returns whether
 // that was the final round.
-const playOneRound = async (heading) => {
+const playOneRound = async (stage, heading) => {
   const term = currentTermFrom(heading);
   const choice = CHOICES.find((c) => c.id === term.category);
-  fireEvent.click(screen.getByRole("button", { name: choice.label }));
+  fireEvent.click(stage.getByRole("button", { name: choice.label }));
 
-  const nextButton = await screen.findByRole("button", {
+  const nextButton = await stage.findByRole("button", {
     name: /next term|see the damage/i,
   });
   const isLast = /see the damage/i.test(nextButton.textContent);
@@ -124,13 +124,14 @@ describe("HypeCheck page", () => {
   it("plays through every quiz round to the end screen and replays into free-roam", { timeout: fullRunTimeout }, async () => {
     renderPage();
     let heading = await switchToQuiz();
+    const stage = within(screen.getByRole("main"));
 
     for (let i = 0; i < TERMS.length; i += 1) {
-      const finished = await playOneRound(heading);
+      const finished = await playOneRound(stage, heading);
       if (finished) {
         expect(i).toBe(TERMS.length - 1);
       } else {
-        heading = await screen.findByRole("heading", { level: 2 });
+        heading = await stage.findByRole("heading", { level: 2 });
       }
     }
 
@@ -227,22 +228,22 @@ describe("HypeCheck explore mode", () => {
   it("plays every term through popups to the end screen, then the toggle starts a fresh quiz", { timeout: fullRunTimeout }, async () => {
     renderPage();
 
-    for (let i = 0; i < TERMS.length; i += 1) {
-      const term = TERMS[i];
+    // The cloud stays mounted behind each popup. Scope answer and advance
+    // queries to the active dialog so jsdom needn't rescan every cloud button.
+    for (const [i, term] of TERMS.entries()) {
+      fireEvent.click(screen.getByText(termButtonName(term), { selector: "button" }));
+      const popup = within(await screen.findByRole("dialog", {
+        name: `Verdict on ${term.term}`,
+      }));
       fireEvent.click(
-        screen.getByRole("button", { name: termButtonName(term) })
-      );
-      await screen.findByRole("dialog");
-      fireEvent.click(
-        screen.getByRole("button", {
+        popup.getByRole("button", {
           name: CHOICES.find((c) => c.id === term.category).label,
         })
       );
       const isLast = i === TERMS.length - 1;
-      const nextButton = await screen.findByRole("button", {
+      fireEvent.click(await popup.findByRole("button", {
         name: isLast ? /see the damage/i : /back to the cloud/i,
-      });
-      fireEvent.click(nextButton);
+      }));
     }
 
     expect(
