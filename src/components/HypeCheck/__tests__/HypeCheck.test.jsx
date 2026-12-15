@@ -4,6 +4,10 @@ import { MemoryRouter } from "react-router-dom";
 import HypeCheck from "..";
 import { TERMS, CHOICES, KNOWLEDGE_CUTOFF } from "../constants";
 
+// Both full runs drive every term through jsdom and await animated phase changes.
+// Keep the extra CI time local to these two tests.
+const fullRunTimeout = 20_000;
+
 const renderPage = () =>
   render(
     <MemoryRouter>
@@ -117,7 +121,7 @@ describe("HypeCheck page", () => {
     expect(screen.getByText(term.verdictLabel)).toBeInTheDocument();
   });
 
-  it("plays through every quiz round to the end screen and replays into free-roam", async () => {
+  it("plays through every quiz round to the end screen and replays into free-roam", { timeout: fullRunTimeout }, async () => {
     renderPage();
     let heading = await switchToQuiz();
 
@@ -220,8 +224,7 @@ describe("HypeCheck explore mode", () => {
     expect(screen.getByRole("button", { name: termButtonName(term) })).toBeEnabled();
   });
 
-  // 19 popup round-trips through jsdom run long; give it headroom.
-  it("plays every term through popups to the end screen, then the toggle starts a fresh quiz", { timeout: 20000 }, async () => {
+  it("plays every term through popups to the end screen, then the toggle starts a fresh quiz", { timeout: fullRunTimeout }, async () => {
     renderPage();
 
     for (let i = 0; i < TERMS.length; i += 1) {
