@@ -56,6 +56,12 @@ let input
 document.addEventListener=(event,fn)=>{if(event==='input')input=fn}
 const g=await loadGame(`
  export {state,action,editor,price,submit,draft,coords,build,simulate,parseCity,restoreCity,validCity,saveKey,save,plotAction,plotInput,drawing,review}
+ export function drawBlock(){
+  moveActors(0)
+  selectVisible(false)
+  return moving.map(([mesh])=>mesh)
+ }
+ export {actors}
  export function drag(dx,dy,shiftKey=false){
   const before=aim.clone(),a=azimuth
   pointers.set(1,{x:90,y:90,d:0})
@@ -98,6 +104,13 @@ if(g.review)g.action('hProceed')
 assert.equal(s.cash,cash-cost)
 assert(g.validCity(s))
 g.simulate(7)
+// Completing a narrow building used to queue undefined glass and stop the frame.
+const meshes=g.drawBlock()
+assert(meshes.includes(g.actors.work.panes.get('wide9')))
+for(let w=8;w<=18;w++)for(const kind of ['wide','shop','floor']){
+ const pane=g.actors.work.panes.get(kind+w)
+ assert(pane?.n>0&&Number.isFinite(pane.rad),kind+w)
+}
 assert.equal(s.lots.length,49)
 assert.equal(s.housing.areas[0].sites.length,49)
 assert.equal(g.coords[48].z-g.coords[24].z,9)

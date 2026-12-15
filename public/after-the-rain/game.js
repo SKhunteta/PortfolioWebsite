@@ -3234,8 +3234,10 @@ function closedForWork(i){
 function workplaceGlass(push){
  if(roadTrip||viewing||drawing)return
  function panes(r,key,level=0){
+  const pane=actors.work.panes.get(key+r.w)
+  if(!pane)return // Keep the scene running if a facade has no matching glass.
   const f=point(r,0,r.d/2+.026)
-  push(actors.work.panes.get(key+r.w),f.x,level?4.2+3.18*(level-1):0,f.z,r.angle)
+  push(pane,f.x,level?4.2+3.18*(level-1):0,f.z,r.angle)
  }
  if(town===5)panes(ellisOffice,'wide')
  if(town)return

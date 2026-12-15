@@ -113,7 +113,8 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
  const pencil=mesh()
  // Glass must render after the occupants in both depth-buffered renderers.
  const panes=new Map()
- for(const w of [7.6,11,12,13,14,15,16,17,18]){
+ // Port Ellis uses 7.6 m. Alderton permits every integer from 8 to 18 m, including split lots.
+ for(const w of [7.6,8,9,10,11,12,13,14,15,16,17,18]){
   for(const key of ['wide','shop','floor']){
    if(key==='floor')wall(0,1.72,0,w,2.49,0x91b1ba,4)
    else for(const k of [-1,1]){
