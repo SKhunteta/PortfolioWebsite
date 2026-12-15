@@ -93,7 +93,13 @@ for(let mile=1;mile<=11;mile++){
  }
 }
 export const lots=Object.fromEntries(buildings.map(b=>[b.id,b]))
+// Keep the original lot key. The room sits west of an eight-metre stair
+// cut, aligned to the 4 m terrain grid and entirely within a single tile.
 export const bunker=lots.lotW598
+bunker.x=lastChance.x-16
+export const bunkerDepth=4
+export const stairCut=(x,z)=>x>bunker.x+4&&x<bunker.x+12&&Math.abs(z-bunker.z)<2
+export const onStairs=p=>stairCut(p.x,p.z)&&Math.abs(p.z-bunker.z)<1.4
 export const plotAt=m=>buildings.find(b=>b.m===m)
 export const insideLot=p=>buildings.find(b=>b.floors&&Math.abs(p.x-b.x)<3.82&&Math.abs(p.z-b.z)<b.w/2-.16)
 export function blocked(x,z){
@@ -102,12 +108,13 @@ export function blocked(x,z){
  if(Math.abs(m-510)<18.2&&dx>1.96&&dx<2.55)return true
  if(dx<1.28&&Math.abs(m-403)<1.6)return true
  if(Math.abs(dx-3.53)<.53&&Math.abs(m-8)<.54)return true
- // The ridge bunker has earth banks outside and bunks and lockers along the walls.
+ // Keep the buried rooms accessible only through the stairwell.
  const bx=x-bunker.x,bz=Math.abs(z-bunker.z)
- if(bz<8.8&&bx> -6.95&&bx<4.74){
-  if(bx< -3.55||bz>5.55||bx>3.55&&bz>.71)return true
+ if(bz<6.4&&bx> -4.45&&bx<4.25){
+  if(bx< -3.55||bz>5.55||bx>3.55&&bz>.78)return true
   if(bz>4.1&&Math.abs(bx)<2.85||bx< -2.24&&bz<3.5)return true
  }
+ if(bx>=4.25&&bx<12.4&&bz<2.45&&bz>1.34)return true
  if(dx<6.6||dx>15.4)return false
  return buildings.some(b=>{
   if(!b.floors||b===bunker)return false
@@ -115,8 +122,9 @@ export function blocked(x,z){
   return Math.abs(u)<4.29&&v<b.w/2+.27&&(u>3.7||v>b.w/2-.28||u< -3.69&&v>.71||u>2.24&&v<1.45)
  })
 }
-export function safeLanding(p){
- if(blocked(p.x,p.z))p.x=lastChance.x+(Math.abs(chain(p)-510)<19?0:p.x<lastChance.x?-5:5)
+export function safeLanding(p,fromFlight=false){
+ if(fromFlight&&insideLot(p)===bunker)return Object.assign(p,at(bunker.m,3.8))
+ if(blocked(p.x,p.z))p.x=lastChance.x+(Math.abs(chain(p)-510)<19||Math.abs(p.z-bunker.z)<7?0:p.x<lastChance.x?-5:5)
  return p
 }
 
@@ -126,6 +134,10 @@ export const spruceSpan={...at(487),m:487,name:'Two Baskets Bridge',tip:'Walk no
 export const bridgeRise=m=>Math.max(0,1-((m-510)/18)**2)
 export function deckHeight(x,z){
  const m=lastChance.z-z
+ if(Math.abs(z-bunker.z)<6){
+  const u=x-bunker.x
+  if(u>=-4&&u<=4||stairCut(x,z))return grade(bunker.m)-bunkerDepth*Math.min(1,(12-u)/8)
+ }
  if(Math.abs(x-lastChance.x)<2.46&&Math.abs(m-510)<=18)return grade(m)+bridgeRise(m)*2.64+.26
 }
 export function creek(m){

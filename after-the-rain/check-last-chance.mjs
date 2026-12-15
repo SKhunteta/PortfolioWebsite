@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {drawBunker} from '../public/after-the-rain/chanceBunker.js'
-import {lastChance,bunker,traces,buildings,blocked,safeLanding,traceAt,inTown,at,insideLot,lots,districts,mileposts,south,north,deckHeight} from '../public/after-the-rain/lastChance.js'
+import {lastChance,bunker,bunkerDepth,stairCut,onStairs,traces,buildings,blocked,safeLanding,traceAt,inTown,at,insideLot,lots,districts,mileposts,south,north,deckHeight} from '../public/after-the-rain/lastChance.js'
 import {span} from '../public/after-the-rain/spruceSpan.js'
 import {records,byId,graves,families,evidence,papers,restoreChance} from '../public/after-the-rain/chanceArchive.js'
 import {localChoices,journal} from '../public/after-the-rain/chanceJournal.js'
@@ -34,6 +34,7 @@ for(const b of buildings){
  if(b.m>=0&&b.m<=400)assert.equal(zone[key(b.x,b.z)],0)
  assert.match(checkSite(f,b,0),/no development/)
  assert.equal(insideLot(b),b.floors?b:undefined)
+ if(b===bunker)continue // Different footprint and stairs, checked below.
  // Centres now admit visitors. The back and front walls still stop them.
  for(let d=4.75;d<=11;d+=.25)assert.ok(!blocked(x+d*b.side,b.z),b.id)
  assert.equal(blocked(x+7*b.side,b.z+1.2),!!b.floors,b.id)
@@ -45,8 +46,27 @@ for(const b of buildings){
 // recorder desk stop a walker, including one landing from flight.
 assert.equal(byId.bunker.lot,bunker.id)
 for(let m=584;m<=600;m+=.25)assert.ok(!blocked(x,z-m))
-for(let d=0;d<13.2;d+=.1)assert.ok(!blocked(x-d,bunker.z))
-for(const [u,v] of [[-5,0],[0,7],[0,-7],[1,5],[1,-5],[-3,2],[4,1.5]]){
+const surface=height(bunker.x,bunker.z)
+assert.equal(deckHeight(bunker.x,bunker.z),surface-4)
+assert.equal(bunkerDepth,4)
+assert.equal(insideLot(safeLanding({...bunker},true)),undefined)
+assert.equal(insideLot(safeLanding({...bunker})),bunker)
+const companion=townAnimals(bunker,1,2,750,false,{dog:'follow',walker:{x:bunker.x+1,z:bunker.z}}).find(a=>a.kind==='dog')
+assert.ok(companion&&companion.y===-bunkerDepth)
+assert.equal(deckHeight(x,bunker.z),undefined)
+let cells=0
+for(let u=x-32;u<x;u+=4)for(let v=bunker.z-14;v<bunker.z+14;v+=4)if(stairCut(u+2,v+2))cells++
+assert.equal(cells,2)
+for(let d=0;d<=18;d+=.125){
+ const u=x-d
+ assert.ok(!blocked(u,bunker.z))
+ assert.equal(deckHeight(u,bunker.z)??surface,surface-Math.max(0,Math.min(4,(d-4)/2)))
+ if(d>4&&d<12){
+  assert.ok(onStairs({x:u,z:bunker.z}))
+  for(const side of [-1,1])assert.ok(blocked(u,bunker.z+side*1.65))
+ }
+}
+for(const [u,v] of [[-4,0],[0,6],[0,-6],[1,5],[1,-5],[-3,2],[4,1.5]]){
  const p={x:bunker.x+u,z:bunker.z+v}
  assert.ok(blocked(p.x,p.z))
  safeLanding(p)
@@ -138,11 +158,27 @@ const choose=id=>book.click('lc:'+id,here,[])
 choose('route')
 assert.match(el.innerHTML,/lc:go:bunker/)
 choose('go:bunker')
+assert.match(localChoices(here,[]).join(''),/Descend into Bunker 06/)
+here={x:bunker.x+8,z:bunker.z}
+assert.match(localChoices(here,[]).join(''),/Continue down/)
+choose('out')
+assert.equal(deckHeight(here.x,here.z),undefined)
 choose('find:bunker')
 assert.ok(!state.chance.found.includes('bunker'))
 choose('in:'+bunker.id)
 assert.equal(insideLot(here),bunker)
 assert.match(localChoices(here,[]).join(''),/Read the watch log/)
+choose('find:crawler')
+assert.ok(!state.chance.found.includes('crawler'))
+choose('locker')
+assert.match(localChoices(here,[]).join(''),/Read the service tag/)
+assert.ok(!blocked(here.x,here.z))
+choose('find:crawler')
+assert.match(el.innerHTML,/Holt/)
+assert.ok(restoreChance(state.chance).found.includes('crawler'))
+choose('close')
+choose('desk')
+assert.equal(insideLot(here),bunker)
 here={x:bunker.x+3.1,z:bunker.z+5}
 assert.ok(!blocked(here.x,here.z))
 choose('find:bunker')
@@ -159,6 +195,7 @@ for(const r of records){
  if(lot?.floors){
   assert.ok(localChoices(here,[]).join('').includes('"lc:in:'+lot.id+'"'),r.id)
   choose('in:'+lot.id)
+  if(r.id==='crawler')choose('locker')
  }
  assert.ok(localChoices(here,[]).join('').includes('"lc:find:'+r.id+'"'),r.id)
  choose('find:'+r.id)

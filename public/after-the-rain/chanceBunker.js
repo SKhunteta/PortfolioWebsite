@@ -1,62 +1,68 @@
+import {bunkerDepth} from './lastChance.js'
 // Local +X faces the freight road. All pieces share the forest tile's batches.
-export function drawBunker({b,box,rock,paint,winter,near}){
+export function drawBunker({b,box:boxAt,rock:rockAt,paint,winter,near}){
  const {x,z,color}=b
- const slab=(u,y,v,...args)=>box(x+u,y,z+v,...args)
+ const surface=(u,y,v,...args)=>boxAt(x+u,y,z+v,...args)
+ // The room and each of its fittings share one below-grade origin.
+ const rock=(u,y,v,...args)=>rockAt(u,y-bunkerDepth,v,...args)
+ const slab=(u,y,v,...args)=>surface(u,y-bunkerDepth,v,...args)
  const iron=0x343f3d,green=0x505b45,rust=0x985539,black=0x202625,cream=0xe0d4ad
- const moss=winter?0xdde8eb:0x57653e,earth=winter?0xa7b8bb:0x4b503b
- slab(0,.04,0,8.4,.28,12.4,0x494f4d)
+ const moss=winter?0xdde8eb:0x57653e
+ // Only the stair head, vent cowls and a bent mast rise above the turf.
+ for(const s of [-1,1]){
+  surface(8,-1.73,1.85*s,8.12,4.68,.46,color)
+  surface(8,.64,1.85*s,8.2,.15,.57,moss)
+  surface(11.76,1.29,1.66*s,.7,2.58,.67,color)
+  surface(11.88,1.24,1.3*s,.48,2.48,.1,iron)
+  surface(4.28,.27,s*1.02,.65,.64,2.05,color)
+  surface(4.28,.63,s*1.02,.78,.14,2.07,moss)
+ }
+ surface(11.74,2.67,0,1.16,.53,4.25,color)
+ surface(11.74,3,0,1.23,.16,4.34,moss)
+ surface(11.97,2.24,0,.39,.39,2.76,iron)
+ if(near)paint('ARMY  •  06',x+12.35,2.69,z,3.09,.43,Math.PI/2,true)
+ if(near)paint('WEATHER POST',x+12.19,2.24,z,2.57,.36,Math.PI/2,true)
+ for(const v of [-3.7,-2.55]){
+  surface(-2,.48,v,.52,1.2,.52,iron)
+  surface(-2,1.16,v,.84,.14,.84,rust)
+ }
+ surface(1.6,1.28,4,.16,2.8,.16,rust,0,0,.13)
+ surface(1.44,2.36,4.35,.09,.11,2.4,iron,-.38)
+ if(!near)return
+ for(let i=0;i<24;i++){
+  const u=4+(i+.5)/3,h=bunkerDepth*(i+.5)/24
+  slab(u,h-.11,0,.34,.22,3.36,i%2?0x525956:0x626964)
+  slab(u-.14,h+.012,0,.051,.024,3.23,i%6?0x98977d:0xe0ae57)
+ }
+ for(const s of [-1,1]){
+  slab(8,2.91,s*1.49,8.92,.09,.095,rust,0,0,Math.atan(bunkerDepth/8))
+  for(let i=0;i<5;i++){
+   slab(4.55+i*1.73,1.15+i*.865,s*1.55,.1,.12,.28,iron)
+   surface(4.92+i*1.45,.91,s*1.85,.1,.89,.1,rust)
+   rockAt(x+4.92+i*1.45,.69,z+s*2.03,.62,.21,.44,moss)
+  }
+  surface(7.82,1.3,s*1.85,6.05,.105,.11,rust)
+  for(let i=0;i<7;i++)surface(12.13,.26+i*.28,s*1.49,.06,.15,.19,i%2?iron:0xcda55f)
+  for(let i=0;i<10;i++)rockAt(x+4.4+i*.75,.09,z+s*2.29,.56,.18+.11*Math.sin(i),.45,moss)
+ }
+ // Landing and an open steel door at the foot of the stairs.
+ slab(0,-.11,0,8.4,.22,12.4,0x494f4d)
  slab(0,3.12,0,8.86,.74,12.92,color)
  slab(-3.99,1.38,0,.48,2.8,12,color)
  for(const s of [-1,1]){
   slab(0,1.38,s*6,8.3,2.8,.52,color)
   slab(4,1.38,s*3.56,.5,2.8,5.14,color)
-  slab(0,1.15,s*7.29,8.3,3.72,1.72,earth,-s*.35)
   slab(4.11,1.31,s*1.09,.56,2.62,.22,iron)
+  slab(4.35,1.36,s*1.23,.1,2.62,.12,0xcaa351)
+  for(let i=0;i<8;i++)slab(4.42,.25+i*.31,s*1.23,.05,.16,.14,iron,s*.33)
  }
- slab(4,2.61,0,.5,.32,2,color)
- slab(-5.34,1.29,0,1.63,3.84,12.7,earth,0,0,-.37)
- slab(-.19,3.52,0,8.24,.22,12.64,moss)
- // A pair of capped vents and the remains of a mast.
- for(const v of [-3.7,-2.55]){
-  slab(-2,4,v,.65,1.55,.65,iron)
-  slab(-2,4.85,v,1,.14,1,rust)
- }
- slab(1.6,5.1,4,.18,3.48,.18,rust,0,0,.13)
- slab(1.44,6.36,4.35,.09,.11,2.4,iron,-.38)
- if(!near)return
- // The bank has slumped over the concrete edge. Leave the doorway clear.
- for(let i=0;i<25;i++){
-  const v=i*.5-6,j=Math.sin(i*17)
-  rock(x+3.83,3.56,z+v,.72+.15*j,.28+.16*j,.56,moss)
-  if(i%3)slab(4.27,3.14-.22*j,v,.06,.46+.4*j,.14,i%2?0x555b4e:0x656554)
-  if(Math.abs(v)>1.6)rock(x+4.18,.06,z+v,.29,.26+j*.12,.46,earth)
- }
+ slab(4,3.22,0,.5,1.56,3.95,color)
+ slab(3.68,1.29,2.38,.14,2.51,2.08,green)
+ for(const h of [.22,1.29,2.4])slab(3.59,h,2.38,.08,.1,2.02,iron)
+ paint('06   /   DUTY ROOM',x+4.47,2.94-bunkerDepth,z,3.1,.43,Math.PI/2,true)
  for(const s of [-1,1]){
-  for(let i=0;i<9;i++)rock(x+3.7-i,1.45,z+s*7.19,1.09,1.58+.26*Math.cos(i),1.49,i%2?earth:moss)
-  for(let i=0;i<4;i++){
-   slab(4.26,.36+i*.69,s*3.6,.024,.024,4.78,0x5c625b)
-   slab(4.28,.36+i*.69,s*5.54,.09,.09,.09,iron)
-  }
-  slab(4.3,1.5,s*1.26,.08,2.59,.13,0xcaa351)
-  for(let j=0;j<7;j++)slab(4.35,.33+j*.37,s*1.26,.04,.17,.16,iron,s*.33)
- }
- // Recessed steel door slid to one side, rust bleeding from its runners.
- slab(4.32,1.34,2.46,.14,2.62,2.09,green)
- for(const h of [.24,1.29,2.4])slab(4.41,h,2.46,.08,.1,2.02,iron)
- for(const v of [1.61,3.31])slab(4.42,1.34,v,.06,2.54,.1,rust)
- slab(4.45,1.5,1.92,.12,.48,.07,cream)
- slab(4.37,2.73,1.32,.24,.14,4.93,rust)
- slab(4.35,3.12,0,.24,.63,3.79,iron)
- paint('ARMY  •  06',x+4.49,3.12,z,3.66,.56,Math.PI/2,true)
- paint('WEATHER POST',x+4.31,1.79,z-3.27,3.46,.56,Math.PI/2,true)
- // Water streaks below the vents and patches of damp on the slab.
- for(const v of [-4.83,-4.57,-2.47,-2.36,4.36,4.48,4.56]){
-  const h=1.15+.82*Math.sin(v*14)
-  slab(4.262,2.73-h/2,v,.018,h,.068,0x656961)
- }
- for(const s of [-1,1]){
-  slab(-1,.188,s*3.42,5.4,.013,.065,0x9f956b)
-  for(let j=0;j<7;j++)rock(x-2.65+.54*j,.18,z+s*(3.85+.21*Math.cos(j)),.64,.025,.38,0x3b4140)
+  slab(-1,.008,s*3.42,5.4,.013,.065,0x9f956b)
+  for(let j=0;j<7;j++)rock(x-2.65+.54*j,0,z+s*(3.85+.21*Math.cos(j)),.64,.025,.38,0x3b4140)
  }
  // Faded lower wall paint, conduit runs and a row of unlit fixtures.
  for(const s of [-1,1]){
@@ -85,6 +91,30 @@ export function drawBunker({b,box,rock,paint,winter,near}){
   for(let k=0;k<3;k++)slab(u,2.05-k*.09,-4.68,.43,.038,.03,black)
   slab(u+.22,1.26,-4.65,.046,.24,.08,cream)
  }
+ // The third locker holds a palm-sized weather crawler, its aerial bent.
+ const unit=(u,y,v,...args)=>slab(-.4+u,y,-4.7+v,...args)
+ unit(0,.81,.02,.74,.06,.42,green)
+ for(const s of [-1,1]){
+  unit(.19*s,.92,.045,.11,.17,.32,iron)
+  for(let j=0;j<4;j++)unit(.19*s,.92,-.08+j*.085,.13,.19,.04,black)
+  unit(s*.092,1.14,.19,.047,.065,.024,0xe6ad4f)
+ }
+ unit(0,1,.03,.33,.18,.29,0xae793c)
+ unit(0,1.14,.04,.42,.19,.25,0xc7bda2)
+ unit(0,1.14,.17,.35,.135,.022,0x141f22)
+ unit(.096,1.34,.03,.021,.24,.021,iron,0,0,.15)
+ unit(.096,1.46,.03,.093,.042,.04,rust)
+ unit(0,1.72,.02,.45,.3,.034,cream)
+ for(let j=0;j<4;j++)unit(-.04,1.81-j*.05,.045,j===3?.17:.29,.011,.012,green)
+ // Narrow tread marks lead from the locker to two brass contacts under a cot.
+ for(const s of [-1,1]){
+  for(let i=0;i<28;i++){
+   const v=-4+i*.3
+   if(i%6!==1)slab(-.4+s*.19+.18*Math.sin(v),.008,v,.083,.013,.095,0x383e3a)
+  }
+  slab(-.54+s*.19,.047,4.64,.081,.045,.28,0xb69855)
+ }
+ slab(-.54,.02,4.64,.64,.04,.43,black)
  // Receiver cabinets flank a reel-to-reel deck and the handwritten log.
  for(const s of [-1,1]){
   slab(-3.23,1.36,s*2.39,.91,2.37,1.4,black)
@@ -123,7 +153,16 @@ export function sketchBunker(g,left,base,scale,inside,winter){
  g.save()
  g.translate(left,base);g.scale(scale,scale)
  const rect=(color,...args)=>{g.fillStyle=color;g.fillRect(...args)}
- if(inside){
+ if(inside==='locker'){
+  rect('#364035',-1.24,-2.3,2.48,2.3)
+  rect('#171e1c',-.37,-2.2,.74,2)
+  rect('#6e735e',-.37,-.84,.74,.065)
+  rect('#c8b894',-.21,-1.85,.42,.27)
+  rect('#ac7232',-.18,-1.09,.36,.22)
+  rect('#cec7ab',-.22,-1.25,.44,.2)
+  rect('#141f22',-.18,-1.22,.36,.14)
+  for(const s of [-1,1])rect('#efbe58',s*.09-.025,-1.18,.05,.07)
+ }else if(inside){
   rect('#454b45',-5.75,-2.85,11.5,2.85)
   rect('#242d2a',-3.2,-2.46,6.4,2.46)
   rect('#887457',-1.7,-1,3.4,.15)
@@ -138,15 +177,16 @@ export function sketchBunker(g,left,base,scale,inside,winter){
    rect('#252723',s*.29-.08,-1.56,.16,.16)
   }
  }else{
-  rect('#434f3c',-8,-2.5,16,2.5)
-  rect('#74796f',-6,-3.45,12,3.45)
-  rect(winter?'#d9e6ed':'#4b563b',-6.5,-3.72,13,.35)
-  rect('#253029',-1,-2.5,2,2.5)
-  rect('#445139',-3.34,-2.56,2.1,2.56)
-  for(const s of [-1,1])rect('#c4a45d',s*1.09-.06,-2.6,.12,2.6)
-  rect('#313b34',-1.7,-3.31,3.4,.67)
+  rect('#343b35',-2,-.75,4,.75)
+  for(let i=0;i<6;i++)rect('#9e9069',-1.4+i*.1,-.1-i*.094,2.8-i*.2,.04)
+  for(const s of [-1,1]){
+   rect('#74796f',s*1.66-.34,-2.56,.68,2.56)
+   rect('#c4a45d',s*1.41-.06,-2.5,.12,2.5)
+  }
+  rect('#313b34',-2.08,-2.95,4.16,.77)
+  rect(winter?'#d9e6ed':'#4b563b',-2.12,-3.06,4.24,.14)
   g.fillStyle='#e5c88e';g.textAlign='center';g.font='bold .49px monospace'
-  g.fillText('ARMY  06',0,-2.81)
+  g.fillText('ARMY  06',0,-2.41)
  }
  g.restore()
 }

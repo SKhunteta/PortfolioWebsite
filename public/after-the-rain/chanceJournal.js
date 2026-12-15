@@ -1,4 +1,4 @@
-import {at,bunker,chain,buildings,insideLot,districts,mileposts,lots,traceAt,spruceSpan,lastChance} from './lastChance.js'
+import {at,bunker,onStairs,chain,buildings,insideLot,districts,mileposts,lots,traceAt,spruceSpan,lastChance} from './lastChance.js'
 import {byId,records,papers,graves,evidence,families,timeline} from './chanceArchive.js'
 import {species} from './lastChanceWildlife.js'
 import {plate} from './chancePlates.js'
@@ -27,10 +27,17 @@ function plat(c){
 }
 export function localChoices(p,animals){
  const lot=insideLot(p),choices=[],t=traceAt(p.x,p.z)
- if(lot===bunker)return [tab('find:bunker','Read the watch log'),tab('out','Step outside')]
+ if(lot===bunker){
+  const locker=dist(p,byId.crawler)<2.3
+  return [locker?tab('find:crawler','Read the service tag'):tab('find:bunker','Read the watch log'),
+   locker?tab('desk','Back to the desk'):tab('locker','Look in the open locker'),tab('out','Climb out')]
+ }
+ if(onStairs(p))return [tab('in:'+bunker.id,'Continue down'),tab('out','Climb out')]
  if(lot)return [tab('find:'+records.find(r=>r.lot===lot.id).id,lot.m===84?'Open box 17':lot.m===303?'Watch the relay':lot.m===299?'Pull the bell rope':lot.m===-85?'Play piano':'Open drawer','primary'),tab('out','Step outside')]
- const porch=buildings.find(b=>b.floors&&Math.abs(p.z-b.z)<=b.w/2+.1&&Math.abs(p.x-b.x)<=11.1)
- if(porch)choices.push(tab('in:'+porch.id,'Enter '+place(porch)))
+ const porch=buildings.find(b=>b===bunker?
+  p.x>=b.x+12&&p.x<=b.x+20&&Math.abs(p.z-b.z)<4:
+  b.floors&&Math.abs(p.z-b.z)<=b.w/2+.1&&Math.abs(p.x-b.x)<=11.1)
+ if(porch)choices.push(tab('in:'+porch.id,(porch===bunker?'Descend into ':'Enter ')+place(porch)))
  for(const r of records){
   if(r.lot&&lots[r.lot].floors)continue
   if(dist(p,r)>(r.kind==='Grave'?4.4:r.lot?6.9:5.2))continue
@@ -62,7 +69,7 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
  }
  function toRecord(r){
   const b=lots[r.lot]
-  if(b===bunker)return go(at(b.m),-Math.PI/2)
+  if(b===bunker)return go(at(b.m,3.8),-Math.PI/2)
   if(b)return go(at(b.m,b.side*(b.floors?4.75:8.55)),b.side*Math.PI/2)
   go({x:r.x,z:r.z+(r.kind==='Grave'?2.6:2.1)},0)
  }
@@ -78,6 +85,7 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
   if(r.id==='keys')h+='<div class="lckeys">'+[262,294,0,330,0,392,440,0].map((f,i)=>f?tab('key:'+f,'CDEFGABC'[i]):'<button disabled>×</button>').join('')+'</div>'
   if(r.id==='church')h+=tab('ring','Ring bell & scatter ravens')
   if(['keys','church','wire'].includes(r.id))h+=tab('sound',sound.on?'Mute sound':'Enable sound')
+  if(r.id==='crawler')h+=block('Pip','<p>Pip tilts its aerial beside the little machine’s. Both have the same nick in the hinge.</p>')+tab('go:bunker','Return to the watch log')
   if(r.id==='ridge')h+=tab('go:bunker','Follow the path 14 m north to Bunker 06')
   if(r.id==='bunker')h+=block('Field tape 06 · Side B',
    '<p>Boots crunch in the snow, then stop. Under the hiss, five tones. Two short, one long, two short.</p>'+
@@ -89,7 +97,7 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
   if(['bell','home','hall','ledger','poster','survey','shares','discovery'].includes(r.id))h+=tab('families','Find related records')
   if(r.id==='river')h+=tab('go:discovery','Follow the Carry to the forks')
   h+=tab('go:'+r.id,'Return to this site')
-  page(r.name,h,r.id==='bunker'?1969:undefined)
+  page(r.name,h,r.id==='bunker'?1969:r.id==='crawler'?1966:undefined)
  }
  function adoption(){
   return block('Birch · '+c.trust+' / 3','<p>'+ (notice||'Visit the livery on separate outings. Stay close to the white-blazed dog and choose Sit with Birch. Come back from the atlas to visit again.')+'</p>'+
@@ -109,14 +117,18 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
   if(cmd==='close')return close()
   if(cmd==='to'){close();return go(destinations[+key],0)}
   if(cmd==='go'){close();return toRecord(r)}
+  if(cmd==='locker'&&insideLot(p)===bunker)return move({x:bunker.x-.4,z:bunker.z-3},0,-.31)
+  if(cmd==='desk'&&insideLot(p)===bunker)return move(bunker,-Math.PI/2,-.12)
   if(cmd==='in'||cmd==='out'){
-   const b=cmd==='in'?lots[key]:insideLot(p)
+   const b=cmd==='in'?lots[key]:onStairs(p)?bunker:insideLot(p)
    if(!b)return
    if(cmd==='in')enter(c.visits,b.id)
+   if(b===bunker)return move(cmd==='in'?{x:b.x+2,z:b.z}:at(b.m,3.8),-Math.PI/2)
    return move(at(b.m,b.side*(cmd==='in'?8.55:5)),b.side*Math.PI/2)
   }
   if(cmd==='find'){
-   if(!r||(r.id==='bunker'?insideLot(p)!==bunker:dist(p,r)>7.1))return
+   if(!r||(r.lot===bunker.id?insideLot(p)!==bunker:dist(p,r)>7.1))return
+   if(r.id==='crawler'&&dist(p,r)>=2.3)return
    enter(c.found,r.id)
    if(r.lot)enter(c.visits,r.lot)
    if(r.id==='wire')lastSignal=performance.now()+2400
