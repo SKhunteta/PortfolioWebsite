@@ -1,6 +1,8 @@
 import {mercyHarbor,drawMercy} from './mercyHarbor.js'
 import {blackBear,drawBear,animateBear} from './blackBear.js'
 import {widowsInlet,drawWidow} from './widowsInlet.js'
+import {waitingPassengers} from './airEconomy.js'
+import {airportHotels} from './airportHotels.js'
 import {airportSites,drawRemoteAirport,offAirport,airportCovered,remoteAirActors} from './remoteAirports.js'
 import {shipPlaces,shipBounds,shipFloor,shipCovered,drawShip,shipActors} from './marineHighway.js'
 import {airMovements,routesNorth,nowNorth,huntingDay,spruceRoute} from './northernRoutes.js'
@@ -15,6 +17,8 @@ const deck=Object.entries(shipPlaces).map(([name,[x,z,yaw]])=>({name,x,z,yaw,kin
 const landing={name:'Marine Highway landing',kind:'ferry',x:-81,z:0,yaw:PI/2,story:'Baggage and foot passengers use the center lane. Mail, food and vehicles arrive here from Port Ellis. The Kittiwake sails to Spruce Narrows.'}
 const places={}
 for(const id of [8,9,10])places[id]=[landing,...airportSites(id),...villages[id].sites]
+// Keep all previously saved walking destinations at their original indices.
+places[9].push({...airportHotels[9],kind:'hotel',z:airportHotels[9].z-1,yaw:-.78,pitch:-.1})
 export const northernSites=n=>n.trip?deck:places[n.at]
 export const atSea=n=>!!routesNorth[n.trip?.id]?.sea
 export const aloft=n=>n.trip&&!atSea(n)
@@ -113,6 +117,7 @@ export function actorsNorth(a,s){
   dressWalker(p,i%33,s.minute,a.wet>.31,d<20,push,x,y,z,b,insideNorth(n,x,z))
   walkLegs(p,d<20,push,x,y,z,b,v,walk)
  }
+ if(id===9&&pos.z< -57)waitingPassengers(s,id,person)
  for(let i=0;i<(late?3:id===10?12:36);i++){
   if(huntingDay(s.day)&&hour<15&&i%4===2)continue
   const [x,z,X,Z]=lines[i%lines.length],len=hypot(X-x,Z-z)

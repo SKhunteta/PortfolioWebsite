@@ -54,6 +54,27 @@ export function bagPose(time,index){
  const q=max(0,b-len)/r
  return [-18+d*(min(b,len)-len/2+r*sin(q)),.935,-143+d*r*cos(q),(d<0?PI:0)+q]
 }
+// Cut the crew vests to the same shoulder and waist profiles as the walkers.
+// The stripes follow the fin so the ground team is legible across the hall.
+export function crewVest({box,quad,end},inlet=false){
+ const cloth=inlet?0xa13624:0x187272,trim=inlet?0xf0e9d4:0xe59637
+ const rings=[[.81,.232,.181,-.018],[.96,.205,.166,0],[1.1,.19,.146,0],
+  [1.27,.225,.169,.012],[1.355,.239,.139,0],[1.392,.15,.114,0]]
+ const pt=([y,w,d,z],i)=>[w*cos(i*PI/6),y,z+d*sin(i*PI/6)]
+ for(let j=1;j<rings.length;j++){
+  const a=rings[j-1],b=rings[j]
+  for(let i=0;i<12;i++)quad(pt(a,i),pt(a,i+1),pt(b,i+1),pt(b,i),j===1?0x213957:cloth,9,0,1,1,.88+.11*sin(i*PI/6))
+ }
+ for(let k of [-1,1]){
+  quad([0,1.25,.187],[k*.024,1.25,.186],[k*.112,1.384,.104],[k*.07,1.384,.12],trim)
+ }
+ box(-.092,1.267,.167,.091,.046,.014,0x213957)
+ for(let i=0;i<2;i++){
+  const x=-.122+i*.029
+  quad([x,1.25,.176],[x+.018,1.25,.176],[x+.039,1.284,.176],[x+.021,1.284,.176],i?0xf0e9d4:trim)
+ }
+ return end(0,0,0,0,false)
+}
 export function airportModels({quad,tri,box,pole,ball,end}){
  const white=0xe4edee,navy=0x213957,sea=0x187272,orange=0xe59637,black=0x1b242a,glass=0x173242,alloy=0xa4b0b1
  const part=()=>end(0,0,0,0,false)
@@ -98,7 +119,9 @@ export function airportModels({quad,tri,box,pole,ball,end}){
   box(s*12.66,3.98,.49,.12,.17,.18,s<0?0x50eeb3:0xff3b22,1)
   const p=(i,y,z)=>[i*s,y,z]
   quad(p(.1,3.13,-7.5),p(.1,6.67,-10.06),p(.1,6.67,-11.98),p(.1,3.13,-11.77),sea)
-  quad(p(.113,3.33,-10.83),p(.113,6.58,-10.45),p(.113,6.59,-11.19),p(.113,3.33,-11.7),orange)
+  // Ellis Air's two dock-crane stripes, gold aft and white forward.
+  for(const [z,w,c] of [[-11.66,.61,orange],[-10.77,.42,white]])
+   quad(p(.113,4.11,z),p(.113,4.11,z+w),p(.113,6.44,z+w+.41),p(.113,6.44,z+.41),c)
   quad(p(.1,3.13,-7.5),p(-.1,3.13,-7.5),p(-.1,6.67,-10.06),p(.1,6.67,-10.06),navy)
   shell(s*3.76,3.02,[[-2.49,.21,.48],[-1.35,.57,.12],[.81,.71,.02],[2.62,.65,0],[3.21,.48,0],[3.45,.28,0]],16,(i,k)=>i===5?black:k>.1?white:sea)
   ball(s*3.76,3.03,3.62,.57,.57,1.03,alloy)
@@ -141,5 +164,5 @@ export function airportModels({quad,tri,box,pole,ball,end}){
   box(0,.17,.381,.24,.052,.062,alloy);box(.14,.326,-.18,.094,.01,.16,white)
   return part()
  })
- return {plane,gear,windowFrame,rotors,stairs,bags}
+ return {plane,gear,windowFrame,rotors,stairs,bags,uniform:crewVest({box,quad,end})}
 }

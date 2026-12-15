@@ -436,6 +436,23 @@ Open **Explore → Port Ellis Airport** or choose **Map → Port Ellis → Port 
 - Saving on foot at the airport resumes at the terminal entrance. The EA 21 sightseeing loop is not saved. Run `node after-the-rain/check-airport.mjs` for public paths, terminal geometry, baggage motion and flight continuity.
 - **Gates 3 and 4** serve Longwater. The east concourse adds two staffed counters, a second baggage carousel and 40 seats.
 
+### Beyond the Sound, Coast Club and air dispatch
+
+Open **Explore → Port Ellis Airport → Flight board** at the terminal. Gate 2 shares the Sound Loop with six scheduled daily departures. All times use the Port Ellis clock. A **+1** on the board means tomorrow.
+
+| Destination | Departures | Flight time each way |
+| --- | --- | --- |
+| Kingsound | 06:30, 13:00, 18:40 | 125 minutes |
+| Crown Inlet | 08:00, 16:00 | 95 minutes |
+| Knik Harbor | 09:10 | 155 minutes |
+
+- Choose **Beyond the Sound** and select a flight. **Quick return** takes the next turnaround. **City visit** leaves at least five hours at the destination. These off-map trips advance the whole city clock through both flights, then return you to baggage claim. Each choice earns its own illustrated story. Revisit all six under **Postcards** on that board.
+- **Coast Club** keeps your last 12 boarding passes and the histories of Ellis Air, Inlet Air and Island Air. Points post on arrival. Earn 50 for a floatplane leg or a completed Sound Loop, 100–175 for a Longwater flight or 250 per off-map leg. Spend 300 points to unlock **Wingtip** on EA 21, then switch from Window to Wingtip during the flight. Safety announcements are captioned and use browser speech when sound is on and supported.
+- **Air dispatch** is also on Longwater departure boards. Book a weekly medical transfer or specialist visit, send a produce pallet, take a three-town mail contract or collect handling fees on seafood shipments to Kingsound. See each pending arrival on the manifest. The clock pauses while you plan. Use **Wait for next arrival** to advance it, or close the panel and let services run in the background.
+- Visit **Runway House** in Port Ellis or **Propeller Inn** in Black Bear from Air dispatch or walk in from the curb. A stay advances the clock to the next 05:00. Secure a room agreement to house passengers who miss connections or lose their last flight to weather. Airline payments settle at midnight. Both agreements are optional.
+
+Run `node after-the-rain/check-outside-flights.mjs`, `node after-the-rain/check-airline.mjs` and `node after-the-rain/check-air-economy.mjs` for the timetable, flight credits, dispatches, hotel access and save migration.
+
 ## Longwater Marine Highway and regional flights
 
 Open **Explore → Longwater towns · Flights & ferries**. For the scenic island route, take an Inside Passage ferry to Spruce Narrows and select **Longwater** at the landing. For the mainland routes, travel to Port Ellis and use **Flights & Marine Highway** on the airport board or open the timetable at the dock. These three communities have no road or rail link to the Sound.

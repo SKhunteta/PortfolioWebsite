@@ -11,6 +11,11 @@ import {openMaps,mapsOpen} from './mapViewer.js'
 import {shipKit} from './marineHighway.js'
 import {remoteAirKit} from './remoteAirports.js'
 import {passageKit,passageWatch,watchBow} from './sprucePassage.js'
+import {airportHotels,inHotel} from './airportHotels.js'
+import {outsideBoard} from './outsidePorts.js'
+import {outsidePanel,outsideAction} from './outsideFlights.js'
+import {normalizeAirline,awardFlight,airlinePanel,redeemAir,boardingCall,boardingPass} from './airline.js'
+import * as airEconomy from './airEconomy.js'
 import {northernPanel} from './northernPanel.js'
 import {clockNorth,northName,nowNorth,nextNorth,routesNorth,restoreNorth,northDay,northFreight,spruceRoute,departurePort} from './northernRoutes.js'
 import {drawNorth,actorsNorth,northernSites,northBounds,insideNorth,closestNorth,floorNorth,flightFrame,villages,atSea,aloft} from './northernScene.js'
@@ -588,6 +593,9 @@ function restoreCity(s,addresses=coords){
  s.frontWidths=Object.fromEntries(addresses.filter(c=>[4,5,6].includes(s.frontWidths?.[c.id])).map(c=>[c.id,s.frontWidths[c.id]]))
  restoreForest(s)
  restoreNorth(s)
+ normalizeAirline(s)
+ if(!Number.isInteger(s.airPostcards)||s.airPostcards<0||s.airPostcards>63)s.airPostcards=0
+ airEconomy.restore(s)
  const sites=gardenSites(s,addresses)
  s.gardens=restorePlots(s.gardens).filter(p=>plant(p)&&!gardenConflict(p,sites,[]))
  seedOffices(s,addresses)
@@ -1903,7 +1911,7 @@ function townActors(push){
  }
  }
  if(town===5&&!roadTrip)portFreight(state.longwater,actors.freight,push,airClock(),ports[5].water+tideOffset(state,town),trainZ<225)
- function person(i,x,z,angle,walking=true,speed=1,y=.045,seated=false){
+ function person(i,x,z,angle,walking=true,speed=1,y=.045,seated=false,crew=false){
  if(walking)x=curbWalker(state,town,x,z)
  let d=hypot(pos.x-x,pos.y-y-1,pos.z-z)
  if(d>69||d<(roadTrip?.walk?1.45:.68))return
@@ -1913,6 +1921,7 @@ function townActors(push){
  if(i>=33)return childAt(actors.residents,push,i,x,y,z,angle,u,walking?cos(t*5.1*speed+i):0)
  const inside=indoorProgress(x,z,y)
  dressWalker(p,Math.abs(i)%33,state.minute,wet>.31&&!(a.life.dry&&sheltered(x,z))&&!(y>7.7&&abs(z-12)<=halfSpan(a.station||standard)),!far,push,x,y+.028*abs(u),z,angle,walking?inside:!!inside)
+ if(crew)push(actors.ellis.uniform,x,y,z,angle)
  if(i%3===0&&d<44&&walking)pipStreet.extra(0,i,Math.floor(i/3),x,y,z,angle,!!inside)
  walkLegs(p,!far,push,x,y,z,angle,t*5.1*speed+i,walking)
  }
@@ -2247,7 +2256,7 @@ function northEnter(r,cargo,guided=false){
   northGo(0)
   if(guided){watchCameraBow(0,true);note('Bow view · Tap the scenery to hide controls')}
  }
- else{note('In flight to '+northName(r.to));northCamera()}
+ else{announceFlight(r);northCamera()}
  save()
 }
 function northArrive(){
@@ -2269,7 +2278,8 @@ function northArrive(){
  else if(r.sea)visitDock()
  else airportVisit(r.from===8?'gate3':'gate4')
  history('Arrived in '+northName(n.at)+(r.sea?' aboard M/V Fireweed':' by air')+'.','detail')
- note('Welcome to '+northName(n.at)+(j.cargo?' · Three extra days of groceries delivered.':''))
+ const earned=r.sea?0:awardFlight(state,r,j.depart)
+ note('Welcome to '+northName(n.at)+(j.cargo?' · Three extra days of groceries delivered.':flightCredit(earned)))
  save()
 }
 function northCamera(){
@@ -2361,7 +2371,7 @@ function northStatus(){
    const i=closestNorth(n,pos)
    if(i>=0){
     const a=northernSites(n)[i],port=['airport','ferry','dock'].includes(a.kind)
-    near=btn('north-site'+i,a.name)+(port?btn('north-board','Departures')+btn('mapsNorth','Maps'):'')
+    near=btn('north-site'+i,a.name)+(a.kind==='hotel'?btn('airCheckIn','Hotel check-in'):'')+(port?btn('north-board','Departures')+btn('mapsNorth','Maps'):'')
    }
   }
  }
@@ -2413,25 +2423,77 @@ function staffPanel(site){
  }
  return html?'<hr><small>Meet the staff · Select a shift to follow</small>'+html:''
 }
+let outsideView=null
+const flightCredit=points=>points?' · +'+points+' Coast Club points':''
+function announceFlight(r){
+ const text=boardingCall(r)
+ note(text)
+ if(muted||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return
+ const pa=new SpeechSynthesisUtterance(text)
+ pa.volume=.32;pa.rate=.93;pa.lang='en-US'
+ window.speechSynthesis.speak(pa)
+}
+function flightStrip(){
+ const {departures:[out],arrivals:[back]}=outsideBoard(nowNorth(state))
+ const line=(label,flight,time)=>'<span><i>'+label+'</i>'+flight.port.name+'<b>'+clockNorth(time)+(floor(time/1440)>state.day?' +1':'')+'</b></span>'
+ return line('To',out,out.depart)+line('From',back,back.arrive)
+}
+function aviationAction(id){
+ if(town!==5||changing||tutorial||roadTrip||escort||excursion||ride||viewing||sightseeing||state.north.trip)return
+ if(id==='airCheckIn'){
+  openPanel('airOps')
+  $('#airportHotels')?.scrollIntoView?.({block:'start'})
+  return
+ }
+ if(id==='airHotel'){
+  if(!away())return airportVisit('hotel')
+  if(state.north.at===9)return northGo(northernSites(state.north).findIndex(p=>p.kind==='hotel'))
+  return
+ }
+ if(id==='airOps'||id==='airline')return openPanel(id)
+ if(id==='redeemAir'&&panel==='airline'){
+  note(redeemAir(state));save();show();return
+ }
+ if(id.startsWith('airOps-')&&panel==='airOps'){
+  const result=airEconomy.change(state,id.slice(7),target=>{
+   northTripTime(target);build()
+   if(id.startsWith('airOps-stay-')){
+    const hotel=airportHotels[state.north.at]
+    if(away())state.north.visit=northernSites(state.north).findIndex(p=>p.kind==='hotel')
+    walkAt(hotel.x+2.02,hotel.z-.66,.46,-.26)
+   }
+  })
+  if(result)note(result)
+  save();if(panel)show();return
+ }
+ if(away()||id!=='outside'&&panel!=='outside')return
+ outsideView=outsideAction(state,id,{advance:northTripTime,reset:northReset,visit:airportVisit,history,save,announce:announceFlight})
+ if(panel!=='outside')openPanel('outside')
+ else{show();$('#panel').scrollTop=0}
+}
 function airportPanel(){
  if(town!==5){
   const rail=state.region.rail[5]&&(town===0||state.region.rail[town])
-  return '<small>Port Ellis Regional</small><h2>Airport transfer</h2><p>Transfer for Longwater flights and ferries, island floatplanes and the scenic Sound Loop.</p>'+
+  return '<small>Port Ellis Regional</small><h2>Airport transfer</h2><p>Take a floatplane to the islands or fly north to Longwater. Gate 2 serves Kingsound, Crown Inlet and Knik Harbor. The flight board also has freight contracts, relief flights and Coast Club passes.</p>'+
    (town>=6?btn('airportPlane','Fly to Port Ellis','primary'):btn('airportCar','Pip · Call an airport car','primary')+
    (rail?btn('airportTrain','Train to Port Ellis and transfer','action'):''))+
    '<p>Arrive at the departure hall after the ride. Use Arrive now to skip the journey.</p>'
  }
  const s=clockEA()
  return '<small>Port Ellis Regional &nbsp; / &nbsp; Departures</small><h2>Flight board</h2>'+
- '<small>East concourse &nbsp; / &nbsp; Longwater</small>'+
+ btn('outside','<small>Gate 2 &nbsp; / &nbsp; Beyond the Sound</small><span id="flightStrip" data-minute="'+floor(state.minute)+'">'+flightStrip()+'</span>All flights &amp; arrivals →','action flightStrip')+
+ btn('airOps','Air dispatch · Freight, clinics & hotels','action')+
+ btn('airline','Coast Club · Passes & fleet','action')+
+ '<hr><small>East concourse &nbsp; / &nbsp; Longwater</small>'+
  btn('north-board','Flights & Marine Highway','primary')+btn('mapsNorth','Illustrated route maps','action')+
  '<small>Gate 1 &nbsp; / &nbsp; Island Air</small><p>Floatplanes depart on demand from Float A, down the covered west walk.</p>'+
  btn('fly6','IA 06 · Fly to Bellhaven','action')+btn('fly7','IA 07 · Fly to Spruce Narrows','action')+
  '<hr><small>Gate 2 &nbsp; / &nbsp; Ellis Air</small><p>EA 21 · A round trip over the runway, town and harbor. Returns to this gate.</p>'+
  '<div class="row">Next departure<b id="airStatus">'+flightStatus(s)+'</b></div>'+
+ '<details><summary>Preview EA 21 boarding pass</summary>'+boardingPass({from:5,to:5},nowNorth(state))+'</details>'+
  btn('soundFlight','Board the next Sound Loop','primary')+
  '<hr><small>Explore on foot</small><div class="buttons">'+
- Object.entries({entry:'Curbside',check:'Check-in',bags:'Baggage claim',coffee:'Tidepool Coffee',float:'Gate 1',dock:'Float A',gate:'Gate 2',longwater:'East concourse',gate3:'Gate 3 · Mercy Harbor',gate4:'Gate 4 · Black Bear',stand:'Apron',deck:'Roof terrace'}).map(([k,n])=>btn('terminal-'+k,n)).join('')+
+ Object.entries({entry:'Curbside',hotel:'Runway House',check:'Check-in',bags:'Baggage claim',coffee:'Tidepool Coffee',float:'Gate 1',dock:'Float A',gate:'Gate 2',longwater:'East concourse',gate3:'Gate 3 · Mercy Harbor',gate4:'Gate 4 · Black Bear',stand:'Apron',deck:'Roof terrace'}).map(([k,n])=>btn('terminal-'+k,n)).join('')+
  '</div>'+staffPanel()+btn('airStation',state.region.rail[5]?'Return to Port Ellis station':'Return to Port Ellis coach stop','action')
 }
 function flightStatus(s){
@@ -2472,9 +2534,9 @@ function airportAction(id){
   return
  }
  if(id==='soundFlight'){
-  const at=clockEA()
-  note(at>=boarding?'Pip · I advanced to the next boarding at Gate 2.':'')
   startOuting('airliner')
+  excursion.depart=nowNorth(state)
+  announceFlight({from:5,to:5})
   excursion.clock=boarding-2.5
   excursion.speed=1;excursion.seat=false;excursion.reset=true
   tone(550,.048,.4);tone(830,.055,.41,.15)
@@ -2486,9 +2548,10 @@ function airportNearby(){
  const b=btn('departures','Flight board')
  if(onRoof)return btn('terminal-lift','Lift to lobby')+b
  if(zone.startsWith('Gate 3')||zone.startsWith('Gate 4')||zone.startsWith('Longwater'))return btn('north-board','Longwater departures')+btn('mapsNorth','Maps')+b
+ if(zone==='Runway House')return btn('airCheckIn','Hotel check-in')+b
  if(zone==='Tidepool Coffee')return btn('coffeeBreak','Coffee with Pip')+b
  if(zone==='Observation lift')return btn('terminal-deck','Lift to roof')+b
- if(zone==='Gate 2 apron'||zone==='Gate 2')return btn('soundFlight','Board EA 21 · Sound Loop')+b
+ if(zone==='Gate 2 apron'||zone==='Gate 2')return btn('outside','Beyond the Sound')+btn('soundFlight','EA 21 · Sound Loop')+b
  if(zone==='Gate 1'||zone==='Float A')return btn('departures','Island flights')+btn(zone==='Float A'?'terminal-check':'terminal-dock',zone==='Float A'?'Main terminal':'Go to Float A')
  return b+btn('terminal-deck','Roof terrace')
 }
@@ -2507,6 +2570,8 @@ function airportTraffic(push,person){
  push(kit.plane,70,0,-208,PI/2)
  push(kit.gear,70,0,-208,PI/2)
  push(kit.rotors[0],70,0,-208,PI/2)
+ person(24,-57.5,-117.66,0,false,0,.105)
+ airEconomy.waitingPassengers(state,5,(i,x,z,b)=>person(i,x,z,b,false,0,.1))
  for(let i=0;i<5;i++)push(kit.bags[i],...bagPose(t,i))
  for(const [i,x,z,a] of [[10,-47,-142,PI],[14,-22,-139,PI],[18,-56,-160,PI],[21,-31,-165,PI],[19,-54,-152,-PI/2]])person(i,x,z,a,false,0,.12)
  for(let i=0;i<7;i++){
@@ -2522,13 +2587,14 @@ function flyCamera(e,dt){
  const X=sin(a),Z=cos(a)
  // A seat aft of the wing faces inward toward the harbor on the westbound leg.
  if(e.seat)pos.set(x-3.8*X-1.37*Z,y+2.69,z-3.8*Z+1.37*X)
+ else if(e.wing)pos.set(x-2*X+15.5*Z,y+5.6,z-2*Z-15.5*X)
  else{
   const distance=max(1,min(1.58,.89*H/W))
   pos.set(x+(-31*X+18*Z)*distance,y+2.5+11.2*distance,z+(-31*Z-18*X)*distance)
  }
- const target=PI-a+(e.seat?1.45:.526)
+ const target=PI-a+(e.seat?1.45:e.wing?1.44:.526)
  if(e.reset){
-  yaw=turnGoal=target;pitch=lookGoal=e.seat?-.307:-.273;e.reset=false
+  yaw=turnGoal=target;pitch=lookGoal=e.seat?-.307:e.wing?-.2:-.273;e.reset=false
  }else turnGoal-=angleDelta(a,e.heading)
  e.heading=a
  if(e.seat){
@@ -2596,6 +2662,7 @@ function startSailing(to,air){
  tour.stop();closePanel();dismiss();keys={};velocity.set(0,0,0)
  mode=0;following=ride=leaving=false;platform=0;landing=null;undoLot=null
  roadTrip={marine:true,air,from:town,to,fast:1,leg:0,elapsed:0,wait:air?0:nextBoat(s,i,town),duration:air?11:duration(i)/2,frame:true}
+ if(air){roadTrip.depart=nowNorth(state);announceFlight(roadTrip)}
  updateNav();tone(air?589:172,.052,.76)
 }
 // The two legs meet out in the channel. The voyage clock, including skipped
@@ -2926,7 +2993,8 @@ function leaveOuting(){
   if(photo)togglePhoto()
   const l=state.region.life[5]
   l.airOffset=-busClock();l.flights=(l.flights||0)+1
-  airportVisit('stand');save();note('EA 21 · Welcome back to Port Ellis.');return
+  const points=e.clock>=period?awardFlight(state,{from:5,to:5},e.depart):0
+  airportVisit('stand');save();note('EA 21 · Welcome back to Port Ellis.'+flightCredit(points));return
  }
  if(e.line){
   const b=localBus(e.line),q=curb(e.line,b.stop,streetWidth)
@@ -3089,7 +3157,7 @@ function outingHud(){
   btn('camera','Photo')+btn('leaveOuting','Return to pier')+'</div>'
  if(e.kind==='coffee')return btn('leaveOuting','Leave the café')
  if(e.kind==='airliner')return '<div class="journey"><small id="flightProgress">EA 21 · Sound Loop</small>'+
-  btn('seat',e.seat?'Follow':'Window')+btn('quickFlight',e.speed===1?'Speed ×4':'Normal')+btn('leaveOuting','Return to gate')+'</div>'
+  btn('seat',e.seat?(state.airline.wing?'Wingtip':'Follow'):e.wing?'Follow':'Window')+btn('quickFlight',e.speed===1?'Speed ×4':'Normal')+btn('leaveOuting','Return to gate')+'</div>'
  if(e.line){
   let b=localBus(e.line)
   return btn('requestStop',routeName(e.line)+' · '+(e.request?'Cancel stop request':b.stopped?'Get off here':'Request stop · '+b.remaining+' s'))+btn('leaveOuting','Return to stop')
@@ -3441,6 +3509,7 @@ function peopleActors(push){
   }
   if(a.task&&p.age>=18&&(close||a.seat)){
    working(actors,m,p,q,a.task,t,push,inside)
+   if(town===5&&p.post==='ellis'&&q.counter)push(actors.ellis.uniform,x,(q.y??.075)+.016*sin((t+p.id%71)*3),z,angle)
    continue
   }
   if(p.age<18)childAt(actors.residents,push,j,x,.07,z,angle,sin((q.along||0)*4),cos((q.along||0)*4)*q.walk)
@@ -3703,6 +3772,7 @@ function moveActors(dt){
   target.x=pos.x+cos(yaw)*1.2
   target.z=pos.z+sin(yaw)*1.2
  }
+ if(town===5&&inHotel(5,pos.x,pos.z))target.y=max(1.3,target.y)
  if(t<.2||pipPos.distanceTo(target)>4)pipPos.copy(target)
  pipPos.lerp(target,1-Math.exp(-dt*(journal?6:4.6)))
  if(!escort&&!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
@@ -4099,6 +4169,10 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  const priorMinute=state.minute
  state.seconds+=a;state.minute=target
  if(floor(priorMinute/30)!==floor(target/30))northFreight(state,priorMinute)
+ if(!tutorial&&floor(priorMinute)!==floor(target)){
+  const report=airEconomy.advance(state)
+  if(report){history(report,'detail');note(report)}
+ }
  if(!skipping&&target<1440&&floor(priorMinute)!==floor(target)){
   // Keep controls in the DOM while players scroll, tap, or edit a rate.
   if(panel==='cars'&&town<6){
@@ -4597,6 +4671,10 @@ function status(){
   if(f&&f.textContent!==v)f.textContent=v
  }
  if(panel==='airport'&&town===5){
+  const strip=$('#flightStrip')
+  if(strip&&+strip.dataset.minute!==floor(state.minute)){
+   strip.dataset.minute=floor(state.minute);strip.innerHTML=flightStrip()
+  }
   const f=$('#airStatus'),v=flightStatus(clockEA())
   if(f&&f.textContent!==v)f.textContent=v
  }
@@ -5269,6 +5347,9 @@ function show(){
  else if(panel==='yard'||panel==='hydro')html+=industryPanel(state,town,panel,{btn,row,money})
  else if(panel==='housing')html+=housingPanel()
  else if(panel==='airport')html+=airportPanel()
+ else if(panel==='outside')html+=outsidePanel(state,outsideView,btn,row)
+ else if(panel==='airline')html+=airlinePanel(state,btn)
+ else if(panel==='airOps')html+=airEconomy.panel(state,{btn,row,money})
  else if(panel==='wharf')html+=wharfPanel()
  else if(panel==='plots')html+=plotPanel()
  else if(panel==='village')html+=villagePanel()
@@ -6430,17 +6511,18 @@ function arrive(){
  // The rural approach is shared by several routes. Retire the trip's
  // signs and lane layout before the next departure from this town.
  if(town&&j.highway){dirty=true;dirtyAt=0}
+ const credit=j.marine&&j.air?flightCredit(awardFlight(state,j,j.depart)):''
  if(j.airport&&town===5){
   state.region.life[5].visits=(state.region.life[5].visits||0)+1
   arrivalTime=-200;arrivalRail=false
   if(photo)togglePhoto()
-  airportVisit('entry');pipSays('Port Ellis Regional. Departures are straight ahead.');save();return
+  airportVisit('entry');pipSays('Port Ellis Regional. Departures are straight ahead.'+credit);save();return
  }
  if(j.marine){
   arrivalTime=-200;arrivalRail=false
   if(photo)togglePhoto()
   if(town)state.region.life[town].visits=(state.region.life[town].visits||0)+1
-  visitDock(j.air);pipSays('Welcome to '+stopName(town)+'.');save();return
+  visitDock(j.air);pipSays('Welcome to '+stopName(town)+'.'+credit);save();return
  }
  if(town){
  if(j.west)walkAt(-108,61.9,-1.19,.02)
@@ -6910,6 +6992,7 @@ function action(id){
   keys={};stick.onpointercancel();pointers.clear()
   return openMaps(id==='mapsNorth'?'longwater':'sound')
  }
+ if(/^(?:airOps(?:-|$)|airHotel$|airCheckIn$|airline$|redeemAir$|outside(?:-|$))/.test(id))return aviationAction(id)
  if(id.startsWith('north-')){
   if(changing||tutorial||roadTrip||escort||excursion||ride||viewing||sightseeing)return note('Finish this journey or practice first.')
   return northAction(id.slice(6))
@@ -7098,7 +7181,12 @@ function action(id){
    return
   }
   if(excursion.kind==='airliner'){
-   if(id==='seat'){excursion.seat=!excursion.seat;excursion.reset=true}
+   if(id==='seat'){
+    const {seat,wing}=excursion
+    excursion.seat=!seat&&!wing
+    excursion.wing=!!(seat&&state.airline.wing)
+    excursion.reset=true
+   }
    if(id==='quickFlight')excursion.speed=excursion.speed===1?4:1
    return
   }
@@ -7791,7 +7879,7 @@ function updateFrame(now){
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
  if(state.north.trip){if(panel!=='north'||!spruceRoute(routesNorth[state.north.trip.id]))northRun(dt)}
- else if(!leavingDraft&&!viewing&&!review&&!sketching&&panel!=='people'&&panel!=='north'&&excursion?.kind!=='fishing')simulate(dt)
+ else if(!leavingDraft&&!viewing&&!review&&!sketching&&panel!=='people'&&panel!=='north'&&panel!=='outside'&&panel!=='airOps'&&excursion?.kind!=='fishing')simulate(dt)
  if(snowCover!==(state.weather===4)||streetSeason!==streetKey())build()
  wet=[.86,.17,0,1,.12][state.weather]
  // A compressed dawn watch leaves the civic calendar and payroll untouched.
