@@ -1,3 +1,4 @@
+import {dateOf} from './calendar.js'
 import {service} from './restaurants.js'
 // The building kit is scaled to fit regional parcels. Chair spacing, drinks
 // and people stay in metres even in a narrow, rotated shop.
@@ -119,6 +120,18 @@ export function venueActors({room:r,id,bar,cafe,menus,taproom},minute,day,t,pos,
    push(actors.meals.bag,q.x,y+1.14,q.z,angle)
   }
  }
+ // A weekday reader always takes the outside chair by the right window.
+ // A named guest has priority, including in mixed café/restaurant spaces.
+ if(cafe&&minute>=480&&minute<660&&dateOf(day).getUTCDay()%6&&!occupied.includes(3)){
+  occupied=[...occupied,3]
+  const q=table(1)(1)
+  if(hypot(q.x-pos.x,q.z-pos.z)>.69){
+   const reader=actors.people[(id*7+3)%33],beat=conversation(t,id+9,1,false,true)
+   patron(actors,push,{...reader,up:null},q,beat)
+   push(actors.everyday.glasses,q.x+.012*sin(q.a),q.y-.3+beat.bob,q.z+.012*cos(q.a),q.a+beat.turn)
+   if(!dining)push(actors.book,q.x+.53*sin(q.a),y+.735,q.z+.53*cos(q.a),q.a)
+  }
+ }
  // Named residents already occupy their chairs with meals in hand.
  for(const k of [-1,1]){
   if(k===1&&busy<2&&!bar)continue
@@ -133,7 +146,7 @@ export function venueActors({room:r,id,bar,cafe,menus,taproom},minute,day,t,pos,
  if(!live&&bar&&busy===2&&w*sx>8){
   pair(actors,push,pos,t,seed+4,side=>seat(-w*.17+side*.66/sx,.27/sz,-side*1.93),true,false)
  }
- if(!bar&&!dining&&busy===1){
+ if(!bar&&!dining&&busy===1&&!occupied.includes(3)){
   const q=table(1)(1)
   if(hypot(pos.x-q.x,pos.z-q.z)>.75){
    patron(actors,push,actors.people[(seed+7)%33],q,conversation(t,seed,1,false,true))

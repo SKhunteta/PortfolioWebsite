@@ -51,6 +51,13 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Keep one tab open for the city. If you see **Saving off**, export any changes you want to keep in this tab. Close the other game tab, then choose **Controls and saves → Reload saved city** to resume the saved copy.
 - If browser storage is full or blocked, **Import city** offers to open a valid file for this session only. Cancel to keep your current game. Continuing leaves your browser save untouched and disables saving in this tab. **Export city** before closing or reloading. Once storage is available, reload and import your latest file to resume saving.
 
+## Everyday life
+
+- Walk along Alderton’s main street or promenade when it rains to see couples sharing an umbrella. On a clear evening around 17:50, look for a photographer on the west promenade and watch their companion turn toward the Sound.
+- Visit a café between 08:00 and 11:00 on a weekday. Look for the silver-haired reader by the window. Residents who already have the seat keep it.
+- In an apartment, choose **Lobby notes**. Walk up to the board or choose **Read notes** for a larger copy. One note changes every two days. **Return to apartment** takes you back to the same unit.
+- Ride a local bus in damp weather between 06:30 and 21:00 and look left at the front window. You can also see the drawings from the curb. Every third circuit the driver waits an extra three seconds at the first stop for a runner who waves on boarding. The route planner shows the average cycle time.
+
 ## Meet the Pips
 
 Tap a companion on foot or open **Pip → Meet the Pips**. Pick a nearby companion to see its activity, model, battery, interests and friends. On an open stretch of pavement, **Watch on the street** frames the Pip for up to ten seconds. Drag or walk to take the camera back. A resident’s **Day** page also links to their Pip. Nicknames are local to the saved city.
