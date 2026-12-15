@@ -6,7 +6,7 @@ export const portsNorth=[
  {id:9,x:81000,z:183000,name:'Black Bear',code:'BBR',pop:2617},
  {id:10,x:47000,z:64000,name:'Widow’s Inlet',code:'WIN',pop:113}
 ]
-export const northName=id=>id===5?'Port Ellis':portsNorth.find(p=>p.id===id)?.name
+export const northName=id=>id===5?'Port Ellis':id===7?'Spruce Narrows':portsNorth.find(p=>p.id===id)?.name
 const daily=[0,1,2,3,4,5,6],mwf=[1,3,5],tth=[2,4]
 const trips=[]
 function route(a,b,minutes,hours,back,days=daily,winter=days,sea=false){
@@ -20,7 +20,13 @@ route(5,8,55,[7,13,19],[9,15,21])
 route(5,9,85,[6,10,14,18,22],[8,12,16,20,23])
 route(8,9,45,[11],[16])
 route(9,10,60,[10],[12],mwf)
+// Append only. Journey ids are persisted in existing city saves.
+route(7,8,420,[6],[14],daily,[0,2,4,6],true)
+route(7,9,960,[5],[5],[0,2,4,6],[0,4],true)
+route(7,10,1440,[16],[16],[1,5],[1],true)
 export const routesNorth=trips
+export const spruceRoute=r=>r?.from===7||r?.to===7
+export const departurePort=(s,town)=>town===7?7:s.north.at
 export const clockNorth=n=>[Math.floor(n/60)%24,Math.floor(n)%60].map(v=>String(v).padStart(2,'0')).join(':')
 export const stampNorth=n=>civicDate(Math.floor(n/1440)).replace(/ \d{4}$/,'')+' · '+clockNorth(n)
 export const nowNorth=s=>s.day*1440+s.minute
@@ -64,7 +70,7 @@ export function airMovements(id,now){
 const integer=(n,max,base=0)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:base
 export function restoreNorth(s){
  const old=s.north||{},at=s.location===5&&[8,9,10].includes(old.at)?old.at:5
- const n=s.north={at,visit:integer(old.visit,500),trip:null,towns:{}}
+ const n=s.north={at,views:integer(old.views,255),visit:integer(old.visit,500),trip:null,towns:{}}
  for(const {id,pop} of portsNorth){
   const p=old.towns?.[id]||{}
   n.towns[id]={stock:integer(p.stock,21,id===10?9:5),count:integer(p.count,pop*2,pop),
@@ -74,8 +80,11 @@ export function restoreNorth(s){
    help:integer(p.help,s.day+1),volunteers:integer(p.volunteers,999999),freight:integer(p.freight,999999)}
  }
  const j=old.trip,r=trips[j?.id]
- if(s.location===5&&Number.isInteger(j?.id)&&r?.from===at&&Number.isInteger(j.depart)&&j.depart<=nowNorth(s)&&j.depart+r.minutes>nowNorth(s))
-  n.trip={id:r.id,depart:j.depart,fast:!!j.fast,cargo:!!j.cargo}
+ if([5,7].includes(s.location)&&Number.isInteger(j?.id)&&r&&r.from===departurePort(s,s.location)&&Number.isInteger(j.depart)&&j.depart>=0&&j.depart<=nowNorth(s)&&j.depart+r.minutes>nowNorth(s)){
+  n.at=r.from
+  n.trip={id:r.id,depart:j.depart,fast:!!j.fast,cargo:!!j.cargo&&r.from===5&&r.sea}
+  if(spruceRoute(r))n.trip.guided=!!j.guided
+ }
 }
 export function huntingDay(day){
  const m=dateOf(day).getUTCMonth()

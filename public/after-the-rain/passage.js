@@ -122,6 +122,7 @@ export function chartPanel({region:r,current,cash},from,to,level){
  if(fly)html+=key('air','Take the floatplane','action')
  if(!local)html+='<p>Travel to '+ports[from].name+' to board.'+(current>=6?' Use the floatplane to Port Ellis if needed.':'')+'</p>'
  if(local&&from>=6&&!fly)html+=key('airHome','Floatplane to Port Ellis')
+ if(local&&from===7)html+=key('spruceBoat','Longwater · Scenic sailings','primary')
  if(local)html+=key('wharf','Design '+ports[from].name+' terminal')+key('pier','Walk to the landing')
  html+='<hr><small>Ferry service</small>'+select('frequency','Departures',level,[[1,'Every 120 s'],[2,'Every 80 s'],[3,'Every 48 s']])+
   row('Estimated boardings',estimate.riders+' / budget')+row('Operating cost',price(estimate.upkeep))+row('Net income',price(estimate.net))+

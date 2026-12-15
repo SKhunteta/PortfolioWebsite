@@ -381,8 +381,10 @@ Open **Explore → Port Ellis Airport** or choose **Map → Port Ellis → Port 
 
 ## Longwater Marine Highway and regional flights
 
-Open **Explore → Longwater towns · Flights & ferries**. Travel to Port Ellis and use **Flights & Marine Highway** on the airport board or open the timetable at the dock. These three communities have no road or rail link to the Sound.
+Open **Explore → Longwater towns · Flights & ferries**. For the scenic island route, take an Inside Passage ferry to Spruce Narrows and select **Longwater** at the landing. For the mainland routes, travel to Port Ellis and use **Flights & Marine Highway** on the airport board or open the timetable at the dock. These three communities have no road or rail link to the Sound.
 
+- Sail on the **M/V Kittiwake** between Spruce Narrows and Mercy Harbor (7 hours), Black Bear (16 hours) or Widow’s Inlet (24 hours). These are direct trips in both directions. Sailing days vary by season. Check the departure board for the next crossing.
+- Choose **Board · Watch from the bow** to follow the lighthouse, humpbacks, falls and glacier. Longer routes continue past the old cannery and the Needles, with Cathedral Gate and Lantern Cove on the run to Widow’s Inlet. Tap the view to hide or restore the controls. Drag or start walking to leave guided view. **On board** pauses the island crossing and opens your saved sighting log. **Speed** and **Arrive** remain available. Skipped scenery can be seen on a future trip.
 - Sail aboard the **M/V Fireweed** to Mercy Harbor (9 hours), Black Bear (23 hours) or Widow’s Inlet (31 hours). Sailings change with the season. Walk the decks, take a cabin, speed up the crossing or use **Arrive** to advance the calendar to docking. An optional grocery pallet adds three days of supplies on arrival.
 - Fly from Port Ellis to Mercy Harbor or Black Bear. Flights also link the two towns. Connect in Black Bear for Widow’s Inlet on Mondays, Wednesdays and Fridays. Check the board for delays and canceled departures.
 - Explore the towns on foot, visit churches and bars, meet locals and volunteer. The towns track food supplies, freight, residents and visits separately from the Sound’s editable districts. Saves preserve flights and crossings in progress.

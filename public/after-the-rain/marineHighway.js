@@ -1,5 +1,6 @@
 // M/V Fireweed. The camera and ferry share one frame. The rolling shore,
 // wake and wildlife translate aft so the player can walk during a crossing.
+import {passageWatch,passageActors} from './sprucePassage.js'
 import {walkBody,walkLegs} from './streetlife.js'
 
 const {abs,cos,sin,PI,max,min,round,floor,hypot}=Math
@@ -25,7 +26,7 @@ export const shipCovered=(x,z)=>abs(x)<8.9&&z>=-18.8&&z<=19
 
 const vehicles=[[-6,32,6],[-2.7,32,2],[2.7,32,7],[6,32,4],[-6,39,8],[-2.7,39,7],[6,39,6]]
 const recliners=[-15,-12,-9]
-export function drawShip(a){
+export function drawShip(a,spruce=false){
  const {box,flat,pole,ball,facade,sign,table,block,end,wood,quad}=a
  const solid=(x,z,w,d)=>block(x,z,w/2,d/2)
  const plaque=(x,y,z,w,h,text,angle=0,bg='#123f43')=>facade(x,z,angle,()=>{
@@ -62,6 +63,27 @@ export function drawShip(a){
   }
  }
  end()
+ if(spruce){
+  // Flared stem, bow stripe and side scuttles on the island boat.
+  for(const side of [-1,1]){
+   const stem=[side*9,0,-26],b=[0,0,-32],c=[0,-5.4,-29],d=[side*9,-5.4,-26]
+   a.tri(stem,b,[0,0,-26],0x35565c)
+   quad(stem,b,c,d,cream)
+   quad([side*9,-3,-26.02],[0,-3,-30.39],c,d,green)
+   box(side*9.02,-.46,-2,.08,.27,48,red)
+   for(let i=-7;i<=7;i++){
+    box(side*9.05,-1.56,i*2.86-2,.13,.81,1.39,ink)
+    box(side*9.12,-1.56,i*2.86-2,.04,.58,1.14,i%4?0x477884:light,i%4?0:1)
+   }
+   for(let i=0;i<8;i++){
+    const k=i/8
+    box(side*9*(1-k),.46,-26-6*k,.05,.91,.05,cream)
+   }
+  }
+  box(0,1,-32,.081,2,.081,cream)
+  box(0,2.04,-32,.13,.12,.13,light,1)
+  end()
+ }
  // Teak-topped guardrails, running lights and lifebuoys.
  function rail(x,z,w,d,y=0){
   for(const h of [.33,.63,1.03])box(x,y+h,z,w,.062,d,h>1?oak:cream)
@@ -105,12 +127,12 @@ export function drawShip(a){
   for(let z=-16;z<18;z+=4)box(k*2,2.96,z,.11,.05,2.42,0xffe5bd,1)
   for(let z=-16;z<6;z+=4)box(k*5.16,2.91,z,.49,.13,.49,light,1)
  }
- plaque(0,2.58,-18.11,5.1,.56,'M/V   FIREWEED    •    GLACIER LOUNGE',PI)
+ plaque(0,2.58,-18.11,5.1,.56,(spruce?'M/V   KITTIWAKE':'M/V   FIREWEED')+'    •    GLACIER LOUNGE',PI)
  plaque(0,2.63,-17.77,4.76,.51,'BOW    •    OBSERVATION DECK')
- plaque(0,2.58,-6.7,4.41,.57,'FIREWEED CAFÉ    •    CABINS    ↑',PI)
+ plaque(0,2.58,-6.7,4.41,.57,spruce?'KITTIWAKE CAFÉ    •    CABINS    ↑':'FIREWEED CAFÉ    •    CABINS    ↑',PI)
  plaque(0,2.57,-6.54,4.2,.54,'GLACIER LOUNGE    ↑')
  plaque(0,2.58,7.8,4.57,.53,'CABINS   1 – 4    •    CAR DECK    ↑',PI)
- plaque(0,2.56,18.07,5.1,.52,'FIREWEED    •    PASSENGER DECK')
+ plaque(0,2.56,18.07,5.1,.52,spruce?'KITTIWAKE    •    PASSENGER DECK':'FIREWEED    •    PASSENGER DECK')
  for(const z of [-6.62,7.81,18.05])for(const k of [-1,1])box(k*1.4,2.88,z,.04,.27,.038,ink)
  end()
  // Recliners face the sea. A wide middle aisle connects to the open bow.
@@ -304,9 +326,11 @@ function coast({actors,push,t}){
  if(splash>0&&splash<1.95)push(actors.ocean.foam[floor(splash*8)],x-splash,water+.05,z+1.6*splash,a)
 }
 
-export function shipActors(a){
+export function shipActors(a,s){
  const {actors,push,t,pos}=a
- coast(a)
+ const view=s&&passageWatch(s)
+ if(view)passageActors(a,view)
+ else coast(a)
  for(const [x,z,i] of vehicles)push(actors.cars[i],x,-2.8,z,PI)
  const person=(i,x,z,angle,walk=false)=>{
   const d=hypot(pos.x-x,pos.z-z)

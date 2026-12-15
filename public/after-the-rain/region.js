@@ -543,7 +543,7 @@ export function createMap(root,access,commit,leave){
   change('marine',{from,to,level:id==='retire'?0:frequency})
   q('aside').scrollTop=0;return
  }
- if(['sail','air','airHome','wharf','pier'].includes(id)){
+ if(['sail','air','airHome','wharf','pier','spruceBoat'].includes(id)){
   root.close();leave(-3,{op:id,from,to:id==='airHome'?5:to});return
  }
  if(id==='surveyLine'){root.close();leave(-5,{link:planning?'h'+selected:'r'+chosen,style});return}
