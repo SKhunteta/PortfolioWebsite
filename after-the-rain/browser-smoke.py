@@ -455,12 +455,13 @@ def test_game(browser, url):
         act(page, 'shareView')
         share = page.locator('#photoShare')
         feedback(page, '#photoShare')
-        # Intercept both composers. No social accounts or external requests.
+        # Intercept all composers. No social accounts or external requests.
         for name, url_prefix in [('Threads', 'https://www.threads.com/intent/post'),
-                                ('Bluesky', 'https://bsky.app/intent/compose')]:
+                                ('Bluesky', 'https://bsky.app/intent/compose'),
+                                ('X', 'https://x.com/intent/tweet')]:
             context.route(url_prefix + '**', lambda route: route.fulfill(body='Mock composer'))
             with context.expect_page() as opened:
-                share.get_by_role('button', name=name).click()
+                share.get_by_role('button', name=name, exact=True).click()
             draft = opened.value
             draft.get_by_text('Mock composer').wait_for()
             assert draft.url.startswith(url_prefix + '?text=')
@@ -486,7 +487,7 @@ def test_game(browser, url):
         assert photo.value.path().read_bytes().startswith(b'\xff\xd8')
         page.keyboard.press('Escape')
         assert page.locator('[data-act=shareView]').is_visible()
-        print('Photo copy, both draft links, blocked pop-ups and JPEG fallback passed')
+        print('Photo copy, all three draft links, blocked pop-ups and JPEG fallback passed')
 
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 320, 'height': 568}) as context:
         page = load(context)
@@ -503,6 +504,12 @@ def test_game(browser, url):
             page.keyboard.press('f')
         page.locator('#photoNotice').tap()
         share = page.locator('#photoShare')
+        assert share.locator('.photoTargets button').all_text_contents() == ['Threads', 'Bluesky', 'X']
+        assert share.locator('.photoTargets button').evaluate_all('''buttons => buttons.every(b => {
+            const r = b.getBoundingClientRect()
+            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+                document.elementFromPoint(r.x + r.width/2, r.y + r.height/2) === b
+        })''')
         share.locator('.primary').tap()
         assert page.evaluate('window.shared.size') == photo.value.path().stat().st_size
         assert page.evaluate('window.shared.name') == photo.value.suggested_filename
