@@ -788,3 +788,8 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 #sceneRecovery::backdrop{background:#0a171ca6}
 #sceneRecovery .incident{color:#f4cb8e;user-select:text}
 #sceneRecovery button{min-height:44px;margin:4px}
+
+#panel .primary[data-act^="fish-"]{color:#1a2125}
+#panel .fishTabs button{min-height:44px;color:var(--gold)}
+#panel [id^="fishSection"]{scroll-margin-top:20px}
+#near .watching:has([data-act^="fish"]) button{min-height:42px}

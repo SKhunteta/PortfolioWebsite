@@ -1,3 +1,4 @@
+import {pierMarket} from './fishingScene.js'
 import {spruce,spruceRoom,bookFixtures} from './bookshop.js'
 import {ports} from './passage.js'
 const {PI,sin,cos,abs,max,min,hypot}=Math
@@ -204,6 +205,19 @@ export function village(a){
  store(-25,15,fishing?'BELLHAVEN CANNERY':'NARROWS SUPPLY',fishing?red:pine,fishing?20:14)
  if(fishing){
   store(-25,33,'NET LOFT',0x3c5366)
+  if(a.fishery?.smoke){
+   // A rack and brick flue in the cannery's south loading bay.
+   facade(-31,21.7,-PI/2,()=>{
+    box(0,1.48,-.36,2.48,2.85,.92,0x593328,0,wood)
+    for(let j=0;j<3;j++)box(0,1.04+j*.52,.23,2.42,.067,.68,iron)
+    box(0,2.67,.16,2.6,.51,.14,iron)
+    sign(0,2.67,.24,2.48,.45,'CEDAR SMOKEHOUSE','#48271c','#ffe6c4',true)
+    box(0,3.9,-.7,.52,2.18,.49,slate)
+   })
+   block(-31,21.7,.61,1.24)
+   landmark('Cedar Smokehouse',-35,21.7)
+   end()
+  }
   pole(-19.7,8,22,1.51,16,0x6c4b40);pole(-19.7,15.7,22,1.69,.68,iron)
   for(let j=0;j<4;j++){
    box(-31.8,.71,27+j*2,2.19,1.37,1.7,hulls[j])
@@ -247,6 +261,7 @@ export function village(a){
   end()
  }
  landmark('Ferry landing',-75,0);landmark('Floatplane dock',-62,-44)
+ pierMarket(a)
  landmark('Fishing pier',-65,46);landmark('Lantern walk',8,-44)
 }
 

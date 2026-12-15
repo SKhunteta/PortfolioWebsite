@@ -90,7 +90,7 @@ assert.match(panel.innerHTML,/Land tax per day/)
 assert.match(panel.innerHTML,/Business taxes/)
 const b=g.survey().budget
 assert.equal(Math.round(Object.values(b.factors).reduce((sum,v)=>sum+v,0)),b.civic)
-assert.ok(Math.abs(b.receipts-(b.landTax+b.shopsTax+b.local+b.foodIncome+b.power+b.civic+b.fares+b.fees+b.fuel.fees+b.curb.fees+b.salmon+b.forest+b.coastTax))<1e-8)
+assert.ok(Math.abs(b.receipts-(b.landTax+b.shopsTax+b.local+b.foodIncome+b.power+b.civic+b.fares+b.fees+b.fuel.fees+b.curb.fees+b.salmon+b.fishFees+b.forest+b.coastTax))<1e-8)
 assert.equal(b.income,b.receipts-(b.coastCare+b.forestCare+b.roadCare+b.curb.upkeep+b.sites+b.rail+b.ferries+b.highways+b.parking+b.garages+b.fuel.upkeep)-b.services-b.rebate+b.shortfall)
 g.action('yard')
 g.action('invest-yard')
