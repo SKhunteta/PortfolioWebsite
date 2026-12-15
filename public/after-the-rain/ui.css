@@ -661,3 +661,7 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #hud.riding:has(.coastStrip) #near{display:none}
 #hud.riding:has(.coastStrip) #panel{top:var(--pad);bottom:auto;max-height:calc(100dvh - 2 * var(--pad))}
 @media(max-height:600px){#hud.hiking #near .coast{width:min(470px,70vw)}}
+#balance b{white-space:nowrap;font-weight:500;line-height:1.1}
+#balance em{display:block;color:var(--gold);font:500 11px/1.2 Arial,sans-serif;margin-top:2px}
+#flat #bayInfo{font-size:13px;margin:3px 0}
+@media(max-width:590px){#balance em{font-size:10px}}

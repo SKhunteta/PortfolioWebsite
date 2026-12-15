@@ -236,5 +236,5 @@ export function parkingPanel(s,d,book,{btn,row,field,choose}){
   '<hr><small>Apartment requirements</small>'+choice('minimum','Minimum', ['None','1 per 4 homes','1 per 2 homes','1 per home'])+
   '<p>Applies to new homes. Extra underground bays add $30k each and $250/day in upkeep. Larger requirements can make private projects unaffordable.</p>'+
   '<hr><small>Parking structures</small><p>Choose a parking lot, then select Multistory garage under Lot use. Three floors reserve 18 spaces. Six visitor bays occupy the top floor. Switch the design to apartments to reclaim the site.</p>'+
-  btn('buildMenu','Build or convert a lot','action')+btn('cars','Cars & parking','action')
+  btn('buildMenu','Build or convert a lot','action')+btn('cars','Cars & parking · See inside garages','action')
 }
