@@ -73,3 +73,9 @@
  .atlasPanel{padding:10px}
  .atlasCompass{display:none}
 }
+.atlasLinks{border-left:3px solid #e6ba76;background:#1c353d;padding:12px;margin:10px 0}
+.atlasLinks label{display:block;font-size:13px;color:#cae5e3}
+.atlasLinks select{display:block;max-width:100%;text-overflow:ellipsis}
+#worldAtlas .linkAlert{color:#ffdc98}
+#worldAtlas .atlasLinks p{margin:7px 0 10px}
+#worldAtlas .atlasLinks button{margin-top:5px}

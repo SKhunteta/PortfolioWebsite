@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {projectPlanner} from '../public/after-the-rain/atlasProjects.js'
 import {newRegion,towns} from '../public/after-the-rain/region.js'
-import {restoreForest,surveyForest,centre,commission,checkSite} from '../public/after-the-rain/longwater.js'
+import {restoreForest,surveyForest,centre,checkSite} from '../public/after-the-rain/longwater.js'
 import {forestDay,impact,regionalQuote} from '../public/after-the-rain/forestIndustry.js'
 import {outlook} from '../public/after-the-rain/atlasSettlement.js'
 import {roads} from '../public/after-the-rain/highways.js'
@@ -81,20 +81,20 @@ assert.deepEqual(review.at(-1),['r2',2])
 assert.equal(f.works.length,1)
 console.log('Atlas route drafts, approval, protected land, treasury, timber, opening and survey persistence passed')
 
-// Access is projected in the quote and only takes effect when the road opens.
+// A legacy village and an unrelated local approach still need scheduled access.
 const villageState={day:0,cash:2000,region:newRegion()}
 const vf=restoreForest(villageState)
 const site=centre(land.find(k=>!checkSite(vf,centre(k),4)))
-assert.equal(commission(villageState,site,4,'Eagle Creek'),'')
+vf.projects.push({...site,use:4,name:'Eagle Creek',village:{population:12}})
 const village=projectPlanner(villageState,hooks,site)
 assert.match(village.panel(),/Preview a village approach/)
 village.click('approach')
-assert.match(village.panel(),/Eagle Creek · Projected residents 0 → 10/)
+assert.match(village.panel(),/Local works alone cannot restore supplies/)
 village.click('review')
 village.click('fund')
 assert.equal(outlook(vf,vf.projects[0]).target,0)
 while(villageState.day<vf.works[0].due){villageState.day++;forestDay(villageState)}
-assert.equal(outlook(vf,vf.projects[0]).target,10)
+assert.equal(outlook(vf,vf.projects[0]).target,0)
 
 // Exercise the live approval path. Entering the regional planner saves the
 // geometry alone. Committing charges the full deposit plus its quoted premium.

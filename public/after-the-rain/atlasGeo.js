@@ -4,6 +4,7 @@ import {surveyForest,centre,width} from './longwater.js'
 import {ports} from './passage.js'
 import {portsNorth} from './northernRoutes.js'
 import {station} from './listening.js'
+import {proposals} from './settlementPanel.js'
 import {settlementPlaces} from './atlasSettlement.js'
 export {drawTerrain} from './atlasTerrain.js'
 
@@ -37,6 +38,7 @@ export function places(s={}){
   if(!p.village)list.push({...p,id:'project-'+i,kind:'project',project:i})
  })
  if(f?.projects?.length)list.push(...settlementPlaces(s))
+ list.push(...proposals(f).filter(q=>!list.some(p=>p.x===q.x&&p.z===q.z)))
  return list
 }
 

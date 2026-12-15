@@ -1,3 +1,4 @@
+import {serviceCost} from './settlementLinks.js'
 import {civicCost} from './atlasSettlementModel.js'
 import {frontage} from './coastRoad.js'
 import {impact} from './forestIndustry.js'
@@ -26,7 +27,7 @@ export function dailyBudget(state,lots,operations,fleet,books){
  let sites=lots.reduce((n,p)=>n+siteCost(p,false),0)
  for(const town of r.plots)for(const p of town)sites+=siteCost(p,true)
  const forest=forestIncome(state.longwater)
- const env=impact(state),forestCare=env.cleanup+env.upkeep
+ const env=impact(state),forestCare=env.cleanup+env.upkeep+serviceCost(state.longwater)
  const villageServices=state.longwater?.projects?.reduce((n,p)=>n+civicCost(p),0)||0
  sites=Math.round(sites+villageServices+forest*.2+r.estates.reduce((n,count)=>n+count,0))
  // Two original stops share the Sound Line. New branches start paying on opening.

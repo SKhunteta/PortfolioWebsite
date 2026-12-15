@@ -1,4 +1,5 @@
-import {charter,projectIncome} from './atlasSettlementModel.js'
+import {accessLimit,restoreLinks,retired,at} from './settlementLinks.js'
+import {charter,projectIncome,localMarkup} from './atlasSettlementModel.js'
 import {restoreIndustry,overlapWork,localDiscount,useBoards,readTrees,logLimit} from './forestIndustry.js'
 import {restoreStands} from './forestLife.js'
 // Longwater uses metres east and south. A hectare survey would be wasteful:
@@ -121,7 +122,7 @@ export function surveyForest(){
  })
  return model={h,zone,sites,gates,height,land}
 }
-export const income=f=>f?.projects?.reduce((s,p)=>s+projectIncome(p,uses[p.use][2]),0)||0
+export const income=f=>f?.projects?.reduce((s,p)=>s+projectIncome(p,uses[p.use][2],f),0)||0
 const valid=p=>p&&inside(p.x,p.z)
 export function checkSite(f,p,use){
  if(!valid(p)||!Number.isInteger(use)||!uses[use])return 'Choose a site within Longwater.'
@@ -131,6 +132,7 @@ export function checkSite(f,p,use){
  if(c<uses[use][3])return 'Housing and village centres require settlement land.'
  if(f.projects.length>=200)return 'Forest project limit reached.'
  if([...sites,...gates.filter(Boolean),...f.projects].some(q=>hypot(q.x-p.x,q.z-p.z)<110))return 'Keep 110 m clear of other projects and trailheads.'
+ if(f.links?.some(l=>!retired(f,l)&&hypot(l.x-p.x,l.z-p.z)<110&&(!at(l,p)||![3,4].includes(use))))return 'Keep this site clear for the funded settlement connection.'
  if(overlapWork(f,p,46))return 'Keep buildings clear of forest works.'
  const base=height(p.x,p.z)
  for(const i of [-32,0,32])for(const j of [-32,0,32]){
@@ -145,11 +147,12 @@ export function forestLot(s,p,use){
  const felled=a&&a.age>=15?Math.round(a.density*50):0
  const wood=felled?Math.round(felled*a.height*.072):0
  const discount=localDiscount(s,base)
- return {cost:base-discount,discount,felled,wood}
+ return {cost:Math.ceil((base-discount)*(100+localMarkup(f,p))/100),discount,felled,wood}
 }
 export function commission(s,p,use,name){
  const f=s.longwater,error=checkSite(f,p,use)
  if(error)return error
+ if(use===4&&!accessLimit(f,p))return 'Connect this site to a populated town first. Open Map → Start a settlement.'
  const [title]=uses[use],{cost,discount,felled,wood}=forestLot(s,p,use)
  if(s.cash<cost)return 'Insufficient funds.'
  useBoards(s,discount)
@@ -174,5 +177,6 @@ export function restoreForest(s){
  if(Array.isArray(old.pins))for(const p of old.pins.slice(0,48))if(valid(p)&&clean(p.name))f.pins.push({...point(p),name:clean(p.name)})
  restoreStands(f,old,s.day,valid)
  restoreIndustry(f,old)
+ restoreLinks(f,old)
  return f
 }

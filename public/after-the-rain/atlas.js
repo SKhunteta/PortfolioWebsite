@@ -3,6 +3,8 @@ import {coastAddress,drawDetail,drawDetailLabels} from './atlasDetail.js'
 import {layers,drawLayers,inspectLand} from './atlasLayers.js'
 import {transitionScale,closestTown,wheelFactor} from './atlasZoom.js'
 import {projectPlanner} from './atlasProjects.js'
+import {alerts,linkAction,drawLinks} from './settlementPanel.js'
+import {address,linkPath} from './settlementLinks.js'
 import {settlementPanel,settlementAction} from './atlasSettlement.js'
 import {surveyForest,inside,width,length,region,regions,classes,key} from './longwater.js'
 import {feedbackButton} from './feedback.js'
@@ -12,7 +14,7 @@ const clamp=(n,a,b)=>max(a,min(b,n))
 const escape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const button=(id,title,cls='')=>'<button type="button" data-atlas="'+id+'" class="'+cls+'">'+title+'</button>'
 const distance=n=>n<1000?round(n)+' m':n/1000+' km'
-const forestPlace=p=>['project','pin','site','settlement','building'].includes(p.kind)
+const forestPlace=p=>['project','pin','site','settlement','building','landing'].includes(p.kind)
 const same=(a,b)=>a&&b&&a.x===b.x&&a.z===b.z
 const layerChoices=new WeakMap()
 const spanX=width*1000,spanZ=length*1000
@@ -53,7 +55,7 @@ export function showAtlas(root,s,options,api){
  const v=Object.assign(viewport(),{enabled,coords:api.coords,planFor:api.planFor,detailCache:new Map(),redraw,metrics:api.metrics})
  const here=localToWorld(api.town,api.pos.x,api.pos.z)
  let all=places(s),selected=options.selected||all.find(p=>p.town===(options.focus??api.town))
- let mode='explore',planner,frame=0,active=true,markers=[],features=[],parcels=[],timer
+ let choice={},mode='explore',planner,frame=0,active=true,markers=[],features=[],parcels=[],timer
  const pointers=new Map()
  const goal=()=>transitionScale(innerHeight,innerWidth)
  const minScale=()=>min(v.w/spanX,v.h/spanZ)*.86
@@ -138,6 +140,7 @@ export function showAtlas(root,s,options,api){
   ctx.restore()
   ctx.save();parcels=drawDetail(ctx,v,s,all)||[];ctx.restore()
   ctx.save();features=drawLayers(ctx,v,s,enabled,all)||[];ctx.restore()
+  drawLinks(ctx,v,s.longwater,mode==='explore'?choice.path:null)
   markers=drawLabels(ctx,v,all,selected,here)
   drawDetailLabels(ctx,v,parcels,markers)
   if(mode!=='explore')planner?.draw(ctx,v)
@@ -151,7 +154,7 @@ export function showAtlas(root,s,options,api){
  }
  function destinations(){
   let html='<select aria-label="Find a place" id="atlasFind"><option value="">Find a place…</option>'
-  for(const [kind,name] of [['town','Towns & districts'],['settlement','Settlements'],['site','Longwater'],['project','Projects'],['pin','Pins']]){
+  for(const [kind,name] of [['town','Towns & districts'],['landing','Settlement sites'],['settlement','Settlements'],['site','Longwater'],['project','Projects'],['pin','Pins']]){
    const list=all.filter(p=>p.kind===kind)
    if(list.length)html+='<optgroup label="'+name+'">'+optionsFor(list)+'</optgroup>'
   }
@@ -184,8 +187,8 @@ export function showAtlas(root,s,options,api){
   if(!city)html+=button('land','Survey land & forest')
   if(city&&(town===0||town>=5))html+=button(town>=8?'north':'ferry',town>=8?'Marine Highway & flights':'Ferry services')
   html+=facts(p)
-  if(p.kind==='settlement')html+=button('start','Connect this settlement')
-  if(!city)html+=settlementPanel(s,p)
+  if(!city)html+=settlementPanel(s,p,choice)
+  if(p.kind==='settlement')html+=button('start','Draw local infrastructure')
   return html
  }
  function render(reset=false){
@@ -195,21 +198,21 @@ export function showAtlas(root,s,options,api){
   q('[data-atlas=projects]').textContent=planner?'Route':'Build'
   if(mode==='projects')panel.innerHTML=planner?planner.panel():
    '<small>Regional planning</small><h2>Develop the territory</h2><p>Draw roads, rail, trails and power lines. Review the terrain, cost and clearing before funding.</p>'+
-   button('route','Draw infrastructure','primary')+button('settle','Find settlement land')+button('regional','Manage the network')+
+   alerts(s.longwater)+button('settle','Start a settlement','primary')+button('route','Draw infrastructure')+button('regional','Manage the network')+
    '<hr><small>At the selected point</small><p>'+escape(selected?.name||'Survey point')+'</p>'+
    button('start','Start a route here')+button('land','Land use & forestry')
   else if(mode==='layers')panel.innerHTML='<small>Map layers</small>'+layers.map(l=>
    '<button data-layer="'+l.id+'" aria-pressed="'+enabled.has(l.id)+'" style="--swatch:'+l.color+'">'+l.name+'</button>'+
    (enabled.has(l.id)?'<p>'+escape(l.legend)+'</p>':'')).join('')+button('clear','Clear layers')
-  else panel.innerHTML=destinations()+info()+'<hr><small>Regional tools</small>'+
-   button('regional','Manage the network')+button('settle','Find settlement land')+
+  else panel.innerHTML=destinations()+alerts(s.longwater)+button('settle','Start a settlement')+info()+'<hr><small>Regional tools</small>'+
+   button('regional','Manage the network')+
    '<p>Pan or pinch to explore. Zoom all the way in to enter a town or the wilderness. The clock pauses while the atlas is open.</p>'
   if(reset)panel.scrollTop=0
  }
  function select(p,center=false){
-  selected=p;mode='explore'
+  choice={};selected=p;mode='explore'
   if(center)focus(p,min(goal()*.64,p.kind==='town'?.95:p.kind==='settlement'?.65:.25))
-  draw();render(true)
+  render(true);draw()
  }
  function pick(x,y){
   const point=v.point(x,y)
@@ -241,13 +244,46 @@ export function showAtlas(root,s,options,api){
   render(true);redraw()
  }
  function settlement(id){
+  const f=s.longwater,p=selected||v
+  const scroll=()=>panel.querySelector('.atlasLinks')?.scrollIntoView({block:'start'})
+  if(id.startsWith('go-')){
+   const target=all.find(q=>address(q)===id.slice(3)&&forestPlace(q))
+   if(target){
+    select(target,true)
+    if(panel.querySelector('[data-settlement=found]'))panel.querySelector('[data-settlement-name]').scrollIntoView({block:'start'})
+    else scroll()
+   }
+   return
+  }
+  if(id==='more'){choice={add:true};render();scroll();return draw()}
+  if(id.startsWith('fit')){
+   const path=id==='fit'?choice.path:linkPath(f.links[+id.split('-')[1]])
+   if(path){v.fit(path,.72);draw()}
+   return
+  }
+  if(id.startsWith('calendar-')){
+   const days=f.links[+id.split('-')[1]].due-s.day
+   if(days>0)return navigate(api.advance,days,p)
+   return
+  }
+  if(/^(fund|resume-|pause-|frequency-)/.test(id)){
+   const result=linkAction(s,p,id,choice)
+   if(!result.changed)return tell(result.message)
+   updateWorld(result.message)
+   select(all.find(q=>forestPlace(q)&&same(q,p))||p,true)
+   scroll()
+   return
+  }
   const result=settlementAction(s,selected||v,id,panel)
   if(result.changed)updateWorld(result.message)
   else tell(result.message)
   if(result.point){
    if(id==='find')enabled.add('development')
    select(result.point,true)
-   panel.querySelector('[data-settlement-name]')?.scrollIntoView({block:'nearest'})
+   if(id==='find'){
+    scroll()
+    if(choice.path){v.fit(choice.path,.72);draw()}
+   }
   }
  }
  function choose(id){
@@ -287,6 +323,13 @@ export function showAtlas(root,s,options,api){
  }
  root.onchange=e=>{
   const el=e.target
+  if(el.matches('[data-link-source],[data-link-mode]')){
+   choice={source:q('[data-link-source]').value,mode:q('[data-link-mode]').value,add:true}
+   render()
+   if(choice.path)v.fit(choice.path,.72)
+   draw()
+   return
+  }
   if(el.id==='atlasFind'&&el.value)select(all.find(p=>p.id===el.value),true)
   if(el.dataset.projectOption)planner?.click(el.dataset.projectOption+':'+el.value)
  }
@@ -346,7 +389,9 @@ export function showAtlas(root,s,options,api){
   }else selected=all.find(p=>same(p,selected))||selected
  }else if(options.focus!=null||api.town>=8)focus(selected,.7)
  else range('sound')
- draw();render()
+ render();draw()
+ if(options.settle)settlement('find')
+ if(options.connection)(panel.querySelector('[data-settlement-name]')||panel.querySelector('.atlasLinks'))?.scrollIntoView({block:'start'})
 }
 
 // Give selected places first choice of label position. Every drawn label is a tap target.

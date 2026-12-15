@@ -48,7 +48,7 @@ export function earnings(state,town,brief,b,forecast,{money,signed,btn,row,open,
   row('Active frontages & parks',signed(f.frontages))+row('Beauty & culture',signed(f.culture))+row('Satisfaction',signed(f.satisfaction))+
   line('Connections & projects',f.links+f.projects+f.roads)+line('Bus & bike service',f.buses+f.bikes)+
   line('Robotics crews',f.crews)+line('Congestion',f.traffic)+'</details>'+row('Balance before upkeep',signed(b.receipts))+
-  '<hr><small>Daily costs</small>'+line('Forest works & cleanup',-b.forestCare)+line('Station upkeep',-b.fuel.upkeep)+
+  '<hr><small>Daily costs</small>'+line('Forest works, settlement routes & cleanup',-b.forestCare)+line('Station upkeep',-b.fuel.upkeep)+
   line('Coast Road services',-b.coastCare)+line('Highway upkeep',-b.highways)+line('Parking lift upkeep',-b.parking)+line('Weather & noise protection',-b.roadCare)+
   line('Curbs, decks & required bays',-b.curb.upkeep)+line('Apartment garages',-b.garages)+
   row('Buildings & grounds',signed(-b.sites))+row('Rail upkeep',signed(-b.rail))+row('Ferry upkeep',signed(-b.ferries))+

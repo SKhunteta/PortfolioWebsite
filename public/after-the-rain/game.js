@@ -4232,7 +4232,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  if(midnight){
   if(!tutorial)ageCars(state,endingPlan)
   communityNight(state,coords)
-  state.minute-=1440;state.day++;if(!tutorial)advanceSettlements(state,history)
+  state.minute-=1440;state.day++
   advanceTimeline(state);beforeCensus=openCensusDay(state);driftTrust(state);syncPeople(state,coords)
   pipStreet.daily(state,coords)
   northDay(state)
@@ -4307,7 +4307,10 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   const text='Highway '+number+' opened · '+stopName(a)+' – '+stopName(b)
   history(text,'project');note(text)
  })
- if(!tutorial)forestDay(state,(text,kind='detail')=>history(text,kind))
+ if(!tutorial){
+  forestDay(state,(text,kind='detail')=>history(text,kind))
+  advanceSettlements(state,(text,kind)=>{history(text,kind);note(text)})
+ }
  closeCensusDay(state,beforeCensus,profiles)
  if(!tutorial)councilDay(state,roster(state),coords,travelPlan(state),(d,label,met)=>{
   const delta=changeTrust(state,met?2:-2)
@@ -4401,9 +4404,9 @@ function confirmImport(incoming,reset){
   importDialog.showModal()
  })
 }
-function planAdvance(choice){
+function planAdvance(choice,site){
  if(tutorial||roadTrip||escort||excursion||ride||viewing||changing)return note('Finish the current journey or practice first.')
- const days=skipLength(state.day,choice)
+ const days=site?choice:skipLength(state.day,choice)
  const end=state.day+days,years=state.timeline.years.length
  const title=$('#advanceTitle'),detail=$('#advanceDetail'),bar=$('#advanceBar')
  const start=$('#advanceStart'),stop=$('#advanceStop')
@@ -4435,7 +4438,8 @@ function planAdvance(choice){
    metrics=survey();build();dirty=false
    if(!mode&&!platform&&!onRoof&&blocked(pos.x,pos.z))walkAt(pos.x,pos.z,yaw,pitch)
    const saved=save()
-   if(choice==='season'||choice==='year'||state.timeline.years.length>years)openPanel('timeline')
+   if(site)openAtlas({...site,scale:.24,connection:true})
+   else if(choice==='season'||choice==='year'||state.timeline.years.length>years)openPanel('timeline')
    else show()
    note(saved&&saveStatus==='ok'?'City clock · '+dateStr():saveMessages[saveStatus])
   }
@@ -5304,7 +5308,7 @@ function hubPanel(){
  if(transportPanels.includes(panel))return transportPanel(state,town,panel,{head,row,btn,field,choose,money:roadMoney,coords,address,people:roster(state)})
  if(panel==='cars')return head('Cars & parking')+garageDirectory()+btn('transport','Daily travel & policy','storyLink')+registry(state,town,carPage,{btn,row,address,people:roster(state)},inspectedCar)
  if(panel==='fuel')return head('EV charging & gas')+fuelPanel(state,town,{row,btn,money})
- if(panel==='buildMenu')return head('Build')+link('plan','Pan across town')+(tutorial?'':'<p>Check payback before you build. Pay in full or finance with 20% down.</p>')+link('dining','Restaurants & fast food')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
+ if(panel==='buildMenu')return head('Build')+(tutorial?'':btn('newSettlement','Start a settlement · Connect to a town','action'))+link('plan','Pan across town')+(tutorial?'':'<p>Check payback before you build. Pay in full or finance with 20% down.</p>')+link('dining','Restaurants & fast food')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
   (!tutorial?link('coast','Coast Road · Develop land'):'')+link('grid',town>=6?'Paths & boardwalks':'Street grid · Design a block')+(!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
@@ -6931,7 +6935,7 @@ function openAtlas(options={}){
    return save()?'':saveMessages[saveStatus]
   },
   leave(){last=performance.now();keys={}},
-  visit:atlasWalk,camera:atlasCamera,forest:forestVisit,resume:openAtlas,
+  advance:planAdvance,visit:atlasWalk,camera:atlasCamera,forest:forestVisit,resume:openAtlas,
   region:(id,view)=>openMap(id,view==='ferries',false,null,view),
   regional:(link,style)=>openMap(link[0]==='h'?roads[+link[1]].a:+link[1],false,link[0]==='h',{link,style}),
   preview(id,x,z){
@@ -7108,6 +7112,7 @@ function action(id){
  }
  if(id==='startPlace')return explorePlace(+$('#startTown').value)
  if(id==='values')return openMap(town,false,false,null,'values')
+ if(id==='newSettlement')return openAtlas({settle:true})
  if(id==='worldMap')return openAtlas()
  if(id==='panDrag'){orbitDrag=!orbitDrag;return show()}
  if(id==='recenter')return focusSite()

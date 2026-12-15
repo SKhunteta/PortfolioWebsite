@@ -36,6 +36,23 @@ def verify(page, url):
     page.select_option('#atlasFind', 'town-0')
     tap('projects')
     tap('settle')
+    assert not page.locator('[data-settlement=found]').count()
+    assert page.locator('[data-link-mode] option').count() == 7
+    page.select_option('[data-link-mode]', 'ferry')
+    page.locator('[data-settlement=fit]').tap()
+    page.locator('[data-settlement=fund]').tap()
+    assert saved()['longwater']['links'][0]['mode'] == 'ferry'
+    tap('exit')
+    page.reload()
+    page.wait_for_selector('#loading.gone', state='attached')
+    page.locator('nav [data-act=metro]').tap()
+    tap('layers')
+    for _ in range(page.locator('[data-layer][aria-pressed=false]').count()):
+        page.locator('[data-layer][aria-pressed=false]').first.tap()
+    tap('explore')
+    page.locator('[data-settlement^=go-]').first.tap()
+    page.locator('[data-settlement=calendar-0]').tap()
+    page.locator('#advanceStart').tap()
     page.fill('[data-settlement-name]', 'Tern Bay')
     page.locator('[data-settlement=found]').tap()
     page.locator('[data-settlement=add-5]').tap()

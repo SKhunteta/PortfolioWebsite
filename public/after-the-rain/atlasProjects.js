@@ -28,7 +28,7 @@ export function projectPlanner(s,{refresh,commit,end,fit,regional},initial){
  let message='',review=false,done=false
  if(points.length&&[...gates.filter(Boolean),...sites,...f.projects].some(q=>dist(q,initial)<(q.use==null?30:51))){
   points=[]
-  message=village?'Bring the route within 1 km of the village. Leave space for the buildings.':'Start beyond the buildings or trailhead.'
+  message=village?'Local works improve the area. Manage supply routes from the settlement panel.':'Start beyond the buildings or trailhead.'
  }
  function approach(){
   // Look for a short surface approach clear of the occupied village centre.
@@ -78,7 +78,8 @@ export function projectPlanner(s,{refresh,commit,end,fit,regional},initial){
   const segments=pieces(quote)
   for(const p of f.projects)if(p.village&&segments.some(a=>!a.bore&&Math.abs(a.m.x-p.x)<1050&&Math.abs(a.m.z-p.z)<1050)){
    const now=outlook(f,p).target,later=outlook(future,p).target
-   if(later!==now)h+='<p>'+p.name.replace(/[<>&]/g,'')+' · Projected residents '+now+' → '+later+' once open</p>'
+   if(!outlook(f,p).access)h+='<p>Local works alone cannot restore supplies. Choose a connection in the settlement panel.</p>'
+   else if(later!==now)h+='<p>'+p.name.replace(/[<>&]/g,'')+' · Projected residents '+now+' → '+later+' once open</p>'
   }
   if(link){
    const i=+link[1]

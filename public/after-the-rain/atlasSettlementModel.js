@@ -7,18 +7,33 @@ export function charter(project,day,saved){
   const founded=count(saved?.founded,today,today)
   project.village={
    founded,last:Math.max(founded,count(saved?.last,today,today)),
-   population:count(saved?.population,4000,12),
+   isolated:count(saved?.isolated,365,0),population:count(saved?.population,4000,12),
    market:saved?.market===true,school:saved?.school===true
   }
  }
  return project
 }
-export function projectIncome(p,base){
- if(!p.village)return base
- const n=p.village.population
- return Math.min(base,n)+Math.floor(Math.max(0,n-12)/12)
+export function supply(v){
+ const days=v?.isolated||0
+ return {food:Math.min(100,days*10),building:Math.min(75,days*5),loss:Math.min(100,days*8)}
 }
-export const civicCost=p=>p.village?(p.village.school?2:0)+(p.village.market?1:0):0
+function localVillage(f,p){
+ if(p.village)return p.village
+ let best,d=1000
+ for(const q of f?.projects||[])if(q.village){
+  const r=Math.hypot(p.x-q.x,p.z-q.z)
+  if(r<d){best=q.village;d=r}
+ }
+ return best
+}
+export const localMarkup=(f,p)=>supply(localVillage(f,p)).building
+export function projectIncome(p,base,f){
+ const factor=(100-supply(localVillage(f,p)).loss)/100
+ if(!p.village)return Math.floor(base*factor)
+ const n=p.village.population
+ return Math.floor((Math.min(base,n)+Math.floor(Math.max(0,n-12)/12))*factor)
+}
+export const civicCost=p=>p.village?(p.village.school?2:0)+(p.village.market?1+Math.round(supply(p.village).food/100):0):0
 
 // Shared by the close atlas, streamed scenery and pedestrian collisions.
 export function settlementBuildings(p){

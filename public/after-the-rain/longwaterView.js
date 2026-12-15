@@ -209,12 +209,14 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
      bar(btn('zoom','Zoom here',''),btn('mark',pin>=0?'Remove pin':'Save pin',''))+
      (project>=0?btn('build','Manage project'):'')
    }else if(project>=0){
-    h+='<p>'+uses[p.use][0]+' · +'+money(projectIncome(p,uses[p.use][2]))+' per budget</p>'+btn('walk','Visit project','primary')+btn('remove','Remove and begin regrowth')
+    h+='<p>'+uses[p.use][0]+' · +'+money(projectIncome(p,uses[p.use][2],f))+' per budget</p>'+btn('walk','Visit project','primary')+(returnAtlas&&(p.village||p.use===3)?btn('supply','Settlement connections · Map'):'')+btn('remove','Remove and begin regrowth')
    }else{
     const error=checkSite(f,p,use)
     h+='<select aria-label="Project type" id="lwuse">'+uses.map(([name,cost],i)=>'<option value="'+i+'" '+(use===i?'selected':'')+'>'+name+' · '+money(cost)+'</option>').join('')+'</select><p>'+uses[use][4]+' +'+money(uses[use][2])+' per budget.</p>'
     const quote=error?null:forestLot(s,p,use)
-    h+=error?'<p class="lwalert">'+error+'</p>':'<p>Clears '+quote.felled+' trees · '+quote.wood+' m³ of timber'+(quote.discount?' · local boards save '+money(quote.discount):'')+'</p><input maxlength="36" aria-label="Forest project name" placeholder="Name this project">'+btn('place','Build · '+money(quote.cost),'primary')
+    if(!error&&use===4&&returnAtlas)h+='<p>Connect this site to a populated town before founding.</p>'+btn('supply','Plan connection · Map','primary')
+    else h+=error?'<p class="lwalert">'+error+'</p>':'<p>Clears '+quote.felled+' trees · '+quote.wood+' m³ of timber'+(quote.discount?' · local boards save '+money(quote.discount):'')+'</p><input maxlength="36" aria-label="Forest project name" placeholder="Name this project">'+btn('place','Build · '+money(quote.cost),'primary')
+    if(use===3)h+='<p>Connect the housing to a town and open a workplace nearby to form a hamlet.</p>'
     h+=btn('near','Find nearby suitable land')+btn('zoom','Inspect on map')
    }
    h+='</div><div role="status" class="lwalert">'+alert+'</div>'
@@ -406,6 +408,10 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   if(id==='maps')return openMaps('longwater')
   if(id==='northern'){exit();return northern()}
   if(id==='guide'){reset();controls();return guide()}
+  if(id==='supply'&&returnAtlas){
+   const point=dot(selection)
+   exit();return returnAtlas({...point,scale:.25,connection:true,selected:point})
+  }
   if(id==='world'&&returnAtlas)return worldMap()
   if(id==='exit')return goBack()
   if(id==='back')return end()
@@ -460,6 +466,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
    q('.lwcard').innerHTML='<p>Remove this project? Young trees will take years to grow. There is no refund.</p>'+bar(btn('restore','Restore forest','primary'),btn('build','Cancel',''));return
   }
   if(id==='restore'&&f.projects.includes(selection)){
+   f.links=f.links.filter(l=>l.from.x!==selection.x||l.from.z!==selection.z)
    f.projects.splice(f.projects.indexOf(selection),1);record('Longwater · '+selection.name+' removed')
    reclaim(f,selection);staff();stands=standReader(f)
    selection=dot(selection);alert='Clearing returned to the forest. Save a pin to follow regrowth.';keep();return panel()

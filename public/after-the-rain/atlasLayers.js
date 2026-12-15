@@ -154,7 +154,7 @@ function community(ctx,p,n,fish,power){
    const q=outlook(s.longwater,site)
    if(on('economy'))add(lilac,q.work+' local jobs',8+sqrt(q.work))
    if(on('energy'))add(q.power?lemon:amber,q.power?'Transmission nearby':'No nearby transmission')
-   if(on('transport'))notes.push(q.access?'Freight link nearby':'No nearby freight link',q.trail?'Trail access':'No trail nearby')
+   if(on('transport'))notes.push(q.access?'Connected to supplies':'Isolated · open a supply route',q.trail?'Trail access':'No trail nearby')
    if(on('accessibility'))add(site.village.market?mint:rose,[site.village.market?'General store':'No store',site.village.school?'School':'No school'].join(' · '))
    if(on('development'))add(amber,q.beds+' beds · projected population '+q.target)
   }
