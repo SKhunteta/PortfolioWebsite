@@ -1,3 +1,4 @@
+import {station} from './listening.js'
 import {portsNorth} from './northernRoutes.js'
 import {surveyForest,width,length,colors,hash,inside,clamp} from './longwater.js'
 import {isCut,pieces,workPoint} from './forestFootprint.js'
@@ -95,6 +96,7 @@ export function atlas(canvas,f,select){
    sites.forEach(s=>mark(s,s.label,'#f6d69f'))
    gates.forEach((s,i)=>s&&mark(s,s.name,'#cee6f9',i>=6?-1:1,0,'town'))
   }
+  if(!land)mark(station,zoom<2?'':'Listening station','#91e1bd',-1,0,'town')
   if(!land)for(const q of portsNorth)mark(q,q.name,'#ffc64d',1,0,'town')
   for(const q of [...f.pins,...f.projects])mark(q,zoom>22?q.name:'',q.use==null?'#87dfdd':'#ffa96e',1,0,'town')
   function corridor(q,planned){

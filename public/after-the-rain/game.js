@@ -31,6 +31,7 @@ import {demographics} from './demographics.js'
 import {restoreCensus,openCensusDay,closeCensusDay,populations,settlementChange} from './census.js'
 import {profilesFor,migrationFor} from './migration.js'
 import {develop,toggleZone} from './development.js'
+import {jobs as repairJobs,repairKit,repairPanel,schedule as scheduledRepairs,drawRepairs,duration as repairDuration} from './repairs.js'
 import * as rainLife from './rainLife.js'
 import * as encounters from './encounters.js'
 import * as nature from './naturalHistory.js'
@@ -1938,6 +1939,8 @@ const boards=mapBoards(tex,()=>{cacheKey='';if(gpu)uploadScene(world,false)})
 let actors=buildActors()
 box(0,0,0,.069,.069,.069,0x182c35)
 actors.clockPin=end(0,0,0,0,false)
+actors.repairs=repairKit({box,end})
+let repairPreview=null
 actors.evening=eveningKit({box,end})
 actors.liner=liner({box,pole,quad,end})
 actors.cruise=cruiseKit({box,pole,quad,end,sign,facade})
@@ -3460,6 +3463,9 @@ function moveActors(dt){
  if(!roadTrip&&town<6)parkedCars(push)
  if(viewing)viewing.catParts=showCat(viewing.room,actors.cats,t,push,pos)
  if(drawing&&!drawing.list&&sample)push(sample,drawing.p.x,0,drawing.p.z,drawing.p.r*PI/2)
+ if(repairPreview&&(t-repairPreview.at>=repairDuration||repairPreview.town!==town||repairPreview.state!==state))repairPreview=null
+ const repairs=roadTrip||viewing||drawing||tutorial?[]:scheduledRepairs(state,town,streetWidth,t,repairPreview)
+ if(repairs.length)drawRepairs(repairs,pos,actors.repairs,push)
  if(!roadTrip&&!viewing&&!drawing)streetMoment(state,town,t,pos,actors,push,dressWalker,walkLegs)
  if(ports[town])harborActors(push)
  if(town===4||town===6)industryMotion(town,state.region.industry,actors,push,state.seconds)
@@ -3529,7 +3535,7 @@ function moveActors(dt){
  // Keep the companion out of the lens at close quarters.
  const concert=state.minute>=1260&&state.minute<1320&&!roadTrip&&!viewing&&localDay(state,town,coords)
  const listening=concert?.live&&hypot(pos.x-concert.venue.x,pos.z-concert.venue.z)<10
- if(!mode&&!ride&&!viewing&&(listening||crouched||rainLife.focus(state,town,pos,t))){
+ if(!mode&&!ride&&!viewing&&(listening||crouched||repairs.some(j=>j.time>=0&&hypot(j.x-pos.x,j.z-pos.z)<4)||rainLife.focus(state,town,pos,t))){
   target.x=pos.x+cos(yaw)*1.2
   target.z=pos.z+sin(yaw)*1.2
  }
@@ -4904,7 +4910,7 @@ function hubPanel(){
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
-  link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
+  link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+(tutorial?'':link('listeningStation','Longwater Listening Station · Play tapes'))+(!tutorial&&!ride?link('repairs','Storm repairs · Watch the machines'):'')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
  if(transportPanels.includes(panel))return transportPanel(state,town,panel,{head,row,btn,field,choose,money:roadMoney,coords,address,people:roster(state)})
  if(panel==='cars')return head('Cars & parking')+garageDirectory()+btn('transport','Daily travel & policy','storyLink')+registry(state,town,carPage,{btn,row,address,people:roster(state)},inspectedCar)
@@ -4953,6 +4959,7 @@ function show(){
  let html=btn('close','×','dismiss','aria-label="Close panel"')
  const head=(a,b)=>'<small>'+a+'</small><h2>'+b+'</h2>'
  if(panel==='north')html+=northernPanel(state,town,northPage,northIndex,btn,row)+btn('mapsNorth','Illustrated maps','action')
+ else if(panel==='repairs')html+=repairPanel(state,town,streetWidth,btn)
  else if(panel==='coast')html+=coastPanel(state,town,coastView,!!roadTrip,{btn,row,choose,money})
  else if(hubs.includes(panel))html+=hubPanel()
  else if(panel==='community')html+=communityPanel(state,town,coords,communityTab,{btn,row})
@@ -5060,6 +5067,7 @@ function show(){
  html+=head('City clock',dateStr())+field('Simulation',choose('speed',['Paused','Normal','Fast ×5','Time lapse ×60'],[0,1,5,60].indexOf(state.speed)))+
  btn('aurora','Northern Lights · Clear at 23:00','action')+
  '<p>'+(ride?'Look out the train window.':'Visit '+lookouts[town].name.split(' · ')[0]+'.')+' The lights are strongest on clear autumn and winter nights.</p>'+
+ (!tutorial&&!ride?btn('repairs','Storm repairs · Watch the machines','action'):'')+
  '<hr><small>Advance the calendar</small><div class="buttons">'+btn('advance-day','One day')+btn('advance-week','One week')+'</div>'+
  '<div class="buttons">'+btn('advance-season','Next season')+btn('advance-year','Skip a year')+'</div>'+
  '<p>Income arrives at 06:00, noon and 18:00. Midnight settles the balance and loan payments. Advancing time works even when paused.</p><hr>'+
@@ -6730,6 +6738,18 @@ function action(id){
   return
  }
  if(id==='forestry')return forestVisit('forestry')
+ if(id==='repairs'||/^repair-[0-2]$/.test(id)){
+  if(tutorial||ride||roadTrip||excursion||cycling)return note('Finish your trip or practice before visiting the crew.')
+  if(id==='repairs')return openPanel('repairs')
+  const index=Number(id.at(-1)),job=repairJobs(town,streetWidth)[index]
+  tour.stop();following=false
+  if(job.kind==='board')walkAt(job.x+2.12,job.z-.76,-PI/2-.27,-.52)
+  else walkAt(job.x+.76,job.z+2.12,-.27,-.52)
+  repairPreview={town,state,index,at:t}
+  note('Public works · '+job.label+' · 30 s preview')
+  return
+ }
+ if(id==='listeningStation')return forestVisit('station')
  if(id==='longwater'||id==='forestLand')return forestVisit(id==='forestLand'?'build':'explore')
  if(panel==='population'&&!tutorial){
   if(id.startsWith('zone-')){

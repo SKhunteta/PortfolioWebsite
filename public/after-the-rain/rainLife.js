@@ -41,12 +41,18 @@ export function restore(s){
  const r=s.rainLife
  s.rainLife=r&&Number.isFinite(r.since)&&r.since>=0&&r.since<=s.seconds&&typeof r.wet==='boolean'?
   {since:r.since,wet:r.wet,shower:r.shower===true}:{since:s.seconds,wet:wet(s.weather),shower:false}
+ s.rainLife.storm=typeof r?.storm==='boolean'?r.storm:s.weather===3&&!s.sound?.view
+ if(Number.isFinite(r?.repairAt)&&r.repairAt>=0&&r.repairAt<=s.seconds)s.rainLife.repairAt=r.repairAt
  trackWeather(s)
 }
 export function trackWeather(s){
  if(!s.rainLife)return restore(s)
  if(s.sound?.view)return
  const r=s.rainLife,now=wet(s.weather)
+ // A downpour can taper to drizzle without changing the wet/dry flag.
+ if(r.storm&&s.weather!==3)r.repairAt=s.seconds
+ r.storm=s.weather===3
+ if(r.storm)delete r.repairAt
  if(r.wet===now)return
  r.shower=!now&&s.weather!==4
  r.wet=now

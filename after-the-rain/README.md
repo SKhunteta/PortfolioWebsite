@@ -27,6 +27,18 @@ The runtime and assets are local. No keys, backend, build or external fetches ar
 - Keep one tab open for the city. If you see **Saving off**, export any changes you want to keep in this tab. Close the other game tab, then choose **Controls and saves → Reload saved city** to resume the saved copy.
 - If browser storage is full or blocked, **Import city** offers to open a valid file for this session only. Cancel to keep your current game. Continuing leaves your browser save untouched and disables saving in this tab. **Export city** before closing or reloading. Once storage is available, reload and import your latest file to resume saving.
 
+## Longwater Listening Station and storm repairs
+
+Open **Explore → Longwater Listening Station** or choose the station in the Longwater forest atlas. On foot within 25 metres, **Listen to tapes** opens three nine-second recordings. Each has a pulse strip, a description and an operator’s note. Play starts audio only for that tape. Switching reels, leaving the archive or hiding the tab stops playback.
+
+In the 3D clearing, change the outing time to see Jo and Inez arrive at dawn, eat lunch at noon or take the forestry shuttle at dusk. At night the dishes run unattended. The crew follows the outing’s time of day, separate from the city payroll. Software mode shows a simplified building and dishes with the same tape archive.
+
+In all seven Sound towns, **Heavy rain** ending starts three automatic maintenance jobs. The first machine seals a sidewalk crack. The next clears a drain. The last resets a slab or replaces a plank on Red Bridge or an island boardwalk. Jobs start 40 simulation seconds apart and run for 30 seconds each. They resume with the city save and have no cost or impact on travel.
+
+Open **Explore → Storm repairs** or **City clock → Storm repairs** to preview any job locally, even while paused. Each demonstration moves the camera to the site and leaves the city clock settings and weather alone.
+
+Run `node after-the-rain/check-listening-repairs.mjs` to exercise signal generation, storm transitions, reloads and all 21 visits.
+
 ## Northern Lights
 
 Select **City clock → Northern Lights · Clear at 23:00** to set tonight's weather and move to a local lookout. In Alderton this takes you to the West Promenade pier. Each of the seven communities has a different view. On a Sound Line train, the camera turns toward the window and the ride continues. The shortcut keeps your date and simulation speed.

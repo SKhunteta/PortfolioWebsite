@@ -63,3 +63,13 @@
 #longwater aside{min-width:0;overflow-wrap:anywhere}
 #longwater .forestEstimate,#region .forestEstimate{font-size:13px;line-height:1.6;margin:10px 0;color:#c8d6d6}
 #longwater .forestEstimate b,#region .forestEstimate b{font-size:15px;color:#f1d7a6}
+#longwater .lwdeck{position:absolute;right:14px;top:72px;padding:9px 14px;background:#193934ed;border:1px solid #e5bf86;color:#ffe2a5}
+#longwater .lwreceiver{position:absolute;inset:0;margin:auto;width:min(380px,95%);height:fit-content;max-height:94%;overflow:auto;background:#102629fa;border:1px solid #73948a;border-radius:8px;padding:18px;box-shadow:0 12px 40px #00141785;touch-action:pan-y}
+#longwater .lwreceiver h2{margin:6px 0}
+#longwater .lwreceiver h3{margin:14px 0 8px;color:#ffe0a6}
+#longwater .lwreceiver svg{display:block;width:100%;background:#081b1d}
+#longwater .lwreceiver .lwlog{color:#f8edce;font:italic 16px/1.4 Georgia}
+#longwater .lwreceiver p{margin:8px 0 12px}
+#longwater .lwreceiver [role=status]{font-size:13px}
+#longwater .lwfield:has(.lwreceiver:not([hidden]))>:not(canvas):not(.lwreceiver){visibility:hidden}
+@media(max-width:600px){#longwater .lwdeck{top:132px}}
