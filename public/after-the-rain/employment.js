@@ -1,3 +1,4 @@
+import {hire} from './machinePolicy.js'
 import {frontage} from './coastRoad.js'
 import {active,sectors} from './premises.js'
 import {foodType,formats} from './groceries.js'
@@ -57,5 +58,6 @@ export function employment(s,d){
  else if(r.rail?.[d])add(8+(r.life?.[d]?.entry?2:0),'Sound Line','Conductor')
  for(const line of r.lines||[])if(line.id===d)add(3,'Local buses','Bus driver')
  for(const i of edges(d))add(2*r.sea?.levels?.[i],'Ferries','Deckhand')
+ add(...hire(s,d))
  return {jobs,sector,occupation}
 }

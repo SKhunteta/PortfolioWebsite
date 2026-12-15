@@ -13,6 +13,17 @@ Use **Map** or zoom out from street level to the aerial view and continue out to
 - **Supply routes** lists active and suspended connections. Roads, commuter rail, hiking trails and airstrips create physical works. Ferry, floatplane and Mill River services use the surveyed shore or river corridor. A trail supports 18 people, a floatplane 150 and frequent ferries 1,600. The weakest link on the best route back to a regional town limits growth. Populated villages can supply other settlements. Add a second route for resilience.
 - **Restore access** flags isolated settlements, including centres imported without a route. Prices rise, businesses earn less and families start leaving after two days of reserves. Residents protest on day five. Restore service to bring families back, even after abandonment. The Longwater census counts these communities separately from the Sound's household roster.
 
+## The First Machine
+
+Open **Pip → The First Machine** or find the casebook under **Explore**. You can also encounter the photograph while exploring Last Chance in the Longwater. Opening the invitation leaves the story off. Choose **Open the casebook** to investigate. The casebook picks up historical objects you already found.
+
+- Start with the valley records, the disconnected telegraph, or the 1938 expedition. Any of these routes can lead to Shaft No. 2. The field instruments work with sound muted.
+- At the headframe, restore the cage for free. Walk with the keyboard or touch controls, or use **Survey** to travel between the eight rooms. **Surface** leaves the mine. Reopen the casebook to return.
+- Contact is optional. Afterwards you can compare robot designs, consider a site charter, or follow the stone tracings elsewhere in the Sound. Only a confirmed charter can spend city funds. You can leave the council table without deciding.
+- Choose **Pause this investigation** in the casebook to suspend the charter and hide local prompts. Resume from Pip or Explore. No step is required to develop the city.
+
+Run the story checks from the repository root with `for check in after-the-rain/check-last-chance.mjs after-the-rain/check-machine-*.mjs; do node "$check" || exit 1; done`.
+
 ## Running the game
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the game](http://127.0.0.1:8080/after-the-rain/). With the portfolio's regular `npm run dev` server, open `/after-the-rain/index.html`: the dev server answers `/after-the-rain/` with the React site. The production build serves both paths.
@@ -561,12 +572,26 @@ Run `node after-the-rain/check-people.mjs` alongside the housing, transport, reg
 
 Open **Explore → Longwater Rainforest**, **Map → Longwater Rainforest** or **Build → Longwater · Land use**. The atlas pauses the city clock. A forest outing returns to the original district. The seven town approaches are forest trailheads outside the existing district scenes.
 
+- Choose **Last Chance · Gold Rush ghost town → Walk here** or open it from the Widow’s Inlet guide. Follow the freight road north from the gate for the six original field notes, or open **1901 journal** for the wider valley.
 - Pick a trailhead or tap the map. Pinch or scroll to zoom and drag to pan. **Zoom here** shows local contours. E and S are distances from the northwest corner in kilometres.
 - **Walk here** uses WASD or the touch stick. Drag to look, use **Pace** or Shift on foot, or choose automatic movement. A kayak takes over on water. **Fly** and **Land** switch views. M or Escape returns to the atlas. F downloads the view. **Return** closes the outing. Resume the last position from Explore.
 - Visit all eight trailheads on foot to fill Pip’s field notes. Save up to 48 named pins. Season starts with the civic calendar or its selected festival. Local season, sky and time previews last for this visit.
 - The 510 km north–south survey covers 58,000 km² of land counted by one-kilometre cell centres. 45% is wilderness and 25% is watershed. Managed forest (20%) allows cabins, cooperatives, sawmills, lumberyards and lodges. Settlement land (10%) also permits housing and village centres. Water, steep slopes, boundaries and clearance can prevent construction. **Find nearby suitable land** searches cell centres. Tap for more precise siting.
 - Named projects use city funds and contribute to the municipal ledger each budget period. They are aggregate developments, separate from town leases and resident rosters. Up to 200 can be saved. Removing a project starts regrowth without a refund.
 - WebGL 2 streams terrain and scenery in tiles. The simplified canvas fallback shows terrain and location markers. The atlas, projects and field notes work with either renderer.
+
+### Last Chance and the freight road
+
+The freight road runs twelve miles from the steamer landing to the headwaters. The gate puts you near the north end, 400 metres south of the mine. On foot, tap **1901 journal** or press **J**. Use **Travel** to jump to any of ten districts, eleven relay stops or the south approach to **Two Baskets Bridge**. Walk north past the ruined railway trestle for the timber arch, creek and spruce grove. The ridge observation station is on the far side.
+
+- Tap a doorway to enter or walk through it. Press **E** for the first nearby action, or tap the particular action you want. Open drawers, check foundations and read brass plaques. The six original **Inspect** stops appear in **Field notes**. The journal keeps the wider collection under **Objects**.
+- Start at the Gazette office in Civic Square. Open its drawer to unlock ten surviving issues. Compare the fire report with the historical society’s plaque. Visit the photography studio to examine the glass plates and switch between the old and present views.
+- Enter Town Hall for the census. **Families** links each household to two objects and a grave. Use **Path to graves** beside the post office. **Plat** fills in names as you enter buildings or examine their ruins.
+- Choose **Sound on** for local ambience. Try the remaining keys at the Grand Saloon, ring the Saint Agnes bell or wait by the disconnected telegraph. **Mute** silences local sound.
+- Hold a nearby animal in view on foot to record a sighting. Use **Photo** while its name appears to save a picture in **Wildlife**. Try autumn for salmon or night for owls.
+- Find the pack by the livery, just south of the freight gate. Choose **Sit with Birch** on three separate outings, returning to **Atlas** between visits. In **Wildlife**, choose **Walk together**, **Take Birch home** or **Rejoin the pack**.
+
+Run `node after-the-rain/check-last-chance.mjs` for the Last Chance checks.
 
 ### Logging and forest infrastructure
 
@@ -581,7 +606,7 @@ Open **Build → Logging & forest routes**. The same controls are in **Longwater
 - **Forest jobs** links to individual residents and their shifts. **Watershed & wildlife** reports habitat fragmentation, erosion, carbon debt, tourism and storm cleanup. The Mill River train window and Lower Longwater trail share the same forest stands. West Fork sediment lowers the June fry count, affecting the coho run three years later. Forestry quantities, risk and travel times are game estimates.
 - Existing saves keep prior transport investments without retroactive charges or felling. New surveys store compact paths and treatment dates, up to 320 contracts and 2,000 km of alignments. Each route has a 100 km limit.
 
-Run `node after-the-rain/check-forestry.mjs` for harvests, protected land, crews, local supply, shipping, regional construction and restoration. Run `node after-the-rain/check-longwater.mjs` to verify the land survey and save migration.
+Run `node after-the-rain/check-forestry.mjs` for harvests, protected land, crews, local supply, shipping, regional construction and restoration. Run `node after-the-rain/check-longwater.mjs` to verify the land survey and save migration. Run `node after-the-rain/check-last-chance.mjs` for the ghost town walk, protected ground and saved discoveries.
 
 ## Exploration and property values
 

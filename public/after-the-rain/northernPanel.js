@@ -88,6 +88,7 @@ export function northernPanel(s,town,page,idx,btn,row){
    link('visit'+idx,'Walk here')+link('life','Supplies & volunteers')+guide()
  }
  let h=summary+'<p>'+v.description+'</p>'+link('board','Flights & ferries','primary')+link('life','Supplies & volunteers')+link('people','Meet the neighbors')+
+  (id===10?'<p>The old freight road once carried gold down from the North Reach.</p>'+link('ruins','Last Chance · Gold Rush ghost town'):'')+
   '<hr><small>Walk to a landmark</small>'
  const sites=northernSites(n)
  for(const cat of ['water','local','bar','church']){

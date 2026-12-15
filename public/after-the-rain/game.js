@@ -1,3 +1,4 @@
+import * as machine from './firstMachine.js'
 import {cameraToAtlas,planHeight,aerialAngles,wheelFactor,revealCamera} from './atlasZoom.js'
 import {worldToLocal as atlasLocal} from './atlasGeo.js'
 import {planEV,roadside,evPose,stationSeam} from './evRoute.js'
@@ -85,6 +86,7 @@ import {startingCash,newFinance,restoreFinance,projectQuote,issueBond,repayAll,u
 import {treasuryCard,projectCard} from './financePanel.js'
 import {earnings} from './earnings.js'
 import {dailyBudget} from './budget.js'
+import {dogKit} from './chanceFauna.js'
 import {openForest} from './longwaterView.js'
 import {plant,species,skies,stage as plantStage,size as plantSize,siteClimate,outlook,growGardens,cycleSeconds,fresh} from './nursery.js'
 import {gardenSites,gardenAt,gardenConflict,gardenSpace} from './gardenSites.js'
@@ -598,6 +600,7 @@ function restoreCity(s,addresses=coords){
  normalizeRegion(s)
  s.frontWidths=Object.fromEntries(addresses.filter(c=>[4,5,6].includes(s.frontWidths?.[c.id])).map(c=>[c.id,s.frontWidths[c.id]]))
  restoreForest(s)
+ machine.restore(s)
  restoreNorth(s)
  normalizeAirline(s)
  if(!Number.isInteger(s.airPostcards)||s.airPostcards<0||s.airPostcards>63)s.airPostcards=0
@@ -1008,7 +1011,7 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
 }
 // Two luminous inlays follow the visor's curvature. Only the eye shape changes.
 const moods=['rest','open','curious','pleased','blink','half','left','right','watch']
-function display(mood){
+function display(mood,color=0x82eeff){
  const gaze=mood=='left'?-.011:mood=='right'?.011:0
  for(let side of [-1,1]){
  let x=side*.071+gaze,y=-.012+(mood=='curious'?side*.006:mood=='watch'?-.008:0)
@@ -1021,7 +1024,7 @@ function display(mood){
  for(let j=0;j<24;j++){
  let p=j*PI/12,q=p+PI/12
  let edge=a=>point(cos(a),sin(a))
- tri(point(0,0),edge(p),edge(q),0x82eeff,1,0,.94+.09*sin(p))
+ tri(point(0,0),edge(p),edge(q),color,1,0,.94+.09*sin(p))
  }
  }
  return end(0,0,0,0,false)
@@ -1068,6 +1071,10 @@ function drawPip(push,x,y,z,facing,walking=false){
   // Eyes lead the shell into a turn. Blinks and reactions still take priority.
   if(mood==='rest'&&abs(turn)>.32)mood=turn>0?'right':'left'
   pipHeading+=clamp(turn*(1-Math.exp(-dt*7)),-4.8*dt,4.8*dt)
+ }
+ if(walking&&state.firstMachine?.enabled&&t>=emotionEnd&&mood!=='blink'){
+  const echo=machine.companion(state.firstMachine,'city',t)
+  if(echo){mood=echo.amber?'amber':echo.mood;y+=echo.lift}
  }
  push(actors.pip,x,y,z,pipHeading)
  pipWorks.trim(state,push,actors,x,y,z,pipHeading)
@@ -1166,6 +1173,7 @@ function buildActors(){
  pole(.107,.213,-.04,.015,.121,steel,9,-.23);ball(.12,.278,-.04,.046,.046,.046,gold,1)
  let pip=end(0,0,0,0,false)
  let eyes=Object.fromEntries(moods.map(k=>[k,display(k)]))
+ eyes.amber=display('curious',0xffbc51)
  let signals=[0xff421e,0x4ce3ac,0xffb41f].map(col=>{ball(0,0,0,.284,.284,.164,col,1);return end(0,0,0,0,false)})
  box(0,0,0,1.43,.46,.93,0xe9a344);box(0,-.18,0,.68,.19,.99,steel)
  for(let i of [-1,1]){pole(.77*i,.08,0,.72,.32,steel);pole(.77*i,-.095,0,.54,.069,warm,1)}
@@ -2026,6 +2034,9 @@ const windowCats=windowKit({tex,wall,end})
 fixedStart=texId;signMem=allocate(30*1024*1024)
 const boards=mapBoards(tex,()=>{cacheKey='';if(gpu)uploadScene(world,false)})
 let actors=buildActors()
+actors.birch=dogKit(ball,end)
+actors.wider=machine.kit({box,ball,end})
+const birchPos=new V()
 box(0,0,0,.069,.069,.069,0x182c35)
 actors.clockPin=end(0,0,0,0,false)
 actors.pipWild=pipSurprises.kit({tri,end,ball})
@@ -2345,6 +2356,7 @@ function northAction(act){
   }
   return northShow('guide')
  }
+ if(act==='ruins'&&n.at===10)return forestVisit('ruins')
  const [,key,k]=act.match(/^([a-z]+)(\d*)$/)||[]
  const i=k?Number(k):-1
  if(key==='watch'&&spruceRoute(routesNorth[i]))return northEnter(routesNorth[i],false,true)
@@ -3802,6 +3814,16 @@ function moveActors(dt){
   const focus=encounters.watchFocus(state,town,pos,t)
   const facing=Math.atan2((focus||pos).x-pipPos.x,(focus||pos).z-pipPos.z)
   drawPip(push,pipPos.x,pipPos.y,pipPos.z,facing,true)
+  if(state.firstMachine?.enabled&&machine.met(state.firstMachine))machine.draw(actors.wider,state,town,pos,t,push)
+  if(state.longwater?.chance?.dog==='home'&&!platform){
+   const a=yaw-min(.51,W/H*.38)
+   const aim=pos.clone().add(new V(sin(a)*2.35,0,-cos(a)*2.35))
+   if(birchPos.distanceTo(aim)>5)birchPos.copy(aim)
+   const walk=hypot(aim.x-birchPos.x,aim.z-birchPos.z)>.21
+   birchPos.lerp(aim,1-Math.exp(-dt*4))
+   const {x,z}=birchPos
+   if(!blocked(x,z))push(actors.birch[walk?floor(t*9)%4:4],x,shoreFloor(state,town,x,z)??0,z,walk?Math.atan2(aim.x-x,aim.z-z):Math.atan2(pos.x-x,pos.z-z))
+  }
  }
  if(excursion?.kind==='coffee')drawPip(push,-50.78,1.31+.045*sin(t*2.6),-162.69,1.49)
  if(ride&&!town&&!roadTrip&&!photo)trainCompanions(actors,push,t,-11,trainZ,trainDir<0?PI:0,false)
@@ -4310,6 +4332,8 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   history(text,'project');note(text)
  })
  if(!tutorial){
+  const news=machine.daily(state)
+  if(news)history(news,'detail')
   forestDay(state,(text,kind='detail')=>history(text,kind))
   advanceSettlements(state,(text,kind)=>{history(text,kind);note(text)})
  }
@@ -4672,6 +4696,10 @@ function status(){
  }
  if(town>=6&&abs(pos.z-46)<2.2&&pos.x< -60&&!tutorial&&!mode&&!panel&&!landing&&!drawing&&!viewing&&!following&&!ride)
   near=btn('fisheries','Pier market · Fish or join a crew')
+ if(state.firstMachine?.enabled&&!mode&&!tutorial&&!ride&&!panel&&!landing&&!drawing&&!viewing&&!following&&!roadTrip&&!excursion&&!escort&&!cycling&&!away()){
+  const clue=machineLinks(nearby(town,pos.x,pos.z)?.key)
+  if(clue)near+=clue
+ }
  if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
  $('#hud').classList.toggle('hiking',!!(roadTrip?.walk||roadTrip?.coast))
@@ -5293,7 +5321,7 @@ function hubPanel(){
  if(panel==='fisheries')return fishery.panel(state,town,{btn,row,money})
  if(panel==='nature'||panel==='naturalist')return nature.panel(state,town,btn,pos,t,nearbyLife(),panel==='naturalist')
  if(panel==='foodGuide')return head('Food of the Sound')+foodGuide(state,town,btn,address)
- if(panel==='field')return link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
+ if(panel==='field')return machineLinks(fieldKey)+link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
  if(panel==='population')return demographics(state,metrics,censusView,btn,row)
  if(panel==='timeline')return timelinePanel(state,btn,row)
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
@@ -5303,7 +5331,7 @@ function hubPanel(){
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
  if(panel==='views')return head('Camera')+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll out to the world map and back in to walk. Choose District orbit to rotate.</p>'+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+link('worldMap','World atlas · Towns & forest')+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ if(panel==='explore')return head('Explore')+link('worldMap','World atlas · Towns & forest')+(tutorial?'':link('firstMachine',machine.label(state)))+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+(tutorial?'':link('forestRangers','Robotic forest rangers · Follow a patrol')+link('listeningStation','Longwater Listening Station · Play tapes'))+(!tutorial&&!ride?link('repairs','Storm repairs · Watch the machines'):'')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
@@ -5331,6 +5359,7 @@ function pipPanel(){
  let html='<small>Field journal</small><h2>Pip</h2>'
  if(idea)html+='<p class="quote">“'+idea.pip+'”</p>'+btn(idea.go,'Show me','primary')+
   '<div class="buttons">'+btn('deferIdea','Maybe later')+btn('dismissIdea','Dismiss')+'</div>'
+ if(!tutorial)html+=btn('firstMachine',machine.label(state),'action')
  html+=btn('pipLives','Meet the Pips · Nearby & friends','action')+btn('pipWorks','Pip workshops & charging','action')
  html+=btn('ps-all',badge(state),'action peopleLink')+btn('neighbors','Notes from neighbors','action')+postcardButton()+btn('naturalist','Pip’s field journal','action')+btn('explore','Outings & travel','action')
  if(!town&&i>=0)html+=btn('pipsite'+i,'Preview Pip’s proposal','action')
@@ -6922,11 +6951,29 @@ function regionChange(id,v,option=0){
  return change
 }
 const forestWindow=$('#longwater')
+function machineLinks(key){
+ const m=state.firstMachine
+ if(!m?.enabled)return ''
+ let h=''
+ if(['stacks','wings','light','iceprint','lift'].includes(key)&&!m.region.found.includes(key))h+=btn('machineRegion','Investigate · 1938 record','action')
+ if(machine.met(m)&&['iceprint','salt','berry'].includes(key)&&!m.wider.found.includes(key))h+=btn('machineWider','Examine the stone with Pip','action')
+ return h
+}
+function openCase(page){
+ if(tutorial||ride||changing||escort||excursion||roadTrip||cycling||viewing||away()||sightseeing||draft||drawing)return note('Finish this activity before opening the casebook.')
+ closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
+ machine.open(state,{page,town,unmuted:!muted,save,near:nearby(town,pos.x,pos.z)?.key,
+  walk:key=>action('walk-'+key),
+  go:lead=>forestVisit({lead}),
+  done(failed){last=performance.now();keys={};metrics=survey();if(failed)note(saveMessages[saveStatus])}
+ })
+}
 function forestVisit(mode='explore',backToMap){
  if(tutorial||roadTrip||escort||excursion||ride||changing||viewing)return note('Finish the current journey or practice first.')
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(audio&&!muted)audio.suspend()
  openForest(forestWindow,state,town,mode,{
+  unmuted:!muted,
   backToMap,returnAtlas:openAtlas,
   northern:()=>northShow('board'),
   person:id=>action('ps-'+id),
@@ -7148,6 +7195,7 @@ function action(id){
    return walkAt(c.x+sin(c.angle)*13,c.z,-c.angle,.13)
   }
  }
+ if(id==='firstMachine'||id==='machineRegion'||id==='machineWider')return openCase(id==='machineRegion'?'region':id==='machineWider'?'wider':'home')
  if(id==='startPlace')return explorePlace(+$('#startTown').value)
  if(id==='values')return openMap(town,false,false,null,'values')
  if(id==='newSettlement')return openAtlas({settle:true})
@@ -8067,7 +8115,7 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 function updateFrame(now){
- if(mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||atlasWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
+ if(document.getElementById('firstMachine')||mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||atlasWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
