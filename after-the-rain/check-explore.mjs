@@ -3,7 +3,7 @@ import {loadGame,storage} from './headless-game.mjs'
 import {roadTraffic} from '../public/after-the-rain/roadTraffic.js'
 import {roofIndex,setRoof} from '../public/after-the-rain/rooftops.js'
 import {valuation,landReceipts} from '../public/after-the-rain/landValue.js'
-import {streetAt,frontageRoad} from '../public/after-the-rain/siteSurvey.js'
+import {streetAt,streetReport,frontageRoad} from '../public/after-the-rain/siteSurvey.js'
 import {preset,restore} from '../public/after-the-rain/plots.js'
 import {floorArea,makePlan} from '../public/after-the-rain/architecture.js'
 import {matchesSite} from '../public/after-the-rain/commission.js'
@@ -66,6 +66,16 @@ assert.equal(s.cash,cash-12)
 assert.deepEqual(s.frontWidths,{0:4})
 assert.equal(s.street,5)
 assert.deepEqual(JSON.parse(storage.get(g.saveKey)).frontWidths,{0:4})
+const inspect=(x,z,city=s,grid=[])=>streetAt(0,grid,x,z,city,g.coords)
+const report=hit=>streetReport(hit,s.street,(k,v)=>k+' '+v+'\n',()=>'')
+const z=g.coords[0].z
+assert.match(report(inspect(3.9,z)),/Centre width 9 m\nWest \/ east of centre 5 m \/ 4 m/)
+assert.equal(inspect(4.5,z),null)
+assert(inspect(-4.5,z))
+assert.equal(inspect(5.9,z,{...s,frontWidths:{0:6}}).widths[1],6)
+assert.match(report(inspect(1,z-10)),/Centre width 10 m/)
+const block=[51,-50,51,0,'road',[14,8,2,1,3,0,0,1]]
+assert.match(report(inspect(51,z,s,[block])),/Centre width 8 m/)
 g.action('page0')
 change('cover',3)
 for(const n of [2,3,4]){

@@ -1,4 +1,4 @@
-import {roadTraffic} from './roadTraffic.js'
+import {roadTraffic,driving as drivingTrip,crossesDrive} from './roadTraffic.js'
 import {roofOptions,roofIndex,setRoof,roofDetail,arcadeFloors} from './rooftops.js'
 import {streetAt,streetReport,frontageRoad,drawCurbs} from './siteSurvey.js'
 import {districts,valuation,assessment,landReceipts} from './landValue.js'
@@ -1865,7 +1865,8 @@ function townActors(push){
   drawCar(push,vehicle,x,y,z,angle)
  }
  // Route 9. Leave the booked car's lane clear during arrivals and departures.
- if(town===4){
+ // A north–south EV also reserves the Main Street crossing.
+ if(town===4&&(!drivingTrip(roadTrip)||roadTrip.west)){
  const pairs=3+state.region.roads+(tripRoad(state.region,4,5)?.open?3:0)
  for(const dir of [-1,1]){
  if(roadTrip?.west&&dir===-(roadTrip.dir||roadTrip.direction))continue
@@ -3060,8 +3061,10 @@ function routeActors(push){
   const b=localBus(l),kit=fleet.buses[l.slot]
   const onboard=excursion?.line===l
   // Leave a clear lane for transit vehicles among the scripted traffic.
-  clearTraffic(b.x,b.z,b.angle)
-  push(onboard?fleet.interior:kit.bus,b.x,.088,b.z,b.angle)
+  if(!crossesDrive(roadTrip,l.path)){
+   clearTraffic(b.x,b.z,b.angle)
+   push(onboard?fleet.interior:kit.bus,b.x,.088,b.z,b.angle)
+  }
   for(let s of stopsOf(l)){
    const v=curb(l,s,streetWidth),d=hypot(v.x-pos.x,v.z-pos.z)
    if(d<120)push(kit.stop,v.x,.068,v.z,v.angle)
@@ -5958,7 +5961,7 @@ function inspect(x,y,touch=false){
  const surveying=!panel&&!ride&&!landing&&!tutorial&&mode!==3
  if(surveying&&dir.y<-.01){
   const ground=groundAt(x,y)
-  const road=streetAt(town,state.region.grid[town],ground.x,ground.z)
+  const road=streetAt(town,state.region.grid[town],ground.x,ground.z,state,coords)
   // Keep façades in front of the projected ground selectable.
   if(road&&(mode===2||ground.distanceTo(pos)<12)&&pickProject(ray)<0&&
    (town||!coords.some(c=>{
@@ -6790,11 +6793,12 @@ function regionChange(id,v,option=0){
  return change
 }
 const forestWindow=$('#longwater')
-function forestVisit(mode='explore'){
+function forestVisit(mode='explore',backToMap){
  if(tutorial||roadTrip||escort||excursion||ride||changing||viewing)return note('Finish the current journey or practice first.')
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(audio&&!muted)audio.suspend()
  openForest(forestWindow,state,town,mode,{
+  backToMap,
   northern:()=>northShow('board'),
   person:id=>action('ps-'+id),
   returnMap:(link,style)=>openMap(link[0]==='h'?roads[+link[1]].a:+link[1],false,link[0]==='h',{link,style}),
@@ -6829,10 +6833,10 @@ function explorePlace(id){
 const regionWindow=$('#region')
 function openMap(target,marine=false,highways=false,survey=null,view='local'){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
- if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,previewStation,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district)=>{
+ if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,previewStation,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district,backToMap)=>{
  last=performance.now()
  if(i===-6)return explorePlace(district)
- if(i===-5)return forestVisit(district||'explore')
+ if(i===-5)return forestVisit(district,backToMap)
  if(i===-4)return airportAction('airport')
  if(i===-3)return marineAction(district)
  if(i===-2)return planner(district)

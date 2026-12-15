@@ -366,6 +366,18 @@ def test_game(browser, url):
             if action:
                 act(page, action)
             feedback(page, dialog)
+            if dialog == '#region':
+                page.locator('#mapGo').select_option('4')
+                page.locator('[data-map=values]').click()
+                page.locator('[data-map=plus]').click()
+                scale = page.locator('#region .scaleBar').get_attribute('style')
+                page.locator('[data-map=longwater]').click()
+                page.locator('#longwater .lwmap [data-lw=exit]').click()
+                page.locator('#region').wait_for()
+                assert page.locator('#mapGo').input_value() == '4'
+                assert page.locator('[data-map=values]').get_attribute('aria-pressed') == 'true'
+                assert page.locator('#region .scaleBar').get_attribute('style') == scale
+                print('Longwater returned to the zoomed local map with land values enabled')
             if dialog == '#mapViewer':
                 with context.expect_page() as opened:
                     page.locator('#mapViewer .feedbackButton').tap()

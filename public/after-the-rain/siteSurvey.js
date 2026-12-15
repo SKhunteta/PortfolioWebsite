@@ -1,24 +1,41 @@
 import {streets,blocks,additions,same} from './streetGrid.js'
 import {section,surfaces} from './streetSection.js'
 
-export function streetAt(d,grid,x,z){
+// Match the two independently drawn curbs at the tapped point, including
+// addresses created by subdivision. Custom blocks own their entire section.
+function curbWidths(s,coords,grid,x,z){
+ const widths=[s.street,s.street]
+ for(const c of coords){
+  const width=s.frontWidths?.[c.id]
+  if(width==null)continue
+  const front=frontageRoad(c,grid)
+  if(front?.x!==x||z<c.z-front.length/2||z>=c.z+front.length/2)continue
+  widths[front.side<0?0:1]=width
+ }
+ return widths
+}
+export function streetAt(d,grid,x,z,s,coords){
  const editable=blocks(d).concat(additions(d,grid))
  let nearest=null
  for(const link of editable.concat(streets(d))){
   const [l,t,r,b]=link
   const gap=Math.hypot(Math.max(l-x,0,x-r),Math.max(t-z,0,z-b))
   const road=grid.find(a=>same(a,link))||[l,t,r,b,d>=6?'walk':'road']
-  const limit=road[5]?road[5][0]/2:road[4]==='walk'?2:5
-  if(gap<=limit&&(!nearest||gap<nearest.gap))nearest={gap,link,road,editable:editable.includes(link)&&d<6}
+  if(nearest&&gap>=nearest.gap)continue
+  const widths=!d&&s&&l===r&&[0,51,103,155].includes(l)&&!road[5]&&road[4]==='road'
+   ?curbWidths(s,coords,grid,l,z):null
+  const limit=widths?widths[x<l?0:1]:road[5]?road[5][0]/2:road[4]==='walk'?2:5
+  if(gap<=limit)nearest={gap,link,road,widths,editable:editable.includes(link)&&d<6}
  }
  return nearest
 }
-export function streetReport({road,editable},width,row,btn){
+export function streetReport({road,editable,widths},width,row,btn){
  const [l,t,r,b,kind]=road
  const [,lane,walk,mat,trees]=section(road,12)
  return '<small>Street inspection</small><h2>'+(kind==='walk'?'Pedestrian path':'Street')+' · '+(r-l+b-t)+' m</h2>'+
   row('Alignment',r===l?'North–south':'East–west')+row('Surface',surfaces[mat])+
-  row('Centre width',(road[5]||kind==='walk'?lane:width*2)+' m')+
+  row('Centre width',(widths?widths[0]+widths[1]:road[5]||kind==='walk'?lane:l===r?width*2:10)+' m')+
+  (widths&&widths.some(w=>w!==width)?row('West / east of centre',widths.join(' m / ')+' m'):'')+
   (road[5]?row('Each sidewalk',walk+' m')+row('Tree cover',trees+' / 4'):'')+
   (editable?btn('editStreet','Edit this block','primary'):'<p>This route stays open for regional access.</p>'+btn('grid','Open street planner','action'))
 }
