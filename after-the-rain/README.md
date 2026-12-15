@@ -276,6 +276,14 @@ Press **M** or open **Explore → Book a car or train**. In Alderton choose Stil
 
 [Mill River](../public/after-the-rain/millRiver.js) uses 2,400 metres of route coordinates and 96-metre sections. Terrain, road, track and canopy extend 560 metres beyond the camera, with extra layers inside 285 and 117 metres. The destination is prepared at boarding. A weather or construction rebuild can invalidate that copy. The route runs in both renderers. Run `node after-the-rain/check-mill-river.mjs` to check the station coordinates, camera, speed ramps, stream size, paths, rail and scenery.
 
+## Coast Road from Alderton to Port Ellis
+
+In either town open **Explore → Coast Road** to walk or drive 3,072 metres from station to station. The regional timetable also offers both trips. On foot, take the road, gravel shoulder or grass with WASD, arrow keys or the touch stick. The walk takes about 28 minutes at 1×. Use **Pace** or **Auto-walk** for a longer outing. To drive, push forward to accelerate, back to brake and sideways to steer within your side of the road. Steering assist follows bends. **Cruise** holds speed. Turn back, change between walking and driving, use photo mode or finish with **Arrive now**. A reload returns you to the departure town.
+
+Open **Build → Coast Road** from any Sound community or **Build** during the trip to stop at the nearest block. The 28 blocks run from the Quay toward Port Ellis. Each has four 24 m addresses on each side. The shaded portion of a block shows how much has been developed. Choose either side or both. Build one address, fill vacancies on a block or group of blocks, or extend along the whole route. Only the single-address option can replace a building or restore grass. Sidewalks appear along developed frontages. When every 24 m stretch has development on at least one side, the timeline records the connection.
+
+Costs come out of the treasury immediately. Properties contribute taxes and service costs each day. Homes and jobs use the same background population and employment systems as other established neighborhoods. The nearest town receives the counts. These buildings have no individual leases or enterable interiors. Older saves start with empty frontage. Run `node after-the-rain/check-coast-road.mjs` for the route and development checks.
+
 ## Trees and plants
 
 Choose **Build → Trees & plants**. In Alderton, jump to a park or vacant Eastbank lot with **Go to**. In mainland towns and on the islands, tap open land. Drag the 2 × 2 m outline and check the forecast before paying. A red outline means the bed would overlap something. You can still try a difficult climate.

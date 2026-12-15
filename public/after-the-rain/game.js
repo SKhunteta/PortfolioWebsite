@@ -72,6 +72,9 @@ import {upper,fitCost,signs as shopSigns,reconcile,tenantList,sectors} from './p
 import {trade,invite,tenantFirm,firms} from './commerce.js'
 import {demand} from './demand.js'
 import * as river from './millRiver.js'
+import * as coast from './coastRoad.js'
+import {section as coastSection} from './coastScene.js'
+import {coastPanel} from './coastPanel.js'
 import {quay,siteX,cityLimits,publicPiers} from './quay.js'
 import {districtPlan} from './cartography.js'
 import {settlementScene,industrySites,sceneSeed} from './district.js'
@@ -4055,6 +4058,7 @@ function locationName(){
   if(pos.x>162)return 'Eastbank · Tower lanes'
   if(pos.z>55)return pos.x>81?'Eastbank · South gardens':'Alderton · South lanes'
  }
+ if(roadTrip?.coast)return coast.district(roadTrip.s)
  if(roadTrip?.river)return river.district(roadTrip.s)
  if(roadTrip?.marine)return roadTrip.air?'Island Air':'Inside Passage';if(roadTrip)return roadTrip.train?'Sound Line':'On the road';if(town)return localName();return platform?(platform<0?"North Basin · Platform":"Alderton · Platform"):ride?'Sound Line':pos.x<-54?'West Promenade':pos.x>56?'Eastbank':pos.z<-48?'North Basin':pos.x>25?'Foundry Lane':pos.x<-17?'Salt Market':'Alderton Quay'}
 
@@ -4212,6 +4216,8 @@ function status(){
  const trailhead=!town?pos.z>44&&pos.z<73&&abs(pos.x+6.65)<3:town===4&&pos.z>100&&abs(pos.x-6.65)<3
  if(trailhead&&!panel&&!mode&&!platform&&!ride&&!tutorial&&!excursion&&!roadTrip)
   near=btn('trailhead','Walk to '+(town?'Alderton Quay':'Stillwater'))
+ if((!town&&pos.z>44&&abs(pos.x)<9||town===5&&pos.z>95&&abs(pos.x)<9)&&!panel&&!mode&&!platform&&!ride&&!tutorial&&!excursion&&!roadTrip&&!cycling)
+  near+=btn('coastHead','Walk to '+(town?'Alderton':'Port Ellis'))
  if(!near&&!panel&&!mode&&!ride&&!tutorial&&!landing){
   const who=neighbors.find(n=>n.dist<4.5&&abs(n.y-pos.y)<2)
   if(who)near=btn('ps-'+who.id,'Meet '+roster(state).get(who.id).name)
@@ -4233,7 +4239,7 @@ function status(){
  }
  if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
- $('#hud').classList.toggle('hiking',!!roadTrip?.walk)
+ $('#hud').classList.toggle('hiking',!!(roadTrip?.walk||roadTrip?.coast))
  if(excursion)near=outingHud()
  $('#hud').classList.toggle('riding',!!roadTrip||!!excursion||!!escort)
  if(lastNear!==near){
@@ -4245,7 +4251,7 @@ function status(){
   b.dataset.act=j.wait?'depart':'pace'
   b.textContent=j.wait?'Depart now':j.fast===1?'Speed up':'Normal'
   travel.querySelector('[data-act=view]').textContent=viewLabel(j)
- }else if(travel&&roadTrip&&!roadTrip.marine&&!roadTrip.boarding){
+ }else if(travel&&roadTrip&&!roadTrip.coast&&!roadTrip.marine&&!roadTrip.boarding){
  const percent=tripProgress(roadTrip)
  travel.querySelector('small').textContent=(roadTrip.train?'Sound Line':'Pip  /  Driverless EV')+'  ·  '+percent+'%'
  travel.querySelector('.distance div').style.width=percent+'%'
@@ -4637,6 +4643,7 @@ function shopAction(id){
  $('#panel').scrollTop=0
 }
 let fieldKey=''
+const coastView={block:0,side:0,lot:0,scope:1,kind:1}
 const censusView={town:-1,year:-1,tab:0}
 let carPage=0,inspectedCar=0
 const hubs=[...transportPanels,'cars','fuel','population','nature','naturalist','field','explore','buildMenu','manage','views','walkLoops','journal','neighbors','timeline']
@@ -4699,7 +4706,7 @@ function hubPanel(){
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
  if(panel==='views')return head('Camera')+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ if(panel==='explore')return head('Explore')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
@@ -4707,7 +4714,7 @@ function hubPanel(){
  if(panel==='cars')return head('Cars & parking')+btn('transport','Daily travel & policy','storyLink')+registry(state,town,carPage,{btn,row,address,people:roster(state)},inspectedCar)
  if(panel==='fuel')return head('EV charging & gas')+fuelPanel(state,town,{row,btn,money})
  if(panel==='buildMenu')return head('Build')+link('dining','Restaurants & fast food')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
-  link('grid',town>=6?'Paths & boardwalks':'Street grid')+(!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
+  (!tutorial?link('coast','Coast Road · Develop land'):'')+link('grid',town>=6?'Paths & boardwalks':'Street grid')+(!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
   link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
   (town?link('town','Town projects')+link('lots','My projects'):'')+
   link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
@@ -4750,6 +4757,7 @@ function show(){
  let html=btn('close','×','dismiss','aria-label="Close panel"')
  const head=(a,b)=>'<small>'+a+'</small><h2>'+b+'</h2>'
  if(panel==='north')html+=northernPanel(state,town,northPage,northIndex,btn,row)+btn('mapsNorth','Illustrated maps','action')
+ else if(panel==='coast')html+=coastPanel(state,town,coastView,!!roadTrip,{btn,row,choose,money})
  else if(hubs.includes(panel))html+=hubPanel()
  else if(panel==='community')html+=communityPanel(state,town,coords,communityTab,{btn,row})
  else if(panel==='commerce')html+=localPanel(state,town,coords,econView,offer,{row,btn,money,address,choose})
@@ -4827,6 +4835,7 @@ function show(){
  if(b.shortfall)html+='<p>Unfunded costs of '+money(b.shortfall)+' today. Reduce service or policy costs to restore the surplus.</p>'
  html+='<details id="dailyBudget"'+(el.querySelector('#dailyBudget')?.open?' open':'')+'><summary>Daily budget breakdown</summary>'+row('Balance before upkeep',signed(b.receipts))+row('Included · Longwater',signed(b.forest))+(b.forestCare?row('Forest works & cleanup',signed(-b.forestCare)):'')+row('Included · Coho landings',signed(b.salmon??0))+
   (b.fuel.upkeep?row('Included · Charging & gas',signed(b.fuel.fees))+row('Station upkeep',signed(-b.fuel.upkeep)):'')+
+  (b.coastTax||b.coastCare?row('Included · Coast Road',signed(b.coastTax))+row('Coast Road services',signed(-b.coastCare)):'')+
   (b.highways?row('Highway upkeep',signed(-b.highways)):'')+(b.parking?row('Included · Parking fees',signed(b.fees))+row('Parking lift upkeep',signed(-b.parking)):'')+
   (b.roadCare?row('Weather & noise protection','−'+roadMoney(b.roadCare)):'')+
   (b.curb.fees?row('Included · Meters & permits','+'+roadMoney(b.curb.fees)):'')+
@@ -4938,8 +4947,8 @@ function postcardTick(){
   cardCheck=t
   const inland=roadTrip&&!roadTrip.marine&&!roadTrip.boarding
   celebrate(discover(state,{town,platform,ride:ride||!!(inland&&roadTrip.train),mode,photo,z:pos.z,onStreet:!mode&&!ride&&!roadTrip&&!excursion&&!viewing&&!platform&&!landing&&!onRoof&&!following,x:roadTrip?.river||excursion?.kind==='humpbacks'?undefined:pos.x,viewing:!!viewing,
-   car:!!(inland&&!roadTrip.walk&&!roadTrip.train),sailing:!!roadTrip?.marine,
-   crossing:roadTrip?.scenery&&river.onBridge(roadTrip.s),
+   car:!!(inland&&!roadTrip.coast&&!roadTrip.walk&&!roadTrip.train),sailing:!!roadTrip?.marine,
+   crossing:roadTrip?.scenery&&!roadTrip.coast&&river.onBridge(roadTrip.s),
    airport:town===5&&!roadTrip&&!excursion&&!!airportZone(pos.x,pos.z,onRoof),minute:state.minute,weather:state.weather}))
  }
  const busy=panel||escort||roadTrip||excursion||viewing||photo||ride||drawing||review||!observeButton.hidden||!$('#letter').classList.contains('hide')
@@ -5484,7 +5493,8 @@ onkeydown=e=>{
  if(regionWindow.open||planning)return
  if(excursion){if(e.code==='Escape')photo?togglePhoto():leaveOuting();if(e.code==='KeyP')togglePhoto();if(e.code==='KeyF')capture();return}
  if(roadTrip){
-  if(roadTrip.walk)keys[e.code]=true
+  if(panel==='coast'){if(e.code==='Escape')closePanel();return}
+  if(roadTrip.walk||roadTrip.coast)keys[e.code]=true
   if((roadTrip.marine||roadTrip.scenery)&&e.code==='KeyP')togglePhoto()
   if((roadTrip.marine||roadTrip.scenery)&&e.code==='KeyF')capture()
   if(e.code==='Escape')photo?togglePhoto():action(roadTrip.boarding?'cancelCar':'skip')
@@ -5548,7 +5558,7 @@ function enterStation(j,target){
  if(town===target)return
  if(j.staged?.town!==target){town=target;build();return}
  const destination=j.staged
- j.staged=j.walk&&!j.skip?stationSnapshot():null
+ j.staged=(j.walk||j.coast)&&!j.skip?stationSnapshot():null
  restoreStation(destination)
  if(town)dirty=true
  cacheKey=''
@@ -5558,24 +5568,25 @@ function enterStation(j,target){
 // only when bands change, preserving mesh identities for WebGL uploads.
 // Rebuilding a district can move the tail, so revision is part of the key.
 function streamRiver(j){
- const wanted=river.sections(j.s)
- const rail=state.region.rail[4]
+ const route=j.coast?coast:river
+ const wanted=route.sections(j.s)
+ const rail=!j.coast&&state.region.rail[4]
  const id=[revision,town,snowCover,rail,...wanted.map(o=>o.key)].join('/')
  if(j.window===id)return
  const next=new Map(),start=ptr
  const api={quad,tri,box,flat,wall,facade,sign,concrete,asphalt,paving,wood,win,leaves,snow:snowCover,rail,highway:j.road?.open,works:!!j.road&&!j.road.open,s:state,forest:state.longwater}
  try{
-  const distance=o=>abs((o.i+.5)*river.span-j.s)
+  const distance=o=>abs((o.i+.5)*route.span-j.s)
   wanted.sort((a,b)=>a.layer-b.layer||distance(a)-distance(b))
   for(const {key,i,layer} of wanted){
    let mesh=j.tiles.get(key)
    if(mesh?.rail!==rail)mesh=null
    if(!mesh||mesh.town!==town||mesh.snow!==snowCover){
     const rotate=!!mesh&&mesh.snow===snowCover
-    if(!rotate)river.section(api,i,layer)
+    if(!rotate)(j.coast?coastSection:river.section)(api,i,layer)
     const bytes=rotate?mesh.bytes:new Float32Array(data);data=[]
     if(rotate||town)for(let n=0;n<bytes.length;n+=20)for(let k=n;k<n+15;k+=5){
-     bytes[k]=-bytes[k];bytes[k+2]=24+river.length-bytes[k+2]
+     bytes[k]=-bytes[k];bytes[k+2]=24+route.length-bytes[k+2]
     }
     mesh={bytes,town,rail,snow:snowCover,stream:true,n:bytes.length/20}
    }
@@ -5593,7 +5604,27 @@ function streamRiver(j){
  j.scenery=Array.from(next.values()).filter(o=>o.n)
  uploadScene(world.concat(j.scenery),false)
 }
+function coastHud(j){
+ const d=abs((j.to?coast.length:0)-j.s)
+ const part=j.s<coast.first||j.s>=coast.length-coast.first?'':' · '+(coast.blockAt(j.s)+1)
+ const detail=coast.district(j.s)+part+' · '+(d>=1000?(d/1000).toFixed(2)+' km':round(d)+' m')+(j.walk?'':' · '+round(j.speed*3.6)+' km/h')
+ const pct=100*(1-d/coast.length)
+ const pace=j.auto?'Stop':j.walk?'Auto-walk':'Cruise'
+ const travel=$('#near .coast')
+ if(travel&&travel.dataset.walk===String(j.walk)){
+  for(const [selector,value] of [['small',detail],['span',stopName(j.to)],['[data-act=pace]',pace],['[data-act=walkPace]',walkPace()]]){
+   const el=travel.querySelector(selector)
+   if(el&&el.textContent!==value)el.textContent=value
+  }
+  travel.querySelector('.distance div').style.width=pct+'%'
+  return lastNear
+ }
+ return '<div class="journey river coast" data-walk="'+j.walk+'"><small>'+detail+'</small><span>'+stopName(j.to)+'</span><div class="distance"><div style="width:'+pct+'%"></div></div>'+
+  btn('pace',pace)+(j.walk?btn('walkPace',walkPace()):btn('lookAhead','Ahead'))+
+  btn('coastSwitch',j.walk?'Drive':'Walk')+btn('reverseTrail','Turn back')+btn('coast','Build')+btn('skip','Arrive now')+'</div>'
+}
 function riverHud(j){
+ if(j.coast)return coastHud(j)
  const d=abs((j.to?river.length:0)-j.s)
  const pct=round(100*(1-d/river.length))
  const detail=river.district(j.s)+' · '+(d>=1000?(d/1000).toFixed(1)+' km':round(d)+' m')
@@ -5617,15 +5648,15 @@ function riverHud(j){
 }
 function finishRiver(j,back=false){
  if(photo)togglePhoto()
- if(back)j.to=j.to?0:4
+ if(back)j.to=j.to?0:j.coast?5:4
  enterStation(j,j.to)
  j.staged=null
  uploadScene(world,false)
  cacheKey='';keys={};stick.onpointercancel()
- if(j.walk){
+ if(j.walk||j.coast){
   // Hand back to free movement on the very same stretch of sidewalk.
   arrivalTime=-200;arrivalRail=false;roadTrip=null;state.location=town
-  if(town&&!back)state.region.life[4].visits=(state.region.life[4].visits||0)+1
+  if(town&&!back)state.region.life[town].visits=(state.region.life[town].visits||0)+1
   walkAt(town?6.5:-6.72,12,0,.065)
   note(stopName(town));save();return
  }
@@ -5637,22 +5668,38 @@ function carPace(j,z){
  return !j.train&&!j.west&&trafficRestricted(state.region,town)&&z>=workZone.north&&z<=workZone.south ? .5 : 1
 }
 function riverStep(j,dt){
- const end=river.length
+ const route=j.coast?coast:river,end=route.length
+ if(j.coast&&panel==='coast')return
  if(j.skip)return finishRiver(j)
  const dir=j.to?1:-1
+ const a=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x
+ const b=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y
  if(j.walk){
-  const a=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x
-  const b=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y
   if(abs(a)+abs(b)>.08)j.auto=false
   const step=dt*walkSpeed(keys)/max(1,hypot(a,b))
-  const forward=j.auto?dir:(town?-1:1)*(sin(yaw)*a-cos(yaw)*b)
-  const side=j.auto?0:(town?-1:1)*(cos(yaw)*a+sin(yaw)*b)
+  // Coast coordinates already include the road bend. Project the stick
+  // relative to that tangent to keep a forward walk on the same verge.
+  const heading=j.coast?yaw+river.bearing(coast.center,j.s):yaw
+  const forward=j.auto?dir:(town?-1:1)*(sin(heading)*a-cos(heading)*b)
+  const side=j.auto?0:(town?-1:1)*(cos(heading)*a+sin(heading)*b)
   const last=j.s
   j.s=clamp(j.s+step*forward,0,end)
-  j.offset=clamp(j.offset+step*side,-.51,.51)
+  if(j.coast){
+   // The covered Quay approach has supports between the lanes and footway.
+   const edge=j.s<80||j.s>end-120?7.3:9.7
+   let x=clamp(j.offset+step*side,-edge,edge)
+   if(j.s>=43&&j.s<=61&&abs(abs(x)-5.6)<.55){
+    if(abs(j.offset)<5.05||abs(j.offset)>6.15)x=j.offset
+    else x=Math.sign(x)*(abs(x)<5.6?5.04:6.16)
+   }
+   j.offset=x
+  }else j.offset=clamp(j.offset+step*side,-.51,.51)
   walkingSteps(abs(j.s-last),dt)
   if(j.s===(j.to?end:0))return finishRiver(j)
   if(j.s===(j.to?0:end)&&forward*dir<0)return finishRiver(j,true)
+ }else if(j.coast){
+  coast.drive(j,dt,b,a)
+  if(j.s===(j.to?end:0))return finishRiver(j)
  }else{
   j.elapsed+=dt*j.fast*carPace(j,river.frame(town,0,j.s)[1])
   const distance=river.elapsedDistance(j.elapsed,j.duration)
@@ -5662,22 +5709,22 @@ function riverStep(j,dt){
  // Switch the district frame well outside the drawn range. Hysteresis
  // prevents repeated district builds when a walker doubles back.
  if(town?j.s<end/2-96:j.s>end/2+96){
-  enterStation(j,town?0:4)
+  enterStation(j,town?0:j.coast?5:4)
   yaw+=PI;turnGoal+=PI
   if(j.heading!==undefined)j.heading+=PI
  }
  streamRiver(j)
- const fn=j.train?river.track:river.center
+ const fn=j.train?river.track:route.center
  const blend=j.road?.open?river.laneBlend(j.s):0
  const sidewalk=j.road?.open?clamp((j.s-72)/48)*clamp((2268-j.s)/48):0
- const x=fn(j.s)+(j.walk?-6.61-.49*sidewalk+j.offset:j.train?0:-(2.6-.9*blend)*dir)
- const [u,z]=river.frame(town,x,j.s)
+ const x=fn(j.s)+(j.coast?j.offset:j.walk?-6.61-.49*sidewalk+j.offset:j.train?0:-(2.6-.9*blend)*dir)
+ const [u,z]=route.frame(town,x,j.s)
  const angle=river.bearing(fn,j.s)
  j.spin=angle+(dir===(town?-1:1)?0:PI)
  const forward=PI-j.spin
  // Track the bends. Dragging overrides the guided camera until reset.
  if(!j.walk&&!j.manual){
-  const view=river.view(j.s,dir)
+  const view=j.train?river.view(j.s,dir):null
   turnGoal=forward+(j.train?view.yaw:0)
   lookGoal=j.train?view.pitch:-.048
   if(j.heading===undefined){yaw=turnGoal;pitch=lookGoal}
@@ -5699,23 +5746,25 @@ function riverActors(j,push){
   // Pip floats by the sill, leaving the observation window clear.
   if(!photo)drawPip(push,pos.x+cos(spin)*1.16+sin(spin)*.23,8.96+.04*sin(t*3),pos.z-sin(spin)*1.16+cos(spin)*.23,spin-2.1)
  }else if(!j.walk)push(actors.taxi,pos.x,0,pos.z,spin,pipCar.id)
- const trafficAt=[vehicleTraffic(state,0).ambient,vehicleTraffic(state,4).ambient],next=[0,0]
+ const route=j.coast?coast:river
+ const trafficAt=[vehicleTraffic(state,0).ambient,vehicleTraffic(state,j.coast?5:4).ambient],next=[0,0]
  for(let i=0;i<(j.road?.open?36:18);i++){
   const dir=i%2?1:-1,outer=i>=18
-  if(!outer&&!j.train&&!j.walk&&dir===(j.to?1:-1))continue
-  const at=cycle(i*137+dir*t*(outer?16:11+i%3),river.length)
-  if(abs(at-s)>160||at<64||at>river.length-120||outer&&(at<180||at>2160))continue
-  const lane=outer?4.57:j.road?.open?2.52-.82*river.laneBlend(at):2.52
-  const [x,z]=river.frame(town,river.center(at)-lane*dir,at)
-  const a=river.bearing(river.center,at)+(dir===(town?-1:1)?0:PI)
-  const side=at<river.length/2?0:1
+  if((j.coast||!outer)&&!j.train&&!j.walk&&dir===(j.to?1:-1))continue
+  const at=j.coast?coast.trafficPosition(j,i,dir,outer,t):cycle(i*137+dir*t*(outer?16:11+i%3),route.length)
+  if(abs(at-s)>160||at<64||at>route.length-120||outer&&(j.coast?at<192||at>route.length-192:at<180||at>2160))continue
+  const lane=outer?4.57:j.road?.open?2.52-.82*route.laneBlend(at):2.52
+  const [x,z]=route.frame(town,route.center(at)-lane*dir,at)
+  const a=river.bearing(route.center,at)+(dir===(town?-1:1)?0:PI)
+  const side=at<route.length/2?0:1
   drawCar(push,trafficAt[side][next[side]++],x,.026,z,a)
  }
 }
 function boardRegion(train,kind=''){
  const scenic=river.connects(town,travelTo)
  const walk=kind==='walk'||kind==='trailhead'
- if(walk&&!scenic)return
+ const coastal=coast.connects(town,travelTo)&&(walk||kind==='drive')
+ if(walk&&!scenic&&!coastal)return
  onRoof=false
  if(town>=6||travelTo>=6)return openMap(null,true)
  if(tutorial||roadTrip||ride)return note('Finish the current ride or practice first.')
@@ -5733,6 +5782,16 @@ function boardRegion(train,kind=''){
  let j=roadTrip={train,road,delay,from:town,to:travelTo,leg:0,hub,elapsed:0,boarding:!train,stop,direction,fast:1}
  if(kind==='fast'){
   town=j.to>=2?j.to:0;build();arrive();return
+ }
+ if(coastal){
+  j.coast=j.river=true;j.tiles=new Map();j.walk=walk;j.boarding=false
+  j.s=town?coast.length:0
+  if(kind==='trailhead')j.s+=(town?-1:1)*(pos.z-12)
+  j.offset=walk?-6.6:town?2.6:-2.6;j.speed=0
+  prepareStation(j)
+  yaw=turnGoal=PI;pitch=lookGoal=-.04;stick.onpointercancel()
+  note(walk?'Walk on the verge or road · Build opens the nearest block':'W / S or stick up / down to accelerate and brake · A / D to steer')
+  updateNav();return
  }
  if(!scenic&&!train&&road?.open)j.highway=road.number
  if(scenic){
@@ -5894,6 +5953,7 @@ function timetable(){
  const slow=[town,travelTo].filter(i=>trafficRestricted(state.region,i))
  return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Alderton')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
  btn('fastTravel','Fast travel to '+stopName(travelTo),'primary')+
+ (coast.connects(town,travelTo)?'<hr><small>Coast Road · 3.07 km</small><p>Rural stretches have grass shoulders. Drive with WASD or the stick, or choose Cruise.</p>'+btn('coastDrive','Drive the whole road','action')+btn('coastWalk','Walk the whole road · 28 min','action')+btn('coast','Develop Coast Road','action'):'')+
  (scenic?'<hr><small>Mill River · 2.4 km</small><p>Cross the rainforest and the Mill River valley. Tap for photo mode or choose Arrive now at any time.</p>':'')+
  (gap===undefined&&state.region.stations[travelTo]?.name?row('Arrive at',state.region.stations[travelTo].name):'')+
  (gap===undefined?btn('regionalRail',scenic?'Scenic train · '+(travelFactor(state,town,travelTo,true)===1?'1 min 30 s':round(90*travelFactor(state,town,travelTo,true))+' s'):'Board train to '+stopName(travelTo),'action'):
@@ -6305,6 +6365,40 @@ function action(id){
   const p=postcard(id.slice(5))
   return p&&goTo(p)
  }
+ if(!tutorial&&(!roadTrip||roadTrip.coast)&&!excursion){
+  if(id==='coast'){
+   if(roadTrip){
+    coastView.scope=1
+    if(!coastView.kind)coastView.kind=1
+    roadTrip.auto=false;roadTrip.speed=0;keys={};stick.onpointercancel()
+    coastView.block=coast.blockAt(roadTrip.s)
+    coastView.lot=clamp(floor((roadTrip.s-coast.first-coastView.block*coast.span)/24),0,3)
+   }
+   return openPanel('coast')
+  }
+  if(panel==='coast'){
+   if(id==='close')return closePanel()
+   if(id.startsWith('front-')){
+    coastView.block=Number(id.slice(6));return show()
+   }
+   if(id==='coastApply'){
+    const gaps=coast.frontage(state.region).gaps
+    const q=coast.develop(state,coastView)
+    if(!q)return note('Check the cost and available sites.')
+    for(const d of [0,5])settlementChange(state,d)
+    metrics=survey()
+    if(roadTrip){roadTrip.tiles.clear();roadTrip.window='';streamRiver(roadTrip)}
+    const linked=gaps&&!coast.frontage(state.region).gaps
+    const message=linked?'Coast Road · Alderton and Port Ellis now share a continuous street.':
+     'Coast Road · '+coast.plans[coastView.kind].name+' · '+q.ids.length+(q.ids.length===1?' site':' sites')
+    history(message,'project');note(message);save();return show()
+   }
+  }
+  if(!roadTrip&&(town===0||town===5)&&['coastWalk','coastDrive','coastHead'].includes(id)){
+   travelTo=town?0:5
+   return boardRegion(false,id==='coastDrive'?'drive':id==='coastHead'?'trailhead':'walk')
+  }
+ }
  if(roadTrip){
  const j=roadTrip
  if(j.marine){
@@ -6317,16 +6411,25 @@ function action(id){
  }
  if(j.river&&!j.boarding){
   if(id==='skip')j.skip=true
+  if(j.coast&&id==='coastSwitch'){
+   j.walk=!j.walk;j.speed=0;j.auto=false;j.manual=false;j.heading=undefined
+   j.offset=(j.walk?7.1:2.6)*(j.to?-1:1)
+   keys={};stick.onpointercancel()
+   turnGoal=(j.to===town?0:PI)-river.bearing(coast.center,j.s);lookGoal=-.04
+   return
+  }
   if(id==='pace'){
-   if(j.walk)j.auto=!j.auto
+   if(j.coast){j.auto=!j.auto;if(!j.auto)j.speed=0}
+   else if(j.walk)j.auto=!j.auto
    else j.fast=j.fast===1?3:1
   }
-  if(id==='reverseTrail'&&j.walk){
-   j.to=j.to?0:4;j.heading=undefined
-   turnGoal=(j.to===town?0:PI)-river.bearing(river.center,j.s);lookGoal=.025
+  if(id==='reverseTrail'&&(j.walk||j.coast)){
+   j.to=j.to?0:j.coast?5:4;j.heading=undefined
+   if(j.coast&&!j.walk){j.offset=-j.offset;j.speed=0;j.manual=false}
+   turnGoal=(j.to===town?0:PI)-river.bearing(j.coast?coast.center:river.center,j.s);lookGoal=.025
   }
   if(id==='lookAhead'){
-   if(j.train&&j.manual)j.manual=false
+   if((j.train||j.coast)&&j.manual)j.manual=false
    else{j.manual=true;turnGoal=j.heading;lookGoal=0}
   }
   return
@@ -6732,6 +6835,11 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
+ if(panel==='coast'&&id.startsWith('coast-')){
+  coastView[id.slice(6)]=n
+  if(coastView.scope&&coastView.kind===0)coastView.scope=0
+  show();return
+ }
  if(panel==='parking'&&id.startsWith('park-')&&!tutorial){
   const error=changeParking(state,town,id,n)
   if(error)note(error)

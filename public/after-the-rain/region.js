@@ -1,3 +1,4 @@
+import {restoreCoast} from './coastRoad.js'
 import {stationDesign} from './stationDesign.js'
 import {editStation} from './stationEditor.js'
 import {alignmentPicker,footprintSummary} from './forestPolicy.js'
@@ -32,7 +33,7 @@ export const towns=[
  [dayTrips[4],815,583,3810,94,520,'A glacier feeds the millrace below Red Bridge. Route 9 crosses the West Fork toward Port Ellis. They call a good downpour city weather.'],
  [dayTrips[5],514,673,7450,84,390,'Port Ellis Regional Airport, island floatplanes and a ferry wharf serve the grain port and market gardens. The first shift meets for toast at the west café.']
 ]
-export const newRegion=()=>({stations:Array(6).fill(null),parking:restoreParking(),interchanges:roads.map(()=>null),retired:roads.map(()=>false),reclaimed:Array(6).fill(0),humanEV:restoreFleet(),highways:restoreHighways(),grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
+export const newRegion=()=>({coast:restoreCoast(),stations:Array(6).fill(null),parking:restoreParking(),interchanges:roads.map(()=>null),retired:roads.map(()=>false),reclaimed:Array(6).fill(0),humanEV:restoreFleet(),highways:restoreHighways(),grid:emptyGrid(),industry:restoreIndustry(),sea:restorePassage(),serviceTime:0,lines:[],bikes:newBikes(),plots:Array.from({length:8},()=>[]),age:Array(6).fill(0),works:Array(6).fill(0),life:Array.from({length:8},()=>({})),roads:1,auto:1,rail:[true,true,false,false,false,false],railWork:Array(6).fill(null),railMode:Array(6).fill(0),railHold:Array(6).fill(false),railClock:'days',estates:Array(8).fill(0),demand:0,past:[]})
 export function normalizeRegion(s){
  const a=newRegion(),r=s.region||{}
  for(const k of ['roads','auto'])if(Number.isInteger(r[k])&&r[k]>=0&&r[k]<=(k=='auto'?4:2))a[k]=r[k]
@@ -58,6 +59,7 @@ export function normalizeRegion(s){
  a.railWork=restoreRail(a,r.railWork,r.railClock==='days')
  for(let i=0;i<6;i++)if(a.railWork[i]==null)a.railHold[i]=false
  if(r.life?.[0]?.soundWall===true)a.life[0].soundWall=true
+ a.coast=restoreCoast(r.coast)
  a.parking=restoreParking(r.parking)
  a.humanEV=restoreFleet(r.humanEV)
  a.highways=restoreHighways(r.highways)

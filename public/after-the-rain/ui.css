@@ -651,3 +651,13 @@ body:has(#architect[open]) #hud{visibility:hidden}
  #hud.north #balance{font-size:11px;padding-inline:6px}
  #hud.north #near button{padding:10px 8px}
 }
+
+/* Coast Road frontage and travel controls */
+.coastStrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.coastStrip button{height:36px;background:linear-gradient(to top,#28615a var(--built),#ffffff0b var(--built));border:var(--line);border-radius:3px}
+.coastStrip button.selected{outline:2px solid var(--gold);color:var(--gold)}
+#near .coast{width:min(470px,89vw);min-width:0;white-space:normal}
+#near .coast button{margin:3px 3px 0 0;padding:9px 8px;float:none}
+#hud.riding:has(.coastStrip) #near{display:none}
+#hud.riding:has(.coastStrip) #panel{top:var(--pad);bottom:auto;max-height:calc(100dvh - 2 * var(--pad))}
+@media(max-height:600px){#hud.hiking #near .coast{width:min(470px,70vw)}}

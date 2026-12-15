@@ -1,3 +1,4 @@
+import {frontage} from './coastRoad.js'
 import {active,sectors} from './premises.js'
 import {foodType,formats} from './groceries.js'
 import {edges} from './passage.js'
@@ -48,6 +49,7 @@ export function employment(s,d){
    if(f)add(b.jobs,f.type,trades[b.k])
   }
  }
+ add(frontage(r,d).jobs,'Coast Road businesses','Clerk')
  if(d===4&&industry.plant)add(36+(industry.second?12:0)+(industry.storage?4:0),'Hydropower','Electrician')
  if(d===6&&industry.yard)add(48+(industry.shop?24:0),'Shipbuilding','Marine engineer')
  if(r.works?.[d]===1)add(5,'Orchards','Grower')
