@@ -19,9 +19,9 @@ export function parkingRow(count,{flat,box,snow}){
  box(0,.09,stallBack-.065,17.8,.093,.13,0xada998)
 }
 
-export function groundTree(style,j,frontage,height,type,{tree,tri,snow}){
+export function groundTree(style,j,frontage,height,type,{tree,tri,snow,width=18}){
  const parking=style===6
- const u=parking?center(order[j]):(j%2?1:-1)*(7.18-Math.floor(j/2)*2.68)
+ const u=parking?center(order[j]):(j%2?1:-1)*(7.18-Math.floor(j/2)*2.68)*Math.min(1,width/17)
  const v=parking?verge:style<4?frontage:style===7?(j%2?-6.15:6.63):(j%2?4:-4)
  // A flush mulch ring keeps the trunk rooted in the ground. No additional
  // random draws here, so the appearance of the rest of a saved site is stable.

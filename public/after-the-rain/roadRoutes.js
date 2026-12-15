@@ -68,7 +68,8 @@ export function drivingPose(trip,u,grid){
  const at=clamp(u,0,1)*route.length
  const p=locate(route.path,at),before=locate(route.path,Math.max(0,at-3)),after=locate(route.path,Math.min(route.length,at+3))
  const a=Math.hypot(after.x-before.x,after.z-before.z)>.01?Math.atan2(after.x-before.x,after.z-before.z):p.angle
- const offset=trip.d?2.15:2.22
+ const section=route.edits?.find(r=>r[5]&&r[4]==='road'&&on([p.x,p.z],r))
+ const offset=section?section[5][1]/4:trip.d?2.15:2.22
  // Ease corners so the body turns through the junction.
  return {x:(before.x+2*p.x+after.x)/4-Math.cos(a)*offset,z:(before.z+2*p.z+after.z)/4+Math.sin(a)*offset,a,walk:0,car:trip.car}
 }

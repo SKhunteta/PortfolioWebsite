@@ -729,3 +729,20 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 #longwater:has(.lwreceiver:not([hidden])) .feedbackButton{right:12px}
 #region .feedbackButton{left:var(--pad);bottom:calc(var(--pad) + 32px)}
 #mapViewer .feedbackButton{top:calc(64px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+
+#section label{display:flex;gap:8px;align-items:center;min-height:42px;font-size:14px}
+#section label input,#section label select{margin-left:auto}
+#section input[type=range]{width:36%;min-width:60px;accent-color:#90d8c4}
+#section output{text-align:right;min-width:40px}
+#section input[type=checkbox]{width:22px;height:22px;accent-color:#90d8c4}
+#crossSection{font-size:14px;color:#f8d598;line-height:1.4;margin:8px 0}
+#crossSection .widths{display:flex;height:16px;border-radius:4px;overflow:hidden;margin-bottom:8px}
+#crossSection i{background:#d6cbb8}
+#crossSection i:nth-child(even){background:#7aab71}
+#crossSection i:nth-child(3){background:#778691}
+#designExit{max-width:min(380px,90vw);padding:24px;border:1px solid #73918866;border-radius:18px;background:#17282d;color:#faf4e8}
+#designExit::backdrop{background:#06151dc4}
+#designExit h2{margin:8px 0;font-size:24px}
+#designExit p{color:#c2d3d0;line-height:1.45}
+#designExit button{width:100%;margin:5px 0;min-height:44px}
+#designExit [data-choice="discard"]{color:#ffb799}
