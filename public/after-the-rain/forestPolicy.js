@@ -1,9 +1,9 @@
-import {alignments,lineLength} from './forestFootprint.js'
+import {alignments,lineLength,workPath} from './forestFootprint.js'
 import {regionalQuote} from './forestIndustry.js'
 const num=n=>n.toLocaleString('en-US')
 export function footprintSummary(w){
  if(w.error)return '<p role="alert">'+w.error+'</p>'
- const len=lineLength(w.points),trust=w.opposition>=40?Math.ceil(w.opposition/25):0
+ const len=lineLength(workPath(w)),trust=w.opposition>=40?Math.ceil(w.opposition/25):0
  return '<div class="forestEstimate"><b>'+num(w.trees)+' trees · '+(w.area/10000).toFixed(2)+' ha</b>'+
   (w.old?' · '+num(w.old)+' old growth':'')+
   '<br>'+num(w.wood)+' m³ timber · '+num(w.carbon)+' t CO₂'+

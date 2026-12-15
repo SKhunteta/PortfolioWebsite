@@ -130,9 +130,12 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
  }
  function chunk(x,z,size,flight){
   const group=new T.Group(),{put,finish}=batches(group)
-  const n=size===128?32:size>=2048?12:16,step=size/n,vert=[],uv=[],indices=[],colors=[]
+  const graded=size<=512&&works.roads.nearby(x,z,size)
+  const n=graded?min(64,size/4):size===128?32:size>=2048?12:16,step=size/n,vert=[],uv=[],indices=[],colors=[]
   const near=size<=256,marks=points.filter(p=>p.x>x-60&&p.x<x+size+60&&p.z>z-60&&p.z<z+size+60)
-  const groundAt=marks.length?local:height
+  const base=marks.length?local:height
+  const groundAt=graded?(u,v)=>works.roads.sample(u,v,step*1.5)??base(u,v):base
+  const onRoad=(u,v)=>graded&&works.roads.sample(u,v,1.8)!=null
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const u=x+i*step,v=z+j*step,y=groundAt(u,v),r=region(u,v),k=j*(n+1)+i
    const onTrail=turnout(u,v)||marks.some(p=>p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60)
@@ -161,7 +164,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    for(let i=x;i<x+size;i+=spacing)for(let j=z;j<z+size;j+=spacing){
     const u=i+1+hash(i,j)*(spacing-2),v=j+1+hash(i,j,5)*(spacing-2)
     const y=groundAt(u,v),r=region(u,v),q=hash(i,j,17)
-    if(y<1||turnout(u,v)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
     const a=stand(u,v,r,y)
     const tall=y<1070&&q>(a?1-a.density:r===5?.77:r===7?.36:.09)
     if(a&&size===128&&hash(i,j,74)<a.logs){
@@ -218,7 +221,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    const gap=software?8:4
    for(let i=x;i<x+size;i+=gap)for(let j=z;j<z+size;j+=gap){
     const u=i+hash(i,j,49)*3,v=j+hash(i,j,44)*3,y=groundAt(u,v)
-    if(y<1||turnout(u,v)||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
     const groundCover=stand(u,v,region(u,v),y)
     if(groundCover&&hash(i,j,26)>groundCover.browse)continue
     const s=.34+hash(i,j,90)*.77
@@ -254,7 +257,8 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
      for(let j=0;j<7;j++)box(-9,.3+j*.34,-3,4,.24,7,0xd2a261)
     }
     if([1,5,6].includes(p.use))for(let j=0;j<7;j++)put(timber,0x906646,u+8,y+.4+j%2,v-6+floor(j/2),.52,8,.52,0,0,PI/2)
-    box(0,.08,7,4,.15,33,0xa59271)
+    if(p.use===3)box(0,.035,0,5,.12,48,0xa59271)
+    else box(0,.08,7,4,.15,33,0xa59271)
    }else if(p.r===6){
     put(timber,0xfff5d9,u+4,y+6,v-9,2.3,13,2.3)
     box(4,12,-9,4,1,4,0xa63221);box(4,13.3,-9,2.4,2,2.4,0xffdf91)
@@ -289,8 +293,10 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
       if(phase==='ring'&&n%2)put(stone,0xbc844b,x+.21*cos(n*2.51),y+.21,z+.21*sin(n*2.51),.055,.06,.055)
      }
     }
-    box(3,1.42,-6,2.6,1.2,.2,0x68462d)
-    for(let j of [-1,1])box(3+j,.94,-6,.15,2.4,.16,0x47321f)
+    // Keep the town marker on the shoulder of the access road.
+    const post=onRoad(u+3,v-6)?[10,-10,15,-15].find(dx=>!onRoad(u+dx,v-6))??10:3
+    box(post,1.42,-6,2.6,1.2,.2,0x68462d)
+    for(let j of [-1,1])box(post+j,.94,-6,.15,2.4,.16,0x47321f)
     const c=document.createElement('canvas');c.width=512;c.height=192
     const ink=c.getContext('2d')
     ink.fillStyle='#2a443b';ink.fillRect(0,0,512,192)
@@ -299,7 +305,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
     ink.font='52px Georgia';ink.fillText(p.label||p.name,256,135,462)
     const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
     const sign=new T.Mesh(new T.PlaneGeometry(2.48,1.06),new T.MeshBasicMaterial({map:tex}))
-    sign.position.set(u+3,y+1.44,v-5.87);sign.userData.sign=true;group.add(sign)
+    sign.position.set(u+post,y+1.44,v-5.87);sign.userData.sign=true;group.add(sign)
    }
   }
   works.draw(put,x,z,size,flight)
@@ -383,7 +389,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[])
    receiver.draw(time,hour)
   }else receiver?.hide()
   sea.position.set(x,0,z)
-  const y=local(x,z)
+  const y=works.roads.sample(x,z)??local(x,z)
   eye.position.set(x,max(0,y)+lift+(flight?low?90:1050:y<0?.86:1.74),z)
   eye.rotation.set(pitch,-yaw,0,'YXZ')
   const day=clamp(.6+.9*cos((hour-780)*PI/720),.24,1)

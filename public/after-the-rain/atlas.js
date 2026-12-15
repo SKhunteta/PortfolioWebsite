@@ -257,7 +257,7 @@ export function showAtlas(root,s,options,api){
   }
   if(id==='more'){choice={add:true};render();scroll();return draw()}
   if(id.startsWith('fit')){
-   const path=id==='fit'?choice.path:linkPath(f.links[+id.split('-')[1]])
+   const path=id==='fit'?choice.path:linkPath(f.links[+id.split('-')[1]],f)
    if(path){v.fit(path,.72);draw()}
    return
   }

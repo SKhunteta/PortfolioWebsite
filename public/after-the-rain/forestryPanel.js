@@ -1,6 +1,6 @@
 import {classes,key,surveyForest,checkSite} from './longwater.js'
 import {harvestQuote,findStand,readTrees,companies,impact,industryJobs,mills,yards,coops,logLimit,boardLimit,timberPrice,freight,freightError,ship,startWork,retireWork,plantCost,plantBack,routePoints,corridorQuote,regionalQuote,capacityError} from './forestIndustry.js'
-import {appearance,workPoint,labelOf,alignments,facilities,methods,isCut,pieces,point,dist} from './forestFootprint.js'
+import {appearance,workPoint,workPath,labelOf,alignments,facilities,methods,isCut,pieces,point,dist} from './forestFootprint.js'
 import {footprintSummary} from './forestPolicy.js'
 import {roads} from './highways.js'
 const num=n=>n.toLocaleString('en-US')
@@ -27,7 +27,7 @@ export function forestryPanel(s,initial,{btn,bar,people,staff,save,record,select
  const chooseTab=k=>{tab=k;confirm=message='';idx=-1}
  const center=w=>{
   const p=workPoint(w)
-  const spread=Math.max(1,...w.points.map(q=>dist(q,p)))
+  const spread=Math.max(1,...workPath(w).map(q=>dist(q,p)))
   select(p,Math.max(3,Math.min(230,168000/spread)))
  }
  function route(){

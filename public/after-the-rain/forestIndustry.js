@@ -3,7 +3,7 @@
 // footprint and never pay for the wood a second time.
 import {surveyForest,region,inside,centre,checkSite} from './longwater.js'
 import {standReader} from './forestLife.js'
-import {point,dist,lerp,facilities,methods,isCut,pieces,boundsOK,nearest,footprint,lineLength,labelOf,workPoint} from './forestFootprint.js'
+import {point,dist,lerp,facilities,methods,isCut,pieces,workPath,boundsOK,nearest,footprint,lineLength,labelOf,workPoint} from './forestFootprint.js'
 import {roads,routeIndex} from './highways.js'
 import {changeTrust} from './trust.js'
 const {min,max,round,ceil,abs,floor,hypot}=Math
@@ -39,11 +39,15 @@ export function restoreIndustry(f,old){
  }
  for(const [k,ps] of Object.entries(old?.design||{}))if(keys.test(k)&&Array.isArray(ps)&&ps.length<=14&&ps.every(valid))f.design[k]=ps.map(point)
 }
-export function overlapWork(f,p,r=32,harvesting=false){
+export function overlapWork(f,p,r=32,harvesting=false,landing=false){
  return f.works?.some(w=>{
   if(w.retired!=null)return false
   if(isCut(w)&&w.open&&(!harvesting||f.day-w.day>=35*365.2425))return false
-  return pieces(w).some(a=>!a.bore&&nearest(a,p.x,p.z)<r+a.r)
+  return pieces(w).some(a=>{
+   // Only the reserved centre may build over its own entrance.
+   if(landing&&a.approach&&a.site.x===p.x&&a.site.z===p.z)return false
+   return !a.bore&&nearest(a,p.x,p.z)<r+a.r
+  })
  })
 }
 export function readTrees(f,p){
@@ -138,13 +142,14 @@ export function routePoints(f,link,style){
  }
  return [-.28,.28,-.19,.19,-.11,.11].map(n=>pathVia(a,b,n)).map(ps=>({ps,score:rate(ps)})).sort((a,b)=>a.score-b.score)[0].ps
 }
-export function corridorQuote(f,type,ps,style=0,link=''){
+export function corridorQuote(f,type,ps,style=0,link='',access=null){
  if(!has(facilities,type)||!Number.isInteger(style)||style<0||style>5||!Array.isArray(ps)||ps.length<2||ps.length>18||!ps.every(valid))return {error:'Choose a start and end inside Longwater.'}
- const len=lineLength(ps)
+ const w={points:ps.map(point),type,style:style===5?0:style,name:facilities[type][0],link}
+ if(type==='road'&&access)w.access=access
+ const len=lineLength(workPath(w))
  if(len>100000||len<30||ps.some((p,i)=>i&&dist(p,ps[i-1])<10))return {error:'Use a route of 30 m to 100 km. Keep bends at least 10 m apart.'}
  if(type==='airstrip'&&(ps.length!==2||len<600))return {error:'Give the runway a straight, clear approach at least 600 m long.'}
- const [name,,rate,speed]=facilities[type]
- const w={points:ps.map(point),type,style:style===5?0:style,name,link}
+ const [,,rate,speed]=facilities[type]
  const {height,sites,gates}=surveyForest(),view=standReader(f)
  const avoid=[...sites,...gates.filter(Boolean),...f.projects]
  const oldAt=footprint(f)
@@ -153,10 +158,15 @@ export function corridorQuote(f,type,ps,style=0,link=''){
   const {m,y,length,r}=seg
   if(type==='estate'&&!boundsOK(seg.a,seg.b,r,3))return {error:'Place subdivisions on settlement land.'}
   if(seg.bore){
+   if(seg.approach)return {error:'Road approach crosses protected land, water or steep ground. Choose another site or origin.'}
    if(['estate','airstrip','exit','trail','cycle','power'].includes(type))return {error:'Reroute around steep slopes, protected land, water and high peaks.'}
    bore+=length;continue
   }
-  if(avoid.some(p=>abs(m.x-p.x)<100+r&&abs(m.z-p.z)<100+r&&nearest(seg,p.x,p.z)<r+(p.use!=null?42:21)))return {error:'The route crosses a building or trailhead. Add a bend or choose a different alignment.'}
+  const blocked=avoid.some(p=>{
+   if(seg.approach&&seg.site.x===p.x&&seg.site.z===p.z)return false
+   return abs(m.x-p.x)<100+r&&abs(m.z-p.z)<100+r&&nearest(seg,p.x,p.z)<r+(p.use!=null?42:21)
+  })
+  if(blocked)return {error:'The route crosses a building or trailhead. Add a bend or choose a different alignment.'}
   const t=view.at(m.x,m.z,region(m.x,m.z),y,sites[0])
   const previous=oldAt(m.x,m.z)
   const strip=length*max(0,2*r-(previous&&previous.w.retired==null&&!isCut(previous.w)?2*previous.r:0))
@@ -190,7 +200,7 @@ export function regionalQuote(s,link,style=0){
 }
 export function capacityError(f,w){
  if(w.error)return w.error
- if(f.works.length>=320||f.works.reduce((n,q)=>n+lineLength(q.points),0)+lineLength(w.points)>2000000)return 'Longwater survey capacity reached.'
+ if(f.works.length>=320||f.works.reduce((n,q)=>n+lineLength(workPath(q)),0)+lineLength(workPath(w))>2000000)return 'Longwater survey capacity reached.'
  return ''
 }
 export function startWork(s,w,company=0){
@@ -303,7 +313,7 @@ export function impact(s){
   const cut=active?1:max(0,1-(years+min(20,planted*.75))/(w.old?300:78))
   const scale=w.style===3?.38:w.style===2?.8:1
   risk+=w.risk*damage;sediment+=w.water*damage
-  habitat+=w.area*cut*scale+(active?lineLength(w.points)*scale*4:0)
+  habitat+=w.area*cut*scale+(active?lineLength(workPath(w))*scale*4:0)
   carbon+=w.carbon*cut;removed+=w.trees
   if(active&&w.open&&!w.link){
    upkeep+=ceil(w.cost*.003)

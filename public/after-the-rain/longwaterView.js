@@ -14,6 +14,7 @@ import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
 import {surveyForest,classes,colors,seasons,key,region,regions,clamp,width,length,uses,commission,forestLot,checkSite,income,centre} from './longwater.js'
 import {season as citySeason} from './seasons.js'
 import {atlas} from './longwaterAtlas.js'
+import {settlementRoads} from './forestScenery.js'
 import {createView} from './longwaterScene.js'
 const {sin,cos,PI,hypot,min,max,round}=Math
 const btn=(id,label,style='action')=>'<button type="button" data-lw="'+id+'" class="'+style+'">'+label+'</button>'
@@ -25,13 +26,14 @@ const dot=p=>({x:p.x,z:p.z})
 // When WebGL 2 is unavailable, sample the same heightfield front to back.
 // The atlas and all trip and development controls work in both modes.
 function fallback(canvas,f,season){
- const {height,sites}=surveyForest(),stands=standReader(f)
+ const {height,sites}=surveyForest(),stands=standReader(f),roads=settlementRoads(f)
  const g=canvas.getContext('2d')
  canvas.width=480;canvas.height=280
  let strip,lastSky=-1
  return {dispose(){},draw(p,yaw,pitch,flight,time,weather,hour,aurora,ranger,lift=0){
   const village=nearbyVillage(f,p.x,p.z)
-  const y=village?height(village.x,village.z):height(p.x,p.z),camera=max(y,0)+lift+(flight?1500:2)
+  const pad=village?height(village.x,village.z):null
+  const y=roads.sample(p.x,p.z)??pad??height(p.x,p.z),camera=max(y,0)+lift+(flight?1500:2)
   g.fillStyle='#b6d2d9';g.fillRect(0,0,480,280)
   const horizon=140+max(-.42,pitch)*290
   if(aurora){
@@ -57,11 +59,12 @@ function fallback(canvas,f,season){
    for(let d=flight?150:.8;d<20000&&bottom>0;d*=1.084){
     const x=p.x+dx*d,z=p.z+dz*d
     const square=village&&hypot(x-village.x,z-village.z)<30
-    const h=square?y:height(x,z)
+    const pavement=roads.grades.size?roads.sample(x,z):undefined
+    const h=pavement??(square?pad:height(x,z))
     const top=round(horizon+(camera-max(h,0))*310/d)
     if(top<bottom){
-     const stand=!square&&d<600&&season!==3&&stands.at(x,z,region(x,z),h,sites[0])
-     g.fillStyle=stand?'#'+stand.floor.toString(16):h<0?'#2c6375':h>1300||season===3?'#e2ebeb':h>950?'#818b88':d>1600?'#507268':d>220?'#33554c':'#476349'
+     const stand=pavement==null&&!square&&d<600&&season!==3&&stands.at(x,z,region(x,z),h,sites[0])
+     g.fillStyle=pavement!=null?'#474d4d':stand?'#'+stand.floor.toString(16):h<0?'#2c6375':h>1300||season===3?'#e2ebeb':h>950?'#818b88':d>1600?'#507268':d>220?'#33554c':'#476349'
      g.fillRect(i,top,2,bottom-top);bottom=top
     }
    }

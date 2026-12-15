@@ -116,7 +116,7 @@ function villages(ctx,v,state,mark){
   if(!p.village)continue
   const [x,y]=v.project(p.x,p.z),k=v.scale
   if(x< -36*k||x>v.w+36*k||y< -36*k||y>v.h+36*k)continue
-  ctx.fillStyle='#b8a47e';ctx.fillRect(x-2*k,y-22*k,4*k,44*k)
+  ctx.fillStyle='#b8a47e';ctx.fillRect(x-2.5*k,y-24*k,5*k,48*k)
   for(const b of settlementBuildings(p)){
    const [u,w]=v.project(b.x,b.z)
    ctx.fillStyle=b.color;ctx.strokeStyle='#233e3e';ctx.lineWidth=1

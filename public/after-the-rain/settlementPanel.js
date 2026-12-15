@@ -107,7 +107,7 @@ export function drawLinks(g,v,f,preview){
   const net=network(f)
   for(const l of f.links||[])if(!retired(f,l)){
    const status=routeState(f,l,net)
-   line(linkPath(l),status==='Open'?'#83e7bc':!opened(f,l)?'#ffcf7a':'#ff817b',status==='Open'?[8,3]:[4,6],3)
+   line(linkPath(l,f),status==='Open'?'#83e7bc':!opened(f,l)?'#ffcf7a':'#ff817b',status==='Open'?[8,3]:[4,6],3)
   }
  }
  if(preview){

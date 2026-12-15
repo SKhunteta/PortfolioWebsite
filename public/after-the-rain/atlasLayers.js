@@ -3,7 +3,7 @@
 import {localToWorld,seaPath} from './atlasGeo.js'
 import {width,length,inside,key,classes,surveyForest,uses} from './longwater.js'
 import {readTrees} from './forestIndustry.js'
-import {isCut,lineLength,labelOf,lerp} from './forestFootprint.js'
+import {isCut,lineLength,labelOf,lerp,workPath} from './forestFootprint.js'
 import {roads} from './highways.js'
 import {crossings,headways,ports,edges} from './passage.js'
 import {routesNorth,serviceDays} from './northernRoutes.js'
@@ -346,14 +346,15 @@ function forestWorks(ctx){
    !removed&&(on('development')||(power?on('energy'):!cut&&w.type!=='estate'&&on('transport')))
   if(!show)continue
   const name=labelOf(w),status=removed?'Retired':w.open?cut?'Harvested':'Open':'Under construction'
-  const detail=[status,cut?null:(lineLength(w.points)/1000).toFixed(2)+' km',(w.area/10000).toFixed(2)+' ha',
+  const path=workPath(w)
+  const detail=[status,cut?null:(lineLength(path)/1000).toFixed(2)+' km',(w.area/10000).toFixed(2)+' ha',
    fmt(w.trees)+' trees · '+fmt(w.old)+' old growth',w.planted!=null?'Replanted':null,'Opposition '+w.opposition+'%'].filter(Boolean).join(' · ')
   const color=on('trust')&&w.opposition>=40?rose:w.planted!=null?mint:removed?'#c4b5aa':cut?rose:!w.open?amber:power?lemon:rail?mint:'#f2dbac'
   if(cut){
    const p=w.points[0],size=min(32,max(4,v.scale*32))
    if(!ctx.visible(p,size))continue
    dot(p,color,size);pick(p,name,detail,{work,radius:max(8,size)})
-  }else route(ctx,w.points,color,w.type==='highway'?3:2,!w.open||removed?[5,4]:[],name,detail,{work})
+  }else route(ctx,path,color,w.type==='highway'?3:2,!w.open||removed?[5,4]:[],name,detail,{work})
  }
  for(const [i,p] of (f?.projects||[]).entries()){
   if(p.village||!ctx.visible(p,16))continue
