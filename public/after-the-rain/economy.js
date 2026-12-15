@@ -175,8 +175,6 @@ export function markets(s,c,tradeDay=s.day){
   if(food.stores.length)m.needs.provisions=(m.needs.provisions||0)+food.stores.length*3
   if(d===6&&m.yard)m.needs.parts=(r.industry.job?6:2)
   if(d===2||d===3)m.output.produce=(m.output.produce||0)+(r.works[d]===2?6:2)
-  if(fish.supply[d])m.output.catch=(m.output.catch||0)+fish.supply[d]
-  if(d===6&&fish.provisions)m.output.provisions=(m.output.provisions||0)+fish.provisions
   if(d===4)m.output.logs=(m.output.logs||0)+2
   for(const a of food.points){
    const closest=new Map()
@@ -223,8 +221,21 @@ export function markets(s,c,tradeDay=s.day){
   for(const [key,n] of Object.entries(m.output))supply[key]=(supply[key]||0)+n*(m.connected?1:.2)
   for(const [key,n] of Object.entries(m.needs))demand[key]=(demand[key]||0)+n
  }
+ // Keep the baseline from year-round suppliers for automatic lease retries.
+ // Spring has no crab or coho. Only surplus oysters can be counted on then.
+ const leanSupply={...supply}
+ function land(d,key,amount){
+  if(!amount)return
+  const m=towns[d]
+  m.output[key]=(m.output[key]||0)+amount
+  supply[key]=(supply[key]||0)+amount*(m.connected?1:.2)
+ }
+ land(6,'catch',fish.supply[6])
+ land(7,'catch',fish.supply[7])
+ land(6,'provisions',fish.provisions)
+ if(fish.oysterFloor)leanSupply.catch=(leanSupply.catch||0)+fish.oysterFloor*(towns[7].connected?1:.2)
  for(const m of towns.filter(Boolean)){
-  m.supply=supply;m.demand=demand
+  m.supply=supply;m.leanSupply=leanSupply;m.demand=demand
   m.freight=min(1,(m.connected?.55:.05)+(m.rail?.15:0)+min(.18,m.ferry*.06)+(m.policy[4]?.28:0)+(supply.freight?.16:0))
   // A mainland connection lets each island trade through its neighbor as well.
   if(!m.connected&&r.sea.levels[5]&&towns[m.d===6?7:6].connected)m.freight=min(1,m.freight+.35)
@@ -434,11 +445,11 @@ function viable(m,u,k,owner,cuisine){
  })
  // Include the new firm's own effect on rents and on the regional market.
  // A one-day cruise visit cannot sustain a year-round storefront.
- const market={...m,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
+ const market={...m,supply:m.leanSupply,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
   pressure:min(22,m.pressure+ceil(f.jobs*(f.pay>75?1.5:.65)/(9+m.housing.vacant)))}
  market.counts[k]++
  if(f.input)market.demand={...m.demand,[f.input]:(m.demand[f.input]||0)+3}
- if(f.output)market.supply={...m.supply,[f.output]:(m.supply[f.output]||0)+6*(m.connected?1:.2)}
+ if(f.output)market.supply={...market.supply,[f.output]:(market.supply[f.output]||0)+6*(m.connected?1:.2)}
  const {revenue,cost,tax}=accounts(market,{...u,customers,b:{k,owner,cuisine}})
  return revenue>cost+tax
 }
