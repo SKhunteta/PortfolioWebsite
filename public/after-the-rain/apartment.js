@@ -1,3 +1,4 @@
+import {packagedFood,regionalFood} from './regionalFood.js'
 import {paletteFor,furnish} from './furnish.js'
 import {styleFor} from './home.js'
 import {envelope} from './apartmentEntry.js'
@@ -44,7 +45,8 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
   }
  }
  const [fabric,accent,wool,timber,wall,linen]=paletteFor(home)
- function draw({facade,box,pole,ball,flat,end,wood,concrete}){
+ const food=regionalFood[home.seed%regionalFood.length]
+ function draw({facade,box,pole,ball,flat,end,wood,concrete,sign}){
   const oak=0xe9d8be,slate=0x222b2c,cream=0xe9dfcb,brown=0x6c4029,brass=0xcc9353
   const B=(i,h,j,w,H,d,k,t=0,m=9)=>box(i,h+y,j,w,H,d,k,m,t,2.55)
   const O=(i,h,j,w,H,k,m=9)=>pole(i,h+y,j,w,H,k,m)
@@ -102,7 +104,8 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
    B(-X+.75,.951,-Z+.4,.83,.02,.4,slate)
    O(-X+.73,1.1,-Z+.22,.045,.29,brass)
    B(-X+.73,1.24,-Z+.32,.045,.045,.24,brass)
-   if(!home.second)for(let j=0;j<3;j++)O(-X+1.53+j*.24,1.06,-Z+.4,.168,.22,[brown,cream,slate][j])
+   packagedFood(food,-X+1.4,y+.952,-Z+.4,{box,sign})
+   if(!home.second)for(let j=1;j<3;j++)O(-X+1.53+j*.24,1.06,-Z+.4,.168,.22,[brown,cream,slate][j])
    // A family bunk, single or double. Keep the central entry clear.
    const bx=X-1.14,bw=home.people===1?1.21:1.65,bunk=home.kids>0
    solid(bx,-Z+1.2,bw,2.27)
@@ -140,5 +143,5 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
   mesh.base=true
   return mesh
  }
- return {x,y,z,a,X,Z,world,draw,step,windowU,cat,home}
+ return {x,y,z,a,X,Z,world,draw,step,windowU,cat,home,food}
 }

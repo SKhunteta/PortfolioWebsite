@@ -800,3 +800,7 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 #flightStrip span{display:grid;grid-template-columns:3em 1fr auto;gap:5px;align-items:baseline;padding:4px 0}
 #flightStrip i{font:12px system-ui;color:#b6c9ce}
 #flightStrip b{font:600 14px monospace}
+
+.localFood>div{padding:14px 16px;color:#fff3d5;border:1px solid #ffe6b559;outline:1px solid #ffe6b559;outline-offset:-5px;text-align:center}
+#panel .localFood>div small{color:inherit}
+#kitchenLabel:not(:empty){display:block;margin:5px 0}

@@ -99,10 +99,10 @@ export function meals({box,pole,end}){
  return {plate,tray,bag:finish()}
 }
 
-export function venueActors({room:r,id,bar,cafe,menus},minute,day,t,pos,actors,push,staffed,live=false,occupied=[]){
+export function venueActors({room:r,id,bar,cafe,menus,taproom},minute,day,t,pos,actors,push,staffed,live=false,occupied=[]){
  const dining=menus?.reduce((n,q)=>max(n,service(q,minute)),0)||0
- const busy=max(dining,bar||cafe||!menus?.length?venueHours(bar,minute):0)
- if(bar&&!venueHours(true,minute))bar=false
+ const busy=taproom?dining:max(dining,bar||cafe||!menus?.length?venueHours(bar,minute):0)
+ if(bar&&!taproom&&!venueHours(true,minute))bar=false
  if(!busy||hypot(pos.x-r.x,pos.z-r.z,pos.y-1)>32)return
  const {angle,w,d,sx,sz,y}=r,front=d/2,seed=id*17+day%13+1
  const seat=(u,v,a,h=y)=>({...point(r,u,v),a:angle+a,y:h})
@@ -168,8 +168,8 @@ export function venueActors({room:r,id,bar,cafe,menus},minute,day,t,pos,actors,p
 const melody=[1,null,3,2,null,1,0,null,2,3,null,1,null,0,null,null]
 export function venueMusic(rooms,minute,t,pos,yaw,closed,chord,tone){
  let source,volume=0
- for(const {room:r,id,bar,cafe,menus} of rooms){
-  const open=(bar||cafe||!menus?.length)&&venueHours(bar,minute)
+ for(const {room:r,id,bar,cafe,menus,taproom} of rooms){
+  const open=!taproom&&(bar||cafe||!menus?.length)&&venueHours(bar,minute)
   if(closed(id)||!open&&!menus?.some(q=>service(q,minute)))continue
   const beat=(Math.floor(t/.4875)+id*13)%(bar?48:96)
   if(beat>=melody.length||melody[beat]==null)continue
