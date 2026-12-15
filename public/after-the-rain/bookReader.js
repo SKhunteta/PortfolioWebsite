@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 import {titles,shelves,reading,parseBook,byResident,favorite} from './editions.js'
 import {roster} from './people.js'
 import {civicDate} from './calendar.js'
@@ -54,7 +55,7 @@ export function libraryReader(dialog){
   function frame(top,content,foot=''){
     dialog.classList.toggle('night',data.night)
     dialog.style.setProperty('--type',[16,19,22,26][data.size]+'px')
-    dialog.innerHTML='<div class="readingBar">'+top+button('night',data.night?'Paper':'Night')+
+    dialog.innerHTML='<div class="readingBar">'+top+feedbackButton+button('night',data.night?'Paper':'Night')+
       button('close','×','shut','aria-label="Close books"')+'</div>'+
       '<div class="readingWarning" role="status" '+(temporary?'':'hidden')+'>Storage unavailable. This reading session stays in this tab.</div>'+
       '<div tabindex="0" class="readingScroll">'+content+'</div>'+foot

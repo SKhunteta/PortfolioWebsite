@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 import {restoreCoast} from './coastRoad.js'
 import {stationDesign} from './stationDesign.js'
 import {editStation} from './stationEditor.js'
@@ -169,7 +170,7 @@ export function createMap(root,access,commit,leave){
  let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],buses=true,places=true
  root.innerHTML=`<div class="mapStage">
  <canvas id="cartography" aria-label="Regional map"></canvas>
- <div class="mapHeading"><small></small><h2></h2></div><div class="scaleBar"></div><div class="mapKey" hidden>You are here</div>
+ <div class="mapHeading"><small></small><h2></h2></div>${feedbackButton}<div class="scaleBar"></div><div class="mapKey" hidden>You are here</div>
  <div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit map">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div>
  <aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button>
  <div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>

@@ -22,6 +22,19 @@ def saved(page):
     return page.evaluate("JSON.parse(localStorage.getItem('atr.alderton.1'))")
 
 
+def feedback(page, scope=''):
+    link = page.locator(scope + ' .feedbackButton' if scope else '#giveFeedback')
+    link.wait_for()
+    assert link.get_attribute('href') == 'https://after-the-rain-feedback.coatedcycle1.chatgpt.site/'
+    assert link.get_attribute('target') == '_blank'
+    assert link.get_attribute('rel') == 'noopener noreferrer'
+    assert link.evaluate("""el => {
+        const r = el.getBoundingClientRect()
+        return r.width >= 44 && r.height >= 44 &&
+            el === document.elementFromPoint(r.x+r.width/2, r.y+r.height/2)
+    }"""), scope or 'game'
+
+
 def test_game(browser, url):
     errors = []
 
@@ -36,6 +49,7 @@ def test_game(browser, url):
         page = load(context)
         for w, h in [(844, 390), (852, 393), (568, 320), (390, 844), (320, 568)]:
             page.set_viewport_size({'width': w, 'height': h})
+            feedback(page)
             # Check visibility before a locator can auto-scroll the button into view.
             page.wait_for_function("""() => ['firstSite','lesson'].every(id=>{
                 const el=document.querySelector('#letter [data-act='+id+']')
@@ -62,6 +76,7 @@ def test_game(browser, url):
         assert page.locator('#panel').inner_html() == ''
         act(page, 'explore')
         act(page, 'screensaver')
+        feedback(page)
         act(page, 'watchNext')
         page.wait_for_selector('#watchBar.quiet', state='attached')
         page.touchscreen.tap(120, 230)
@@ -104,6 +119,7 @@ def test_game(browser, url):
         owner.select_option('#speed', value='0')
         other = load(context)
         act(owner, 'advance-week')
+        feedback(owner, '#calendarDialog')
         owner.locator('#advanceStart').click()
         owner.wait_for_selector('#calendarDialog', state='hidden')
         assert saved(owner)['day'] == 7
@@ -134,6 +150,7 @@ def test_game(browser, url):
         file = {'name': 'city.json', 'mimeType': 'application/json', 'buffer': data}
         page.once('dialog', lambda prompt: prompt.accept())
         page.locator('#file').set_input_files(file)
+        feedback(page, '#importDialog')
         page.locator('#importDialog [value=replace]').click()
         page.wait_for_selector('#settings[data-storage=session]')
         page.evaluate("""() => {
@@ -152,6 +169,7 @@ def test_game(browser, url):
         act(page, 'explore')
         act(page, 'books')
         reader = page.locator('#bookReader')
+        feedback(page, '#bookReader')
         assert reader.locator('.bookTile').count() == 20
         count = page.evaluate("""async () => {
             const node = s => document.querySelector('#bookReader '+s)
@@ -182,6 +200,7 @@ def test_game(browser, url):
         assert reader.locator('.bookTile').count() == 20
         reader.locator('.bookTile[data-read=book-1]').tap()
         reader.locator('#contents').select_option('2')
+        feedback(page, '#bookReader')
         reader.locator('[data-read=larger]').tap()
         reader.locator('[data-read=night]').tap()
         reader.locator('.readingScroll').evaluate('el=>el.scrollTop=330')
@@ -312,6 +331,7 @@ def test_game(browser, url):
             page.route(pattern, lambda route: route.abort())
             page.goto(url)
             page.locator('#retryLoad').wait_for()
+            feedback(page)
             assert 'Unable to load' in page.locator('#loadDesc').inner_text()
             page.unroute(pattern)
         page.locator('#retryLoad').click()
@@ -324,6 +344,33 @@ def test_game(browser, url):
             page.keyboard.press('f')
         assert len(downloads) == 1
         print('Failed modules show retry, retry succeeds and only bare F downloads a photo')
+
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 320, 'height': 568}) as context:
+        page = load(context)
+        act(page, 'dismiss')
+        # Intercept the new tab so the smoke test never contacts the live service.
+        context.route('https://after-the-rain-feedback.coatedcycle1.chatgpt.site/**',
+                      lambda route: route.fulfill(body='Feedback form'))
+        for menu, action, dialog in [('explore', 'mapsSound', '#mapViewer'),
+                                     ('explore', 'longwater', '#longwater'),
+                                     ('buildMenu', 'grid', '#dispatch'),
+                                     ('buildMenu', 'buses', '#dispatch'),
+                                     ('buildMenu', 'bikes', '#dispatch'),
+                                     ('metro', None, '#region')]:
+            if not action or not page.locator(f'#panel [data-act={action}]').count():
+                act(page, menu)
+            if action:
+                act(page, action)
+            feedback(page, dialog)
+            if dialog == '#mapViewer':
+                with context.expect_page() as opened:
+                    page.locator('#mapViewer .feedbackButton').tap()
+                opened.value.get_by_text('Feedback form').wait_for()
+                opened.value.close()
+                assert page.locator(dialog).is_visible()
+            page.keyboard.press('Escape')
+            page.locator(dialog).wait_for(state='hidden')
+        print('Feedback reachable inside maps, Longwater and planners without losing the current view')
 
     assert not errors, errors
 

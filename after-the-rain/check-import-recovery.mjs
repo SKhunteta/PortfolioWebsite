@@ -4,7 +4,7 @@ import {loadGame,storage} from './headless-game.mjs'
 const changes=[],events={}
 const query=document.querySelector
 let replace=false,dialogCount=0
-const dialog={showModal(){
+const dialog={...query('#importDialog'),showModal(){
  dialogCount++
  this.returnValue=replace?'replace':'cancel'
  this.onclose()

@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 import {N,finishes,glazing,makePlan,peak,dominant,turnPlan,validPlan,unsupported} from './architecture.js'
 
 const key='atr.sketchbook.1'
@@ -15,6 +16,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
  dialog.id='architect'
  dialog.setAttribute('aria-label','Draw architecture')
  dialog.innerHTML=`
+ ${feedbackButton}
  <div class="orbitPad"><span>Drag to orbit · Scroll to zoom</span></div>
  <section class="glass">
   <div class="sketchBody">

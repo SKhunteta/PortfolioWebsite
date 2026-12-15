@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 import {ink,nameHTML,nameText,options,presets,signTitle,stationDesign} from './stationDesign.js'
 
 const labels={entry:'Entrance',roof:'Roof profile',span:'Canopy length',frame:'Frame',deck:'Platform surface',type:'Lettering',light:'Lighting',
@@ -20,7 +21,7 @@ export function editStation(towns,i,stations,preview,apply){
  dialog.id='stationStudio'
  dialog.setAttribute('aria-labelledby','studioTitle')
  dialog.innerHTML=`<div class="studioTitle"><div><small>Sound Line / ${town}</small><h2 id="studioTitle">Station designer</h2></div>
- <button aria-label="Close without applying" data-cancel>×</button></div>
+ ${feedbackButton}<button aria-label="Close without applying" data-cancel>×</button></div>
  <div class="stationPreview">
   <canvas width="960" height="540" aria-label="Station preview"></canvas>
   <div class="stationViews">${views.map((name,n)=>'<button data-view="'+n+'">'+name+'</button>').join('')}<button data-night>Night</button></div>

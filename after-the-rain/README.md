@@ -71,7 +71,9 @@ The numbered manuscripts in `public/after-the-rain/books/` use one `# Heading` p
 
 ## Feedback and playtesting
 
-Open **Settings → Send feedback** to reach the [public feedback form](https://after-the-rain-feedback.coatedcycle1.chatgpt.site/) in a new tab. Select a topic and enter a message. Location is optional. Reports are private and the game sends no save, screenshot or contact details.
+Use the **Feedback** speech bubble in the top left, including during loading and travel. In walkthroughs, look at the bottom right. Full-screen tools and dialogs have their own speech bubble. Pip’s welcome letter and **Settings → Send feedback** also open the [feedback form](https://after-the-rain-feedback.coatedcycle1.chatgpt.site/) in a new tab.
+
+Select a topic and enter a message. A location and up to four screenshots or screen recordings (25 MB total) are optional. The game sends no save or contact details. Wait for **Feedback received** before closing the form.
 
 Run `node after-the-rain/playtest.mjs` with Node 20+ from the repository root. It runs each check in a separate process, continues past failures and exits unsuccessfully if any check fails. The long run covers 50 years. To reproduce a failure use the command printed above the failing check.
 
