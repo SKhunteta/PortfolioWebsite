@@ -47,9 +47,11 @@ export function report(s,day=s.day){
  const winter=month>=11||month<=3
  const crab=winter&&!f.rebuilding&&f.stock>=3000?min(f.limit,floor(f.stock/260)):0
  const mature=f.racks!==null&&day-f.racks>=30
- const oyster=(mature?3:1)*(month>=6&&month<=8?3:5)
+ const rafts=mature?3:1,marketLimit=f.market?10:4
+ const oyster=rafts*(month>=6&&month<=8?3:5)
  const cases=[salmon.cases,crab,oyster]
- const fresh=cases.map(n=>min(n,f.market?10:4))
+ const fresh=cases.map(n=>min(n,marketLimit))
+ const oysterFloor=ceil(max(0,rafts*3-marketLimit)/6)
  const smoked=f.smoke?min(24,cases[0]-fresh[0]):0
  const canned=cases[0]-fresh[0]-smoked
  const packed=crab+oyster-fresh[1]-fresh[2]
@@ -57,7 +59,7 @@ export function report(s,day=s.day){
  const shellFees=round((crab*1.5+oyster)/12)
  const marketFees=floor(sales/7),processing=floor(smoked/6)
  const fees=shellFees+marketFees+processing
- return {salmon,winter,cases,mature,fresh,smoked,canned,packed,sales,fees,shellFees,marketFees,processing,
+ return {salmon,winter,cases,mature,oysterFloor,fresh,smoked,canned,packed,sales,fees,shellFees,marketFees,processing,
   // Wholesale units use the same scale as private fleet and processor output.
   supply:{6:ceil((canned+crab-fresh[1])/12),7:ceil((oyster-fresh[2])/6)},provisions:ceil(smoked/8)}
 }

@@ -200,6 +200,26 @@ advance(branch,23)
 assert.equal(branch.lots.flatMap(tenantList).length,1)
 advance(branch)
 assert(branch.lots.flatMap(tenantList).some(b=>b.branch))
+// A November coho run supports the first lease in Foxglove. After the
+// June closure, another strong November alone cannot sustain a retry.
+const fishTown=city()
+fishTown.region.plots[3]=[store(11)]
+restore(fishTown)
+fishTown.economy.wait[3].fill(999)
+fishTown.economy.wait[3][2]=0
+const kitchens=()=>fishTown.region.plots[3].flatMap(tenantList)
+advance(fishTown)
+assert.equal(kitchens()[0].name,'Juniper Kitchen')
+fishTown.day=210
+advance(fishTown,10)
+assert.equal(kitchens().length,0)
+assert.ok(fishTown.economy.wait[3][2]>fishTown.housing.cycle)
+fishTown.day=365
+advance(fishTown,24)
+assert.ok(fishTown.housing.cycle>fishTown.economy.wait[3][2])
+assert.ok(simulate(fishTown)[3].supply.catch>0)
+assert.equal(kitchens().length,0,'Seasonal catch triggered a repeat lease')
+
 // A new processor's own output used to saturate the market and undo
 // the profits predicted from the pre-opening supply in Bellhaven.
 const mixed=city()

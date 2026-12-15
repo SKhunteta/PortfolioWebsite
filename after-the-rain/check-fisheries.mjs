@@ -20,6 +20,8 @@ assert.equal(report(s,29).mature,false)
 assert.equal(report(s,30).mature,true)
 assert.equal(report(s,30).cases[2],15)
 assert.equal(report(s,150).cases[1],0)
+assert.equal(report(s,30).oysterFloor,0,'Expanded pier markets can take the entire summer harvest')
+assert.equal(report({...s,fishery:{...f,market:false}},30).oysterFloor,1)
 const poor={day:0,cash:5}
 restore(poor)
 assert.equal(change(poor,'market'),undefined)
