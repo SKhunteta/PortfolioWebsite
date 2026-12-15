@@ -1,5 +1,6 @@
 import {cameraToAtlas,planHeight,aerialAngles,wheelFactor,revealCamera} from './atlasZoom.js'
 import {worldToLocal as atlasLocal} from './atlasGeo.js'
+import {planEV,roadside,evPose,stationSeam} from './evRoute.js'
 import {roadTraffic,driving as drivingTrip,crossesDrive} from './roadTraffic.js'
 import {roofOptions,roofIndex,setRoof,roofDetail,arcadeFloors} from './rooftops.js'
 import {streetAt,streetReport,frontageRoad,drawCurbs} from './siteSurvey.js'
@@ -1179,7 +1180,7 @@ const airClock=()=>t+flightOffset
 function returnPier(){
  following=false;mode=0;walkAt(-103,-94.8,-1.32,-.134)
 }
-let travelTo=2,tabTown=0,arrivalTime=-200,arrivalRail=false
+let travelTo=2,tabTown=0,arrivalTime=-200,arrivalRail=false,arrivalEV=null
 const tour=scenic(),landingCard=$('#loading')
 function loadText(title,desc,progress){
  $('#loadTitle').textContent=title;$('#loadDesc').textContent=desc
@@ -1904,9 +1905,10 @@ function townActors(push){
  z-=clamp((z-workZone.north)/2,0,extra)
  if(time>6||Math.abs(z-12)>10)car(i,-2.33*k,z,k>0?0:PI)
  }
- if(time<7&&!arrivalRail){
- let z=12-(Math.max(0,time-3)**2)*2.4
- drawCar(push,pipCar,3.48,.03,z,PI)
+ if(time<7&&arrivalEV){
+ const z=12-(Math.max(0,time-3)**2)*2.4
+ const pose=evPose(arrivalEV,z)
+ drawCar(push,pipCar,pose.x,.03,z,pose.a)
  }
  if(a.rail){
  let phase=(town===5?airClock():t)%52
@@ -6285,6 +6287,7 @@ function prepareStation(j){
  try{
   town=j.to
   assembleDistrict()
+  if(j.river&&!j.coast&&!j.train&&!j.walk)j.arrivalEV=localEV(j,true)
   j.staged=stationSnapshot()
   // Origin buffers are already on the device. Upload the destination
   // while its coordinates are still in the shared WebAssembly heap.
@@ -6458,9 +6461,13 @@ function riverStep(j,dt){
  const blend=j.road?.open?river.laneBlend(j.s):0
  const sidewalk=j.road?.open?clamp((j.s-72)/48)*clamp((2268-j.s)/48):0
  const x=fn(j.s)+(j.coast?j.offset:j.walk?-6.61-.49*sidewalk+j.offset:j.train?0:-(2.6-.9*blend)*dir)
- const [u,z]=route.frame(town,x,j.s)
+ let [u,z]=route.frame(town,x,j.s)
  const angle=river.bearing(fn,j.s)
  j.spin=angle+(dir===(town?-1:1)?0:PI)
+ if(j.ev&&z<=stationSeam(town)){
+  const pose=evPose(town===j.from?j.ev:j.arrivalEV,z)
+  u=pose.x;j.spin=pose.a
+ }
  const forward=PI-j.spin
  // Track the bends. Dragging overrides the guided camera until reset.
  if(!j.walk&&!j.manual){
@@ -6500,6 +6507,20 @@ function riverActors(j,push){
   const side=at<route.length/2?0:1
   drawCar(push,trafficAt[side][next[side]++],x,.026,z,a)
  }
+}
+function localEV(j,arrival){
+ const west=j.west,dir=j.river?(arrival?-1:1):j.dir
+ const axis=west?-1:1
+ const stop=j.river?12:axis*(arrival?j.dest:j.origin)
+ const exit=j.river?stationSeam(town):axis*(arrival?j.origin:j.dest)
+ const width=town?5:min(streetWidth,...Object.values(state.frontWidths||{}))
+ return planEV({town,dir,west,stop,exit,width,arrival,river:j.river,wide:!!j.highway},
+  roadside({world,walls,mem},west,dir,j.river))
+}
+function noPickup(){
+ roadTrip=null
+ note('Pip couldn’t find a clear pickup lane. Try another stop or use Fast travel.')
+ updateNav()
 }
 function boardRegion(train,kind=''){
  const scenic=river.connects(town,travelTo)
@@ -6549,15 +6570,19 @@ function boardRegion(train,kind=''){
   if(!train)j.stop=12
  }
  if(!train){
- let side=-direction
- if(town===4&&travelTo===5)walkAt(-110.75,52.17,2.06,-.235)
- else walkAt(6.28*side,j.stop+2.75,-side*.77,-.235)
- note('Pip booked a driverless EV to '+stopName(travelTo)+'.')
+  startLeg()
+  j.ev=localEV(j,false)
+  if(!j.ev)return noPickup()
+  if(!j.west&&j.ev.stop!==j.stop){j.stop=j.ev.stop;startLeg()}
+  if(j.west)walkAt(-110.75,52.17,2.06,-.235)
+  else walkAt(-6.28*direction,j.stop+2.75,direction*.77,-.235)
+  note('Pip booked a driverless EV to '+stopName(travelTo)+'.')
  }else{
  yaw=turnGoal=1.48;pitch=lookGoal=-.038
  tone(554,.046,.68);tone(831,.043,.8,.24)
+ startLeg()
  }
- startLeg();updateNav()
+ updateNav()
 }
 function startLeg(){
  const j=roadTrip
@@ -6589,7 +6614,13 @@ async function crossing(){
  loadText(stopName(j.to),'Approaching '+stopName(j.to),55)
  await painted()
  town=j.to>=2?j.to:0;build()
- j.leg=1;if(j.marine){j.elapsed=0;j.frame=true}else{startLeg();if(j.skip)j.elapsed=1e4}
+ j.leg=1
+ if(j.marine){j.elapsed=0;j.frame=true}
+ else{
+  startLeg()
+  if(!j.train)j.ev=localEV(j,true)
+  if(j.skip)j.elapsed=1e4
+ }
  if(j.train)yaw=turnGoal=j.west?.09:town?1.49:-1.49
  loadText(stopName(j.to),j.marine?(j.air?'Island Air  /  Floatplane':'Inside Passage  /  Ferry'):j.train?'Sound Line  /  On board':(j.road?.open?'Highway '+j.road.number:'Route '+roadBetween(j.from,j.to))+'  /  On board',100)
  await painted()
@@ -6597,10 +6628,15 @@ async function crossing(){
  console.error(err);town=0;state.location=0;roadTrip=null;build();walkAt(-6.38,10.4,.506,.087);note('Trip interrupted. Returned to Alderton Quay.')
  }
  last=performance.now();changing=false
+ if(roadTrip===j&&drivingTrip(j)&&!j.ev){
+  arrive()
+  note('The arrival lane was blocked. Pip arranged a transfer to the station.')
+ }
 }
 function arrive(){
  if(cycling&&cycling.town!==town){cycling=false;nearDock=null}
  const j=roadTrip;roadTrip=null;arrivalTime=j.west?-200:t;arrivalRail=j.train;state.location=town
+ arrivalEV=j.arrivalEV||j.ev||null
  pipMemory.arrive(state,town)
  // The rural approach is shared by several routes. Retire the trip's
  // signs and lane layout before the next departure from this town.
@@ -6641,12 +6677,16 @@ function journeyStep(dt){
  let v=j.leg?1-(1-u)**1.5:u**1.5
  let z=j.origin+(j.dest-j.origin)*v
  j.z=z
- const forward=j.west?-j.dir*PI/2:j.dir===1?PI:0
- if(!j.train)turnGoal=forward+clamp(angleDelta(turnGoal,forward),-1.76,1.76)
+ const pose=j.train?null:evPose(j.ev,j.west?-z:z)
+ if(pose){
+  j.spin=pose.a
+  const forward=PI-pose.a
+  turnGoal=forward+clamp(angleDelta(turnGoal,forward),-1.76,1.76)
+ }
  yaw+=angleDelta(turnGoal,yaw)*(1-Math.exp(-dt*19));pitch=clamp(pitch+(lookGoal-pitch)*(1-Math.exp(-dt*19)),-.49,.44)
  if(j.west&&j.train)pos.set(z,4.16,46)
- else if(j.west)pos.set(z,1.321,57-2.75*j.dir)
- else pos.set(j.train?-11:-(2.65-(town&&j.road?.open?clamp((z-150)/32):0))*j.dir,j.train?9.34:1.256,z)
+ else if(j.train)pos.set(-11,9.34,z)
+ else pos.set(pose.x,j.west?1.321:1.256,pose.z)
  if(u===1){if(j.leg)arrive();else crossing()}
 }
 function journeyActors(push){
@@ -6654,19 +6694,17 @@ function journeyActors(push){
  if(!j)return
  if(j.marine)return vessel(push,j)
  if(j.river&&!j.boarding)return riverActors(j,push)
- if(j.boarding&&j.west){
- const x=-108+22*(1-clamp(j.elapsed/2.45))**2
- drawCar(push,pipCar,x,.088,54.25,-PI/2)
- }else if(j.boarding){
- const v=clamp(j.elapsed/2.45),z=j.stop-j.direction*22*(1-v)**2,x=-3.6*j.direction
- drawCar(push,pipCar,x,.023,z,j.direction>0?0:PI)
+ if(j.boarding){
+ const s=j.ev.stop+(j.ev.approach-j.ev.stop)*(1-clamp(j.elapsed/2.45))**2
+ const {x,z,a}=evPose(j.ev,s)
+ drawCar(push,pipCar,x,j.west?.088:.023,z,a)
  }else if(j.train){
  trainStop=false;trainZ=pos.z
  if(j.west)push(actors.cabin,pos.x,-5.18,46,-j.dir*PI/2)
  else push(actors.cabin,-11,0,pos.z+1.03)
  const angle=yaw+.41
  drawPip(push,pos.x+sin(angle)*1.19,pos.y-.16+.042*sin(t*3),pos.z-cos(angle)*1.19,-angle)
- }else push(actors.taxi,pos.x,j.west?.065:0,pos.z,j.west?-j.dir*PI/2:j.dir>0?0:PI,pipCar.id)
+ }else push(actors.taxi,pos.x,j.west?.065:0,pos.z,j.spin,pipCar.id)
 }
 function tripProgress(j){
  const u=clamp((j.elapsed-(j.train?1:.55))/j.duration)
@@ -7292,9 +7330,15 @@ function action(id){
   return
  }
  if(id==='enterCar'&&j.boarding&&j.elapsed>=2.45){
-  if(j.river)prepareStation(j)
-  else if(town&&j.highway)build()
-  j.boarding=false;startLeg()
+  if(j.river){
+   prepareStation(j)
+   if(!j.arrivalEV)return noPickup()
+  }else if(town&&j.highway){
+   build()
+   j.ev=localEV(j,false)
+   if(!j.ev)return noPickup()
+  }
+  j.boarding=false;startLeg();journeyStep(0)
  }
  if(id==='cancelCar'&&j.boarding){roadTrip=null;note('Car cancelled')}
  if(id==='pace')j.fast=j.fast===1?3:1
