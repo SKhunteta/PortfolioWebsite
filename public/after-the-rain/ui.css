@@ -807,3 +807,37 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 .localFood>div{padding:14px 16px;color:#fff3d5;border:1px solid #ffe6b559;outline:1px solid #ffe6b559;outline-offset:-5px;text-align:center}
 #panel .localFood>div small{color:inherit}
 #kitchenLabel:not(:empty){display:block;margin:5px 0}
+
+/* Photo controls live outside the HUD so clean views can still share a capture. */
+#photoNotice{
+ position:fixed;z-index:12;top:calc(max(var(--pad),env(safe-area-inset-top)) + 62px);
+ left:50%;transform:translateX(-50%);padding:6px 14px 6px 6px;
+ color:#fff;font-weight:600;white-space:nowrap;background:#10191ff5
+}
+#photoNotice img{width:50px;height:36px;object-fit:cover;border-radius:3px}
+#photoNotice svg{color:var(--gold)}
+#photoShare .primary:hover{color:#10191f}
+#photoShare{
+ color:inherit;background:#101c22;width:min(480px,94vw);max-width:none;max-height:94dvh;
+ padding:12px 18px 10px;border-radius:12px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y
+}
+#photoShare::backdrop{background:#040d13b8}
+#photoShare [hidden]{display:none}
+#photoShare .photoHeading,#photoShare .photoTools,#photoShare .photoTargets{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#photoShare h2{font:23px Georgia;margin:0}
+#photoShare .photoHeading button{font-size:25px;min-width:44px}
+#photoShare img{display:block;margin:10px auto 0;max-width:100%;max-height:min(40dvh,max(105px,94dvh - 360px));border-radius:5px}
+#photoShare .photoCaption{color:var(--gold);text-align:center;margin:9px 0;overflow-wrap:anywhere}
+#photoShare p{margin:12px 0;color:#d2dee0}
+#photoShare a{color:var(--gold)}
+#photoShare button,#photoShare .photoTools a{min-height:44px;border-radius:5px}
+#photoShare .photoTargets button{flex:1;background:#29434c;font-weight:600}
+#photoShare .photoTargets button:hover{background:#365560}
+#photoShare .photoTools{justify-content:space-evenly;color:var(--gold)}
+#photoShare .photoTools a{display:flex;align-items:center;text-decoration:none}
+@media(max-height:500px) and (min-width:530px){
+ #photoShare[open]{width:min(840px,94vw);display:grid;grid-template-columns:42% 1fr;column-gap:18px;align-items:center}
+ #photoShare img{grid-column:1;grid-row:1/7;max-height:76dvh;margin:auto}
+ #photoShare .photoCaption{margin:2px 0}
+ #photoShare p{margin:6px 0}
+}
