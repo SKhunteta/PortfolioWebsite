@@ -376,7 +376,19 @@ Open **Explore → Port Ellis Airport** or choose **Map → Port Ellis → Port 
 - **Gate 1** leads to the covered west walk and Float A. Board on-demand flights to Bellhaven and Spruce Narrows from the flight board.
 - **Gate 2** opens onto the marked apron. EA 21 is a sightseeing loop over Port Ellis and the Sound. Boarding advances to the next departure. Switch between follow and window views, drag to look around, use 4× speed or return directly to the gate. Tap the scene or press P to hide the interface. The flight also runs while you are on the ground.
 - Take the east lift to the roof terrace for runway views. Near the west café, choose **Coffee with Pip** for a seat by the window. The runway, control tower and hangars are outside the walkable area.
-- Saving on foot at the airport resumes at the terminal entrance. A flight in progress is not saved. Run `node after-the-rain/check-airport.mjs` for public paths, terminal geometry, baggage motion and flight continuity.
+- Saving on foot at the airport resumes at the terminal entrance. The EA 21 sightseeing loop is not saved. Run `node after-the-rain/check-airport.mjs` for public paths, terminal geometry, baggage motion and flight continuity.
+- **Gates 3 and 4** serve Longwater. The east concourse adds two staffed counters, a second baggage carousel and 40 seats.
+
+## Longwater Marine Highway and regional flights
+
+Open **Explore → Longwater towns · Flights & ferries**. Travel to Port Ellis and use **Flights & Marine Highway** on the airport board or open the timetable at the dock. These three communities have no road or rail link to the Sound.
+
+- Sail aboard the **M/V Fireweed** to Mercy Harbor (9 hours), Black Bear (23 hours) or Widow’s Inlet (31 hours). Sailings change with the season. Walk the decks, take a cabin, speed up the crossing or use **Arrive** to advance the calendar to docking. An optional grocery pallet adds three days of supplies on arrival.
+- Fly from Port Ellis to Mercy Harbor or Black Bear. Flights also link the two towns. Connect in Black Bear for Widow’s Inlet on Mondays, Wednesdays and Fridays. Check the board for delays and canceled departures.
+- Explore the towns on foot, visit churches and bars, meet locals and volunteer. The towns track food supplies, freight, residents and visits separately from the Sound’s editable districts. Saves preserve flights and crossings in progress.
+- Tap a framed map at any Inside Passage ferry hall, in Port Ellis Regional, on the ferry, at a northern landing or in a northern terminal. Both illustrated maps also open from **Explore → Illustrated maps**. Pinch, scroll or use the zoom buttons. The route chart and timetable show actual connections and departures.
+
+Run `node after-the-rain/check-northern-towns.mjs`, `node after-the-rain/check-marine-highway.mjs` and `node after-the-rain/check-remote-airports.mjs` for route, save and scene checks.
 
 ## Housing and residents
 

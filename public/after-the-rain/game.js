@@ -1,3 +1,11 @@
+import {mapBoards} from './mapBoards.js'
+import {bearBall} from './blackBear.js'
+import {openMaps,mapsOpen} from './mapViewer.js'
+import {shipKit} from './marineHighway.js'
+import {remoteAirKit} from './remoteAirports.js'
+import {northernPanel} from './northernPanel.js'
+import {clockNorth,northName,nowNorth,nextNorth,routesNorth,restoreNorth,northDay,northFreight} from './northernRoutes.js'
+import {drawNorth,actorsNorth,northernSites,northBounds,insideNorth,closestNorth,floorNorth,flightFrame,villages,atSea,aloft} from './northernScene.js'
 import {diningDay} from './dining.js'
 import {menusAt,menuFor,restaurant,service as restaurantService} from './restaurants.js'
 import {nameHTML,nameText,stationDesign,halfSpan,standard} from './stationDesign.js'
@@ -90,7 +98,7 @@ import {homeAt} from './home.js'
 import {apartment} from './apartment.js'
 import {postcards,postcard,initFound,discover,progress} from './postcards.js'
 import {rentCapPercent,stressDays,shares,capacity,grant,hearing,asking,rentBudget,serviceAt,initHousing,renew,totals,decide,handover} from './housing.js'
-import {outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
+import {concourseTraffic,outsidePublicArea,airportMarks,terminalScene,airportZone,covered,places} from './airport.js'
 import {airliner,airportModels,bagPose,service,period,boarding} from './ellisair.js'
 import {ports,match,edges,plans,paints,rooms,lineCost,setService,fleetStats,hallCost,duration,nextBoat,berthTime,arrivalAges} from './passage.js'
 import {islandLand,islandWater,terminal,boats,skerries} from './islands.js'
@@ -547,6 +555,7 @@ function restoreCity(s){
  s.cityName='Alderton'
  normalizeRegion(s)
  restoreForest(s)
+ restoreNorth(s)
  const sites=gardenSites(s,coords)
  s.gardens=restorePlots(s.gardens).filter(p=>plant(p)&&!gardenConflict(p,sites,[]))
  seedOffices(s,coords)
@@ -564,10 +573,11 @@ function restoreCity(s){
  nature.restore(s)
 }
 restoreCity(state)
+const away=()=>state.north.at!==5||!!state.north.trip
 let skipping=false
 function save(){
  if(tutorial||skipping)return true
- if(town===5&&!roadTrip&&!escort&&state.location===town){
+ if(!away()&&town===5&&!roadTrip&&!escort&&state.location===town){
   const l=state.region.life[5]
   if(!mode&&!excursion&&!viewing)l.airport=!!airportZone(pos.x,pos.z,onRoof)
  }
@@ -1532,6 +1542,7 @@ function buildCoast(){
  const kit={box,pole,quad,tree,tri,sign,facade,bench,wood,steel,concrete,end}
  const h=hallDraft||state.region.sea.halls[town],p=ports[town],z=p.berth[1]
  terminal(kit,town,h)
+ boards.drawHall(p,h.bays,{wall,box,facade,end})
  // Keep a continuous, open path from the shore to the loading gate.
  walls.push([p.hall,z-3.3,h.bays*1.68,.13])
  if(h.room)walls.push([p.hall,z+3.3,h.bays*1.68,.13])
@@ -1580,6 +1591,7 @@ function buildVillage(){
  if(data.length)end()
  if(town===5){
   airportMarks(landmark)
+  boards.draw(state.north,{wall,box,facade,end,block})
   rebuildChunk('airport',1,()=>terminalScene({box,flat,quad,tri,wall,facade,sign,bench,lamp,tree,pole,table,end,wood,concrete,paving,asphalt,block,snow:snowCover}))
  }
  furnishStreet()
@@ -1637,7 +1649,7 @@ function townLife(dt){
  pathTick(a);marketTick(a);bakeryTick(a);schoolTick(a);quietTick(a)
  if(i===town&&a.dirty)dirty=true
  }
- if(skipping)return
+ if(skipping||away())return
  if(dirty&&town&&!roadTrip&&t>=dirtyAt){
  dirtyAt=t+4;build();metrics=survey()
  if(mode===0&&!platform&&!excursion&&!onRoof&&blocked(pos.x,pos.z))walkAt(pos.x,pos.z,yaw,pitch)
@@ -1882,7 +1894,9 @@ function makePassengerModels(){
 
 
 const windowCats=windowKit({tex,wall,end})
-fixedStart=texId;signMem=allocate(30*1024*1024);let actors=buildActors()
+fixedStart=texId;signMem=allocate(30*1024*1024)
+const boards=mapBoards(tex,()=>{cacheKey='';if(gpu)uploadScene(world,false)})
+let actors=buildActors()
 box(0,0,0,.069,.069,.069,0x182c35)
 actors.clockPin=end(0,0,0,0,false)
 actors.evening=eveningKit({box,end})
@@ -1915,6 +1929,9 @@ for(let i=-3;i<=3;i++)box(i*.39,2.2,0,.39,.21,1.45,i%2?0xffedc6:0xaa3e33)
 box(0,.84,0,2.36,.14,.95,0x886044)
 for(let i=-2;i<=2;i++)box(i*.45,1.02,0,.39,.22,.64,i%2?0xdf9b32:0x86974f)
 actors.stall=end(0,0,0,0,false)
+actors.longwaterShip=shipKit({box,quad,tri,end})
+actors.bush=remoteAirKit({box,quad,pole,tri,end})
+actors.basketball=bearBall({ball,tri,end})
 actors.watch=whales.watchKit({box,quad,tri,pole,ball,end})
 actors.marine=boats({box,quad,pole,tri,end})
 // A folding placard shared by the neighbourhood associations.
@@ -1966,7 +1983,7 @@ function rebuildChunk(key,hash,make){
  }
 }
 let visibleWorld=[],reflectedWorld=[],visibleActors=[],reflectedActors=[]
-const mirrorHeight=()=>excursion?.kind==='humpbacks'?excursion.frame.water:0
+const mirrorHeight=()=>away()?(atSea(state.north)?-5:-.7):excursion?.kind==='humpbacks'?excursion.frame.water:0
 function selectVisible(quick){
  const reflection=2*mirrorHeight()
  visibleWorld.length=reflectedWorld.length=visibleActors.length=reflectedActors.length=0
@@ -2012,6 +2029,7 @@ function assembleDistrict(){
  footways=null;neighbors=[];shoreWalks=null
  if(snowCover!==(state.weather===4)){chunks.clear();snowCover=state.weather===4}
  cacheKey=''
+ if(away())return northWorld()
  if(town){buildVillage()}else{
  world=cityWorld.slice();ptr=base;walls=cityWalls.slice();lights=harborLights.slice();lots=[];seed=7156
  rebuildChunk('roads',streetWidth+'/'+state.region.parking?.[0]?.curb,()=>quayWorld.roads(streetWidth,state.region.parking?.[0]?.curb));rebuildChunk('station',1,quayWorld.station)
@@ -2041,6 +2059,180 @@ function assembleDistrict(){
  }
  if(viewing)viewing.roomMesh=viewing.room.draw({facade,box,pole,ball,flat,end,wood,concrete})
 }
+// Northern towns have their own supply ledger. Keep the Sound simulation and
+// its editable parcels on the departure district while traveling off-network.
+function northWorld(){
+ world=[];ptr=base;lights=[];walls=[];marks=[];lots=[];parcels=[];land=[];sample=null
+ streetSeason=streetKey();seed=sceneSeed(state.north.at);ox=oz=rot=0
+ const block=(...b)=>walls.push(b),landmark=(name,x,z)=>marks.push({name,x,z})
+ drawNorth({box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,
+  wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,
+  block,landmark,snow:snowCover,minute:state.minute,day:state.day},state.north)
+ if(data.length)end()
+ if(!aloft(state.north))boards.draw(state.north,{wall,box,facade,end,block})
+ sampleBase=ptr;dirty=false
+}
+function northTripTime(target){
+ const was=skipping
+ skipping=true
+ try{
+  while(nowNorth(state)<target-1e-7){
+   const goal=min(1440,target-state.day*1440,state.minute+120*minutesPerSecond)
+   simulate(0,(goal-state.minute)/minutesPerSecond,goal)
+  }
+ }finally{skipping=was}
+}
+function northGo(i){
+ const n=state.north
+ if(aloft(n))return
+ const p=northernSites(n)[i]||northernSites(n)[0]
+ n.visit=northernSites(n).indexOf(p)
+ walkAt(p.x,p.z,p.yaw,p.pitch??.04)
+ pos.y=1.67+floorNorth(n,pos.x,pos.z)
+ note(p.name)
+}
+function northNavigation(){
+ const a=away(),n=state.north
+ const list=a?(n.trip?[['north-guide','walk',atSea(n)?'On board':'Journey'],['north-fast','metro','Speed'],['mapsNorth','plan','Maps'],['north-arrive','pip','Arrive']]:
+ [['north-guide','walk','Explore'],['north-life','treasury','Town'],['north-board','metro','Travel'],['north-chart','plan','Map'],['north-people','pip','Locals']]):navigation
+ $('nav').innerHTML=list.map(([act,key,title])=>btn(act,icon(key)+title,'','title="'+title+'"')).join('')
+ $('#hud').classList.toggle('north',!!a)
+ $('#design').innerHTML=icon('camera')+(n.trip?'Photo':'Views')
+ $('#design').dataset.area='';$('#hint').dataset.town=''
+ moneyLabel=timeLabel=lastNear='';$('#near').innerHTML=''
+ if(!a)return
+ hideTip();dismiss()
+ $('#hint').innerHTML=n.trip?'Longwater · '+(atSea(n)?'Walk the decks':'Regional flight'):'Drag to look · Explore for local walks'
+ canvas.setAttribute('aria-label',northLocation())
+}
+function northLocation(){
+ const n=state.north
+ return n.trip?(atSea(n)?'M/V Fireweed':'Flight')+' → '+northName(routesNorth[n.trip.id].to):northName(n.at)
+}
+function northReset(){
+ closePanel();tour.stop();keys={};pointers.clear();stick.onpointercancel()
+ onRoof=cycling=following=ride=leaving=false;nearDock=landing=null;mode=platform=0
+ velocity.set(0,0,0);arrivalTime=-200
+ if(photo)togglePhoto()
+}
+function northEnter(r,cargo){
+ const n=state.north
+ if(town!==5||n.trip||r?.from!==n.at||cargo&&(!r.sea||r.from!==5))return
+ if(cargo&&state.cash<2)return note('A grocery pallet costs $2k.')
+ const {depart}=nextNorth(r,nowNorth(state))
+ northReset()
+ if(cargo)state.cash-=2
+ northTripTime(depart)
+ n.trip={id:r.id,depart,fast:false,cargo};n.visit=0
+ northNavigation();build()
+ if(r.sea)northGo(0)
+ else{note('In flight to '+northName(r.to));northCamera()}
+ save()
+}
+function northArrive(){
+ const n=state.north,j=n.trip
+ if(!j)return
+ const r=routesNorth[j.id]
+ northReset();northTripTime(j.depart+r.minutes)
+ n.at=r.to;n.trip=null;n.visit=r.sea?0:1
+ const p=n.towns[n.at]
+ if(p){
+  p.visits++
+  if(j.cargo)p.stock=min(21,p.stock+3)
+ }
+ northNavigation();build()
+ if(p)northGo(n.visit)
+ else if(r.sea)visitDock()
+ else airportVisit(r.from===8?'gate3':'gate4')
+ history('Arrived in '+northName(n.at)+(r.sea?' aboard M/V Fireweed':' by air')+'.','detail')
+ note('Welcome to '+northName(n.at)+(j.cargo?' · Three extra days of groceries delivered.':''))
+ save()
+}
+function northCamera(){
+ const [x,y,z,b]=flightFrame(state),scale=clamp(H/W,.9,1.6)
+ pos.set(x-20*scale*sin(b)+10*scale,y+6*scale,z-27*scale*cos(b))
+ yaw=turnGoal=Math.atan2(x-pos.x,pos.z-z);pitch=lookGoal=-.135
+}
+let voyageAutosave=0
+function northRun(dt){
+ const j=state.north.trip,r=routesNorth[j.id]
+ const speed=(r.sea?8:2.5)*(j.fast?4:1)
+ const next=nowNorth(state)+dt*speed
+ if(next>=j.depart+r.minutes)return northArrive()
+ const elapsed=dt*speed/minutesPerSecond
+ simulate(dt,elapsed)
+ voyageAutosave+=dt
+ if(voyageAutosave>=10){voyageAutosave=0;save()}
+}
+let northPage='board',northIndex=-1
+function northShow(page,i=-1){
+ northPage=page;northIndex=i
+ if(panel!=='north')openPanel('north')
+ else{show();$('#panel').scrollTop=0}
+}
+function northAction(act){
+ const n=state.north,j=n.trip,p=n.towns[n.at]
+ if(act==='snap')return capture()
+ if(act==='sound')return soundToggle()
+ if(act==='save')return note(save()?'Journey saved.':saveMessages[saveStatus])
+ if(j){
+  if(act==='arrive')return northArrive()
+  if(act==='fast'){j.fast=!j.fast;if(panel)show();return note(j.fast?'Journey · 4×':'Journey · Normal speed')}
+  if(act.startsWith('visit'))return northGo(+act.slice(5))
+  return northShow('guide')
+ }
+ const [,key,k]=act.match(/^([a-z]+)(\d*)$/)||[]
+ const i=k?Number(k):-1
+ if(key==='ticket'&&routesNorth[i]?.from===n.at)return northShow(key,i)
+ if(key==='board'&&i>=0||key==='cargo')return northEnter(routesNorth[i],key==='cargo')
+ if(key==='pier'&&n.at===5)return visitDock()
+ if(key==='board'||key==='chart'||!p)return northShow(key==='chart'?'chart':'board')
+ if(key==='visit')return northGo(i)
+ if(key==='site')return northShow('site',i)
+ if(key==='meet'&&villages[n.at].locals[i]){
+  if(!p.known.includes(i)){p.known.push(i);save()}
+  return northShow('people',i)
+ }
+ if(key==='wait'||key==='help'||key==='crew'){
+  if(key!=='wait'){
+   if(p.help===state.day+1||key==='crew'&&p.known.length<3)return
+   p.help=state.day+1;p.stock=min(21,p.stock+1);p.volunteers+=key==='crew'?2:1
+  }
+  northTripTime(nowNorth(state)+(key==='wait'?360:120))
+  build();save();northShow('life')
+  return note(key==='wait'?'Six hours later':'Volunteer shift · One more day of supplies')
+ }
+ return northShow(key)
+}
+function northStatus(){
+ const n=state.north,j=n.trip
+ $('#landTool').hidden=crouchButton.hidden=observeButton.hidden=true
+ paceButton.hidden=!!(mode||panel||aloft(n))
+ if(!paceButton.hidden)paceButton.textContent=walkPace()
+ const label=northLocation()
+ if($('#place').textContent!==label)$('#place').textContent=label
+ const count=j?(j.fast?'4×':'1×'):n.towns[n.at].count.toLocaleString()+' residents'
+ if(moneyLabel!==count){$('#balance').textContent=count;moneyLabel=count}
+ const clock=clockNorth(state.minute)
+ if(clock!==timeLabel){$('#clock').textContent=clock;timeLabel=clock}
+ if(lastSound!==muted){$('#sound').innerHTML=icon(muted?'silent':'sound');lastSound=muted}
+ let near=''
+ if(!panel){
+  if(j){
+   const r=routesNorth[j.id],progress=clamp(floor((nowNorth(state)-j.depart)*100/r.minutes),0,99)
+   near=btn('north-guide',northName(r.to)+' · '+progress+'% · '+clockNorth(j.depart+r.minutes))
+  }else if(!mode){
+   const i=closestNorth(n,pos)
+   if(i>=0){
+    const a=northernSites(n)[i],port=['airport','ferry','dock'].includes(a.kind)
+    near=btn('north-site'+i,a.name)+(port?btn('north-board','Departures')+btn('mapsNorth','Maps'):'')
+   }
+  }
+ }
+ if(lastNear!==near){$('#near').innerHTML=near;lastNear=near}
+ if(t>noticeUntil&&message.textContent)message.textContent=''
+}
+
 function build(){
  if(skipping)return
  if(roadTrip?.staged)roadTrip.staged=null
@@ -2088,20 +2280,22 @@ function staffPanel(site){
 function airportPanel(){
  if(town!==5){
   const rail=state.region.rail[5]&&(town===0||state.region.rail[town])
-  return '<small>Port Ellis Regional</small><h2>Airport transfer</h2><p>The northern terminal serves the island floatplanes and a scenic flight over Alderton Sound.</p>'+
+  return '<small>Port Ellis Regional</small><h2>Airport transfer</h2><p>Transfer for Longwater flights and ferries, island floatplanes and the scenic Sound Loop.</p>'+
    (town>=6?btn('airportPlane','Fly to Port Ellis','primary'):btn('airportCar','Pip · Call an airport car','primary')+
    (rail?btn('airportTrain','Train to Port Ellis and transfer','action'):''))+
    '<p>Arrive at the departure hall after the ride. Use Arrive now to skip the journey.</p>'
  }
  const s=clockEA()
  return '<small>Port Ellis Regional &nbsp; / &nbsp; Departures</small><h2>Flight board</h2>'+
+ '<small>East concourse &nbsp; / &nbsp; Longwater</small>'+
+ btn('north-board','Flights & Marine Highway','primary')+btn('mapsNorth','Illustrated route maps','action')+
  '<small>Gate 1 &nbsp; / &nbsp; Island Air</small><p>Floatplanes depart on demand from Float A, down the covered west walk.</p>'+
  btn('fly6','IA 06 · Fly to Bellhaven','action')+btn('fly7','IA 07 · Fly to Spruce Narrows','action')+
  '<hr><small>Gate 2 &nbsp; / &nbsp; Ellis Air</small><p>EA 21 · A round trip over the runway, town and harbor. Returns to this gate.</p>'+
  '<div class="row">Next departure<b id="airStatus">'+flightStatus(s)+'</b></div>'+
  btn('soundFlight','Board the next Sound Loop','primary')+
  '<hr><small>Explore on foot</small><div class="buttons">'+
- Object.entries({entry:'Curbside',check:'Check-in',bags:'Baggage claim',coffee:'Tidepool Coffee',float:'Gate 1',dock:'Float A',gate:'Gate 2',stand:'Apron',deck:'Roof terrace'}).map(([k,n])=>btn('terminal-'+k,n)).join('')+
+ Object.entries({entry:'Curbside',check:'Check-in',bags:'Baggage claim',coffee:'Tidepool Coffee',float:'Gate 1',dock:'Float A',gate:'Gate 2',longwater:'East concourse',gate3:'Gate 3 · Mercy Harbor',gate4:'Gate 4 · Black Bear',stand:'Apron',deck:'Roof terrace'}).map(([k,n])=>btn('terminal-'+k,n)).join('')+
  '</div>'+staffPanel()+btn('airStation',state.region.rail[5]?'Return to Port Ellis station':'Return to Port Ellis coach stop','action')
 }
 function flightStatus(s){
@@ -2155,6 +2349,7 @@ function airportNearby(){
  if(!zone)return ''
  const b=btn('departures','Flight board')
  if(onRoof)return btn('terminal-lift','Lift to lobby')+b
+ if(zone.startsWith('Gate 3')||zone.startsWith('Gate 4')||zone.startsWith('Longwater'))return btn('north-board','Longwater departures')+btn('mapsNorth','Maps')+b
  if(zone==='Tidepool Coffee')return btn('coffeeBreak','Coffee with Pip')+b
  if(zone==='Observation lift')return btn('terminal-deck','Lift to roof')+b
  if(zone==='Gate 2 apron'||zone==='Gate 2')return btn('soundFlight','Board EA 21 · Sound Loop')+b
@@ -2172,9 +2367,10 @@ function airportTraffic(push,person){
   if(s<15.5)push(kit.stairs,-29.38,.064,-180.39,PI)
  }
  if(pos.z> -67||pos.y>43)return
- push(kit.plane,62,0,-187,PI/2)
- push(kit.gear,62,0,-187,PI/2)
- push(kit.rotors[0],62,0,-187,PI/2)
+ concourseTraffic(push,person,kit,t,state.minute)
+ push(kit.plane,70,0,-208,PI/2)
+ push(kit.gear,70,0,-208,PI/2)
+ push(kit.rotors[0],70,0,-208,PI/2)
  for(let i=0;i<5;i++)push(kit.bags[i],...bagPose(t,i))
  for(const [i,x,z,a] of [[10,-47,-142,PI],[14,-22,-139,PI],[18,-56,-160,PI],[21,-31,-165,PI],[19,-54,-152,-PI/2]])person(i,x,z,a,false,0,.12)
  for(let i=0;i<7;i++){
@@ -3182,6 +3378,15 @@ function groceryActors(push){
 function moveActors(dt){
  moving=[]
  let push=(o,x,y,z,a=0,id)=>moving.push(id?[o,x,y,z,a,id]:[o,x,y,z,a])
+ if(away()){
+  actorsNorth({pos,push,t,actors,blocked,minute:state.minute,day:state.day,weather:state.weather,wet},state)
+  if(!mode&&!state.north.trip&&!photo){
+   const b=yaw+.51+.08*sin(t*.8)
+   const x=pos.x+sin(b)*2.2,z=pos.z-cos(b)*2.2
+   if(!blocked(x,z))drawPip(push,x,pos.y-.29+.07*sin(t*2.4),z,b+PI,true)
+  }
+  return
+ }
  if(roadTrip?.scenery&&pos.z>260){journeyActors(push);return}
  let {train,ferry,people}=actors
  if(!roadTrip&&town<6)parkedCars(push)
@@ -3351,6 +3556,7 @@ function render(){
  if(platform&&town>=2&&town<=5&&abs(pos.z-12)<=halfSpan(state.region.stations[town]||standard))indoors=true
  if(viewing||insideStore()||town===5&&(covered(pos)||excursion?.kind==='airliner'&&excursion.seat))indoors=true
  if(roadTrip?.walk)indoors=false
+ if(away())indoors=insideNorth(state.north,pos.x,pos.z)
  if(state.weather===4&&!ride&&!indoors&&!excursion?.line&&excursion?.kind!=='shuttle'){
  const n=Math.min(530,105+W*H/2600)
  for(let layer=0;layer<3;layer++){
@@ -3564,6 +3770,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  rainLife.trackWeather(state)
  const priorMinute=state.minute
  state.seconds+=a;state.minute=target
+ if(floor(priorMinute/30)!==floor(target/30))northFreight(state,priorMinute)
  if(!skipping&&target<1440&&floor(priorMinute)!==floor(target)){
   // Keep controls in the DOM while players scroll, tap, or edit a rate.
   if(panel==='cars'&&town<6){
@@ -3593,6 +3800,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   if(!tutorial)ageCars(state,endingPlan)
   communityNight(state,coords)
   state.minute-=1440;state.day++;advanceTimeline(state);beforeCensus=openCensusDay(state);driftTrust(state);syncPeople(state,coords)
+  northDay(state)
   const f=season(state)
   if(!state.lockWeather)state.weather=f.festival===1?2:f.lights?4:!f.ships&&state.day%7===3?4:(state.day*7)%4
   if(nature.daily(state))build()
@@ -3702,8 +3910,8 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  if(!skipping&&!review&&$('#leaseInfo')&&scheme())$('#leaseInfo').innerHTML=leaseInfo(scheme())
  }
  // Preserve regular autosaves and Pip's street photography independently of the budget.
- if(!skipping&&floor(state.seconds/22)>floor((state.seconds-a)/22)){
- if(!escort&&state.seconds-state.lastPip>110&&state.gifts.length<4&&mode==0&&!ride&&!state.gifts.some(g=>g.site==locationName()&&g.date==dateStr())){
+ if(!skipping&&!state.north.trip&&floor(state.seconds/22)>floor((state.seconds-a)/22)){
+ if(!away()&&!escort&&state.seconds-state.lastPip>110&&state.gifts.length<4&&mode==0&&!ride&&!state.gifts.some(g=>g.site==locationName()&&g.date==dateStr())){
  let cv=document.createElement('canvas');cv.width=460;cv.height=round(460*H/W);cv.getContext('2d').drawImage(snapshot(),0,0,cv.width,cv.height)
  state.gifts.unshift({img:cv.toDataURL('image/jpeg',.78),site:locationName(),date:dateStr()});state.lastPip=state.seconds
  history('Pip left a print in the field journal.','detail')
@@ -3808,6 +4016,7 @@ function insideStore(){
  return null
 }
 function locationName(){
+ if(away())return northLocation()
  const store=insideStore()
  if(store)return store
  if(excursion?.kind==='airliner')return 'Ellis Air · Sound Loop'
@@ -3891,6 +4100,7 @@ function fieldControls(){
  if(label&&observeButton.textContent!==label)observeButton.textContent=label
 }
 function status(){
+ if(away())return northStatus()
  fieldControls()
  if(sightseeing){
   if(sightseeing.path&&$('#watchPace').textContent!==walkPace())$('#watchPace').textContent=walkPace()
@@ -3946,7 +4156,7 @@ function status(){
  if(!panel&&!mode&&ports[town]&&!platform&&!ride){
   if(town>=6)near=''
   const [x,z]=ports[town].berth
-  if(abs(pos.z-z)<7&&pos.x<ports[town].hall+24)near=btn('passage','Inside Passage · Departures')+(!tutorial&&whales.grounds[town]?btn('humpbacks','Whale watching'):'')+btn('wharf','Design terminal')
+  if(abs(pos.z-z)<7&&pos.x<ports[town].hall+24)near=(town===5?btn('north-board','Longwater'):'' )+btn('mapsSound','Maps')+btn('passage','Inside Passage · Departures')+(!tutorial&&whales.grounds[town]?btn('humpbacks','Whale watching'):'')+btn('wharf','Design terminal')
   if(town>=6&&abs(pos.z+44)<5&&pos.x< -44)near=btn('airHome','Floatplane to Port Ellis')
  }
  if(following&&!panel)near=btn('backPier','Back to terminal')
@@ -4467,7 +4677,7 @@ function hubPanel(){
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
  if(panel==='views')return head('Camera')+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
+ if(panel==='explore')return head('Explore')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
   link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
   link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
@@ -4517,7 +4727,8 @@ function show(){
  let el=$('#panel'),scroll=el.scrollTop
  let html=btn('close','×','dismiss','aria-label="Close panel"')
  const head=(a,b)=>'<small>'+a+'</small><h2>'+b+'</h2>'
- if(hubs.includes(panel))html+=hubPanel()
+ if(panel==='north')html+=northernPanel(state,town,northPage,northIndex,btn,row)+btn('mapsNorth','Illustrated maps','action')
+ else if(hubs.includes(panel))html+=hubPanel()
  else if(panel==='community')html+=communityPanel(state,town,coords,communityTab,{btn,row})
  else if(panel==='commerce')html+=localPanel(state,town,coords,econView,offer,{row,btn,money,address,choose})
  else if(panel==='people'){
@@ -4729,6 +4940,7 @@ let platform=0,landing=null;let aim=new V(),radius=38,azimuth=0,tilt=.43,keys={}
 let velocity=new V(),pointers=new Map(),pinch=0,cinemaTime=0,turnGoal=yaw,lookGoal=pitch
 // A fixture can specify its top for sight lines. Walking always tests at ground level.
 function blocked(x,z,structures=walls,eye=0){
+ if(away())return northBounds(state.north,x,z)||structures.some(([u,v,a,b,top])=>abs(x-u)<a+.24&&abs(z-v)<b+.24&&!(top<eye))
  if(shoreFloor(state,town,x,z)!=null)return false
  if(town===5&&outsidePublicArea(x,z))return true
  if(town>=6&&islandWater(x,z,town===6&&state.region.industry.yard))return true
@@ -4910,6 +5122,7 @@ function watchCamera(dt){
  pos.y=1.67+.012*sin(bob*2)
 }
 function camera(dt){
+ if(aloft(state.north))return northCamera()
  if(sightseeing)return watchCamera(dt)
  if(following){
  if(!town||town!==5||mode!==3){following=false;return}
@@ -4951,7 +5164,7 @@ function camera(dt){
  }else if(platform){
  pos.x=clamp(x,-16.27,-13.36);pos.z=clamp(z,platform-16,platform+16)
  }else{
- nature.walk({s:state,d:town,pos,t,mode,crouched})
+ if(!away())nature.walk({s:state,d:town,pos,t,mode,crouched})
  // Stay within the collision margin even during a long frame at 4×.
  const parts=Math.ceil(velocity.length()*dt/.24)||1
  const dx=velocity.x*dt/parts,dz=velocity.z*dt/parts
@@ -4964,7 +5177,7 @@ function camera(dt){
  if(riding)bob+=step*1.1
  else walkingSteps(step,dt)
  kneeBend+=((crouched?.91:0)-kneeBend)*(1-Math.exp(-dt*13))
- pos.y=-kneeBend+(onRoof?10.39:platform?9.43:riding?1.62:1.67)+(shoreFloor(state,town,pos.x,pos.z)??0)+(riding?.006:.023)*sin(bob*2)*min(1,velocity.length())
+ pos.y=-kneeBend+(onRoof?10.39:platform?9.43:riding?1.62:1.67)+(away()?floorNorth(state.north,pos.x,pos.z):shoreFloor(state,town,pos.x,pos.z)??0)+(riding?.006:.023)*sin(bob*2)*min(1,velocity.length())
  }else{
  if(mode==3){cinemaTime+=dt;let e=cinemaTime*.069;aim.set(town?22*sin(e):-8+10*sin(e),7+4*cos(e),town?14+34*cos(e):-15+27*cos(e));radius=74+27*sin(e*.7);tilt=.48+.25*cos(e*.9);azimuth=e+.57}
  else{
@@ -5018,6 +5231,17 @@ function hitCar(ray){
  return hit
 }
 function inspect(x,y,touch=false){
+ if(ports[town]&&!mode&&!viewing&&!photo&&!roadTrip&&!excursion&&!escort&&!aloft(state.north)){
+  const ray=screenRay(x,y)
+  const map=(town===5&&boards.hit(state.north,ray))||
+   (!away()&&boards.hitHall(ports[town],(hallDraft||state.region.sea.halls[town]).bays,ray))
+  if(map)return action(map==='sound'?'mapsSound':'mapsNorth')
+ }
+ if(away()){
+  if(photo)return togglePhoto()
+  const i=closestNorth(state.north,pos)
+  return !state.north.trip&&i>=0?northShow('site',i):northShow('guide')
+ }
  if(viewing){
   const {room,catParts,roomMesh}=viewing
   if(!room.cat||!catParts||photo)return
@@ -5160,7 +5384,7 @@ stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=()=>{joy={x:0
 function togglePhoto(){
  if(!photo)note('')
  closePanel();photo=!photo;if(gpu)resize();$('#hud').style.display=photo?'none':''
- if(photo&&town&&!roadTrip&&!excursion){tour.remember(scenicView());save()}
+ if(!away()&&photo&&town&&!roadTrip&&!excursion){tour.remember(scenicView());save()}
  else if(photo&&!town&&!roadTrip&&excursion?.kind!=='humpbacks'){let seen=selected,best=Infinity
  for(let c of coords){let [u,v,d]=project(c.x,3,c.z),score=abs(u-W/2)+abs(v-H/2)+d*.42
  if(d>0&&score<best){seen=c.id;best=score}}
@@ -5169,6 +5393,16 @@ function togglePhoto(){
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
 function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
 onkeydown=e=>{
+ if(mapsOpen())return
+ if(away()){
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.code==='Escape')return photo?togglePhoto():closePanel()
+  if(e.code==='KeyF')return capture()
+  if(e.code==='KeyP')return togglePhoto()
+  if(e.code==='KeyM')return action('north-board')
+  keys[e.code]=true
+  return
+ }
  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open)return
  if(e.code==='KeyR'&&!e.repeat&&!drawing&&!planning&&!regionWindow.open&&!forestWindow.open&&!e.target.matches('input,select,textarea'))return openBooks()
  if(sightseeing){
@@ -5645,7 +5879,7 @@ function villagePanel(){
  }
  if(town===5)h+=btn('airport','Explore Port Ellis Airport','primary')+btn('departures','Flight board','action')
  if(tabTown<2)h+=btn('housing','Housing & residents','action')+btn('newLot','Build anywhere','primary')+(parcels.length?btn('lots','My projects · '+parcels.length,'action'):'')+'<hr>'
- if(town===5)h+=btn('passage','Inside Passage · Ferries','action')
+ if(town===5)h+=btn('north-board','Longwater towns · Flights & ferries','primary')+btn('mapsNorth','Illustrated maps','action')+btn('passage','Inside Passage · Ferries','action')
  if(tabTown<2)h+=btn('groceries','Grocery stores & supermarkets','action')+btn('buses','Draw bus routes','action')+btn('bikes','Bike lanes & bike share','action')
  if(streetWorks(a.railPhase)&&a.keepOpen&&tabTown<2)h+='<p>Station works stay behind the curb. Cars and buses run at normal speed.</p>'
  else if(streetWorks(a.railPhase)&&tabTown<2)h+='<p>Main Street is slow until rail testing begins. '+(l.filtered?'Willow Lane is closed to through traffic.':'Drivers are cutting through Willow Lane. Filtering it halves the satisfaction penalty.')+'</p>'+(tabTown===0&&!l.filtered?projectButton('filtered'):'')
@@ -5808,6 +6042,7 @@ function forestVisit(mode='explore'){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
  if(audio&&!muted)audio.suspend()
  openForest(forestWindow,state,town,mode,{
+  northern:()=>northShow('board'),
   person:id=>action('ps-'+id),
   returnMap:(link,style)=>openMap(link[0]==='h'?roads[+link[1]].a:+link[1],false,link[0]==='h',{link,style}),
   save,record:history,people:()=>roster(state),staff:()=>refresh(state),guide:()=>openBooks(15),
@@ -5952,6 +6187,23 @@ function natureAction(id){
  }
 }
 function action(id){
+ if(id==='mapsNorth'||id==='mapsSound'){
+  keys={};stick.onpointercancel();pointers.clear()
+  return openMaps(id==='mapsNorth'?'longwater':'sound')
+ }
+ if(id.startsWith('north-')){
+  if(changing||tutorial||roadTrip||escort||excursion||ride||viewing||sightseeing)return note('Finish this journey or practice first.')
+  return northAction(id.slice(6))
+ }
+ if(away()&&!['close','sound','export','walkPace'].includes(id)){
+  if(id==='views'){
+   if(state.north.trip)return capture()
+   return mode?northGo(state.north.visit):setMode(2)
+  }
+  if(id==='metro')return northShow('chart')
+  if(id==='economy')return northShow('life')
+  return northAction('settings')
+ }
  if(id==='books'||id.startsWith('read-'))return openBooks(+id.slice(5)||undefined)
  if(id==='walkPace')return cycleWalkPace()
  if(sightseeing){
@@ -6520,7 +6772,7 @@ document.addEventListener('change',async e=>{
   reportStorage('session')
   releaseSlot?.();releaseSlot=null
  }
- state=s;tour.stop();following=false;cycling=false;nearDock=null;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087)
+ state=s;tour.stop();following=false;cycling=false;nearDock=null;undoLot=null;town=[2,3,4,5,6,7].includes(s.location)?s.location:0;previous=s.previous||null;streetWidth=s.street;metrics=survey();build();if(away()){northNavigation();northGo(state.north.visit)}else if(town===5&&state.region.life[5].airport)airportVisit('entry');else if(town>=6)visitDock();else if(town)walkAt(6.56,20,.67,.06);else walkAt(-6.38,10.4,.506,.087)
  note(saveStatus==='session'?saveMessages.session:'Saved city loaded')
  }catch{note('This city file could not be read.')}
 })
@@ -6568,11 +6820,11 @@ function soundToggle(){
 }
 function soundscape(){
  if(!audio||muted)return
- const hasTrain=town<6&&Number.isFinite(trainZ)&&(!town||state.region.rail[town])
+ const hasTrain=!away()&&town<6&&Number.isFinite(trainZ)&&(!town||state.region.rail[town])
  let a=audio.currentTime,pan=hasTrain?clamp((trainZ-pos.z)/26*sin(yaw)+(-11-pos.x)/19*cos(yaw),-1,1):0
- const airportInside=town===5&&(covered(pos)||excursion?.kind==='airliner')
- let prop=0
- if(town===5){
+ const airportInside=away()?insideNorth(state.north,pos.x,pos.z):town===5&&(covered(pos)||excursion?.kind==='airliner')
+ let prop=away()?(aloft(state.north)?.34:atSea(state.north)?.16:0):0
+ if(!away()&&town===5){
   const s=clockEA(),[x,y,z]=airliner(s),dist=hypot(pos.x-x,pos.z-z,pos.y-y)
   prop=(s<15.5?.08:.8)/(1+dist/23)*(airportInside?.54:1)
   propPan.setTargetAtTime(clamp(((x-pos.x)*cos(yaw)+(z-pos.z)*sin(yaw))/max(20,dist),-1,1),a,.12)
@@ -6588,8 +6840,8 @@ function soundscape(){
  propNoise.setTargetAtTime(prop,a,.18)
  rainGain.setTargetAtTime((state.weather===4?0:wet)*(viewing||airportInside||insideStore()||pos.y<4&&venueRooms.some(({room})=>inBookRoom(room,pos))||ride||roadTrip?.train||roadTrip&&!roadTrip.walk&&!roadTrip.boarding?.032:pos.x<-5&&pos.x>-15?.11:.167),a,.22)
  wind.setTargetAtTime(.08+.06*sin(t*.46),a,.33)
- traffic.setTargetAtTime(roadSound(state,town,pos.x,pos.z),a,.35)
- waves.setTargetAtTime(hydro?hydro*.68:town&&town!==5&&town!==6?0:(.34+.09*sin(t*1.5))*clamp((-pos.x-25)/36),a,.16)
+ traffic.setTargetAtTime(away()?0:roadSound(state,town,pos.x,pos.z),a,.35)
+ waves.setTargetAtTime(atSea(state.north)?.35:hydro?hydro*.68:town&&town!==5&&town!==6?0:(.34+.09*sin(t*1.5))*clamp((-pos.x-25)/36),a,.16)
  rail.setTargetAtTime(roadTrip?.river&&roadTrip.train ? .56 : hasTrain?(trainStop?.12:.74)/(1+hypot(trainZ-pos.z,pos.x+11)/12):0,a,.18);railPan.setTargetAtTime(roadTrip?.river?0:pan,a,.1)
  if(hasTrain&&!roadTrip&&trainStop&&t>lastAnnounce+13&&hypot(trainZ-pos.z,pos.x+11)<20){
  lastAnnounce=t;tone(660,.08,1.1);tone(494,.06,1.35,.33)
@@ -6605,8 +6857,8 @@ function soundscape(){
  const beat=floor(t/.4875)
  if(ambientChord&&beat!==lastBeat&&!mode&&!viewing&&!ride&&!roadTrip&&!drawing&&pos.y<4){
   lastBeat=beat
-  if(state.minute>=1260&&state.minute<1320&&playBeat(localDay(state,town,coords),beat,pos,tone))return
-  venueMusic(venueRooms,state.minute,t,pos,yaw,closedForWork,ambientChord,tone)
+  if(!away()&&state.minute>=1260&&state.minute<1320&&playBeat(localDay(state,town,coords),beat,pos,tone))return
+  venueMusic(away()?(state.north.trip?[]:villages[state.north.at]?.venues||[]):venueRooms,state.minute,t,pos,yaw,closedForWork,ambientChord,tone)
  }
 }
 let reduced=false,lastActive=-10,autoBudget=gpu?800000:165000,tuneTime=0,sampleTime=0,samples=0
@@ -6627,11 +6879,12 @@ function adapt(now,dt,active){
 }
 let lastFrameDuration=0,last=0,fps=0,frameCount=0,timer=0,departed=false,first=true
 function loop(now){
- if(changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
+ if(mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
- if(!viewing&&!review&&!sketching&&panel!=='people')simulate(dt)
+ if(state.north.trip)northRun(dt)
+ else if(!viewing&&!review&&!sketching&&panel!=='people'&&panel!=='north')simulate(dt)
  if(snowCover!==(state.weather===4)||streetSeason!==streetKey())build()
  wet=[.86,.17,0,1,.12][state.weather]
  light=.13+.87*clamp(.65+.82*cos((state.minute-770)*PI/720))
@@ -6640,8 +6893,16 @@ function loop(now){
  if(escort)residentCamera(dt);else if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)
  if(changing){requestAnimationFrame(loop);return}
  if((crouched||kneeBend)&&((!fieldOnFoot()&&!landing)||cycling)){setCrouch(false);kneeBend=0}
+ // Avoid fetching the illustrated maps at startup or on distant flyovers.
+ if(!mode&&ports[town]){
+  const port=ports[town]
+  if(!away()&&abs(pos.x-port.hall)<24&&abs(pos.z-port.berth[1])<20)boards.approach(town===5?1:0)
+  if(town===5&&!aloft(state.north)&&(away()||pos.z< -113)){
+   boards.approach(0);boards.approach(1)
+  }
+ }
  moveActors(dt)
- observeLife()
+ if(!away())observeLife()
  if(pos.distanceTo(before)>.001||abs(head-yaw)+abs(view-pitch)>.00035)lastActive=t
  adapt(now,dt,t-lastActive<.2)
  if(!gpu){
@@ -6650,8 +6911,8 @@ function loop(now){
  }
  if(!trainStop)departed=true
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
- render();status();soundscape();if(!escort&&!sightseeing)postcardTick()
- if(!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
+ render();status();soundscape();if(!away()&&!escort&&!sightseeing)postcardTick()
+ if(!away()&&!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
  if(first||!landingCard.classList.contains('gone')){
   landingCard.classList.add('gone')
   if(first)window.dispatchEvent(new Event('atr-ready'))
@@ -6659,7 +6920,8 @@ function loop(now){
  }
  requestAnimationFrame(loop)
 }
-if(town>=6){pos.set(-73,1.67,0);turnGoal=yaw=PI/2;pitch=lookGoal=.04}
+if(away()){northNavigation();northGo(state.north.visit)}
+else if(town>=6){pos.set(-73,1.67,0);turnGoal=yaw=PI/2;pitch=lookGoal=.04}
 else if(town===5&&state.region.life[5].airport)airportVisit('entry')
 else if(town){pos.set(6.56,1.67,20);turnGoal=yaw=.67;pitch=lookGoal=.058}
 if(resumed)dismiss()

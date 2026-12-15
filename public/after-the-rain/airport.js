@@ -1,3 +1,4 @@
+import {bagPose} from './ellisair.js'
 // Port Ellis Regional. Coordinates are in the same frame as the harbor,
 // so walking from the ferry to a gate never swaps the active district.
 const {abs,cos,sin,PI,hypot}=Math
@@ -6,13 +7,19 @@ export const places={
  entry:[-36,-113.1,0,.128], check:[-38,-137.8,-.68,.118], bags:[-25,-138,1.06,.068],
  coffee:[-46.8,-160,-1.13,.1],float:[-55,-151,-PI/2,0],dock:[-102,-98,-1.56,.025],
  gate:[-28,-159,0,.045],stand:[-28,-168.7,.39,.105],deck:[-34,-162,.39,-.155],
- lift:[-19,-155,1.57,.04]
+ lift:[-19,-155,1.57,.04],longwater:[20,-148,0,.06],
+ gate3:[4,-158,0,.06],gate4:[36,-158,0,.06]
 }
+// The west end steps around the north end of the town road. The freight
+// trucks, station sidewalk and approach lights stay outside the concourse.
+const eastHall=(x,z)=>x>=-10&&x<=50&&z>=-166&&z<=(x<10?-151:-136)
 export function outsidePublicArea(x,z){
- return z< -112&&(x< -71.3||z< -177.5||x>4&&z< -135||z< -166&&abs(x+28)>2.03)
+ if(z>=-112||eastHall(x,z))return false
+ if(z< -166)return z< -177.5||abs(x+28)>2.03
+ return x< -71.3||x>4&&z< -135
 }
 export function covered({x,y,z}){
- return y<7.8&&(x>=-62&&x<=-10&&z<=-136&&z>=-166||
+ return y<7.8&&(eastHall(x,z)||x>=-62&&x<=-10&&z<=-136&&z>=-166||
   x>-57&&x< -15&&z< -130&&z>=-136&&y<5||
   abs(x+66)<2.3&&z>-153&&z< -98&&y<4||
   abs(z+99.87)<3.5&&abs(x+85)<5.6&&y<3.3)
@@ -20,6 +27,11 @@ export function covered({x,y,z}){
 export function airportZone(x,z,roof=false){
  if(roof)return 'Observation deck'
  if(x< -72&&abs(z+98)<6)return 'Float A'
+ if(eastHall(x,z)){
+  if(z< -156)return x<20?'Gate 3 · Mercy Harbor':'Gate 4 · Black Bear'
+  if(z> -145&&x<25)return 'Longwater baggage claim'
+  return 'Longwater concourse'
+ }
  if(z> -112||x>4)return ''
  if(z< -166)return 'Gate 2 apron'
  if(x< -62)return 'Floatplane walk'
@@ -36,6 +48,8 @@ export function airportMarks(landmark){
  landmark('Departures',-36,-143)
  landmark('Tidepool Coffee',-46,-157)
  landmark('Gate 2 · Sound flight',-28,-171)
+ landmark('Gate 3 · Mercy Harbor',4,-158)
+ landmark('Gate 4 · Black Bear',36,-158)
 }
 export function terminalScene(a){
  const {box,flat,quad,facade,sign,bench,lamp,tree,pole,table,end,wood,concrete,paving,asphalt,block}=a
@@ -116,7 +130,7 @@ export function terminalScene(a){
  for(let x of [-62,-10]){
   for(let i=0;i<6;i++){
    const z=-138.5-i*5
-   if(x===-62&&(i===2||i===3))continue
+   if(x===-62&&(i===2||i===3)||x===-10&&i===3)continue
    box(x,3.2,z,.17,6.4,4.99,0x6c4930,9,wood)
    for(let j=-3;j<=3;j++)box(x+(x===-10?-.11:.11),3.19,z+j*.69,.1,6.38,.081,oak)
    solid(x,z,.18,5)
@@ -169,6 +183,7 @@ export function terminalScene(a){
  for(let i=0;i<3;i++)plaque(-46,4.94-i*.87,-147.18,9.81,.85,
   ['DEPARTURES             GATE','IA  06     BELLHAVEN          1','IA  07     SPRUCE NARROWS    1'][i],0,'#102635',i?'#ffe9ae':'#7bdbc8')
  plaque(-46,2.33,-147.18,9.81,.85,'EA  21     SOUND LOOP         2',0,'#102635')
+ plaque(-46,1.46,-147.18,9.81,.85,'LONGWATER    →    GATES  3 + 4',0,'#102635','#7bdbc8')
  solid(-46,-147.45,10.42,.46)
  for(let x of [-48.7,-43.3]){
   box(x,.633,-144,4.91,1.08,1.21,0xa36c43,9,wood);box(x,1.21,-144,5.02,.1,1.3,ivory)
@@ -193,14 +208,17 @@ export function terminalScene(a){
  }
  end()
  // Carousel belt and arrivals lane
- box(-18,.47,-143,9.7,.72,4.21,aluminum)
- box(-18,.86,-143,9.68,.1,4.15,0x20282e)
- box(-18,1,-143,7.66,.29,2.15,ink)
- for(let i=0;i<29;i++)for(let s of [-1,1])box(-22.67+i*.333,.918,-143+s*1.57,.023,.018,.99,aluminum)
- plaque(-18,3.87,-143,7.36,.85,'01    /    BAGGAGE CLAIM')
- plaque(-18,3.87,-143.15,7.36,.85,'01    /    ARRIVALS',PI)
- for(let x of [-21,-15])box(x,5.25,-143,.06,2.61,.066,ink)
- solid(-18,-143,9.7,4.24)
+ function carousel(x,label){
+  box(x,.47,-143,9.7,.72,4.21,aluminum)
+  box(x,.86,-143,9.68,.1,4.15,0x20282e)
+  box(x,1,-143,7.66,.29,2.15,ink)
+  for(let i=0;i<29;i++)for(let s of [-1,1])box(x-4.67+i*.333,.918,-143+s*1.57,.023,.018,.99,aluminum)
+  plaque(x,3.87,-143,7.36,.85,label+'    /    BAGGAGE CLAIM')
+  plaque(x,3.87,-143.15,7.36,.85,label+'    /    ARRIVALS',PI)
+  for(let u of [x-3,x+3])box(u,5.25,-143,.06,2.61,.066,ink)
+  solid(x,-143,9.7,4.24)
+ }
+ carousel(-18,'01')
  // Espresso bar at the end of the west concourse
  box(-55.6,2.21,-155,11.4,4.33,.26,ink);solid(-55.6,-155,11.4,.27)
  plaque(-55.6,3.57,-155.16,10.91,1.25,'T I D E P O O L    /    COFFEE',PI,'#472919')
@@ -221,7 +239,7 @@ export function terminalScene(a){
   pole(x-.24,.83,-162.62,.174,.053,oak)
  }
  end()
- for(let x of [-43,-35,-23])for(let z of [-156,-161.5]){
+ function seatRow(x,z){
   box(x,.41,z,4.46,.13,.31,ink)
   for(let j=-2;j<=2;j++){
    box(x+j*.89,.56,z,.79,.145,.64,teal)
@@ -231,6 +249,7 @@ export function terminalScene(a){
   for(let d of [-1,1])box(x+d*1.58,.29,z,.14,.48,.45,ink)
   solid(x,z,4.53,.76)
  }
+ for(let x of [-43,-35,-23])for(let z of [-156,-161.5])seatRow(x,z)
  plaque(-28,3.24,-165.51,5.04,.99,'2    SOUND LOOP')
  plaque(-28,3.24,-166.44,5.04,.99,'2    ARRIVALS',PI)
  plaque(-60,3.28,-151.68,4.9,.88,'1    FLOAT A',PI/2)
@@ -259,6 +278,7 @@ export function terminalScene(a){
  }
  plaque(-29,9.55,-164.8,4.51,.46,'09     /     PORT ELLIS     /     27')
  end()
+ eastConcourse(a,{beam,solid,plaque,seatRow,carousel})
  airfield(a)
 }
 
@@ -303,7 +323,7 @@ function airfield(a){
   end()
  }
  for(let j=0;j<4;j++){
-  const x=49+j*35
+  const x=100+j*35
   box(x,5,-157,33,10,28,0x687980,0,concrete)
   box(x,10.41,-157,34.2,.81,29.3,ink)
   box(x,4.21,-171.21,29,8.39,.24,0x36444e)
@@ -335,23 +355,132 @@ function airfield(a){
   end()
  }
  // Control tower and four apron floodlights.
- box(18,10,-151,6,20,6,aluminum,0,concrete)
+ box(70,10,-151,6,20,6,aluminum,0,concrete)
  for(let i=0;i<8;i++){
-  const u=i*PI/4,v=u+PI/4,pt=(angle,y,r)=>[18+sin(angle)*r,y,-151+cos(angle)*r]
+  const u=i*PI/4,v=u+PI/4,pt=(angle,y,r)=>[70+sin(angle)*r,y,-151+cos(angle)*r]
   quad(pt(u,20,4.7),pt(v,20,4.7),pt(v,24,5.74),pt(u,24,5.74),0x496379,3)
-  pole(18+sin(u)*4.8,21.8,-151+cos(u)*4.8,.15,4.41,ink)
-  box(18+sin(u)*4.48,21,-151+cos(u)*4.48,.81,.31,.78,glow,1)
+  pole(70+sin(u)*4.8,21.8,-151+cos(u)*4.8,.15,4.41,ink)
+  box(70+sin(u)*4.48,21,-151+cos(u)*4.48,.81,.31,.78,glow,1)
  }
- pole(18,19.7,-151,11.1,1.6,teal);pole(18,24.38,-151,12.4,.81,ink)
- pole(18,26,-151,.15,6,ink);pole(18,29.11,-151,.37,.38,0xff3737,1)
+ pole(70,19.7,-151,11.1,1.6,teal);pole(70,24.38,-151,12.4,.81,ink)
+ pole(70,26,-151,.15,6,ink);pole(70,29.11,-151,.37,.38,0xff3737,1)
  for(let x of [-54,-6,39,96]){
   pole(x,8,-169,.31,16,ink)
   box(x,16,-169,4,.29,.89,ink)
   for(let j=-1;j<=1;j++)box(x+j*1.22,15.8,-169,1.08,.49,.76,0xffecc4,1)
  }
- for(let x=6;x<120;x+=4){
+ for(let x=50;x<220;x+=4){
   box(x,1.4,-136,.052,2.8,.052,ink)
   for(let y of [.39,1.37,2.62])box(x+2,y,-136,4,.036,.04,ink)
  }
  end()
+}
+
+// A second arrivals hall and two boarding rooms share a continuous,
+// step-free aisle with the original terminal. Keep the crosswalk under
+// cover all the way from baggage claim 01, past the observation lift.
+function eastConcourse(a,{beam,solid,plaque,seatRow,carousel}){
+ const {box,flat,pole,end,wood,concrete}=a
+ const rust=0x984b32
+ plaque(-21,3.14,-150.5,6.8,.97,'LONGWATER   /   3 + 4   ↑',-PI/2)
+ plaque(-9,3.16,-153.5,4.86,.83,'1 + 2    /    EXIT  ↑',PI/2)
+ flat(20,.099,-158.5,60,15,0xb1a695,9,concrete,18,5)
+ flat(30,.099,-143.5,40,15,0xb1a695,9,concrete,12,5)
+ flat(20,.11,-154.6,60,2.68,0x34515a)
+ for(const s of [-1,1])flat(20,.115,-154.6+s*1.18,60,.08,gold)
+ // Glazed perimeter, with an uninterrupted sightline to the apron.
+ for(const [x,z,w,d] of [[20,-166,60,.2],[30,-136,40,.2],[0,-151,20,.2],[10,-143.5,.2,15],[50,-151,.2,30]]){
+  box(x,.33,z,w,.46,d,teal)
+  box(x,5.1,z,w,2.4,d,0x526f79,3)
+  for(const h of [1.1,3.86,6.24])box(x,h,z,w,.095,d,ink)
+  const n=Math.max(w,d)/5
+  for(let i=0;i<=n;i++){
+   const k=i*5-n*2.5
+   box(x+(w>d?k:0),3.21,z+(d>w?k:0),.2,6.36,.2,ink)
+  }
+  solid(x,z,w,d)
+ }
+ // Laminated wood butterfly roof. The second bay stops short of Main St.
+ for(let x=-10;x<50;x+=10){
+  const d=x<10?15:30,z=-166+d/2
+  for(let s of [-1,1]){
+   beam(x+5,6.34,z,x+5+5*s,7.92,z,d+.2,.23,oak,9,wood)
+   beam(x+5,6.54,z,x+5+5*s,8.12,z,d+.3,.13,ink)
+   for(let v of [-166,z,-166+d])beam(x+5,6.06,v,x+5+5*s,7.64,v,.19,.37,teal)
+   box(x+5+s*3,6.68,z,.12,.15,d,glow,1)
+  }
+  for(let v=-162;v<-166+d;v+=7){
+   pole(x+5,5.54,v,.06,1.56,ink)
+   pole(x+5,4.78,v,.87,.22,rust)
+   pole(x+5,4.65,v,.79,.05,glow,1)
+  }
+ }
+ plaque(30,4.87,-135.8,21,1.96,'P O R T   E L L I S    /    LONGWATER',0,'#184943')
+ end()
+ carousel(18,'02')
+ box(40,2.78,-137.5,15,5.39,.55,teal)
+ solid(40,-137.5,15,.55)
+ plaque(40,4.07,-137.81,14,1.18,'LONGWATER   /   CONNECTIONS',PI)
+ plaque(40,2.76,-137.81,14,.91,'MHR   /   MERCY HARBOR     •     3',PI,'#132d37','#ffdfa1')
+ plaque(40,1.75,-137.81,14,.91,'BBR   /   BLACK BEAR     •     4',PI,'#132d37','#ffdfa1')
+ for(const x of [37,43]){
+  box(x,.66,-141,5.8,1.11,1.24,oak,9,wood)
+  box(x,1.24,-141,5.91,.09,1.34,white)
+  box(x+1,1.54,-141,.78,.53,.19,ink)
+  solid(x,-141,5.91,1.34,1.31)
+ }
+ plaque(40,3.4,-142,9.4,.94,'TRANSFERS   /   CHECK IN',PI)
+ for(const x of [12,48]){
+  box(x,.51,-148,2,.84,4,rust)
+  box(x,.92,-148,2.06,.16,4.08,oak)
+  for(let i=-1;i<=1;i++)pole(x,1.39,-148+i*1.23,1.19,1.02,0x345436)
+  solid(x,-148,2.06,4.08)
+ }
+ end()
+ for(const [x,gate] of [[4,'3   /   MERCY HARBOR'],[36,'4   /   BLACK BEAR']]){
+  for(let u of [x-8,x+10])for(let v of [-158.6,-162.6])seatRow(u,v)
+  box(x,3.74,-165.65,9.3,1.49,.33,teal)
+  plaque(x,3.74,-165.47,9.17,1.38,gate)
+  for(let s of [-1,1]){
+   box(x+s*1.93,1.51,-165.75,.13,3.03,.13,aluminum)
+   flat(x+s*1.45,.126,-160.6,.075,10.2,gold)
+  }
+  box(x+4.6,.63,-161,3.6,1.06,1,teal)
+  box(x+4.6,1.21,-161,3.7,.14,1.12,oak,9,wood)
+  box(x+5.4,1.51,-161,.81,.51,.15,ink)
+  solid(x+4.6,-161,3.7,1.12,1.28)
+  plaque(x+4.6,2.94,-161,3.5,.64,'BOARDING')
+  for(let s of [-1,1])box(x+4.6+s*1.4,4.78,-161,.07,3.58,.07,ink)
+  flat(x,.093,-208,23,.16,gold)
+  for(let j=0;j<5;j++)flat(x,.095,-217+j*4,.16,2.11,white)
+  end()
+ }
+}
+
+// Two remote stands beyond the Sound Loop taxi lane. Turnover follows
+// the civic clock, including when a player skips across several departures.
+export function concourseTraffic(push,person,kit,t,minute){
+ const open=minute>=300&&minute<1350
+ for(const [x,hours] of [[4,[7,13,19]],[36,[6,10,14,18,22]]]){
+  if(!hours.some(h=>minute>=h*60-65&&minute<h*60))continue
+  const pose=[x,.07,-210,0]
+  for(const part of [kit.gear,kit.plane,kit.rotors[0]])push(part,...pose)
+  push(kit.stairs,x-3.48,.07,-203.66,PI/2)
+  person(x===4?7:10,x+4.6,-162.3,0,false,0,.12)
+  for(let i=0;i<5;i++){
+   person(i+10,x-9.78+i*.89,-158.6,PI,false,0,.63,true)
+   person(i+17,x+3.92+i%2*1.1,-159.7+Math.floor(i/2)*1.18,PI,false,0,.12)
+  }
+ }
+ if(!open)return
+ for(let i=0;i<4;i++){
+  const [x,y,z,a]=bagPose(t,i)
+  push(kit.bags[i],x+36,y,z,a)
+  // Separate eastbound and westbound walking lanes.
+  const p=(t*1.17+i*23)%92,k=p<46?1:-1
+  person([11,14,16,19][i],-6+Math.min(p,92-p),-154.6+k*.56,k*PI/2,true,1,.12)
+ }
+ person(minute<815?1:17,37,-139.7,PI,false,0,.12)
+ person(minute<840?13:22,43,-139.7,PI,false,0,.12)
+ person(28,19,-146.3,0,false,0,.12)
 }

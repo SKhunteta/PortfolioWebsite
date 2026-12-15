@@ -644,3 +644,10 @@ body:has(#architect[open]) #hud{visibility:hidden}
  .stationViews button{padding:4px;font-size:11px;min-height:32px}
 }
 #stationStudio .primary:hover{color:#1a2125}
+#hud.north #landTool,#hud.north #guide,#hud.north #tip{display:none}
+#hud.north #balance{font-size:12px}
+#hud.north #near button{font-size:13px}
+@media(max-width:420px){
+ #hud.north #balance{font-size:11px;padding-inline:6px}
+ #hud.north #near button{padding:10px 8px}
+}
