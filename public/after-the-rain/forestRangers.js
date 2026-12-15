@@ -1,8 +1,9 @@
 // One circuit per trailhead. Coordinates are metres on the forest survey.
 // The smaller Mill River loop stays inside the existing trailhead setback.
+import {correction} from './robotMotion.js'
 const {sin,cos,PI,hypot,min,max,floor}=Math
 export const rangers=[
- {site:1,name:'Bracken',paint:0x33766a,radius:11,first:0,nest:true,detail:'A wren has built a nest between the rails of Bracken’s pack.'},
+ {site:1,name:'Bracken',moss:true,paint:0x33766a,radius:11,first:0,nest:true,detail:'Moss hangs from Bracken’s shoulders. A wren has built a nest between the rails of Bracken’s pack.'},
  {site:5,name:'Sedge',paint:0xca873b,radius:10,first:1,nest:false,detail:'Look for the ochre shell on the east side of the bog boardwalk.'},
  {site:0,name:'Rowan',paint:0xa45239,radius:6,first:2,nest:true,detail:'A russet ranger checks a fawn just off the old logging road.'}
 ]
@@ -37,7 +38,7 @@ export function patrol(r,site,t){
  let label=idle?duties[task][0]:'On patrol'
  if(idle&&cycle&&task===1)label='Checking for regrowth'
  if(idle&&cycle&&task===2)label='Rechecking the fawn'
- return {...pointOnTrail(r,site,a),r,site,task,cycle,label,elapsed,idle,action,
+ return {...pointOnTrail(r,site,a),r,site,task,cycle,label,elapsed,idle,action,lift:correction(t,r.site*.7),
   distance:section*metres+covered,progress:unit(elapsed/rest),
   stride:min(1,u/ramp,(walk-u)/ramp)}
 }
@@ -96,13 +97,17 @@ export function paintPatrol(g,q,p,yaw,horizon,camera,height){
  g.translate(240+scale*(dx*cos(yaw)+dz*sin(yaw)),horizon+scale*(camera-height(q.x,q.z)))
  g.scale(scale,scale)
  const color='#'+q.r.paint.toString(16)
- const h=1.35-q.action*.28
+ const h=1.35-q.action*.28+q.lift
  g.lineWidth=.14;g.strokeStyle='#253737'
  for(const side of [-1,1])for(const leg of [-1,1]){
   const x=side*.52+leg*.18,swing=q.stride*sin(q.distance*4.76)*side*leg
   g.beginPath();g.moveTo(x,-h);g.lineTo(x+side*.16,-.62);g.lineTo(x+.16*swing,-.05-.2*max(0,swing));g.stroke()
  }
  g.fillStyle=color;g.fillRect(-.83,-h-.35,1.66,.63)
+ if(q.r.moss)for(const k of [-1,1]){
+  g.fillStyle='#7d993f';g.fillRect(.62*k-.2,-h-.43,.4,.18)
+  g.fillStyle='#b6c957';g.fillRect(.71*k-.055,-h-.39,.11,.28)
+ }
  g.fillStyle='#e3d5ad';g.fillRect(-.45,-h-.59,.9,.57)
  g.fillStyle='#162c30';g.fillRect(-.38,-h-.48,.76,.36)
  g.fillStyle='#91ffdc'

@@ -6,6 +6,7 @@ import * as power from './pipBattery.js'
 import * as interests from './pipInterests.js'
 import * as life from './pipLife.js'
 import * as surprise from './pipSurprises.js'
+import {drawFriend} from './fleet.js'
 import {step} from './pipBehavior.js'
 import {stations} from './pipInfrastructure.js'
 import {person as memory} from './pipMemory.js'
@@ -84,7 +85,7 @@ export function draw(ctx,actors,push){
   const intent=u.charging||pairs.get(u.p.id)||surprise.surprise(ctx,u)||interests.interest(ctx,u)
   const q=step(ctx,u,intent)
   if(u.history&&q.kind==='follow')q.label=u.history
-  push(actors.fleet.friends[u.profile.k],q.x,q.y,q.z,q.a)
+  drawFriend(actors.fleet,push,u.profile.k,q.x,q.y,q.z,q.a,t,(u.p.id%47)*.12,intent?.tilt)
   interests.drawInterest(u,actors,push)
  }
 }
@@ -131,7 +132,9 @@ function guide(s,d,pos,btn){
   for(const p of past.slice(0,8))out+=card(s,p,life.legacy(s,p.id),btn)
  }
  return out+'<details><summary>What to watch for</summary>'+
-  '<p>Listen for two chirps. Pips who meet again on another day can introduce their people.</p>'+
+  '<p>Watch the aerials tip in turn as two Pips chirp hello. Pips who meet again on another day can introduce their people.</p>'+
+  '<p>Watch for the same two tiny lifts in a Pip’s hover, a postal walker’s shoulders and a ranger’s pack. Look for shark teeth on the orange construction drones.</p>'+
+  '<p>Visit the Quay Pip Museum at noon for the crews’ break, Orchard Repairs for the flower planter, or Spruce Narrows for the island post.</p>'+
   '<p>Look for the station cat on Alderton’s east sidewalk. Come back under clear winter skies to watch the lights.</p>'+
   '<p>Flight, bad weather and older cells use more power. Pips find their own sockets. Add a Pip charging bench to a building with a 4 m setback.</p>'+
   '<p>After someone dies, look for their Pip with family, on public duties or back at a familiar address.</p></details>'+btn('pip','Back to Pip’s notebook','action')

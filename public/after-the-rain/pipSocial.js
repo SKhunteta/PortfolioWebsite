@@ -1,4 +1,5 @@
 import {encounter,roster} from './people.js'
+import {antennaTilt,replyDelay} from './robotMotion.js'
 import {profile} from './pips.js'
 
 // Keep one shared record per pair. A passing greeting is transient until
@@ -50,7 +51,7 @@ function greet({s,t,pos,tone},scene,pair,u,v){
  if(tone&&pos&&t>=scene.sound&&dist(pos,here(u))<10){
   scene.sound=t+6
   tone(780+u.profile.k*60,.016,.12)
-  tone(880+v.profile.k*60,.014,.16,.22)
+  tone(880+v.profile.k*60,.014,.16,replyDelay)
  }
 }
 function join({s,t,blocked},scene,byId){
@@ -111,6 +112,7 @@ export function socialize(ctx){
   const verb=!pair.met||t-pair.met<.9?'Greeting ':orbit?'Circling with ':'Keeping pace with '
   for(const [p,q,side] of [[u,v,-1],[v,u,1]]){
    out.set(p.profile.id,{kind:'social',label:verb+q.profile.name,x:x+dx*side,z:z+dz*side,
+    tilt:pair.met==null?0:antennaTilt(t-pair.met-(side>0?replyDelay:0)),
     lookX:here(q).x,lookZ:here(q).z,speed:2.8,height:1.12+.095*Math.sin(elapsed*4)})
   }
   return true

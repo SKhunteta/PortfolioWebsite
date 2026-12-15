@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {restore,stations,draw,near,panel,action,scene,kit,trim} from '../public/after-the-rain/pipInfrastructure.js'
+import {streetFleet} from '../public/after-the-rain/fleet.js'
+import {crewKit} from '../public/after-the-rain/robotCulture.js'
 import {preset,restore as read,priceOf} from '../public/after-the-rain/plots.js'
 import {edgeScene,edges} from '../public/after-the-rain/frontages.js'
 
@@ -15,7 +17,7 @@ const api={
  sign,end:()=>({}),walls:[],save:noop,show:noop,note:noop,
  walkAt:(x,z,a,pitch)=>{primitive(x,z,a,pitch);api.pos={x,y:1.67,z}},pos:{x:0,y:1.67,z:0}
 }
-const actors={pipTrim:kit(api),people:Array(33).fill({body:{},leg:{},height:1}),fleet:{friends:Array(6).fill({})}}
+const actors={pipTrim:kit(api),people:Array(33).fill({body:{},leg:{},height:1}),fleet:streetFleet(api),crew:crewKit({...api,tri:noop})}
 const push=(o,...args)=>{primitive(...args);meshes.push(o)}
 const button=(id,title)=>id+' '+title
 for(const d of [0,2,3,4,5,6,7]){
