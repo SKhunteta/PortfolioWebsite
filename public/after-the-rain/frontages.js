@@ -35,10 +35,10 @@ export function divideTown(old,p){
  return {retained:shift(-w/2),side:{...shift(p.w/2),w,d:p.d,r:p.r}}
 }
 
-export const edges=['Planted garden','Walking path','Cycle path','Public plaza']
-export const minimumDepth=[1,1,2,4]
+export const edges=['Planted garden','Walking path','Cycle path','Public plaza','Pip charging bench']
+export const minimumDepth=[1,1,2,4,4]
 export function edgeCost(p){
- return (p.style<4||p.style===8)&&p.edge!=null?Math.ceil(p.w*p.set*[.14,.19,.23,.32][p.edge]):0
+ return (p.style<4||p.style===8)&&p.edge!=null?Math.ceil(p.w*p.set*[.14,.19,.23,.32,.36][p.edge]):0
 }
 export function edgeScene(p,front,width,depth,{flat,box,tree,bench,paving}){
  if(!depth||p.edge==null)return
@@ -53,6 +53,14 @@ export function edgeScene(p,front,width,depth,{flat,box,tree,bench,paving}){
  }
  const bike=p.edge===2,plaza=p.edge===3
  flat(0,.115,z,width,depth,bike?0x44796f:plaza?0xdabfa0:0xd1d6cd,5,paving,width/3,depth/3)
+ if(p.edge===4){
+  // Two-level induction shelf on the left. Keep wheels at grade.
+  const x=-width*.29
+  bench(x,z-.75)
+  box(x,.69,z-.84,2.07,.09,.11,0x59ebdb,1)
+  box(x,.14,z+.51,1,.044,.95,0x253c46)
+  for(const k of [-1,1])box(x+k*.43,.17,z+.51,.045,.02,.78,0x59ebdb,1)
+ }
  if(bike)for(let x=1-width/2;x<width/2;x+=2)flat(x,.126,z,.95,.09,0xffefbc)
  if(plaza){
   bench(-width*.29,front+depth-.65)

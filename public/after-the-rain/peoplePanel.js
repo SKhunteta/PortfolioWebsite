@@ -1,3 +1,4 @@
+import {profile} from './pips.js'
 import {travelPlan,modeName} from './travelChoices.js'
 import {canDrive} from './sprawl.js'
 import {roadWeather} from './roadEnvironment.js'
@@ -93,6 +94,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
   if(work)out+=btn('read-'+work,(p.name==='Kit Rivera'?'Illustrated':'Wrote')+' · '+titles[work-1].title,'action literary')
   out+='<p class="quote">“'+pick.review+'”</p>'+btn('read-'+pick.id,'Favorite · '+pick.title,'action literary')
   out+=row(a?'Home':'Last home',escapeText(plain(p.home))||'Unknown')+row('Companion',['Gold','Mint','Coral','Lavender','Blue','Pink'][p.pip]+(p.pip%2?' · flying':' · wheels'))
+  out+=btn('pipLife-'+p.id,'Meet '+escapeText(profile(s,p).name)+' · Pip profile','action')
   if(p.role>=0&&p.role<=2)out+=button('service','The 17:10 · Coordinate ferries')
   if(!steps.length)return out+'<p>Daily trips are on hold. Your saved memories stay in the journal.</p>'
   const choice=travelPlan(s)?.people.get(p.id)
