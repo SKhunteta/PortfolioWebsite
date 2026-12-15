@@ -1,7 +1,7 @@
 import {rememberAddresses} from './sprawl.js'
 import {roadExposure} from './roadEnvironment.js'
 import {transportCost} from './ownership.js'
-import {officeArea} from './premises.js'
+import {officeArea,upper} from './premises.js'
 import {floorArea} from './architecture.js'
 // Household rents and incomes are monthly dollars. Construction grants are in $k.
 // Each district mirrors its editable plots. A renovation retains the lease book.
@@ -12,7 +12,7 @@ const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1e9
 const leaseDays=365
 export const rentCapPercent=5,stressDays=90
 export const shares=[0,10,20,30,50,75,100]
-export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.style<4?max(1,round((floorArea(p,true)-officeArea(p))/56)):0
+export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.style<4&&upper(p)<p.h?max(1,round((floorArea(p,true)-officeArea(p))/56)):0
 export const protectedCount=(p,id)=>ceil(capacity(p,id)*(shares[p?.reserve]||0)/100)
 export const grant=(p,old,id)=>max(0,protectedCount(p,id)-protectedCount(old,id))*6
 const district=()=>({sites:[],displaced:0,returned:0,left:0,arrivals:0,wins:0,overruled:0,trend:[]})

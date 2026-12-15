@@ -1,3 +1,4 @@
+import {siteFront} from './quay.js'
 import {roster,encounter,record} from './people.js'
 import {facilities,facility,mobility,improvements,worksDone} from './communitySites.js'
 import {dateOf} from './calendar.js'
@@ -96,7 +97,7 @@ export function localDay(s,d,c){
   const shop=p.tenants?.some(b=>b?.k===26&&!b.opening)
   if(!f&&!bar&&!shop)return
   const v=d?p:c[i],angle=d?p.r*Math.PI/2:v.angle
-  const r=f?5.6:p.d/2+1.2-(d?0:p.set)
+  const r=f?5.6:(d?p.d/2:siteFront(v,p))+1.2
   const name=p.customName||f?.name||p.tenants?.[0]?.name||(bar?'The Rain Check':'Record shop')
   const spot={...labelAt(d,v.x+r*Math.sin(angle),v.z+r*Math.cos(angle),name),angle,i,steps:bar||shop}
   if(bar){

@@ -247,6 +247,29 @@ def test_game(browser, url):
         page = load(context)
         act(page, 'firstSite')
         page.select_option('#style', label='Cedar frame')
+        assert page.locator('#style').bounding_box()['y'] < page.locator('[data-act=sketch]').bounding_box()['y']
+        page.select_option('#shop', label='Bar')
+        page.select_option('#layout', label='Manufacturing')
+        assert page.locator('#shop').count() == 0
+        def height(n):
+            page.locator('#h').evaluate('''(el,n) => {
+                el.value=n
+                el.dispatchEvent(new Event('input',{bubbles:true}))
+            }''', n)
+        height(7)
+        assert page.locator('#offices option').count() == 8
+        page.select_option('#offices', value='7')
+        assert page.locator('[data-act=walkFlat]').count() == 0
+        height(4)
+        assert page.locator('#offices').input_value() == '4'
+        height(7)
+        assert page.locator('[data-act=walkFlat]').count() == 1
+        page.select_option('#cover', label='Columned arcade')
+        page.select_option('#layout', label='Flexible shop')
+        assert page.locator('#shop').count() == 1
+        assert 'Preview' in page.locator('[data-act=suggest]').inner_text()
+        act(page, 'resetDraft')
+        page.select_option('#style', label='Cedar frame')
         act(page, 'submit')
         page.wait_for_selector('.hearingActions')
         for width, height in [(375, 667), (320, 568), (568, 320), (844, 390)]:

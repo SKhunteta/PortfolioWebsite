@@ -3,7 +3,7 @@ import {garage} from './garages.js'
 import {equipment,lotUse,setUse} from './fuel.js'
 import {facilities,facility} from './communitySites.js'
 import {plant,species,restorePlant} from './nursery.js'
-import {firms,readSpace,fitCost,officeArea} from './premises.js'
+import {firms,readSpace,fitCost,officeArea,upper} from './premises.js'
 import {floorArea,validPlan} from './architecture.js'
 import {formats,foodPrice} from './groceries.js'
 // Distances in metres. Rotation counts clockwise quarter turns on the ground.
@@ -36,7 +36,7 @@ export function footprint(p,pad=0){
 export const overlap=([x,z,w,d],[a,b,u,v])=>abs(x-a)<w+u-.001&&abs(z-b)<d+v-.001
 export const contains=(rect,x,z)=>overlap(rect,[x,z,.01,.01])
 export function units(p){
- return p.style===7?1:p.style<4?max(1,round((floorArea(p)-officeArea(p))/93)):0
+ return p.style===7?1:p.style<4&&upper(p)<p.h?max(1,round((floorArea(p)-officeArea(p))/93)):0
 }
 export function townStats(list=[]){
  let homes=0,houses=0,income=0,travel=0
@@ -90,7 +90,6 @@ export function restore(list){
   for(const k in q)q[k]=typeof q[k]==='boolean'?p[k]===true:p[k]
   if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
   if(Number.isInteger(p.business)&&p.business>0&&p.business<=firms.length)q.business=p.business
-  readSpace(p,q,1)
   if(garage(p).spaces)q.garage=p.garage
   if(extraBays(p))q.extraBays=p.extraBays
   if(q.style<4&&Number.isInteger(p.requiredParking)&&p.requiredParking>0&&p.requiredParking<=garage(p).spaces+extraBays(p))q.requiredParking=p.requiredParking
@@ -101,6 +100,7 @@ export function restore(list){
    if(p.style>=4||!validPlan(p.plan,p.h))continue
    q.plan=p.plan
   }
+  readSpace(p,q,1)
   if(p.style===10)Object.assign(q,restorePlant(p))
   const rect=footprint(q)
   if(q.x-rect[2]< -120||q.x+rect[2]>196||abs(q.z)+rect[3]>112||out.some(o=>overlap(rect,footprint(o))))continue

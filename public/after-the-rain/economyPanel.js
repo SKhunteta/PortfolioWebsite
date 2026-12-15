@@ -1,15 +1,22 @@
 import {diningDay,kitchenShift} from './dining.js'
 import {restaurants,restaurant,menuFor,service} from './restaurants.js'
 import {markets,balance,policies,upkeep,packages,bids,choices,suitability,founders,accounts} from './economy.js'
-import {businessFor,sectors,layouts,publiclyRun,fitCost,spaces} from './premises.js'
+import {businessFor,sectors,layouts,publiclyRun,fitCost,spaces,upper,layoutOf} from './premises.js'
 import {placeName,roster,clock} from './people.js'
 import {commercePanel,trade} from './commerce.js'
+const fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market','Bar']
 export function fittings(p,prefix,field,choose){
- const n=spaces(p).length
- return field('Commercial use',choose(prefix+'layout',layouts,p.layout||0))+
- (p.style<4?field('Office floors',choose(prefix+'offices',['None','One','Two'].slice(0,Math.min(3,p.h)),Math.min(p.h-1,p.offices||0))):'')+
- '<p>'+n+' commercial '+(n===1?'unit':'units')+' · '+spaces(p).map(u=>u.area+' m²').join(' / ')+
- (fitCost(p)?' · $'+fitCost(p)+'k fit-out':'')+'. Changing the use ends existing leases. Offices replace upper-floor housing.</p>'
+ const units=spaces(p),layout=layoutOf(p),offices=upper(p),cost=fitCost(p)
+ const areas=new Map()
+ for(const {area} of units)areas.set(area,(areas.get(area)||0)+1)
+ const sizes=Array.from(areas,([area,n])=>(n>1?n+' × ':'')+area+' m²').join(' / ')
+ const floors=Array.from({length:p.h+1},(_,i)=>i?i===p.h?'All '+i:String(i):'None')
+ return field('Commercial use',choose(prefix+'layout',layouts,layout))+
+ (layout?'<p>The tenant determines the storefront. Choose Flexible shop to set it yourself.</p>':field('Storefront',choose(prefix+'shop',fronts,p.shop)))+
+ (p.style<4?field('Office floors',choose(prefix+'offices',floors,offices))+
+ '<p>'+offices+' of '+p.h+' upper floors for offices · '+(p.h-offices)+' for housing</p>':'')+
+ '<p>'+units.length+' commercial '+(units.length===1?'unit':'units')+' · '+sizes+
+ (cost?' · $'+cost+'k fit-out':'')+'. Changing the ground-floor use ends existing leases.</p>'
 }
 export function localPanel(s,d,c,view,offer,kit){
  const {row,btn,money,address}=kit

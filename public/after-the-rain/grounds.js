@@ -83,3 +83,40 @@ export function deckScene({box,flat,sign}){
  sign(6.52,7.97,4.47,2.48,2.58,'P','#236074')
  box(6.52,2.83,4.54,3.09,.103,.14,amber,1)
 }
+
+// An odd number of spans keeps the middle doorway clear. Share the column
+// locations with walking collision, including on scaled and rotated town lots.
+export function arcadePosts(width){
+ const spans=width>=16?5:3
+ return Array.from({length:spans+1},(_,j)=>(width-.6)*(j/spans-.5))
+}
+export function arcade(width,front,trim,{box,quad}){
+ const posts=arcadePosts(width),z=front+3.38,stone=0xedd6ae,base=0x584e44
+ box(0,3.2,front+1.82,width+.44,.22,3.66,trim)
+ box(0,3.34,z,width+.52,.09,.59,stone)
+ for(const x of posts){
+  box(x,.21,z,.59,.36,.55,base)
+  box(x,.44,z,.5,.12,.5,stone)
+  box(x,1.32,z,.36,1.7,.4,stone)
+  box(x,2.11,z,.46,.1,.46,trim)
+  box(x,2.21,z,.56,.14,.54,stone)
+ }
+ for(let i=1;i<posts.length;i++){
+  const mid=(posts[i]+posts[i-1])/2,r=(posts[i]-posts[i-1])/2
+  box(mid,3.04,front+1.62,.78,.09,.36,0xffdc98,1)
+  // Elliptical arches with a recessed soffit and a contrasting stone rim.
+  const point=(j,depth,outer=false)=>{
+   const t=Math.PI*j/12
+   return [mid-(r-(outer?0:.18))*Math.cos(t),2.26+(outer?.81:.65)*Math.sin(t),z+depth]
+  }
+  for(let j=0;j<12;j++){
+   const a=point(j,.2),b=point(j+1,.2)
+   quad([...a],[...b],point(j+1,-.2),point(j,-.2),base)
+   for(const depth of [-.2,.2]){
+    const l=point(j,depth,true),u=point(j+1,depth,true)
+    quad([l[0],3.1,l[2]],[u[0],3.1,u[2]],[...u],[...l],trim)
+    quad(l,u,point(j+1,depth),point(j,depth),j%2?stone:0xe4c79c)
+   }
+  }
+ }
+}
