@@ -1,3 +1,4 @@
+import {sharingPhoto} from './photoShare.js'
 import * as machine from './firstMachine.js'
 import {byId} from './chanceArchive.js'
 import {paintVillage} from './atlasSettlementScene.js'
@@ -462,7 +463,8 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   frame=requestAnimationFrame(step)
  }
  function step(now){
-  if(caseOpen){last=now;frame=requestAnimationFrame(step);return}
+  if(sharingPhoto())keys={}
+  if(caseOpen||sharingPhoto()){last=now;frame=requestAnimationFrame(step);return}
   if(book.open){
    if(!flight)book.tick(pos,wildlife,weather,false)
    last=now;frame=requestAnimationFrame(step);return

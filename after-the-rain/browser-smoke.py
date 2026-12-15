@@ -448,6 +448,76 @@ def test_game(browser, url):
         assert saved(page)['lots'][2]['style'] == 1
         print('Interrupted construction frames recovered and the commissioned building finished')
 
+    with browser.new_context(permissions=['clipboard-read', 'clipboard-write']) as context:
+        page = load(context)
+        act(page, 'dismiss')
+        act(page, 'views')
+        act(page, 'shareView')
+        share = page.locator('#photoShare')
+        feedback(page, '#photoShare')
+        # Intercept both composers. No social accounts or external requests.
+        for name, url_prefix in [('Threads', 'https://www.threads.com/intent/post'),
+                                ('Bluesky', 'https://bsky.app/intent/compose')]:
+            context.route(url_prefix + '**', lambda route: route.fulfill(body='Mock composer'))
+            with context.expect_page() as opened:
+                share.get_by_role('button', name=name).click()
+            draft = opened.value
+            draft.get_by_text('Mock composer').wait_for()
+            assert draft.url.startswith(url_prefix + '?text=')
+            assert draft.evaluate("new URL(location.href).searchParams.get('text')") == share.locator('.photoCaption').inner_text()
+            assert draft.evaluate('window.opener === null')
+            draft.close()
+            page.bring_to_front()
+            assert page.evaluate("""async () => {
+                const [item] = await navigator.clipboard.read()
+                const photo = await createImageBitmap(await item.getType('image/png'))
+                const preview = document.querySelector('#photoShare img')
+                return photo.width === preview.naturalWidth && photo.height === preview.naturalHeight
+            }""")
+        page.evaluate("window.open = () => null")
+        share.get_by_text('Threads').click()
+        share.get_by_text('Open Threads').wait_for()
+        page.evaluate("() => { navigator.clipboard.write = async () => { throw Error('denied') } }")
+        share.get_by_text('Bluesky', exact=True).click()
+        share.get_by_text('Open Bluesky').wait_for()
+        assert 'Save the JPEG' in share.inner_text()
+        with page.expect_download() as photo:
+            share.get_by_text('Save JPEG').click()
+        assert photo.value.path().read_bytes().startswith(b'\xff\xd8')
+        page.keyboard.press('Escape')
+        assert page.locator('[data-act=shareView]').is_visible()
+        print('Photo copy, both draft links, blocked pop-ups and JPEG fallback passed')
+
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 320, 'height': 568}) as context:
+        page = load(context)
+        act(page, 'dismiss')
+        page.evaluate("""() => {
+            navigator.canShare = ({files}) => files[0].type === 'image/jpeg'
+            navigator.share = async ({files}) => {
+                window.shared = files[0]
+                throw new DOMException('Cancelled', 'AbortError')
+            }
+        }""")
+        page.keyboard.press('p')
+        with page.expect_download() as photo:
+            page.keyboard.press('f')
+        page.locator('#photoNotice').tap()
+        share = page.locator('#photoShare')
+        share.locator('.primary').tap()
+        assert page.evaluate('window.shared.size') == photo.value.path().stat().st_size
+        assert page.evaluate('window.shared.name') == photo.value.suggested_filename
+        assert 'unavailable' not in share.inner_text()
+        original = share.locator('img').get_attribute('src')
+        page.keyboard.press('Escape')
+        assert not page.locator('#hud').is_visible()
+        page.keyboard.press('p')
+        act(page, 'views')
+        page.evaluate("navigator.canShare = () => false")
+        act(page, 'shareLast')
+        assert not share.locator('.primary').is_visible()
+        assert share.locator('img').get_attribute('src') == original
+        print('Mobile file handoff, cancellation, unsupported devices and reopening the same frame passed')
+
     assert not errors, errors
 
 

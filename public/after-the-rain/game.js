@@ -8,6 +8,7 @@ import {streetAt,streetReport,frontageRoad,drawCurbs} from './siteSurvey.js'
 import {districts,valuation,assessment,landReceipts} from './landValue.js'
 import {portsNorth} from './northernRoutes.js'
 import * as pipSurprises from './pipSurprises.js'
+import {offerPhoto,sharePhoto,hasPhoto,sharingPhoto} from './photoShare.js'
 import {feedbackButton,feedbackTarget} from './feedback.js'
 import {mapBoards} from './mapBoards.js'
 import {bearBall} from './blackBear.js'
@@ -3231,6 +3232,7 @@ function journalAction(key){
    if(img.length>=180000)return note('Photo too large. Try a different angle.')
    book.photos.unshift({id:escort.id,img,day:state.day,place:placeName(town)})
    if(saveStatus!=='session'&&!save()){book.photos.shift();return note('Photo not saved. '+saveMessages[saveStatus])}
+   offerPhoto({img:shot.toDataURL('image/jpeg',.96),name:'Journal-'+Date.now()+'.jpg',place:placeName(town)})
    return note('Photo added to the journal.')
   }
   if(key==='skip'){
@@ -3271,6 +3273,10 @@ function journalAction(key){
   }
   if(key==='mute'){e.muted=!e.muted;e.unread=false}
   if(key==='memo'){e.memo=$('#residentNote').value.replace(/[<>]/g,'').slice(0,180);note('Journal note saved.')}
+  if(/^share[0-9]+$/.test(key)){
+   const f=book.photos.filter(f=>f.id===p.id)[Number(key.slice(5))]
+   if(f)return sharePhoto({img:f.img,name:'Journal-'+f.day+'.jpg',place:f.place})
+  }
   if(key==='remove'){
    const index=book.photos.findIndex(f=>f.id===p.id)
    if(index>=0)book.photos.splice(index,1)
@@ -5329,7 +5335,9 @@ function hubPanel(){
  if(panel==='walkLoops')return head('Auto-walk')+
   '<p>Start at the first stop and follow a loop through '+place+'. Drag to look around. Move or press Stop to take over.</p>'+
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
- if(panel==='views')return head('Camera')+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll out to the world map and back in to walk. Choose District orbit to rotate.</p>'+automatic+
+ if(panel==='views')return head('Camera')+
+  btn('shareView',icon('camera')+'Share this view','action')+(hasPhoto()?btn('shareLast','Share last photo','action'):'')+
+  '<p>Share a photo to Threads or Bluesky. Press F or hold in Photo mode to save a copy.</p>'+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll out to the world map and back in to walk. Choose District orbit to rotate.</p>'+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+link('worldMap','World atlas · Towns & forest')+(tutorial?'':link('firstMachine',machine.label(state)))+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
   (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
@@ -5513,7 +5521,7 @@ function show(){
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
  html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select a site by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to pan in Plan or Build. Use Shift-drag or District orbit to rotate. Scroll or pinch to zoom. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
+ '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select a site by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to pan in Plan or Build. Use Shift-drag or District orbit to rotate. Scroll or pinch to zoom. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. Tap Share photo or go to Views → Share last photo for Threads and Bluesky. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
  (recovery?btn('rawCity','Download unreadable save','action')+btn('resetSlot','Replace unreadable save','action'):'')+
  '<p>City files include your journal notes and saved photos. Importing replaces your city.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
@@ -6212,7 +6220,15 @@ function togglePhoto(){
  state.taste.photos[seen]=(state.taste.photos[seen]||0)+1;save()}
 }
 function download(href,name){let a=document.createElement('a');a.href=href;a.download=name;a.click()}
-function capture(){react('pleased',.72);download(snapshot().toDataURL('image/jpeg',.96),'Alderton-'+Date.now()+'.jpg');if(!photo)note('Photograph saved')}
+function photograph(source=snapshot(),forest=false){
+ return {img:source.toDataURL('image/jpeg',forest ? .95 : .96),name:(forest?'Longwater-':'Alderton-')+Date.now()+'.jpg',place:forest?'Longwater':locationName()}
+}
+function capture(source,forest=false){
+ const shot=photograph(source,forest)
+ if(!forest)react('pleased',.72)
+ download(shot.img,shot.name)
+ offerPhoto(shot,forest?forestWindow:document.body)
+}
 onkeydown=e=>{
  if(leavingDraft)return
  if(mapsOpen()||atlasWindow.open)return
@@ -6979,7 +6995,7 @@ function forestVisit(mode='explore',backToMap){
   person:id=>action('ps-'+id),
   returnMap:(link,style)=>openMap(link[0]==='h'?roads[+link[1]].a:+link[1],false,link[0]==='h',{link,style}),
   save,record:history,people:()=>roster(state),staff:()=>refresh(state),guide:()=>openBooks(15),
-  snap:c=>download(c.toDataURL('image/jpeg',.95),'Longwater-'+Date.now()+'.jpg'),
+  snap:c=>capture(c,true),
   close:()=>{
    last=performance.now();metrics=survey();keys={}
    if(audio&&!muted)audio.resume()
@@ -7183,6 +7199,8 @@ function natureAction(id){
 }
 function action(id){
  if(leavingDraft)return
+ if(id==='shareView')return sharePhoto(photograph())
+ if(id==='shareLast')return sharePhoto()
  if(id==='cityView'&&!panel)return mode===2&&aerialStart?landNearAim():setMode(mode?0:2)
  if(panel==='inspect'){
   const {index,point,garden,road}=inspection
@@ -8115,7 +8133,7 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 function updateFrame(now){
- if(document.getElementById('firstMachine')||mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||atlasWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
+ if(sharingPhoto()||document.getElementById('firstMachine')||mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||atlasWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}

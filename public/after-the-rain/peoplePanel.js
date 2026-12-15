@@ -134,7 +134,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }else{
   out+='<small>First met · '+dayLabel(e.met[0])+'</small><p>'+escapeText(e.met[1])+'</p><input id="residentNote" aria-label="Personal note" maxlength="180" placeholder="Add a personal note" value="'+escapeText(e.memo)+'">'+button('memo','Save note')
   if(e.star)out+=button('mute',e.muted?'Resume updates':'Mute updates')
-  if(pics.length)out+=pics.map(f=>'<img alt="Journal photograph" src="'+f.img+'"><small>'+dayLabel(f.day)+' · '+escapeText(f.place)+'</small>').join('')+button('remove','Remove newest photo')
+  if(pics.length)out+=pics.map((f,i)=>'<img alt="Journal photograph" src="'+f.img+'"><small>'+dayLabel(f.day)+' · '+escapeText(f.place)+'</small>'+button('share'+i,'Share photo')).join('')+button('remove','Remove newest photo')
   else if(a)out+='<p>Follow and select Photo to keep a picture. The album holds 12 photos across the city.</p>'
   if(e.past?.length)out+='<hr><small>Former homes</small>'+e.past.map(r=>row(escapeText(plain(r[3])),dayLabel(r[2]))).join('')
   out+='<hr><small>Recent history</small>'+e.events.map(([d,t])=>'<p>'+escapeText(plain(t))+'<br><em>'+dayLabel(d)+'</em></p>').join('')
