@@ -7550,8 +7550,37 @@ function adapt(now,dt,active){
  if(next!==autoBudget){autoBudget=next;resize()}
 }
 let lastFrameDuration=0,last=0,fps=0,frameCount=0,timer=0,departed=false,first=true
+// A failed draw used to end the only animation chain while audio and the
+// HUD stayed live. Retry on the next frame, never replay the failed time step.
+let frameFailures=0,frameStage=''
 function loop(now){
- if(mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;requestAnimationFrame(loop);return}
+ try{
+  frameStage='simulation'
+  updateFrame(now)
+  frameFailures=0
+ }catch(error){
+  console.error('After the Rain · '+frameStage,error)
+  last=0;cacheKey=''
+  if(++frameFailures>=3){
+   const dialog=document.createElement('dialog')
+   dialog.id='sceneRecovery'
+   dialog.setAttribute('aria-labelledby','sceneError')
+   dialog.innerHTML=feedbackButton+'<h2 id="sceneError">Scene paused</h2>'+
+    '<p>Try resuming here. Reloading returns to your last save and discards unsaved changes.</p>'+
+    '<p class="incident"></p><button class="primary">Resume</button><button class="action">Reload last save</button>'
+   dialog.querySelector('.incident').textContent=stopName(town)+' · '+frameStage+' · '+String(error?.message||error).slice(0,160)
+   document.body.append(dialog)
+   dialog.querySelector('.primary').onclick=()=>dialog.close()
+   dialog.querySelector('.action').onclick=()=>location.reload()
+   dialog.onclose=()=>{dialog.remove();frameFailures=0;last=0;requestAnimationFrame(loop)}
+   dialog.showModal()
+   return
+  }
+ }
+ requestAnimationFrame(loop)
+}
+function updateFrame(now){
+ if(mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}
@@ -7563,7 +7592,7 @@ function loop(now){
  trainTime+=dt
  let before=pos.clone(),head=yaw,view=pitch
  if(escort)residentCamera(dt);else if(roadTrip)journeyStep(dt);else if(excursion)outingCamera(dt);else camera(dt)
- if(changing){requestAnimationFrame(loop);return}
+ if(changing)return
  if((crouched||kneeBend)&&((!fieldOnFoot()&&!landing)||cycling)){setCrouch(false);kneeBend=0}
  // Avoid fetching the illustrated maps at startup or on distant flyovers.
  if(!mode&&ports[town]){
@@ -7573,6 +7602,7 @@ function loop(now){
    boards.approach(0);boards.approach(1)
   }
  }
+ frameStage='street activity'
  moveActors(dt)
  if(!away())observeLife()
  if(pos.distanceTo(before)>.001||abs(head-yaw)+abs(view-pitch)>.00035)lastActive=t
@@ -7583,14 +7613,16 @@ function loop(now){
  }
  if(!trainStop)departed=true
  else{if(departed&&ride&&leaving)exitTrain();departed=false}
- render();status();soundscape();if(!away()&&!escort&&!sightseeing)postcardTick()
+ frameStage='drawing'
+ render()
+ frameStage='controls'
+ status();soundscape();if(!away()&&!escort&&!sightseeing)postcardTick()
  if(!away()&&!viewing&&town&&!roadTrip&&!escort)tour.tick(scenicView())
  if(first||!landingCard.classList.contains('gone')){
   landingCard.classList.add('gone')
   if(first)window.dispatchEvent(new Event('atr-ready'))
   first=false
  }
- requestAnimationFrame(loop)
 }
 if(away()){northNavigation();northGo(state.north.visit)}
 else if(town>=6){pos.set(-73,1.67,0);turnGoal=yaw=PI/2;pitch=lookGoal=.04}

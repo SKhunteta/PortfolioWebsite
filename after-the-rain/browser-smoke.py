@@ -390,6 +390,45 @@ def test_game(browser, url):
         assert saved(page)['region']['grid'][0][0][4:] == ['walk', [12, 8, 2, 0, 0, 0, 1, 1]]
         print('Block selection, pedestrianization, market and park persisted on mobile')
 
+    # Exercise the actual frame scheduler during a live job. Inject a failed
+    # software draw only in the isolated browser, never in production code.
+    with browser.new_context(viewport={'width': 1080, 'height': 740}) as context:
+        page = load(context)
+        act(page, 'firstSite')
+        page.locator('#style').select_option('1')
+        page.evaluate("""() => {
+            const ctx = document.querySelector('#game').getContext('2d')
+            const draw = ctx.putImageData.bind(ctx)
+            window.draws = 0
+            window.fail = 0
+            document.addEventListener('click', e => {
+                if (e.target.closest('[data-act=submit],[data-act=hProceed]')) window.fail = 1
+            }, true)
+            ctx.putImageData = (...args) => {
+                if (window.fail > 0) {
+                    window.fail--
+                    throw Error('test draw interrupted')
+                }
+                window.draws++
+                return draw(...args)
+            }
+        }""")
+        act(page, 'submit')
+        if page.locator('[data-act=hProceed]').is_visible():
+            act(page, 'hProceed')
+        assert len(saved(page)['jobs']) == 1
+        page.wait_for_function('window.fail === 0')
+        n = page.evaluate('window.draws')
+        page.wait_for_function('n => window.draws > n + 2', arg=n, timeout=5000)
+        assert not page.locator('#sceneRecovery').count()
+        page.evaluate('window.fail = 3')
+        page.locator('#sceneRecovery').wait_for(timeout=5000)
+        assert 'test draw interrupted' in page.locator('#sceneRecovery').inner_text()
+        page.locator('#sceneRecovery .primary').click()
+        page.wait_for_function("JSON.parse(localStorage.getItem('atr.alderton.1')).jobs.length === 0")
+        assert saved(page)['lots'][2]['style'] == 1
+        print('Interrupted construction frames recovered and the commissioned building finished')
+
     assert not errors, errors
 
 
