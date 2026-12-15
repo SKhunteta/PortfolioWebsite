@@ -755,3 +755,7 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 #panel .pipHead h2{margin:3px 0}
 #panel .pipHead{margin-right:28px}
 #panel .primary[data-act="pipLife-watch"],#panel .primary[data-act^="pipWorks-buy-"]{color:#1a2125}
+#sceneRecovery{width:min(390px,92vw);max-height:90dvh;padding:22px;border:1px solid #71827d;border-radius:18px;background:#16272b;color:#f6eddb;font:15px/1.5 system-ui;overflow-wrap:anywhere}
+#sceneRecovery::backdrop{background:#0a171ca6}
+#sceneRecovery .incident{color:#f4cb8e;user-select:text}
+#sceneRecovery button{min-height:44px;margin:4px}
