@@ -4,7 +4,9 @@ export function matchesSite(p,site){
  if(p.style!==site.style)return false
  if(p.style>=8)return true // fixed grocery formats
  const keys=['trees','art','fountain','light']
- if(p.style<4)keys.push('garage','layout','offices','reserve','w','h','d','bays','mat','shop','set','roof','cover')
+ if(p.style<4)keys.push('garage','layout','offices','reserve','w','h','d','bays','mat','set','roof','cover')
+ if(p.style<4&&!p.layout)keys.push('shop')
+ if(p.style<4&&p.cover&&site.cover&&!!p.arcade!==!!site.arcade)return false
  if(p.style===6&&lotUse(p)!==lotUse(site))return false
  if(p.style===7)keys.push('w','d','mat','reserve')
  if(p.style===5)keys.push('cover') // Terminal Yard shelter

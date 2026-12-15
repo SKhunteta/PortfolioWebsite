@@ -11,6 +11,22 @@ export function officeRoom(w,d,{box,flat,wood},level=0){
  for(const k of [-1,1]){
   put(k*(w/2-.09),h/2,0,.18,h,d,0xc28758,9,wood)
   put(k*w*.26,h-.21,0,.18,.08,d*.73,0xffecc7,1)
+ }
+ if(level){
+  put(0,.26,d/2,w,.52,.16,trim)
+  for(let i=-2;i<=2;i++)put(i*w/5,1.79,d/2,.085,2.7,.14,trim)
+ }
+ // Higher floors keep the same seats and sight lines without repeating
+ // hundreds of small book, leaf and keyboard meshes up a 24-storey tower.
+ if(level>2){
+  for(const {u,v,side} of desks(w,d)){
+   put(u-side*.72,.72,v,.84,.09,1.79,oak)
+   put(u-side*.72,1.08,v,.07,.62,.8,trim)
+   put(u,.45,v,.56,.1,.56,trim)
+  }
+  return
+ }
+ for(const k of [-1,1]){
   put(k*w*.18,.62,-d/2+.42,w*.18,1.24,.5,trim)
   for(let i=-4;i<=4;i++)put(k*w*.18+i*w*.017,1.43,-d/2+.42,w*.014,.38,.32,[oak,paper,0x789e90][(i+4)%3])
  }
@@ -57,10 +73,6 @@ export function officeRoom(w,d,{box,flat,wood},level=0){
   put(u+.26*s,.79,v,.085,.67,.55,0x426771)
   put(u,.23,v,.08,.45,.08,trim)
   put(u,.05,v,.5,.07,.5,trim)
- }
- if(level){
-  put(0,.26,d/2,w,.52,.16,trim)
-  for(let i=-2;i<=2;i++)put(i*w/5,1.79,d/2,.085,2.7,.14,trim)
  }
 }
 

@@ -5,7 +5,10 @@ export const cityLimits={west:-64.9,north:-274,east:296,south:160}
 export const publicPiers=[-4,33]
 export const cityTrack={x:-11,from:cityLimits.north-10,to:184}
 export const cityStops=[12,-65].map(z=>[cityTrack.x,z])
-export const siteX=(site,p)=>site.x-Math.sin(site.angle)*p.set
+// The street line stays fixed as depth changes. Setback translates both walls.
+export const parcelDepth=site=>site.x===19?17:14
+export const siteFront=(site,p)=>(p.style<4?parcelDepth(site):p.d)/2-(p.set||0)
+export const siteX=(site,p)=>site.x+Math.sin(site.angle)*(siteFront(site,p)-p.d/2)
 
 // The street view and the cartographic pass supply different drawing primitives.
 export function quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,

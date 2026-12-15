@@ -5,7 +5,11 @@ export const fitting=[0,24,32,95,38,78,56,48,42,90,112,86]
 export const publiclyRun=[3,5,11]
 export const frontage=(p,d)=>!!p&&(p.style<4||d>0&&p.style===8)
 export const layoutOf=p=>Number.isInteger(p.layout)&&layouts[p.layout]?p.layout:0
-export const upper=p=>p.style<4?[0,1,2].includes(p.offices)?Math.min(p.offices,Math.max(0,p.h-1)):0:0
+// h counts storeys above the separate ground floor. Every one can be leased.
+export const upper=p=>p.style<4&&Number.isInteger(p.offices)&&p.offices>0?Math.min(p.offices,p.h,24):0
+// The legacy shop ID also records the last tenant's facade. Specialist layouts
+// only get a storefront from a current ground-floor operator.
+export const storefront=p=>layoutOf(p)?(active(p.tenants?.[0])?sectors[p.tenants[0].k]?.shop:null):p.shop
 export const groundCount=p=>({1:2,3:4,5:3,11:3})[layoutOf(p)]||1
 export const spaces=p=>Array.from({length:groundCount(p)+upper(p)},(_,j)=>{
  const ground=j<groundCount(p),level=j-groundCount(p)+1
@@ -82,6 +86,7 @@ export function readSpace(p,q,d){
  if(!frontage(q,d))return
  if(layoutOf(p))q.layout=p.layout
  if(upper(p))q.offices=upper(p)
+ if(q.cover&&p.arcade===true)q.arcade=true
  for(const {j,layout,area} of spaces(q)){
   const b=p.tenants?.[j],f=Number.isInteger(b?.k)&&businessFor(b)
   if(!f||area<f.min||!f.uses.includes(layout)||!bounded(b.uid)||typeof b.name!=='string'||!b.name.trim()||/[<>]/.test(b.name))continue
@@ -106,7 +111,7 @@ export function reconcile(p,old,d){
   delete p.layout;delete p.offices;delete p.business
   return
  }
- if(!old||!frontage(old,d)||layoutOf(p)!==layoutOf(old)||p.shop!==old.shop){
+ if(!old||!frontage(old,d)||layoutOf(p)!==layoutOf(old)||(!layoutOf(p)&&p.shop!==old.shop)){
   delete p.business
   p.vacancy=1
   return

@@ -25,7 +25,7 @@ const s=restore(city())
 const office={...s.lots[0],offices:2,layout:3}
 assert.equal(spaces(office).length,6)
 assert.ok(capacity(office,0)<capacity(s.lots[0],0)&&priceOf(office)>priceOf(s.lots[0]))
-assert.equal(spaces({...office,h:1}).length,4)
+assert.equal(spaces({...office,h:1}).length,5) // four ground stalls and the one upper floor
 const x=simulate(s),anika=s.people.cast[3]
 assert.equal(founders(x[0],x).find(v=>v.p.id===anika).k,6)
 assert(!act(s,0,'start-6-1-0-999999-1'))
