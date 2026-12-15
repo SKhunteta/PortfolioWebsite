@@ -37,7 +37,7 @@ export function serviceConflict(region,id,edits){
  if(region.bikes.docks.some(d=>d.id===id&&!dockValid(d,grid)))return 'Move the bike dock here first.'
  return ''
 }
-export function streetPlanner({state,id,name,plan,land,pos,commit,leave}){
+export function streetPlanner({state,id,name,plan,land,pos,commit,leave,focus}){
  const region=state.region,original=region.grid[id],island=id>=6
  const base=paintPlan(plan),areas=obstacles(land,region.plots[id])
  const fixed=blocks(id),backbone=streets(id),past=[],future=[]
@@ -238,5 +238,7 @@ export function streetPlanner({state,id,name,plan,land,pos,commit,leave}){
   if(a==='redo'&&future.length){past.push(edits);edits=future.pop()}
   start=preview=null;refresh()
  }
- refresh()
+ const initial=focus&&!island&&editable().find(link=>same(link,focus))
+ if(initial)editSection(initial)
+ else refresh()
 }

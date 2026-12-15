@@ -532,3 +532,13 @@ Open **Build → Logging & forest routes**. The same controls are in **Longwater
 - Existing saves keep prior transport investments without retroactive charges or felling. New surveys store compact paths and treatment dates, up to 320 contracts and 2,000 km of alignments. Each route has a 100 km limit.
 
 Run `node after-the-rain/check-forestry.mjs` for harvests, protected land, crews, local supply, shipping, regional construction and restoration. Run `node after-the-rain/check-longwater.mjs` to verify the land survey and save migration.
+
+## Exploration and property values
+
+Choose a first town on the welcome screen. Map opens the regional network. Select a destination and use **Go now** for a free jump, or use the travel desk to take a train, car, flight or ferry. Scroll out or pinch to enter City view. Drag to pan and select a parcel or street to inspect it before editing. The design desk has separate pan and orbit controls.
+
+Map → Land values shows a 10 m grid. Tap a cell to see the local estimate or an address to see its assessment. Each day the city earns 0.2% of taxable parcel values, rounded to the nearest $1,000 across the region. Nearby buildings, transit, pedestrian streets, parks and schools affect prices. The map, forecasts and budget use the same calculation.
+
+In Alderton, Grounds → Street frontage changes one side beside one address for $12k. District defaults are separate. A custom block section takes precedence. Both editors offer rooftop options and upper floors over a walkable arcade.
+
+Run `node after-the-rain/check-explore.mjs` to check inspections, road spacing, frontage purchases, assessments, construction and saved designs.
