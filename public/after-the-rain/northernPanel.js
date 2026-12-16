@@ -1,3 +1,4 @@
+import {walkPace} from './walking.js'
 import {northName,nowNorth,stampNorth,clockNorth,serviceDays,nextNorth,routesNorth,huntingDay,portsNorth,departurePort,spruceRoute} from './northernRoutes.js'
 import {villages,northernSites,townEvent,atSea} from './northernScene.js'
 import {passageGuide,passageWatch} from './sprucePassage.js'
@@ -87,7 +88,7 @@ export function northernPanel(s,town,page,idx,btn,row){
    (a.kind==='church'?'<p>Sunday service at 09:00. Potluck from noon.</p>':a.kind==='bar'?'<p>The regulars arrive at 18:00. Karaoke on Saturdays.</p>':'')+
    link('visit'+idx,'Walk here')+link('life','Supplies & volunteers')+guide()
  }
- let h=summary+'<p>'+v.description+'</p>'+link('board','Flights & ferries','primary')+link('life','Supplies & volunteers')+link('people','Meet the neighbors')+
+ let h=summary+btn('walkPace',walkPace(),'action')+'<p>'+v.description+'</p>'+link('board','Flights & ferries','primary')+link('life','Supplies & volunteers')+link('people','Meet the neighbors')+
   (id===10?'<p>The old freight road once carried gold down from the North Reach.</p>'+link('ruins','Last Chance · Gold Rush ghost town'):'')+
   '<hr><small>Walk to a landmark</small>'
  const sites=northernSites(n)

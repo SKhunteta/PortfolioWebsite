@@ -42,7 +42,7 @@ Run `node after-the-rain/check-region.mjs` from the repository root with Node 20
 
 The runtime and assets are local. No keys, backend, build or external fetches are required. Opening index.html over file URLs can block JavaScript modules and WebAssembly.
 
-- Drag to look and use WASD, arrows or the touch stick to walk. Tap **Pace** to cycle between 1×, 2× and 4× on foot. Your browser remembers this choice across towns, apartments, Mill River and Longwater. Hold either Shift key for 4× and release to resume your chosen pace.
+- Drag to look and use WASD, arrows or the touch stick to walk. Use **Explore → Pace** on the street to cycle between 1×, 2× and 4× on foot. Your browser remembers this choice across towns, apartments, Mill River and Longwater. Hold either Shift key for 4× and release to resume your chosen pace.
 - **Views** or **Explore → Auto-walk** offers four loops in Alderton and two in each other town. **North Basin alleys** and **Eastbank & the south gardens** cross the outer blocks. Choose one to start at its first stop. Use Pace or Shift to speed up. Drag to look around and the camera turns back toward the path after a moment. Stop, tap the scene, press Escape or use movement keys to take over where you are. If construction blocks a route, choose it again to plan around the change.
 - **Views** or **Explore → Screensaver** alternates street scenes and aerial views in the current town, including your own projects. Each shot lasts 18 seconds. The controls fade after four seconds. Move the mouse to bring them back, choose Next to skip, or tap the scene or press Escape to return to your previous view. Both modes respect the existing city clock speed, including pause.
 - 1, 2, 3 and 4 select street, orbit, aerial and cinema modes. Drag to pan in aerial view, including after closing a building design. Shift-drag to rotate, or choose District orbit. Zoom out from orbit to return to panning. **Views** and **Controls and saves** have separate horizontal and vertical drag preferences that stay on this device.
@@ -139,7 +139,7 @@ The numbered manuscripts in `public/after-the-rain/books/` use one `# Heading` p
 
 ## Feedback and playtesting
 
-Use the **Feedback** speech bubble in the top left, including during loading and travel. In walkthroughs, look at the bottom right. Full-screen tools and dialogs have their own speech bubble. Pip’s welcome letter and **Settings → Send feedback** also open the [feedback form](https://after-the-rain-feedback.coatedcycle1.chatgpt.site/) in a new tab.
+Use the **Feedback** speech bubble in the top left, including during loading and travel. In walkthroughs, look at the bottom right. Full-screen tools and dialogs have their own speech bubble. **Pip → Send feedback** and **Settings → Send feedback** also open the [feedback form](https://after-the-rain-feedback.coatedcycle1.chatgpt.site/) in a new tab.
 
 Select a topic and enter a message. A location and up to four screenshots or screen recordings (25 MB total) are optional. The game sends no save or contact details. Wait for **Feedback received** before closing the form.
 
@@ -181,7 +181,13 @@ Run `node after-the-rain/check-longrun.mjs` to simulate ten years with the game'
 
 ## Getting around
 
-**Explore** leads to walks, outings and regional travel. **Build** offers design tools, local projects and bus planning. **Manage** includes the newspaper, letters, housing, businesses, energy and the treasury. **Map** opens the regional plan. **Pip** suggests a next step and keeps the resident directory, postcards and memories. **Views** switches cameras.
+**Explore** leads to walks, outings and regional travel. **Build** offers design tools, local projects and bus planning. **Manage** includes the newspaper, letters, housing, businesses, energy and the treasury. **Map** opens the regional plan. **Pip** suggests a next step and keeps the resident directory, postcards and memories. **Views** switches cameras. Choose **Views → City view** to look down on the city. Select **Walk here** to return to the street.
+
+Use the **magnifying glass**, **/** or **Ctrl/⌘ K** to search across the game. Try “money” for the treasury, “Spruce Books” to travel there, or enter a resident, author or book title. Tap a result or use the arrow keys and Enter. Escape clears the query, then closes search. In a menu, **Search everywhere** carries your query over. The game pauses while you search. Available tools and residents follow your current town.
+
+Tap a landmark sign on the street or in City view to go straight there. Tap the pin beside your location to hide or restore signs. Explore also lists landmarks outside your view. For other towns, tap a name on the map and press Go.
+
+Explore, Build and Manage put common actions on labeled icons. Scroll for more tools or use search, which also looks inside existing property lists. Escape clears the search and restores open lists. Press Escape again to close the panel. The balance opens the treasury. Population is under Manage, and sound is in Settings.
 
 - Pip considers active play time, previous actions, current location, transit petitions and discoveries. Select **Maybe later** to defer a prompt for five minutes or dismiss that suggestion for this city. All systems remain available. Some outings stay hidden until encountered.
 - Choose **Manage → The Alderton Journal** for local coverage and links to the relevant decisions. **Hear from neighbors** links notes to the resident journal when a lease exists. Cottage notes use representative households.
@@ -246,7 +252,7 @@ Floor area determines the building charge and housing yield, with the existing l
 
 Open **Explore → Natural history** in any town. The same guide is in **Field walks**. Try **Watch · Seals & orcas** in Alderton. Stay through the first splash and the quiet stretch that follows. In Foxglove, listen beside the feeder. At Bellhaven, follow the silver fish above the pier.
 
-- On foot outdoors, tap **Crouch** or press **C**. Walk slowly while crouched. Tap **Stand up** or press **C** again. A nearby **Inspect** or **Observe** button also works with **E**. In orbit, Q and E still change elevation.
+- On foot outdoors, tap **Explore → Crouch** or press **C**. Walk slowly while crouched. Tap **Stand up** or press **C** again. A nearby **Inspect** or **Observe** button also works with **E**. In orbit, Q and E still change elevation.
 - **Walk to the moss** leads to a hand-lens site. In Stillwater, choose **Walk to the seep**. Magnify the scene, pause the motion, and compare a downpour with the first dry hour. Reduced motion starts the lens paused.
 - **Pip → Pip’s field journal** keeps sightings. Try the crow’s white feather, the Red Bridge dipper, the otter, Old Button and Marmalade. Territories can pass to a new animal. The dated pages retain the first and seven most recent entries for each of up to 96 subjects. Save a camera mark on foot, return to it and compare prints. Each town keeps one pair, including crouching height. Season previews label manual entries separately.
 - Use the tide table in Alderton, Port Ellis, Bellhaven or Spruce Narrows. Walk past the tide staff toward the pools when they emerge. Rising water guides the player back up the ramp. The simulated tides are for the fictional Sound.
@@ -280,7 +286,7 @@ Pip keeps a checklist of 50 places and outings that are easy to miss: the platfo
 
 - A postcard is found by visiting the place or taking the outing. A short notice confirms each one.
 - **Near you** lists postcards reachable from the current district, with **Show me**. **Further afield** offers **Take me there**, which opens regional travel to the right town, or the ferries from an island.
-- About a minute into a session, and every few minutes after, Pip suggests an activity when no panel, ride or outing is active. Dismissed suggestions are saved per city. Turn hints off at the bottom of the list. The setting is stored per browser.
+- About a minute into a session, and every few minutes after, a gold dot on **Pip** signals a suggestion when no panel, ride or outing is active. Open **Pip** to see it. Dismissed suggestions are saved per city. Turn hints off at the bottom of the list. The setting is stored per browser.
 - Found postcards are saved with the city in `found`. Older saves start with none. Practice does not count.
 - [postcards.js](../public/after-the-rain/postcards.js) holds the catalog. Each card names the action that shows it, the actions or live state that count as finding it, and a destination town. Run `node after-the-rain/check-postcards.mjs` after adding a card.
 

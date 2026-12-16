@@ -27,7 +27,7 @@ export function designPicker(p,regional,styles,infill=false){
   '<optgroup label="'+sections[i]+'">'+items.join('')+'</optgroup>':'').join('')+'</select>'
 }
 
-export function buildCatalog({town,sites,selected,plantings,port,btn,link,bus,firms,address,designName}){
+export function buildCatalog({town,sites,selected,plantings,port,btn,link,firms,address,designName}){
  const existing=sections.map(()=>[])
  sites.forEach((p,i)=>{
   // Vacant Eastbank and infill lots use the surface lot style until developed.
@@ -41,20 +41,17 @@ export function buildCatalog({town,sites,selected,plantings,port,btn,link,bus,fi
    (list.length?'<details><summary>Edit existing · '+list.length+'</summary>'+list.join('')+'</details>':'')+'</section>'
  }
  return '<div class="buildShortcuts">'+shortcuts.map((title,i)=>btn('category-'+i,title,'','aria-controls="category-'+i+'"')).join('')+'</div>'+
-  link('grid',town>=6?'Paths & boardwalks':'Edit street sections')+
-  (town>=6?'<p>Connect two points to add a boardwalk.</p>':'<p>Tap a white dot to edit a block.</p>')+
-  section(0,btn('newBuilding','New building','primary')+
-   link(town?'newLot':'design',town?'Repeat last design':'Design · '+address(0,selected))+
+  section(0,link(town?'newLot':'design',town?'Repeat last design':'Design · '+address(0,selected))+
    link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
    link('dining','Restaurants & fast food')+link('groceries','Groceries & supermarkets')+firms+
    '<p>Check payback before you build. Pay in full or finance with 20% down.</p>')+
   section(1,link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music & venues'))+
-  section(2,link('green-4','New public park')+link('green-5','New civic plaza')+link('nursery','Trees & plants')+
+  section(2,link('green-5','New civic plaza')+
    (!town&&plantings?link('plantList','My plantings · '+plantings):''))+
-  section(3,bus+(town<6?link('railProjects','Regional stations & rail extensions')+link('highways','Highways & exits')+
+  section(3,(town<6?link('bikes','Bike lanes & bike share')+link('railProjects','Regional stations & rail extensions')+link('highways','Highways & exits')+
    link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+
-   (port?link('wharf','Design ferry terminal'):'')+link('metro','Regional map & transport'))+
-  '<hr><h3>Land & development</h3>'+link('plan','Pan across town')+(town?link('town','Town projects')+link('lots','My projects'):'')+
-  link('newSettlement','Start a settlement · Connect to a town')+link('coast','Coast Road · Develop land')+
-  link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')
+   (town<6&&port?link('wharf','Design ferry terminal'):'')+link('metro','Regional map & transport'))+
+  '<section><h3>Land & development</h3>'+link('plan','Pan across town')+(town?link('town','Town projects')+link('lots','My projects'):'')+
+  link('coast','Coast Road · Develop land')+
+  link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+'</section>'
 }
