@@ -1,3 +1,4 @@
+import {dragX,dragY} from './cameraDrag.js'
 import {places,localToWorld,drawTerrain} from './atlasGeo.js'
 import {coastAddress,drawDetail,drawDetailLabels} from './atlasDetail.js'
 import {layers,drawLayers,inspectLand} from './atlasLayers.js'
@@ -359,7 +360,7 @@ export function showAtlas(root,s,options,api){
  canvas.onpointermove=e=>{
   const p=pointers.get(e.pointerId)
   if(!p)return
-  const dx=e.offsetX-p.x,dy=e.offsetY-p.y
+  const dx=dragX(e.offsetX-p.x),dy=dragY(e.offsetY-p.y)
   p.d+=hypot(dx,dy)
   const other=[...pointers.values()].find(a=>a!==p)
   if(other){

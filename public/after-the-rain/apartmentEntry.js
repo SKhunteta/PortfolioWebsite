@@ -1,4 +1,4 @@
-import {siteX} from './quay.js'
+import {siteX,siteZ} from './quay.js'
 import {Vector3,Sphere} from './three.js'
 import {upper} from './premises.js'
 import {lotFrame} from './plots.js'
@@ -12,7 +12,7 @@ export function envelope(p,site,side){
  let a=site?site.angle:p.r*PI/2
  let w=p.w,d=p.d,x,z,bays=p.bays||6
  if(site){
-  x=siteX(site,p);z=site.z
+  x=siteX(site,p);z=siteZ(site,p)
  }else{
   const frame=lotFrame(p)
   w=frame.width*frame.scaleX;d=frame.depth*frame.scaleZ

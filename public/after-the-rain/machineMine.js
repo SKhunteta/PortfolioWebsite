@@ -1,3 +1,4 @@
+import {dragX,dragY} from './cameraDrag.js'
 // A room is ten metres wide. Both the walk mesh and the masonry use the same
 // connections, so the survey plan, open doorways and collisions stay in sync.
 const step = 14, radius = 5, halfGate = 1.85, eye = 1.62
@@ -384,8 +385,8 @@ export function enter(root,ctx){
  })
  on(canvas,'pointermove',e=>{
   if(drag?.id!==e.pointerId)return
-  p.angle+=(drag.x-e.clientX)*.006
-  pitch=clamp(pitch+(e.clientY-drag.y)*.004,-.48,.54)
+  p.angle+=dragX(drag.x-e.clientX)*.006
+  pitch=clamp(pitch+dragY(e.clientY-drag.y)*.004,-.48,.54)
   drag.x=e.clientX;drag.y=e.clientY;dirty=true
  })
  on(window,'blur',()=>{clear();flush()})

@@ -1,4 +1,4 @@
-import {siteFront} from './quay.js'
+import {siteFront,siteZ} from './quay.js'
 import {diningDay,guestSeat,serviceSeat,kitchenShift} from './dining.js'
 import {menuFor,service} from './restaurants.js'
 import {travelPlan} from './travelChoices.js'
@@ -19,7 +19,7 @@ const stop=(d,x,z,label)=>({d,x,z,label})
 function door(s,coords,d,i,label){
  const q=d?s.region.plots[d][i]:s.lots[i],c=d?q:coords[i],a=d?q.r*PI/2:c.angle
  const off=(d?q.d/2:siteFront(c,q))+1.25
- return stop(d,c.x+sin(a)*off,c.z+cos(a)*off,label)
+ return stop(d,c.x+sin(a)*off,(d?c.z:siteZ(c,q))+cos(a)*off,label)
 }
 const green=d=>d>=6?stop(d,8,0,'Forest walk'):d?stop(d,7,6,'Town center'):stop(0,-59,12,'West Promenade')
 // Spread packed lunches along the promenade, plaza and station walk.

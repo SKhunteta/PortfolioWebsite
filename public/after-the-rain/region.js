@@ -1,3 +1,4 @@
+import {dragX,dragY} from './cameraDrag.js'
 import {valuation,valueLayer,assessment,legend} from './landValue.js'
 import {portsNorth} from './northernRoutes.js'
 import {feedbackButton} from './feedback.js'
@@ -183,7 +184,7 @@ export function createMap(root,access,commit,leave){
  let chosen=0,zoom=1,dx=0,dy=0,layers=[true,true,true],buses=true,places=true
  root.innerHTML=`<div class="mapStage">
  <canvas id="cartography" aria-label="Regional map"></canvas>
- <div class="mapHeading"><small></small><h2></h2></div>${feedbackButton}<div class="scaleBar"></div><div class="mapKey" hidden>You are here</div>
+ <div class="mapHeading"><small></small><h2></h2></div>${feedbackButton}<button class="practiceExit" data-act="endlesson" hidden>Exit practice</button><div class="scaleBar"></div><div class="mapKey" hidden>You are here</div>
  <div class="zoomLine"><button data-map="minus" aria-label="Zoom out">−</button><button data-map="fit" aria-label="Fit map">⌖</button><button data-map="plus" aria-label="Zoom in">+</button></div></div>
  <aside id="regionInfo"><button class="dismiss" aria-label="Close regional map" data-map="exit">×</button>
  <button class="action" data-map="atlas">← World atlas</button><div class="tabs"><button data-map="local">Local</button><button data-map="network">Region</button><button data-map="river">Mill River</button></div>
@@ -422,6 +423,7 @@ export function createMap(root,access,commit,leave){
  }
  function info(){
  q('[data-map=atlas]').hidden=access().tutorial
+ q('.practiceExit').hidden=!access().tutorial
  root.classList.toggle('maritime',marine)
  const {state,coords,current,tutorial}=access()
  const shortcuts=q('#destinations')
@@ -624,7 +626,7 @@ export function createMap(root,access,commit,leave){
  let p=pan.get(e.pointerId);if(!p)return
  let a=e.clientX-p.x,b=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.travel+=Math.abs(a)+Math.abs(b)
  if(pan.size===2){let [u,v]=[...pan.values()],d=Math.hypot(u.x-v.x,u.y-v.y);u.travel=v.travel=20;if(pinch)magnify(d/pinch);pinch=d;return}
- dx+=a;dy+=b;draw()
+ dx+=dragX(a);dy+=dragY(b);draw()
  }
  c.onpointerup=e=>{
  let v=pan.get(e.pointerId);pan.delete(e.pointerId)
