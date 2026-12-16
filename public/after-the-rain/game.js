@@ -2272,20 +2272,18 @@ function northGo(i){
  n.visit=northernSites(n).indexOf(p)
  walkAt(p.x,p.z,p.yaw,p.pitch??.04)
  pos.y=1.67+floorNorth(n,pos.x,pos.z)
- note(p.name)
+ if(n.trip||closestNorth(n,pos)!==n.visit)note(p.name)
 }
 function northNavigation(){
  const a=away(),n=state.north
  const list=a?(n.trip?[['north-guide','walk',atSea(n)?'On board':'Journey'],['north-fast','metro','Speed'],['mapsNorth','plan','Maps'],['north-arrive','pip','Arrive']]:
  [['north-guide','walk','Explore'],['north-life','treasury','Town'],['north-board','metro','Travel'],['worldMap','plan','Map'],['north-people','pip','Locals']]):navigation
- $('nav').innerHTML=list.map(([act,key,title])=>btn(act,icon(key)+title,'','title="'+title+'"')).join('')
+ renderNav(list,n.trip?'Photo':'Views')
  $('#hud').classList.toggle('north',!!a)
- $('#design').innerHTML=icon('camera')+(n.trip?'Photo':'Views')
- $('#design').dataset.area='';$('#hint').dataset.town=''
+ $('#hud').classList.toggle('voyaging',!!n.trip)
  moneyLabel=timeLabel=lastNear='';$('#near').innerHTML=''
  if(!a)return
  hideTip();dismiss()
- $('#hint').innerHTML=n.trip?'Longwater · '+(atSea(n)?'Walk the decks':'Regional flight'):'Drag to look · Explore for local walks'
  canvas.setAttribute('aria-label',northLocation())
 }
 function northLocation(){
@@ -2409,15 +2407,17 @@ function northAction(act){
 function northStatus(){
  const n=state.north,j=n.trip
  $('#landTool').hidden=crouchButton.hidden=observeButton.hidden=true
- paceButton.hidden=!!(mode||panel||aloft(n))
+ paceButton.hidden=!j||!!(mode||panel||aloft(n))
  if(!paceButton.hidden)paceButton.textContent=walkPace()
  const label=northLocation()
  if($('#place').textContent!==label)$('#place').textContent=label
- const count=j?(j.fast?'4×':'1×'):n.towns[n.at].count.toLocaleString()+' residents'
- if(moneyLabel!==count){$('#balance').textContent=count;moneyLabel=count}
- const clock=clockNorth(state.minute)
+ const clock=clockNorth(state.minute)+(j?.fast?' ×4':'')
  if(clock!==timeLabel){$('#clock').textContent=clock;timeLabel=clock}
- if(lastSound!==muted){$('#sound').innerHTML=icon(muted?'silent':'sound');lastSound=muted}
+ if(j&&lastSound!==muted){
+  $('#sound').innerHTML=icon(muted?'silent':'sound')
+  $('#sound').title=muted?'Enable sound':'Mute'
+  lastSound=muted
+ }
  let near=''
  if(!panel){
   if(j){
@@ -2428,8 +2428,8 @@ function northStatus(){
   }else if(!mode){
    const i=closestNorth(n,pos)
    if(i>=0){
-    const a=northernSites(n)[i],port=['airport','ferry','dock'].includes(a.kind)
-    near=btn('north-site'+i,a.name)+(a.kind==='hotel'?btn('airCheckIn','Hotel check-in'):'')+(port?btn('north-board','Departures')+btn('mapsNorth','Maps'):'')+localLantern()
+    // Departures, hotel check-in and illustrated maps already live in the site panel.
+    near=btn('north-site'+i,northernSites(n)[i].name)+localLantern()
    }
   }
  }
@@ -4592,15 +4592,15 @@ const check=(id,title)=>field(title,'<input type="checkbox" id="'+id+'" '+(draft
 const row=(a,b)=>'<div class="row">'+a+'<b>'+b+'</b></div>'
 const navActs=['walk','orbit','plan','film','camera']
 const navigation=[['explore','walk','Explore'],['buildMenu','design','Build'],['manage','treasury','Manage'],['metro','plan','Map'],['pip','pip','Pip']]
-$('nav').innerHTML=navigation.map(([act,key,title])=>btn(act,icon(key)+title,'','title="'+title+'"')).join('')
-$('#design').innerHTML=icon('camera')+'Views'
+function renderNav(items,camera='Views'){
+ $('nav').innerHTML=items.map(([act,key,title])=>btn(act,icon(key)+title)).join('')+
+  btn('views',icon('camera')+camera,'','id="design" title="Camera views"')
+}
+renderNav(navigation)
 $('#settings').innerHTML=icon('setup')
 if(!resumed){
  const starts=[0,2,3,4,5,6,7,...portsNorth.map(p=>p.id)]
- $('#letter .letterCopy').insertAdjacentHTML('afterbegin','<label class="startPick">Where would you like to start?<select id="startTown">'+starts.map(i=>'<option value="'+i+'">'+(i>=8?northName(i):stopName(i))+'</option>').join('')+'</select></label>'+btn('startPlace','Explore here','action'))
- const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? <u>Send feedback</u>.”</span>`
- $('#letter .letterCopy').insertAdjacentHTML('beforeend',btn('economy','Start with $2M · See income & bonds','startFinance'))
- $('#letter').insertAdjacentHTML('beforeend',`<a class="pipFeedback" ${feedbackTarget} title="Send feedback (opens in a new tab)">${hint}</a>`)
+ $('#letter .letterCopy').innerHTML='<label class="startPick">Start in<select id="startTown">'+starts.map(i=>'<option value="'+i+'">'+(i>=8?northName(i):stopName(i))+'</option>').join('')+'</select></label>'+btn('startPlace','Explore here','primary')
 }
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
 const paceButton=$('#walkSpeed'),crouchButton=$('#crouch'),observeButton=$('#observe')
@@ -4621,7 +4621,8 @@ function crouchHere(value){
 }
 function fieldControls(){
  const visible=!panel&&!cycling&&fieldOnFoot()
- if(crouchButton.hidden===visible)crouchButton.hidden=!visible
+ const stand=visible&&crouched
+ if(crouchButton.hidden===stand)crouchButton.hidden=!stand
  const find=visible&&rainLife.focus(state,town,pos,t)
  const sight=visible&&recentSight?.d===town&&hypot(recentSight.x-pos.x,recentSight.z-pos.z)<2.5
  const label=find?(crouched?'Inspect · ':'Crouch & inspect · ')+find:
@@ -4637,7 +4638,8 @@ function status(){
   if(sightseeing.path&&$('#watchPace').textContent!==walkPace())$('#watchPace').textContent=walkPace()
   return
  }
- const hidePace=!viewing&&!!(mode||panel||ride||roadTrip||excursion||escort||following||landing||drawing||cycling&&!onRoof&&!platform)
+ // Interiors and practice have no Explore menu.
+ const hidePace=!viewing&&(!tutorial||!!(mode||panel))
  if(paceButton.hidden!==hidePace)paceButton.hidden=hidePace
  if(!paceButton.hidden&&paceButton.textContent!==walkPace())paceButton.textContent=walkPace()
  if(viewing)return
@@ -4648,17 +4650,16 @@ function status(){
   $('#workPhase').textContent=phase.label
  }
  const cityView=$('#landTool')
- cityView.hidden=!!(tutorial||ride||cycling||platform||onRoof||landing||mode===3||panel||roadTrip||following||excursion||escort)
- const viewLabel=mode?'Walk here':'City view'
- if(cityView.textContent!==viewLabel)cityView.textContent=viewLabel
- if($('#hint').dataset.town!==String(town)){
- $('#hint').dataset.town=town;$('#hint').innerHTML='WASD Walk &nbsp; / &nbsp; Drag Look<br>Scroll out · Tap land or streets to inspect'
- }
- let txt=money(state.cash),b=metrics.populations[town].toLocaleString()
+ cityView.hidden=!mode||!!(tutorial||ride||cycling||platform||onRoof||landing||mode===3||panel||roadTrip||following||excursion||escort)
  if($('#design').dataset.area!==String(town)){
- canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Alderton Quay'));$('#design').dataset.area=town
+  canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Alderton Quay'));$('#design').dataset.area=town
  }
- if(moneyLabel!=txt+b){$('#balance').innerHTML=icon('treasury')+'<b>'+txt+'<em>How to earn</em></b><span>'+icon('people')+b+'</span>';moneyLabel=txt+b}
+ const txt=money(state.cash)
+ if(moneyLabel!==txt){
+  $('#balance').innerHTML=icon('treasury')+txt
+  $('#balance').title='Treasury · How to earn money'
+  moneyLabel=txt
+ }
  let hour=floor(state.minute/60),clock=String(hour).padStart(2,'0')+':'+String(floor(state.minute%60)).padStart(2,'0')
  // Update service labels without collapsing a shift list being read.
  if(panel==='commerce'&&timeLabel.slice(0,2)!==clock.slice(0,2)){
@@ -4674,7 +4675,6 @@ function status(){
   dial.title=glow?'Northern Lights · Look northwest':'City clock'
   timeLabel=label
  }
- if(lastSound!==muted){$('#sound').innerHTML=icon(muted?'silent':'sound');$('#sound').title=muted?'Enable sound':'Mute';lastSound=muted}
  let m=nameText(locationName());if($('#place').textContent!=m)$('#place').textContent=m
  let near=mode||panel?'':ride?btn('exit',trainStop?'Exit at '+(trainDir>0?'North Basin':'Alderton Quay'):'Leave at next stop'+(leaving?' · Requested':'')):hypot(pos.x+9,pos.z-11)<12||hypot(pos.x+10,pos.z+65)<10?btn('ride','M  &nbsp; '+(trainStop&&abs(pos.z-trainZ)<19?'Board Sound Line':'Sound Line · Timetable')):''
  if(platform&&!panel&&!mode)near=btn('ride','Sound Line · Board')+btn('down','Lift to street')
@@ -4863,7 +4863,7 @@ function closePanel(done=false){
  updateNav()
 }
 function updateNav(){
- const active=!panel||panel==='inspect'?'explore':['pipWorks','pipLives'].includes(panel)?'pip':transportPanels.includes(panel)?'manage':['cars','fuel','plots','design','village'].includes(panel)?'buildMenu':['community','journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries','fisheries'].includes(panel)?'manage':panel
+ const active=panel==='inspect'?'explore':['pipWorks','pipLives'].includes(panel)?'pip':transportPanels.includes(panel)?'manage':['cars','fuel','plots','design','village'].includes(panel)?'buildMenu':['community','journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries','fisheries'].includes(panel)?'manage':panel
  $('nav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===active))
 }
 function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;tone(880,.035,.23);tone(1320,.024,.17,.14)}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show();$('#panel').scrollTop=0}
@@ -5388,6 +5388,10 @@ function hubPanel(){
  const place=dayTrips[town]||'Alderton'
  const link=(id,title)=>btn(id,title,'action')
  const head=title=>'<small>'+place+' &nbsp; / &nbsp; '+dateStr()+'</small><h2>'+title+'</h2>'
+ const group=(title,items)=>'<details><summary>'+title+'</summary>'+items+'</details>'
+ const menu=(title,primary,groups)=>head(title)+'<div class="tools">'+
+  '<input type="search" id="toolFilter" aria-label="Search '+title+'" placeholder="Search '+title+'…" autocomplete="off">'+
+  '<div class="quick">'+primary+'</div>'+groups+'<p hidden role="status">No matches in '+title+'.</p></div>'
  const paper=link('journal','The Alderton Journal')
  const bus=town<6?link('buses','Plan bus routes')+link('bikes','Bike lanes & bike share'):''
  const local=town?link('town','Explore '+place):''
@@ -5404,25 +5408,48 @@ function hubPanel(){
  if(panel==='walkLoops')return head('Auto-walk')+
   '<p>Start at the first stop and follow a loop through '+place+'. Drag to look around. Move or press Stop to take over.</p>'+
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
- if(panel==='views')return head('Camera')+
-  btn('shareView',icon('camera')+'Share this view','action')+(hasPhoto()?btn('shareLast','Share last photo','action'):'')+
-  '<p>Share a photo to Threads, Bluesky, or X. Press F or hold in Photo mode to save a copy.</p>'+btn('plan','Pan across town','primary')+'<p>Drag in aerial view to pan. Pinch or scroll out to the world map and back in to walk. Choose District orbit to rotate.</p>'+automatic+
-  (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
- if(panel==='explore')return head('Explore')+link('worldMap','World atlas · Towns & forest')+(tutorial?'':link('firstMachine',machine.label(state)))+link('plan','Pan the 3D city · Zoom out')+(!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries'))+link('fisheries','Fishing · Cast a line or join a crew')+link('mapsSound','Illustrated maps')+link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+automatic+btn('walk',mode?'Walk here':'Back to the street','primary')+
-  (town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join(''))+
-  link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('longwater','Longwater Rainforest')+(tutorial?'':link('forestRangers','Robotic forest rangers · Follow a patrol')+link('listeningStation','Longwater Listening Station · Play tapes'))+(!tutorial&&!ride?link('repairs','Storm repairs · Watch the machines'):'')+link('field','Field walks · '+localWalks[town].length+' places')+local+notes+paper+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+link('passage','Inside Passage ferries')+
-  link('airport','Port Ellis Airport')+(town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+link('camera','Take a photograph')
+ if(panel==='views')return head('Views')+
+  '<div class="viewModes">'+['Walk','District orbit','City view','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')+'</div>'+
+  automatic+link('shareView',icon('camera')+'Share this view')+(hasPhoto()?link('shareLast','Share last photo'):'')+
+  '<p>Pinch or scroll out to see the city, then the atlas. Drag in city view to pan. Press F or hold in Photo mode to save.</p>'
+ if(panel==='explore'){
+  const walking=!mode&&!ride&&!following&&(!cycling||onRoof||platform)
+  const movement=walking?'<div class="buttons">'+btn('walkPace',walkPace())+
+   (!cycling&&(landing||fieldOnFoot())?btn('crouch',crouched?'Stand up':'Crouch'):'')+'</div>':''
+  const offices=town===5?link('desks-port',ellisOffice.name):town?'':state.lots.map((p,i)=>office(p)&&!closedForWork(i)?link('desks-'+i,'Office · '+cityName(i)):'').join('')
+  return menu('Explore',movement+local+(mode?link('walk','Walk here'):''),
+   group('Getting around',link('worldMap','World atlas · Towns & forest')+link('mapsSound','Illustrated maps')+
+    link('plan','City view · Pan across town')+(town>=6?link('airHome','Fly to Port Ellis'):link('ride','Book a car or train'))+
+    link('passage','Inside Passage ferries')+link('airport','Port Ellis Airport')+
+    (!tutorial&&(town===0||town===5)?link('coast','Coast Road · Walk or drive'):'')+(tutorial?'':link('north-board','Longwater towns · Flights & ferries')))+
+   group('Walks & sightseeing',automatic+link('field','Field walks · '+localWalks[town].length+' places')+
+    (town?town<6?link('scenic','Take the long way'):'':link('water','West Promenade')+link('orca','Orca watch')+link('ferry','Scenic harbor circuit'))+
+    link('camera','Take a photograph'))+
+   group('Wildlife & forest',link('nature','Natural history · Wildlife & tides')+whales.watchLink(town,btn)+link('fisheries','Fishing · Cast a line or join a crew')+
+    link('longwater','Longwater Rainforest')+(tutorial?'':link('forestRangers','Robotic forest rangers · Follow a patrol')))+
+   group('Local life',link('books','Books of the Sound · Read & collect')+link('foodGuide','Food of the Sound · Local favorites')+notes+paper+offices)+
+   (tutorial?'':group('Robots & mysteries',link('firstMachine',machine.label(state))+link('listeningStation','Longwater Listening Station · Play tapes')+(!ride?link('repairs','Storm repairs · Watch the machines'):''))))
+ }
  if(transportPanels.includes(panel))return transportPanel(state,town,panel,{head,row,btn,field,choose,money:roadMoney,coords,address,people:roster(state)})
  if(panel==='cars')return head('Cars & parking')+garageDirectory()+btn('transport','Daily travel & policy','storyLink')+registry(state,town,carPage,{btn,row,address,people:roster(state)},inspectedCar)
  if(panel==='fuel')return head('EV charging & gas')+fuelPanel(state,town,{row,btn,money})
- if(panel==='buildMenu')return head('Build')+(tutorial?'':btn('newSettlement','Start a settlement · Connect to a town','action'))+link('plan','Pan across town')+(tutorial?'':'<p>Check payback before you build. Pay in full or finance with 20% down.</p>')+link('dining','Restaurants & fast food')+link('community-0','Schools, accessibility & music')+btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+
-  (!tutorial?link('coast','Coast Road · Develop land'):'')+link('grid',town>=6?'Paths & boardwalks':'Street grid · Design a block')+(!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')+link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
-  link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
-  (town?link('town','Town projects')+link('lots','My projects'):'')+
-  link('groceries','Groceries & supermarkets')+firms+bus+link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):'')
- if(panel==='manage')return head('Manage')+link('economy','Treasury · Income & municipal bonds')+link('population','Population & migration')+link('fisheries','Fisheries · Fleet, quotas & markets')+(town<6?link('transport','Transportation & hearings'):'')+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
-  notes+link('housing','Housing & residents')+(town<6?link('cars','Cars & parking'):'')+firms+link('groceries','Grocery access')+bus+
-  link('hydro','Stillwater hydropower')+link('yard','Bellhaven Shipyard')
+ if(panel==='buildMenu')return menu('Build',
+  btn(town?'newLot':'design',town?'Build anywhere':'Design · '+cityName(selected),'primary')+(tutorial?'':link('newSettlement','Start a settlement')),
+  group('Land & projects',link('plan','Pan across town')+link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
+   (town?link('town','Town projects')+link('lots','My projects'):'')+(!tutorial?link('coast','Coast Road · Develop land'):''))+
+  group('Streets & transport',link('grid',town>=6?'Paths & boardwalks':'Street grid · Design a block')+bus+
+   (!tutorial&&town<6?link('highways','Highways & exits')+link('parking','Street parking & garages')+link('fuel','EV charging & gas stations')+link('cars','Cars & parking'):'')+
+   link('metro','Regional map & transport')+(ports[town]?link('wharf','Design ferry terminal'):''))+
+  group('Shops & services',firms+link('dining','Restaurants & fast food')+link('groceries','Groceries & supermarkets')+link('community-0','Schools, accessibility & music'))+
+  group('Trees & forests',link('nursery','Trees & plants')+(!town&&parcels.length?link('plantList','My plantings · '+parcels.length):'')+
+   link('forestry','Logging & forest routes')+link('forestLand','Longwater · Land use')))+
+  (tutorial?'':'<p>Check payback before you build. Pay in full or finance with 20% down.</p>')
+ if(panel==='manage')return menu('Manage',link('economy','Treasury · Income & municipal bonds')+
+  link('population','Population & migration · '+metrics.populations[town].toLocaleString()+' residents'),
+  group('Housing & community',link('housing','Housing & residents')+notes+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music'))+
+  group('Businesses & industry',firms+link('groceries','Grocery access')+link('fisheries','Fisheries · Fleet, quotas & markets')+link('hydro','Stillwater hydropower')+link('yard','Bellhaven Shipyard'))+
+  (town<6?group('Transportation',link('transport','Transportation & hearings')+link('cars','Cars & parking')+bus):'')+
+  group('News & records',paper+link('mail','Letters & commissions')+link('timeline','City timeline')))
  const people=voices(state,coords,town,address)
  if(neighborIndex>=0)people.sort((a,b)=>Number(b.i===neighborIndex)-Number(a.i===neighborIndex))
  const unique=people.filter((p,i)=>p.petition||people.findIndex(q=>q.text===p.text)===i)
@@ -5432,7 +5459,10 @@ function pipPanel(){
  const v=state.taste,last=v.built.at(-1)
  const fav=Object.keys(v.visits).sort((a,b)=>v.visits[b]-v.visits[a])[0]
  const i=state.lots.findIndex((p,i)=>!p.protected&&!state.jobs.some(j=>j.i===i)&&(p.style===6||!p.trees))
- const idea=recommend(state,town)
+ // Keep the displayed suggestion stable until the player acts on it.
+ const idea=tip||recommend(state,town)
+ shownIdea=idea
+ hideTip()
  let html='<small>Field journal</small><h2>Pip</h2>'
  if(idea)html+='<p class="quote">“'+idea.pip+'”</p>'+btn(idea.go,'Show me','primary')+
   '<div class="buttons">'+btn('deferIdea','Maybe later')+btn('dismissIdea','Dismiss')+'</div>'
@@ -5446,7 +5476,8 @@ function pipPanel(){
  if(town)html+=row('Visits',state.region.life[town].visits||1)+row('Saved viewpoints',state.region.life[town].memories?.length||0)
  html+=row('Most visited',fav!=null?cityName(+fav):'—')+row('Shared designs',v.accepted+v.edited)+row('Photographs',sum(Object.values(v.photos),n=>n))
  if(previous&&!town)html+='<hr><p>'+cityName(previous.i)+' used to be '+designName(previous.p).toLowerCase()+'.</p>'+btn('previous','Preview the former design','action')
- return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')
+ return html+'</details>'+btn('tipToggle',tipsOn?'Turn off Pip’s hints':'Enable Pip’s hints','action')+
+  `<a class="pipFeedback" ${feedbackTarget}>${icon('mail')} Send feedback</a>`
 }
 const feedbackLinks=`<div class="feedback">
  <a ${feedbackTarget}>${icon('mail')} Send feedback</a>
@@ -5589,8 +5620,8 @@ function show(){
  (tutorial?'':btn('cruiseDay',season(state).call?'Ship day · Open itinerary':'Preview cruise day · Last Ship Day','action'))+
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
- html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select a site by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to pan in Plan or Build. Use Shift-drag or District orbit to rotate. Scroll or pinch to zoom. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. Tap Share photo or go to Views → Share last photo for Threads, Bluesky, and X. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
+ html+=head('Chief Architect','Controls & saves')+btn('sound',muted?'Enable sound':'Mute sound','action')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
+ '<p>Drag to look around. Walk with WASD or the touch stick. Open Explore to crouch or tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select a site by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to pan in Plan or Build. Use Shift-drag or District orbit to rotate. Scroll or pinch to zoom. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. Tap Share photo or go to Views → Share last photo for Threads, Bluesky, and X. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
  (recovery?btn('rawCity','Download unreadable save','action')+btn('resetSlot','Replace unreadable save','action'):'')+
  '<p>City files include your journal notes and saved photos. Importing replaces your city.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
@@ -5609,7 +5640,7 @@ function show(){
  if(town&&panel==='office'){
  for(let k of ['water','lesson'])el.querySelector('[data-act="'+k+'"]')?.remove()
  el.querySelector('[data-act="station"]').textContent='Travel to Alderton'
- el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Tap Pace for 1×, 2× or 4×. Hold Shift for 4×. Explore opens local projects and landmarks. Pip can arrange the ride home.'
+ el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. In Explore, tap Pace for 1×, 2× or 4×. Hold Shift for 4×. Explore opens local projects and landmarks. Pip can arrange the ride home.'
  }
  if(town&&panel==='economy')el.querySelector('[data-act="delegate"]')?.remove()
 }
@@ -5633,7 +5664,7 @@ function goTo(p){
  travelTo=p.dest??0
  return openPanel('ride')
 }
-let tip=null,tipAt=48,tipSeen=[],cardCheck=0,cardQueue=[]
+let tip=null,shownIdea=null,tipAt=48,tipSeen=[],cardCheck=0,cardQueue=[]
 let tipsOn=true;try{tipsOn=localStorage.getItem('atr.tips')!=='off'}catch{}
 function celebrate(fresh){
  if(!fresh.length)return
@@ -5641,10 +5672,15 @@ function celebrate(fresh){
  if(tip&&fresh.some(p=>p.id===tip.id))hideTip()
  save();if(panel==='postcards'||panel==='pip'||panel==='office')show()
 }
-function hideTip(dismissed=false){
- const el=$('#tip')
- if(tip)tipAt=t+(dismissed?300:150)
- tip=null;el.hidden=true;el.innerHTML=''
+function hideTip(){
+ if(!tip)return
+ tipAt=t+150
+ tip=null
+ const pip=$('nav [data-act=pip]')
+ if(pip){
+  pip.classList.remove('hasHint')
+  pip.setAttribute('aria-label','Pip')
+ }
 }
 function postcardTick(){
  if(tutorial)return
@@ -5668,9 +5704,11 @@ function postcardTick(){
  if(p.id===state.guide.later)state.guide.later=''
  tipSeen=[...tipSeen.slice(-5),p.id]
  tip={...p,until:t+24}
- const el=$('#tip')
- el.innerHTML='<small>'+icon('pip')+' Pip &nbsp; / &nbsp; Nearby</small>'+btn('tipClose','×','dismiss','aria-label="Dismiss this suggestion"')+'<p>“'+p.pip+'”</p><div class="buttons">'+btn('tipGo','Show me','action')+btn('tipLater','Maybe later')+'</div>'
- el.hidden=false
+ const pip=$('nav [data-act=pip]')
+ if(pip){
+  pip.classList.add('hasHint')
+  pip.setAttribute('aria-label','Pip · New suggestion')
+ }
 }
 function forecast(next){const old=carSpaces(state.lots[selected],0,selected),nextBays=carSpaces({...draft,newWork:true},0,selected)
  return demolitionWarning(state.lots[selected],draft)+(old!==nextBays?row('Parking spaces on site',old+' → '+nextBays):'')+row('Homes on site · net change',(next.homes>metrics.homes?'+':'')+(next.homes-metrics.homes))+row('Monthly rent',dollars(metrics.housing.lease)+' → '+dollars(next.housing.lease))+row('Beauty &nbsp; '+metrics.beauty+' → '+next.beauty,'Walk &nbsp; '+metrics.walk+' → '+next.walk)}
@@ -6300,6 +6338,14 @@ function capture(source,forest=false){
 }
 onkeydown=e=>{
  if(leavingDraft)return
+ if(e.target?.id==='toolFilter'){
+  if(e.key==='Escape'&&!e.isComposing){
+   e.preventDefault()
+   if(!e.target.value)return closePanel()
+   e.target.value='';filterTools(e.target)
+  }
+  return
+ }
  if(document.getElementById('lantern')?.open||mapsOpen()||atlasWindow.open)return
  if(away()){
   if(e.ctrlKey||e.metaKey||e.altKey)return
@@ -7111,7 +7157,6 @@ function explorePlace(id){
   else walkAt(-6.46,id===1?-65:11,.63,.06)
  }
  updateNav();save()
- note((north?northName(id):stopName(id))+' · Explore')
 }
 const atlasWindow=$('#worldAtlas')
 function openAtlas(options={}){
@@ -7341,16 +7386,27 @@ function action(id){
   return northAction('settings')
  }
  if(id==='books'||id.startsWith('read-'))return openBooks(+id.slice(5)||undefined)
- if(id==='walkPace')return cycleWalkPace()
+ if(id==='walkPace'){
+  cycleWalkPace()
+  const control=$('#panel [data-act=walkPace]')
+  if(control)control.textContent=walkPace()
+  return
+ }
  if(sightseeing){
   if(id==='watchStop')stopSightseeing()
   else if(id==='watchNext'&&sightseeing.back){nextView();revealControls()}
   return
  }
+ // Explore can open mid-descent. Apply the stance at street level.
+ if(id==='crouch'&&landing&&panel==='explore'){
+  closePanel()
+  return setCrouch(!crouched)
+ }
  if(id==='crouch'||id==='observe'){
   if(!fieldOnFoot()||cycling)return
   dismiss()
   if(id==='observe')return natureAction(id)
+  if(panel==='explore')closePanel()
   crouchHere(!crouched)
   return
  }
@@ -7389,25 +7445,12 @@ function action(id){
  if(escort)return
  if(!tutorial)celebrate(discover(state,{act:id,town}))
  if(id==='deferIdea'||id==='dismissIdea'){
-  const idea=recommend(state,town)
-  if(!idea)return
+  const idea=shownIdea
+  if(!idea||panel!=='pip')return
   const g=state.guide
   if(id==='deferIdea'){g.later=idea.id;g.resume=g.elapsed+300}
   else g.muted.push(idea.id)
   save();return show()
- }
- if(id==='tipClose'||id==='tipLater'){
-  if(tip){
-   const g=state.guide
-   if(id==='tipLater'){g.later=tip.id;g.resume=g.elapsed+300}
-   else g.muted.push(tip.id)
-   hideTip(true);save()
-  }
-  return
- }
- if(id==='tipGo'&&tip){
-  const go=tip.go
-  hideTip();tour.stop();return action(go)
  }
  if(id==='pipWorks'||id.startsWith('pipWorks-')||id==='pipLives'||id.startsWith('pipLife-')){
   if(ride||roadTrip||excursion||tutorial)return note('Return to the street to visit the Pips.')
@@ -7851,7 +7894,11 @@ function action(id){
  if(id=='dismiss')return dismiss()
  if(id=='design')return panel=='design'?closePanel():editor(selected)
  if(id=='camera'){note('');togglePhoto();return}
- if(id=='sound'){react('open',.6);soundToggle();return}
+ if(id==='sound'){
+  react('open',.6);soundToggle()
+  if(panel==='office')$('#panel [data-act=sound]').textContent=muted?'Enable sound':'Mute sound'
+  return
+ }
  if(id=='save')return note(save()&&saveStatus==='ok'?'City saved on this device':saveMessages[saveStatus])
  if(id==='resetSlot'&&recovery){
   if(!confirm('Replace the unreadable save with the current city and enable autosave? This cannot be undone.'))return
@@ -7975,7 +8022,33 @@ let rebuildPending=false
 document.addEventListener('change',e=>{
  if(e.target.id==='buildingName'&&drawing?.index===-1)makeSample()
 })
+// Search the current town’s available actions. Clearing restores the open sections.
+function filterTools(input){
+ const root=input.parentElement,query=input.value.trim().toLowerCase()
+ let found=false
+ for(const section of root.querySelectorAll('.quick,details')){
+  const match=section.querySelector('summary')?.textContent.toLowerCase().includes(query)
+  let any=false
+  for(const button of section.querySelectorAll('button')){
+   button.hidden=!match&&!button.textContent.toLowerCase().includes(query)
+   if(!button.hidden)any=true
+  }
+  section.hidden=!any
+  if(any)found=true
+  if(section.tagName==='DETAILS'){
+   if(query){
+    section.dataset.beforeSearch??=String(section.open)
+    section.open=any
+   }else if(section.dataset.beforeSearch!==undefined){
+    section.open=section.dataset.beforeSearch==='true'
+    delete section.dataset.beforeSearch
+   }
+  }
+ }
+ root.querySelector('[role=status]').hidden=found
+}
 document.addEventListener('input',e=>{
+ if(e.target?.id==='toolFilter')return filterTools(e.target)
  let a=e.target,id=a.id,n=+a.value
  if(panel==='coast'&&id.startsWith('coast-')){
   coastView[id.slice(6)]=n
