@@ -73,7 +73,7 @@ import {workerKit,working} from './workerScene.js'
 import {streetPlanner} from './streetPlanner.js'
 import {streetScene,corridors} from './streetGrid.js'
 import {advanceCalendar,skipLength,civicDate,minutesPerSecond} from './calendar.js'
-import {changeTrust,driftTrust,demolitionWarning,losesLandmark,preservationTrust,projectTrust,spaceTrust} from './trust.js'
+import {restoreImpact,demolitionWarning,losesLandmark,losesSpace,characterLoss,recordLoss} from './civicImpact.js'
 import {roads,roadDay,roadImpact,tripRoad,stacked} from './highways.js'
 import {advanceFleet,station,uses,lotUse,setUse,useOptions,equipment,fuelPanel,stationScene} from './fuel.js'
 import {parkingRow,groundTree,parkingLifts,deckScene,arcade,arcadePosts} from './grounds.js'
@@ -510,7 +510,7 @@ for(const x of [68,86,120,138])for(const z of [-85,-65,-35,-15,15,35]){
  defaults.push([x,z,6,0])
 }
 const coords=defaults.map(([x,z],i)=>({x,z,angle:x==19||x==-46||x===68||x===120?-PI/2:PI/2,id:i,name:siteNames[i]}))
-const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i===11||i===14?6:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:startingCash,finance:newFinance(),trust:71,fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
+const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i===11||i===14?6:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:startingCash,finance:newFinance(),fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
 // Restore previous cities and imported journals without touching embedded photographs.
 const saveKey='atr.alderton.1',legacyCity='Meridian',legacyKey='atr.'+legacyCity.toLowerCase()+'.1'
 function parseCity(raw){
@@ -566,7 +566,7 @@ function validCity(s){
  if(s?.finance!=null)try{restoreFinance(s)}catch{return false}
  const valid=p=>p&&validShift(p,18)&&(p.stalls===undefined||Number.isInteger(p.stalls)&&p.stalls>0&&p.stalls<=24)&&
   (p.edge===undefined||Number.isInteger(p.edge)&&edgeTypes[p.edge]&&p.set>=minimumDepth[p.edge])&&(p.plan===undefined||(p.style<4||facility(p,0))&&validPlan(p.plan,p.h,facility(p,0)))&&(p.customName===undefined||typeof p.customName==='string')&&[['style',0,styles.length-1],['mat',0,3],['shop',0,6],['trees',0,6],['bays',3,9],['h',1,24],['w',8,18],['d',10,17],['set',0,6]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)
- return !!s&&typeof s=='object'&&!/[<>]/.test(JSON.stringify(s))&&Array.isArray(s.lots)&&(s.lots.length===24&&!s.splits||validSplits(s,defaults.length))&&s.lots.every(valid)&&Array.isArray(s.gifts)&&s.gifts.every(g=>g&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))&&[s.cash,s.minute,s.day,s.seconds,s.trust,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)&&s.minute>=0&&s.minute<1440&&Number.isSafeInteger(s.day)&&s.day>=0&&[0,1,5,60].includes(s.speed)&&[0,1,2,3,4].includes(s.weather)&&[4,5,6].includes(s.street)&&!!s.taste&&typeof s.taste=='object'&&Array.isArray(s.taste.built)&&s.taste.built.every(valid)&&!!s.taste.kept&&!!s.taste.visits&&!!s.taste.photos&&Array.isArray(s.awards)&&Array.isArray(s.log)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&Number.isInteger(j.i)&&s.lots[j.i]&&Number.isFinite(j.left)&&valid(j.p))&&(!s.previous||valid(s.previous.p))
+ return !!s&&typeof s=='object'&&!/[<>]/.test(JSON.stringify(s))&&Array.isArray(s.lots)&&(s.lots.length===24&&!s.splits||validSplits(s,defaults.length))&&s.lots.every(valid)&&Array.isArray(s.gifts)&&s.gifts.every(g=>g&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(g.img))&&[s.cash,s.minute,s.day,s.seconds,s.fleet,s.tier,s.lastPip,s.scandal].every(Number.isFinite)&&s.minute>=0&&s.minute<1440&&Number.isSafeInteger(s.day)&&s.day>=0&&[0,1,5,60].includes(s.speed)&&[0,1,2,3,4].includes(s.weather)&&[4,5,6].includes(s.street)&&!!s.taste&&typeof s.taste=='object'&&Array.isArray(s.taste.built)&&s.taste.built.every(valid)&&!!s.taste.kept&&!!s.taste.visits&&!!s.taste.photos&&Array.isArray(s.awards)&&Array.isArray(s.log)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&Number.isInteger(j.i)&&s.lots[j.i]&&Number.isFinite(j.left)&&valid(j.p))&&(!s.previous||valid(s.previous.p))
 }
 let treasuryReset=false,financed=false,bondReview=0
 let tutorial=null,atlas=null;let state=init(),resumed=false,unreadableSave=false
@@ -605,6 +605,7 @@ function checkSlot(){
 addEventListener('storage',e=>{if(e.key===saveKey||e.key===null)checkSlot()})
 function restoreCity(s,addresses=coords){
  lantern.restore(s)
+ restoreImpact(s)
  restoreCommissions(s)
  restoreFinance(s)
  if(s.lots.length===24)s.lots.push(...init().lots.slice(24))
@@ -1453,7 +1454,7 @@ function plotStatus(){
  }
  action.textContent=unchanged?'No changes yet':(index<0?(plant(p)?'Plant':'Build'):'Apply changes')+' · '+roadMoney(funding.now)+(funding.loan?' now':'')
  if(localBoards(p,old))action.textContent+=' · timber saves '+money(localBoards(p,old))
- if(spaceTrust(old,p))action.textContent+=trustNote(projectTrust(old,p,town))
+ if(losesSpace(old,p))action.textContent+=' · Removes public space'
  const s=$('#siteReadout')
  s.classList.toggle('blocked',!!blockedBy||!!funding.blocked||funding.now>state.cash)
  const food=foodType(p,town)
@@ -1464,7 +1465,7 @@ function plotStatus(){
  const remove=$('[data-act="lot-remove"]')
  if($('#leaseInfo'))$('#leaseInfo').innerHTML=leaseInfo(p)
  const walk=$('[data-act=walkFlat]');if(walk)walk.disabled=!!blockedBy
- if(remove)remove.textContent=(drawing.confirm?'Confirm removal':'Remove')+trustNote(spaceTrust(old,null))
+ if(remove)remove.textContent=(drawing.confirm?'Confirm removal':'Remove')+(losesSpace(old,null)?' · Removes public space':'')
 }
 function plotPanel(){
  const {p,index,list}=drawing,s=p.style,b=limits(s)
@@ -1604,7 +1605,6 @@ function undoLocal(){
   state.longwater.timber.lumber+=before.boards
   state.longwater.timber.used-=before.boards
  }
- changeTrust(state,(immediate?before.penalty:0)-before.reward)
  reviseLots(items,-undoCredit(state,cost,loan),'Reversed last local project',index,immediate?'restore':op)
  note('Last change undone.')
 }
@@ -1667,12 +1667,9 @@ function plotAction(id){
  const m=state.housing
  const before={cycle:m.cycle,cars:state.vehicles.cars.filter(c=>c.d===town),local:structuredClone(localBook()),
    pages:structuredClone(Object.fromEntries([...roster(state)].filter(([,p])=>p.d===town).map(([id])=>[id,state.people.pages[id]]))),queue:m.queue.filter(h=>h.from===town),recent:m.news.filter(n=>n.id===town&&n.at===m.cycle)}
- const trust=state.trust
  if(publicReview(remove?null:p,'lot-'+id))return
  before.boards=remove?0:3*localBoards(p,old)
  useBoards(state,before.boards/3)
- before.penalty=trust-state.trust
- before.reward=changeTrust(state,projectTrust(old,remove?null:p,town))
  const at=old?index:parcels.length
  reconcile(p,old,town)
  if(!remove)fitFront(state,p,old,town)
@@ -1688,7 +1685,7 @@ function plotAction(id){
  if(!remove&&p.style<4)Object.assign(life,{worksX:p.x,worksZ:p.z,worksStart:state.seconds})
  else if(life.worksX===p.x&&life.worksZ===p.z)delete life.worksStart
  undoLot.memory=pipMemory.local(state,town,old,remove?null:p,old&&designName(old,true),label)
- reviseLots(next,funding.now,(remove?'Removed ':old?'Changed ':'Built ')+label+trustNote(before.reward),at,remove?'remove':old?'edit':'insert',remove||plant(p)?'detail':'project')
+ reviseLots(next,funding.now,(remove?'Removed ':old?'Changed ':'Built ')+label,at,remove?'remove':old?'edit':'insert',remove||plant(p)?'detail':'project')
  react('pleased',.9)
  focusAfterBuild(remove?old:p)
  if(pair){
@@ -1802,7 +1799,7 @@ function localName(){
 }
 function reportRailProgress(i,j){
  const event=j<0?railProgress(state.region,i).label:j===4?'Station quarter grows to '+stationHomes(state.region.age[i])+' homes':events[j]
- history(dayTrips[i]+' · '+event+(j===0?trustNote(changeTrust(state,3)):''),j===0?'project':j<0?'detail':undefined)
+ history(dayTrips[i]+' · '+event,j===0?'project':j<0?'detail':undefined)
  if(i===town){dirty=true;dirtyAt=0}
  if(roadTrip?.staged?.town===i)roadTrip.staged=null
  if(j<=0){
@@ -4055,7 +4052,7 @@ function projectSurvey(state,list,roadWidth,plan,residentsByTown){
  const tenants=totals(state,0),areas=state.housing.areas
  const looking=state.housing.queue.length,petitions=sum(areas,d=>sum(d.sites,r=>r.signers?1:0))
  let population=residentsByTown[0],transit=clamp(64+fleet.access+state.transit*14+net.links*2+coverage(state.region.lines)+bikeAccess(state.region.bikes),0,100)
- beauty=avg(beauty);walk=clamp(avg(walk)+(5-roadWidth)*7+(1-state.region.roads)*6-3*access.open-access.lifts+parkingEffects(state.region,0).walk,0,100);culture=avg(culture);charm=avg(charm)
+ beauty=avg(beauty);walk=clamp(avg(walk)+(5-roadWidth)*7+(1-state.region.roads)*6-3*access.open-access.lifts+parkingEffects(state.region,0).walk,0,100);culture=avg(culture);charm=max(0,avg(charm)-characterLoss(state,list))
  const housing=market(state.region,homes,beauty,net)
  let rent=clamp(round((housing.lease-1190)/16),0,100)
  const search=plan?.towns[0]?.search||0
@@ -4071,7 +4068,7 @@ function projectSurvey(state,list,roadWidth,plan,residentsByTown){
  })
  const foodIncome=sum(districts,d=>d.income)
  const foodBonus=round(6*sum(districts,d=>d.served)/max(1,sum(districts,d=>d.homes)))
- let joy=clamp(round(foodBonus-access.works*2+(walk+beauty+state.trust+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
+ let joy=clamp(round(foodBonus-access.works*2+(walk+beauty+culture+transit+charm)*.2+(52-rent)*.26-railPenalty-state.jobs.length*3-state.scandal-jam*.25-min(12,tenants.strained*.13+looking*.27+petitions*.5)),0,100)
  let occupied=sum(areas,d=>sum(d.sites,r=>r.leases.length))
  const local=sum(districts,(_,i)=>localBalance(state,i?i+1:0)),power=powerReport(state,true,list).net
  // Preserve the original settlement order. Round only once, across all towns.
@@ -4090,7 +4087,6 @@ function projectSurvey(state,list,roadWidth,plan,residentsByTown){
 
 }
 let metrics=survey(),panel='',page=0,proposed=null,stamp=0,noticeUntil=0,actTime=0,previous=state.previous||null,photoURL='',message=$('#message')
-const trustNote=delta=>delta?' · '+(delta>0?'+':'−')+abs(delta)+' trust':''
 const available=()=>state.fleet-sum(state.jobs,j=>j.bot)
 const note=(s)=>{if(skipping)return;message.textContent=s;noticeUntil=t+5}
 const history=(s,kind)=>{
@@ -4103,7 +4099,7 @@ const briefs=[
  ['A long way home','The harbor is fifty steps from the tracks. How is it that the rain always finds my collar on the way?','Add two covered frontages west of the tracks, or narrow the roadway and increase rail service.',410,()=>sum(state.lots,(p,i)=>coords[i].x<0&&p.cover&&p.style<4)>=2||state.street<5&&state.transit>0],
  ['An old address','My first flat was above a grocer. The shop has moved three times. I still give directions by it.','Protect two buildings and reach 50 neighborhood character.',470,()=>sum(state.lots,p=>p.protected)>=2&&metrics.charm>=50],
  ['Room for Sunday','Find me somewhere I can hear water and a quartet at the same time.','Create a park or plaza with a fountain, art and at least three trees.',560,()=>state.lots.some(p=>[4,5].includes(p.style)&&p.art&&p.trees>=3&&p.fountain)],
- ['The view from the train','There is a certain hour when every window on the hill catches the last light. Take care of the whole street.','Reach 76 beauty, 73 walkability and 65 public trust.',750,()=>metrics.beauty>=76&&metrics.walk>=73&&state.trust>=65]]
+ ['The view from the train','There is a certain hour when every window on the hill catches the last light. Take care of the whole street.','Reach 76 beauty, 73 walkability and 65 resident satisfaction.',750,()=>metrics.beauty>=76&&metrics.walk>=73&&metrics.joy>=65]]
 function award(){
  let a=briefs[state.awards.length];if(!a||!a[4]())return
  state.cash+=a[3];state.awards.push(a[0]);history(a[0]+' · Civic grant '+money(a[3]));note('Brief fulfilled · '+a[0]+'   +'+money(a[3]))
@@ -4266,7 +4262,7 @@ function submit(){
  const design={...p};delete design.tenants;delete design.vacancy
  state.taste.built.push(design);state.taste.built=state.taste.built.slice(-20)
  const j={i:selected,left:seconds,duration:seconds,bot,cost,p:commissionRecord(p,preferred)}
- // Freeze the cost shown at commissioning. A birthday during construction must not add a penalty.
+ // Use the landmark status shown at approval, even across a birthday.
  j.losesLandmark=losesLandmark(state.lots[selected],p)
  useBoards(state,quote.discount)
  const funding=projectQuote(state,cost,financed&&!tutorial)
@@ -4295,10 +4291,11 @@ function finishJob(j){
  }
  handover(state,coords,survey().housing.lease,0,j.i,name)
  syncPeople(state,coords);refresh(state)
- delete p.recognized
- const reward=changeTrust(state,projectTrust(o,p,0))
- if(j.losesLandmark??losesLandmark(o,p))history('Residents mourn the loss of '+(o.customName||siteNames[j.i])+trustNote(changeTrust(state,-5)))
- history(name+' · '+designName(p)+' / '+p.author+trustNote(reward),p.style===6?'detail':'project')
+ if(j.losesLandmark??losesLandmark(o,p)){
+  recordLoss(state,j.i)
+  history('Residents mourn the loss of '+(o.customName||siteNames[j.i]))
+ }
+ history(name+' · '+designName(p)+' / '+p.author,p.style===6?'detail':'project')
  note((nameText(p.customName)||foodType(p,0)?.brand||name)+' completed · '+p.author)
  metrics=survey();build();award();save()
  if(tutorial){walkAt(8.96,17.25,1.365,.13);lesson(alderFunded()?6:5)}
@@ -4356,7 +4353,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   if(!tutorial)ageCars(state,endingPlan)
   communityNight(state,coords)
   state.minute-=1440;state.day++
-  advanceTimeline(state);beforeCensus=openCensusDay(state);driftTrust(state);syncPeople(state,coords)
+  advanceTimeline(state);beforeCensus=openCensusDay(state);syncPeople(state,coords)
   pipStreet.daily(state,coords)
   northDay(state)
   const f=season(state)
@@ -4384,7 +4381,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  if(!tutorial)townLife(a)
  if(a>0&&forkAge()>=spanSeconds&&forkAge()-a<spanSeconds){
   state.region.life[4].opening=busClock()
-  history('West Fork · Rail bridge opened'+trustNote(changeTrust(state,1)),'project');save()
+  history('West Fork · Rail bridge opened','project');save()
   if(town===4)pipSays('Here comes the first train!')
  }
  for(let j of [...state.jobs])if((j.left-=a)<=0){state.jobs.splice(state.jobs.indexOf(j),1);finishJob(j)}
@@ -4437,9 +4434,8 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   advanceSettlements(state,(text,kind)=>{history(text,kind);note(text)})
  }
  closeCensusDay(state,beforeCensus,profiles)
- if(!tutorial)councilDay(state,roster(state),coords,travelPlan(state),(d,label,met)=>{
-  const delta=changeTrust(state,met?2:-2)
-  history((dayTrips[d]||'Alderton')+' · '+label+(met?' promise kept':' promise missed')+trustNote(delta),'project')
+ if(!tutorial)councilDay(state,roster(state),coords,travelPlan(state),(d,label,outcome)=>{
+  history((dayTrips[d]||'Alderton')+' · '+label+(outcome==='late'?' delivered after deadline':outcome==='kept'?' promise kept':' promise missed · Residents petitioned the council'))
  })
  nextLineups(state)
  if(panel==='community')show()
@@ -4451,12 +4447,12 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
   for(const milestone of riderMilestones){
    if(milestone>n||milestone<=(life.ridersBest||0))continue
    life.ridersBest=milestone
-   history(dayTrips[i]+' · '+milestone.toLocaleString()+' daily riders'+trustNote(changeTrust(state,1)),'ridership')
+   history(dayTrips[i]+' · '+milestone.toLocaleString()+' daily riders','ridership')
   }
  }
  for(let [i,p] of state.lots.entries()){
  p.age++
- if(preservationTrust(p))history(cityName(i)+' · Landmark preserved'+trustNote(changeTrust(state,1)))
+ if(p.protected&&p.style!==6&&p.age===20)history(cityName(i)+' · Landmark preserved')
  if(p.newWork&&p.age==5){
  let s=p.style>=4&&p.style<6&&p.trees>=2?'The chess tables at '+cityName(i)+' have a waiting list.':p.art&&p.trees<2?'The new work at '+cityName(i)+' draws a crowd at the unveiling. The steps are empty again on Monday.':'People have started using '+cityName(i)+' as a meeting place.'
  if(p.style!=6){
@@ -5205,8 +5201,8 @@ function publicReview(p,command){
  review=fingerprint
  const el=$('#panel')
  el.innerHTML='<div class="hearingInfo" tabindex="0"><small>Public hearing · '+a.signatures+' signatures · Paused</small><h2>Residents object</h2><p class="quote">“'+a.demand+'.”</p>'+
- row('Homes proposed',a.n)+row('Affordable homes',a.quota)+row('Households displaced',a.lost)+row('Hearing override','−'+min(12,2+Math.ceil(a.signatures/12))+' trust')+
- (!town?demolitionWarning(state.lots[i],p):'')+
+ row('Homes proposed',a.n)+row('Affordable homes',a.quota)+row('Households displaced',a.lost)+row('Affordable homes lost',a.cut)+
+ (!town?demolitionWarning(state.lots[i],p,state.lostLandmarks.includes(i)):'')+
  impact(state,localBook().sites[i],a.lost)+
  '<p>'+(a.lost?'Keep more homes on site or let tenants seek another address.':a.cut?'Restore the reserved homes to keep the agreement.':'Set aside at least 20% to meet the request.')+'</p>'+
  '</div><div class="hearingActions">'+
@@ -5589,7 +5585,7 @@ function show(){
  let a=['Self','Studio','Artist','Pip','Robotics']
  html+=field('Design team',choose('designer',['Personal design','Eider Architects','Human artist','With Pip','Robotics bureau'],a.indexOf(preferred)))
  if(preferred!='Self')html+=btn('proposal',preferred=='Artist'?'Commission a sculpture preview':'Generate a proposal','action')
- if(price().bot)html+='<p>Uses one robotics crew. Changing teams affects price and timing. The same design earns the same trust and neighborhood character.</p>'
+ if(price().bot)html+='<p>Uses one robotics crew. Changing teams affects price and timing. The same design has the same effect on neighborhood character.</p>'
  html+='<hr>'+row('Current record',state.lots[selected].author)+row('Crews available',available()+' / '+state.fleet)
  const original=state.lots[selected],target=relocationTarget(selected)
  if(target>=0)html+=btn('move'+target,'Relocate original to '+cityName(target)+' · $160k','action')
@@ -5620,7 +5616,9 @@ function show(){
   html+='<p>Filter Willow Lane to reduce cut-through traffic. Keep a bus stop within 32 m of shops near the station to protect trade.</p>'
  }
  html+=btn('housing','Housing & residents'+(totals(state,town).petitions?' · '+totals(state,town).petitions+' petitions':''),'primary')+housingRows(metrics,state.region)+row('Trips by car',round(metrics.driving)+'%')+btn('metro','Regional map & transport','action')+'<hr>'
- for(let [key,name] of Object.entries({joy:'Satisfaction',beauty:'Architectural beauty',charm:'Neighborhood character',walk:'Walkability',transit:'Transit access',culture:'Cultural significance',rent:'Rent pressure',trust:'Public trust'}))html+=row(name,(metrics[key]??state[key])+' / 100')
+ for(let [key,name] of Object.entries({joy:'Satisfaction',beauty:'Architectural beauty',charm:'Neighborhood character',walk:'Walkability',transit:'Transit access',culture:'Cultural significance',rent:'Rent pressure'}))html+=row(name,metrics[key]+' / 100')
+ if(state.lostLandmarks.length)html+=row('Landmark sites lost',state.lostLandmarks.length)+'<p>Each lost site permanently reduces neighborhood character by one point.</p>'
+ html+='<p>Walkability, beauty, culture, transit and neighborhood character shape satisfaction. Rent pressure, congestion and construction can bring it down. Satisfaction affects whether households move to Alderton or stay there.</p>'
  html+='<hr>'+row('Available crews',available()+' / '+state.fleet)+row('Robotics level',state.tier)
  for(let j of state.jobs)html+=row(cityName(j.i),Math.ceil(j.left)+' s')
  html+=btn('fleet','Add a robotics crew · $210k','action')+(state.tier<3?btn('tier','Upgrade robotics · $350k','action'):btn('delegate','Delegate three sites · $490k','action'))+(state.transit<2?btn('transit','Increase Sound Line service · $240k','action'):'')
@@ -5728,7 +5726,7 @@ function postcardTick(){
  el.hidden=false
 }
 function forecast(next){const old=carSpaces(state.lots[selected],0,selected),nextBays=carSpaces({...draft,newWork:true},0,selected)
- return demolitionWarning(state.lots[selected],draft)+(old!==nextBays?row('Parking spaces on site',old+' → '+nextBays):'')+row('Homes on site · net change',(next.homes>metrics.homes?'+':'')+(next.homes-metrics.homes))+row('Monthly rent',dollars(metrics.housing.lease)+' → '+dollars(next.housing.lease))+row('Beauty &nbsp; '+metrics.beauty+' → '+next.beauty,'Walk &nbsp; '+metrics.walk+' → '+next.walk)}
+ return demolitionWarning(state.lots[selected],draft,state.lostLandmarks.includes(selected))+(old!==nextBays?row('Parking spaces on site',old+' → '+nextBays):'')+row('Homes on site · net change',(next.homes>metrics.homes?'+':'')+(next.homes-metrics.homes))+row('Neighborhood character',metrics.charm+' → '+next.charm)+row('Resident satisfaction',metrics.joy+' → '+next.joy)+row('Monthly rent',dollars(metrics.housing.lease)+' → '+dollars(next.housing.lease))+row('Beauty &nbsp; '+metrics.beauty+' → '+next.beauty,'Walk &nbsp; '+metrics.walk+' → '+next.walk)}
 
 // Navigation, commissioning, and local state
 let platform=0,landing=null;let aim=new V(),radius=38,azimuth=0,tilt=.43,keys={},joy={x:0,y:0},bob=0,transition=0,leaving=false
@@ -7769,7 +7767,7 @@ function action(id){
  }
  if(panel==='hearing'&&id.startsWith('pledge-')&&!tutorial){
   if(promiseTransport(state,town,+id.slice(7))){
-   history((dayTrips[town]||'Alderton')+' · Transport promise due in 45 days','project')
+   history((dayTrips[town]||'Alderton')+' · Transport promise due in 45 days','detail')
    save();show();$('#panel').scrollTop=0
   }
   return
@@ -8074,7 +8072,7 @@ function action(id){
  if(id=='protect'){
  if(exitAt(state.region,0,state.lots[selected],selected))return note('Retire the highway before editing this site.')
  let o=state.lots[selected];o.protected=!o.protected;state.taste.kept[selected]=o.protected
- history(cityName(selected)+(o.protected?' entered the preservation register.':' was released from protection.')+trustNote(changeTrust(state,preservationTrust(o))));closePanel()
+ history(cityName(selected)+(o.protected?' entered the preservation register.':' was released from protection.'));closePanel()
  }
  if(id.startsWith('move')){
  const j=relocationTarget(selected),p=state.lots[selected]

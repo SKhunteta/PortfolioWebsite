@@ -11,7 +11,7 @@ import {employment} from '../public/after-the-rain/employment.js'
 import {projectPlanner} from '../public/after-the-rain/atlasProjects.js'
 import './headless-game.mjs'
 
-const s={day:0,weather:1,minute:20,cash:2000,trust:68,transit:1,seconds:0,
+const s={day:0,weather:1,minute:20,cash:2000,transit:1,seconds:0,
  region:newRegion(),lots:[preset(0)],jobs:[],
  housing:{areas:Array.from({length:8},()=>({sites:[{leases:[]}]}))}}
 restoreNorth(s)
@@ -40,7 +40,14 @@ assert.ok(countryData.some(p=>p.detail.includes('Ferry')&&p.name.includes('Mercy
 const ald=countryData.find(p=>p.placeId==='town-0')
 assert.ok(ald.detail.includes(populations(s)[0].toLocaleString('en-US')+' residents'))
 assert.ok(ald.detail.includes(employment(s,0).jobs.toLocaleString('en-US')+' jobs'))
-assert.match(ald.detail,/trust 68/)
+assert.match(ald.detail,/No open transit petitions/)
+assert.doesNotMatch(ald.detail,/trust/i)
+const scenario=structuredClone(s)
+scenario.roadCouncil=[{share:[20,70,10],pledge:{kind:2,missed:true,due:0}}]
+scenario.housing.areas[0].sites[0].signers=10
+const opinion=drawLayers(ctx,{...country,w:960,h:540,coords,scale:.001,project:()=>[480,270]},scenario,new Set(['opinion']),places(scenario))
+const note=opinion.find(p=>p.placeId==='town-0').detail
+assert.match(note,/1 transit petition.*Quieter streets 70%.*Car-free access.*Overdue promise/)
 const parcel=draw(['values','accessibility'],towns[0],2).find(p=>p.lot===0)
 assert.ok(parcel.detail.includes('$'+valuation(s,0,coords).parcels[0].rate+'/m²'))
 assert.match(parcel.detail,/Transit \d+ m/)

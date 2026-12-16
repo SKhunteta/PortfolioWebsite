@@ -11,11 +11,11 @@ const samples=(v,max=limit)=>Array.isArray(v)?v.filter(t=>typeof t==='string'&&!
 const arrivals=s=>s.housing.areas.reduce((n,d)=>n+d.arrivals,0)
 
 function start(s){
- return {year:yearOf(s.day),from:s.day,population:population(s),trust:s.trust,built:0,arrivals:0,projects:[],newcomers:[],moments:[],ridership:[]}
+ return {year:yearOf(s.day),from:s.day,population:population(s),built:0,arrivals:0,projects:[],newcomers:[],moments:[],ridership:[]}
 }
 function read(v){
- if(!count(v?.from)||yearOf(v.from)!==v.year||!count(v.population)||!Number.isFinite(v.trust)||!count(v.built)||!count(v.arrivals))return null
- return {year:v.year,from:v.from,population:v.population,trust:v.trust,built:v.built,arrivals:v.arrivals,
+ if(!count(v?.from)||yearOf(v.from)!==v.year||!count(v.population)||!count(v.built)||!count(v.arrivals))return null
+ return {year:v.year,from:v.from,population:v.population,built:v.built,arrivals:v.arrivals,
   projects:samples(v.projects),newcomers:samples(v.newcomers),moments:samples(v.moments),ridership:samples(v.ridership,12)}
 }
 export function restoreTimeline(s){
@@ -29,7 +29,7 @@ export function restoreTimeline(s){
  s.timeline={years,current:current?.year===year&&current.from<=s.day?current:start(s),serial:s.housing.serial,seen:arrivals(s)}
 }
 function snapshot(s){
- return {...s.timeline.current,population:population(s),trust:s.trust}
+ return {...s.timeline.current,population:population(s)}
 }
 // Called at midnight, before January's first survey or lease renewal.
 export function advanceTimeline(s){
@@ -86,7 +86,7 @@ export function timelinePanel(s,btn,row){
   const dates=live&&y.from===s.day?shortDate(s.day):shortDate(y.from)+' – '+(live?shortDate(s.day):'31 Dec')
   const lines=items=>items.map(text=>'<p>'+text+'</p>').join('')
   return '<article class="report"><small>'+dates+'</small><h3>'+title+'</h3>'+
-   row('Regional population',y.population.toLocaleString())+row('Public trust',Math.round(y.trust)+' / 100')+
+   row('Regional population',y.population.toLocaleString())+
    row('Projects completed',y.built)+lines(y.projects)+row('New households',y.arrivals)+lines(y.newcomers)+
    (y.ridership.length?'<hr><small>Rail ridership</small>'+lines(y.ridership):'')+
    (y.moments.length?'<hr><small>In the news</small>'+lines(y.moments):'')+'</article>'

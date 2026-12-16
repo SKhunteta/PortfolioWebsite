@@ -160,7 +160,7 @@ export function localPanel(s,d,c,view,offer,kit){
    const atRisk=m.busy.filter(u=>u.b.revenue-u.b.cost-u.b.tax<Math.ceil(u.b.rent*pressure/30)).length
    h+='<h3>'+f.name+'</h3>'+line(f.type+' · '+slots(f))+row('Up to '+jobs+' jobs',money(f.pay)+' / year')+
     row('Est. added rent pressure','+'+pressure+'%')+row('Existing firms at risk',atRisk)+row('Estimated tax ceiling',deal===1?'Waived for 8 budgets':money(Math.round(jobs*(f.pay/24+2.85)*.09)))+
-    line(pressure>=5?'Tenants oppose this proposal. Approval costs 4 trust. Consider housing support.':'Local employers welcome the jobs. '+([2,3,4].includes(deal)?'This agreement adds 2 trust.':''))+
+    line(pressure>=5?'Renters expect higher rents. Consider a housing covenant.':'Local employers welcome the jobs. '+([2,3,4].includes(deal)?'Residents back these terms.':''))+
     line(rival?'Best alternative · '+placeName(rival.u.d)+' at '+rival.score+'/100.':'No competing regional site.')+
     '<small>Negotiate terms</small>'+kit.choose('deal',packages.map(v=>v[0]),deal,'full')+line(packages[deal][3])+
     row('Upfront cost',money(cost))+row('Required bid score',target)

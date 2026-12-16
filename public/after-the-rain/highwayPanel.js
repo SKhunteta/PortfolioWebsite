@@ -33,7 +33,8 @@ export function highwayPanel({state,coords,region:r,cash,speed,metrics},index,to
    html+='<hr><small>Purchase · '+p.name+'</small>'+
     row('Homes removed',p.homes)+row('Households displaced',p.households)+row('Businesses closed',p.shops)+
     row('Direct ramp',money(exitTypes[2].cost))+row('Property purchase',money(p.buyout))+row('Relocation assistance',money(p.relocation))+
-    (p.signatures?row('Opposing signatures',p.signatures)+row('Public trust','−'+p.trust):'')
+    (p.signatures?row('Opposing signatures',p.signatures):'')+
+    (p.landmark?row('Landmark demolition','−1 neighborhood character permanently'):'')
   }
   if(quote.taken.length)html+='<p role="alert">Approving acquisition clears the sites immediately. Displaced households enter the housing queue. Cancelling construction cannot restore their homes.</p>'
   const survey=alignmentPicker(state,'h'+index,style)

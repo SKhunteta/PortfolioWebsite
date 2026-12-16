@@ -3,11 +3,11 @@ import {regionalQuote} from './forestIndustry.js'
 const num=n=>n.toLocaleString('en-US')
 export function footprintSummary(w){
  if(w.error)return '<p role="alert">'+w.error+'</p>'
- const len=lineLength(workPath(w)),trust=w.opposition>=40?Math.ceil(w.opposition/25):0
+ const len=lineLength(workPath(w))
  return '<div class="forestEstimate"><b>'+num(w.trees)+' trees · '+(w.area/10000).toFixed(2)+' ha</b>'+
   (w.old?' · '+num(w.old)+' old growth':'')+
   '<br>'+num(w.wood)+' m³ timber · '+num(w.carbon)+' t CO₂'+
-  '<br>Habitat disturbed · '+(w.area/10000).toFixed(2)+' ha · '+w.opposition+'% opposed'+(trust?' · −'+trust+' trust':'')+
+  '<br>Habitat disturbed · '+(w.area/10000).toFixed(2)+' ha · '+w.opposition+'% opposed'+
   (len?'<br>'+(len/1000).toFixed(2)+' km'+(w.bore?' · '+(w.bore/1000).toFixed(2)+' km underground':'')+(w.minutes?' · '+w.minutes+' min travel':''):'')+'</div>'
 }
 export function alignmentPicker(s,link,style){
