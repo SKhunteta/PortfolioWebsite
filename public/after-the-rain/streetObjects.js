@@ -50,10 +50,10 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
    pole(x,1.36,.74,.21,.04,ink)
   }
  }
- function display(key,distance,make,side=0){
+ function display(key,distance,make,side=0,batchNext=false){
   const {x,z,yaw}=byWalk[key]
   facade(x+sin(yaw)*distance+cos(yaw)*side,z-cos(yaw)*distance+sin(yaw)*side,-yaw,make)
-  end()
+  if(!batchNext)end()
  }
  if(!d){
   // Continue the level passenger deck to the gangway.
@@ -200,7 +200,23 @@ export function streetObjects(s,d,{facade,box,quad,sign,pole,wood,end}){
     box(i,1.19,0,.87,.08,.56,s.weather===2?cream:red)
    }
    board(.75,.35,2.24,'FAMILY SALT')
-  })
+  },0,true) // Both Salt Gardens stalls share a single mesh.
+  display('salt',4,()=>{
+   shelf(2.38)
+   board(.75,.35,2.27,'ELLIS ANTIQUES')
+   box(-.73,1.36,0,.54,.72,.19,gold)
+   sign(-.73,1.59,.102,.5,.14,'LOOPS','#274940','#fff0bf')
+   for(const k of [-1,1]){
+    box(k*.29,1.31,0,.14,.16,.12,red)
+    box(k*.084,1.32,.26,.035,.117,.035,cream)
+   }
+   pole(0,1.31,0,.51,.47,copper)
+   box(0,1.32,.23,.37,.24,.06,ink)
+   pole(0,1.67,0,.028,.23,pine)
+   pole(0,1.79,0,.092,.08,gold)
+   box(.77,1.17,0,.55,.32,.4,red)
+   sign(.77,1.2,.207,.48,.119,'POSTCARDS','#812817','#ffe6af')
+  },3.1)
   display('wings',4,()=>{bills('FLIGHTSEEING');ad('wings',1.18,.13,1.97)},1.41)
  }
  if(d===6){

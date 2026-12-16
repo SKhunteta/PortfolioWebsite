@@ -69,6 +69,7 @@ export function receiver(field,btn){
   const tape=tapes[selected]
   const bars=tape.pulses.map(([at,len,f,g=f])=>'<path d="M'+(at*100)+' '+(54-f/17)+' l'+(len*100)+' '+((f-g)/17)+'"/>').join('')
   el.innerHTML='<small>Cathedral Groves &nbsp; / &nbsp; Receiver house</small><h2>Listening station</h2><p>'+notes[shift(hour)]+'</p>'+
+   "<details><summary>Incoming · 2042</summary><p>Last Chance bearing. Two short, one long, two short. Both operators heard the return with the west feed down. Check the old Radio Room reels at Widow’s Inlet.</p></details>"+
    '<div class="lwbar">'+tapes.map((a,i)=>btn('tape'+i,'Reel '+a.id,i===selected?'current':'')).join('')+'</div>'+
    '<div aria-live="polite"><h3>'+tape.at+' · '+tape.title+'</h3>'+
    '<svg viewBox="0 0 300 56" aria-hidden="true"><path stroke="#335856" stroke-dasharray="2 3" d="M0 15H300M0 30H300M0 45H300M100 0V56M200 0V56"/><g stroke="#98e5c0" stroke-width="4">'+bars+'</g></svg>'+

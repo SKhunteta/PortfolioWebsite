@@ -1,3 +1,4 @@
+import {billboard} from './lanternScene.js'
 import {center,length,span,first,district} from './coastRoad.js'
 
 const {PI,abs,sin,cos,min,max}=Math
@@ -13,6 +14,7 @@ export function section(api,index,layer){
  const {quad,tri,box,wall,flat,facade,sign,wood,asphalt,concrete,leaves,win,paving,snow,highway,works}=api
  const lots=api.s.region.coast
  const start=max(60,index*span),stop=min(length-120,(index+1)*span)
+ if(!layer)billboard(api,start,stop)
  const point=(s,x,y)=>[center(s)+x,y,12+s]
  const ribbon=(a,b,x,w,y,c,m=0,tex=0)=>quad(point(a,x-w/2,y),point(a,x+w/2,y),point(b,x+w/2,y),point(b,x-w/2,y),c,m,tex,w/4,(b-a)/4)
  const grass=snow?0xe3e8ed:0x798948

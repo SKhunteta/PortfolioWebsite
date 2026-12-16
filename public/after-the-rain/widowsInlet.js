@@ -322,6 +322,7 @@ export function drawWidow(a){
    const s=j%2?1:-1,x=start+j*13.5+2*sin(home*4.1),gap=8.5+4*cos(home*.98)**2
    const v=z+s*gap,c=[0x823a33,0x587a6d,0xc5b587,0xb77840,0x688090,0x834729][home%6]
    const w=3+.3*(home%3)
+   a.holidayLights?.push([x+s*1.86,v-s*4.1,s===1?PI:0])
    trail(x,z+s*gap/2,1.5,gap)
    facade(x,v,s===1?PI:0,()=>{
     box(0,1.48,0,w*2,2.96,7,c,0,wood)
