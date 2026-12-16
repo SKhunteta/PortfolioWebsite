@@ -12,8 +12,8 @@ const g=await loadGame(`
 const c=g.canvas
 window.getSelection=()=>null
 c.setPointerCapture=()=>{}
-const drag=(x,y,shiftKey=false)=>{
- const start={button:0,pointerId:1,clientX:300,clientY:210,preventDefault(){}}
+const drag=(x,y,shiftKey=false,pointerType="mouse")=>{
+ const start={pointerType,button:0,pointerId:1,clientX:300,clientY:210,preventDefault(){}}
  c.onpointerdown(start)
  c.onpointermove({...start,clientX:300+x,clientY:210+y,shiftKey})
  c.onpointerup(start)
@@ -66,14 +66,29 @@ for(const [x,y] of [[false,false],[true,false],[false,true],[true,true]]){
  assert.equal(g.azimuth<0,x)
  assert.equal(g.tilt<1,y)
 }
-assert.deepEqual(JSON.parse(storage.get('atr.cameraDrag')),{x:true,y:true})
+assert.match(panel.innerHTML,/Invert mouse look/)
+assert.deepEqual(JSON.parse(storage.get('atr.cameraDrag')),{x:true,y:true,mouseY:false})
 const reloaded=await import('../public/after-the-rain/cameraDrag.js?reload')
 assert.equal(reloaded.dragX(8),-8)
 assert.equal(reloaded.dragY(6),-6)
 g.action('walk')
+const before=g.lookGoal
+drag(0,18)
+assert.ok(g.lookGoal<before,'Inverting map drag should leave mouse look alone')
+set('invertY',false)
+set('invertMouseY',true)
 const [yaw,pitch]=[g.turnGoal,g.lookGoal]
 drag(22,18)
 assert.ok(g.turnGoal<yaw&&g.lookGoal>pitch)
+const mouse=await import('../public/after-the-rain/cameraDrag.js?mouse')
+assert.equal(mouse.lookY(6,'mouse'),-6)
+assert.equal(mouse.dragY(6),6)
+const after=g.lookGoal
+drag(0,18,false,'touch')
+assert.ok(g.lookGoal<after,'Mouse look should not change touch input')
+storage.set('atr.cameraDrag',JSON.stringify({x:false,y:true}))
+const legacy=await import('../public/after-the-rain/cameraDrag.js?legacy')
+assert.equal(legacy.lookY(6,'mouse'),-6)
 storage.set('atr.cameraDrag','not JSON')
 const fallback=await import('../public/after-the-rain/cameraDrag.js?invalid')
 assert.equal(fallback.dragX(8),8)
