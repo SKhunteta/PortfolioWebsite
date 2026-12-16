@@ -1,3 +1,11 @@
+import {profile} from './pips.js'
+import {travelPlan,modeName} from './travelChoices.js'
+import {canDrive} from './sprawl.js'
+import {roadWeather} from './roadEnvironment.js'
+import {budgetRows} from './ownership.js'
+import {plate} from './vehicles.js'
+import {mobility,accessNames} from './communitySites.js'
+import {localDay} from './community.js'
 import {attachment} from './attachment.js'
 import {titles,byResident,favorite} from './editions.js'
 import {roster,dayLabel,clock,placeName,friends,pid,relatives,relation} from './people.js'
@@ -53,7 +61,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
   const ordered=[...cast,...list.filter(q=>q.house!==undefined),...list.filter(q=>q.role<0&&q.house===undefined)]
   const query=v.search.toLowerCase().trim()
   const entries=ordered.filter(q=>(v.tab===0?!['away','remembered'].includes(q.status):v.tab===1?pages[q.id]?.star:pages[q.id]?.met||['away','remembered'].includes(q.status))&&
-    [q.name,q.job,plain(q.home),placeName(q.d)].join(' ').toLowerCase().includes(query))
+    [q.name,q.job,q.forestry?.job,q.forestry?.name,plain(q.home),placeName(q.d)].join(' ').toLowerCase().includes(query))
   const start=Math.min(v.page,Math.max(0,Math.ceil(entries.length/16)-1))*16
   const preview=entries.slice(start,start+16)
   return top+'<h2>People of the Sound</h2><div class="tabs">'+['People','★ Favorites','Journal'].map((t,i)=>button('tab'+i,t,v.tab===i?'active':'')).join('')+'</div>'+
@@ -66,26 +74,53 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }
  const e=pages[p.id],a=activity(s,p,coords),steps=itinerary(s,p,coords),pics=book.photos.filter(f=>f.id===p.id)
  const h=p.h,links=friends(s,p.id),family=relatives(s,p)
- let out=top+'<div class="profile">'+portrait(p)+'<div><h2>'+p.name+', '+p.age+'</h2>'+p.job+'</div></div>'+
+ let out=top+'<div class="profile">'+portrait(p)+'<div><h2>'+p.name+', '+p.age+'</h2>'+(p.forestry?p.forestry.job+' · '+p.forestry.name:p.job)+'</div></div>'+
   '<div class="buttons">'+button('all','← People','')+button('star',e.star?'★ Starred':'☆ Favorite',e.star?'selected':'')+'</div>'+
   '<p class="quote">'+p.habit+'</p>'+(p.want?'<p><small>One wish</small><br>'+p.want+'</p>':'')
  if(a){
   out+='<div class="now"><small>'+clock(s.minute)+' · '+placeName(a.d)+'</small><h3>'+a.label+'</h3>'+
    (a.next?'Next · '+clock(a.next.t)+' '+a.next.to.label:'Tomorrow · '+clock(steps[1].t)+' '+steps[1].label)+'</div>'+
-   button('follow','Follow '+p.name.split(' ')[0],'primary')
+   button('follow','Follow '+p.name.split(' ')[0]+' · '+placeName(a.d),'primary')+'<p>The camera follows them across towns. Stop to return to your starting view.</p>'
  }else out+='<p class="petition">'+(p.status==='remembered'?'In memory · '+dayLabel(e.died):p.status==='away'?'Moved away · '+dayLabel(e.left):'In the housing queue · '+(8-s.housing.cycle+h.since)+' periods remaining')+'</p>'
  out+='<div class="tabs">'+['Day','Household','Journal'].map((n,i)=>button('view'+i,n,v.view===i?'active':'')).join('')+'</div>'
  if(v.view===0){
+  if(s.community&&p.status==='housed'){
+   const v=localDay(s,p.d,coords),school=v.enrollment.get(p.id),aid=mobility(p)
+   if(aid>=0)out+=row('Getting around',accessNames[aid])
+   if(school)out+=row('Education',school.place?.label||(school.blocked?'Route barrier':'Waiting for a seat'))
+   if(v.band.includes(p))out+=row('Music',v.a.band+(v.a.apart?' · on hiatus':''))
+  }
   const work=byResident(p),pick=favorite(p)
   if(work)out+=btn('read-'+work,(p.name==='Kit Rivera'?'Illustrated':'Wrote')+' · '+titles[work-1].title,'action literary')
   out+='<p class="quote">“'+pick.review+'”</p>'+btn('read-'+pick.id,'Favorite · '+pick.title,'action literary')
   out+=row(a?'Home':'Last home',escapeText(plain(p.home))||'Unknown')+row('Companion',['Gold','Mint','Coral','Lavender','Blue','Pink'][p.pip]+(p.pip%2?' · flying':' · wheels'))
+  out+=btn('pipLife-'+p.id,'Meet '+escapeText(profile(s,p).name)+' · Pip profile','action')
   if(p.role>=0&&p.role<=2)out+=button('service','The 17:10 · Coordinate ferries')
   if(!steps.length)return out+'<p>Daily trips are on hold. Your saved memories stay in the journal.</p>'
+  const choice=travelPlan(s)?.people.get(p.id)
+  if(choice){
+   out+='<hr><small>Getting around today</small>'+row('Main travel mode',modeName[choice.mode])
+   const today=roadWeather(s,p.d)
+   out+=row('Road conditions',today.label)+(today.delay>1?row('Driving delay','+'+Math.round((today.delay-1)*100)+'%'):'')
+   if(choice.car){
+    out+=row(choice.shared?'Shared household car':'Personal car',plate(choice.car))+
+     row('Parking search',choice.search+' min')+row('Parking fees','$'+choice.fees.toFixed(2))
+   }
+   if(choice.minutes!=null)out+=row('Estimated travel time',choice.minutes+' min')+
+    row(choice.mode==='transit'?'Round-trip fare':choice.mode==='drive'?'Fuel and parking':choice.mode==='bike'?'Bike trip':'On foot',choice.cost?'$'+choice.cost.toFixed(2):'Free')
+   out+='<p>'+choice.reason+'</p>'
+   if(choice.access){
+    const access=choice.access
+    out+=row('Driving',canDrive(s,p)?'Eligible':'Doesn’t drive')+
+     row('Job access without a car',access.jobs+' / 100')+
+     row('Social access without a car',access.social+' / 100')
+   }
+  }
   out+='<hr><small>Today’s itinerary</small><p>Select a stop to follow from that time. Time jumps set the city clock without running budgets or recording missed events.</p>'+steps.map(k=>button('time'+k.t,'<time>'+clock(k.t)+'</time><span>'+k.label+(k.how==='stay'?'<em>'+k.to.label+'</em>':'')+'</span>','ritem '+(a.t===k.t?'current':''))).join('')
  }else if(v.view===1){
   out+=row(a?'Home':'Last home',escapeText(plain(p.home))||'Unknown')
   if(h)out+=row('Household income',dollars(h.pay))+(a?row('Monthly rent',dollars(h.rent))+row('Rent burden',Math.round(h.rent/h.pay*100)+'%')+row('Lease',h.limited?'Protected':h.stress?'At risk':'Market')+row('Transit access',p.access==='yes'?'Served':'Underserved'):'')
+  if(a&&p.d<6&&(h||p.house!=null))out+=budgetRows(s,p,row)
   if(h){
    if(h.background)out+='<p>'+escapeText(h.background)+'</p>'
    if(h.route)out+=row('Arrived by',escapeText(h.route))
@@ -99,7 +134,7 @@ export function peoplePanel(s,v,{btn,row,dollars,coords,actors}){
  }else{
   out+='<small>First met · '+dayLabel(e.met[0])+'</small><p>'+escapeText(e.met[1])+'</p><input id="residentNote" aria-label="Personal note" maxlength="180" placeholder="Add a personal note" value="'+escapeText(e.memo)+'">'+button('memo','Save note')
   if(e.star)out+=button('mute',e.muted?'Resume updates':'Mute updates')
-  if(pics.length)out+=pics.map(f=>'<img alt="Journal photograph" src="'+f.img+'"><small>'+dayLabel(f.day)+' · '+escapeText(f.place)+'</small>').join('')+button('remove','Remove newest photo')
+  if(pics.length)out+=pics.map((f,i)=>'<img alt="Journal photograph" src="'+f.img+'"><small>'+dayLabel(f.day)+' · '+escapeText(f.place)+'</small>'+button('share'+i,'Share photo')).join('')+button('remove','Remove newest photo')
   else if(a)out+='<p>Follow and select Photo to keep a picture. The album holds 12 photos across the city.</p>'
   if(e.past?.length)out+='<hr><small>Former homes</small>'+e.past.map(r=>row(escapeText(plain(r[3])),dayLabel(r[2]))).join('')
   out+='<hr><small>Recent history</small>'+e.events.map(([d,t])=>'<p>'+escapeText(plain(t))+'<br><em>'+dayLabel(d)+'</em></p>').join('')

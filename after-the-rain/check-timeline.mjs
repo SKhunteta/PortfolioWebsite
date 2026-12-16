@@ -31,14 +31,12 @@ for(let i=0;i<100;i++)recordMoment(s,'Local event '+i)
 assert.equal(first.moments.length,3)
 assert.equal(first.built,2)
 assert.deepEqual(restore(structuredClone(s)).timeline,s.timeline)
-s.trust=47
 while(s.day<49){s.day++;advanceTimeline(s)}
 assert.equal(s.timeline.years[0].year,2042)
-assert.equal(s.timeline.years[0].trust,47)
+assert.ok(!('trust' in s.timeline.years[0]))
 assert(s.timeline.years[0].population>1862)
 assert.equal(s.timeline.current.arrivals,0)
 assert.equal(s.timeline.current.built,0)
-s.trust=65
 s.economy={news:[{at:s.housing.cycle,d:0,text:'Quay Books opened its doors.'}]}
 s.sound={dry:s.day}
 recordDailyHighlights(s)
@@ -46,11 +44,15 @@ assert.match(s.timeline.current.moments[0],/Quay Books/)
 assert.match(s.timeline.current.moments[1],/First Dry Day/)
 for(let i=0;i<365+366;i++){s.day++;advanceTimeline(s)}
 assert.deepEqual(s.timeline.years.map(y=>y.year),[2042,2043,2044])
-assert.equal(s.timeline.years[0].trust,47)
-const copy=restore(JSON.parse(JSON.stringify(s)))
+assert.ok(!('trust' in s.timeline.years[0]))
+const legacy=JSON.parse(JSON.stringify(s))
+legacy.timeline.years[0].trust=47
+legacy.timeline.current.trust=65
+const copy=restore(legacy)
 assert.deepEqual(copy.timeline,s.timeline)
 const html=timelinePanel(copy,()=>'',(a,b)=>a+' '+b)
 for(const label of ['2045 so far','2044 in review','Terminal Yard',leased[0].name,'New households '+leased.length])assert(html.includes(label),label)
+assert.doesNotMatch(html,/Public trust/)
 delete copy.timeline
 restoreTimeline(copy)
 assert.equal(copy.timeline.years.length,0)

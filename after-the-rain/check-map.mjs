@@ -46,7 +46,7 @@ for(const id of [0,2,3,4,5,6,7]){
 }
 const quay=load(0)
 for(const [x,z] of cityStops)assert.ok(at(quay,'building',x,z))
-assert.equal(quay.parcels[0].x,20)
+assert.equal(quay.parcels[0].x,17.5) // 19 − 8.5 street line + 1 m setback + half the 12 m depth
 assert.equal(quay.parcels[0].w,12)
 assert.equal(quay.parcels[0].d,15)
 state.street=7

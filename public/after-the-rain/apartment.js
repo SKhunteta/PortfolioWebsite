@@ -1,21 +1,36 @@
+import {display} from './lanternScene.js'
+import {packagedFood,regionalFood} from './regionalFood.js'
 import {paletteFor,furnish} from './furnish.js'
 import {styleFor} from './home.js'
-import {envelope} from './apartmentEntry.js'
+import {envelope,apartmentBays} from './apartmentEntry.js'
 import {catAt} from './cats.js'
 import {corner} from './architecture.js'
 // Position the furnished room at the selected frontage in site-local metres.
 // Design previews default to the corner. Windows look onto the live scene.
 const {min,max,sin,cos}=Math
 export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor*7+side)){
- let {w,d,a,x,z}=envelope(p,site,side)
+ const layered=!!p.plan?.layers
+ // The room is a furnished cutaway. Anchor its window on the selected pane
+ // rather than the projection of the tallest bay in the column.
+ // The preview and its household record must refer to the same bay.
+ if(layered&&!unit)unit=apartmentBays(p,site,floor,side).find(b=>b.cat)
+ let {w,d,a,x,z}=envelope(p,site,layered?0:side)
+ if(unit?.pane){
+  const pane=unit.pane
+  x+=cos(a)*pane.x+sin(a)*pane.z
+  z+=cos(a)*pane.z-sin(a)*pane.x
+  a+=pane.a
+  if(side%2)[w,d]=[d,w]
+ }
  const X=min(4,w/2),Z=min(4.3,d/2),c=cos(a),s=sin(a)
- const [right,front]=p.plan?corner(p.plan,floor,side):[1,1]
- const u=unit?unit.u*(1-2*X/w):w*(right-.5)-X,v=unit?unit.v-Z:d*(front-.5)-Z
+ const [right,front]=p.plan&&!layered?corner(p.plan,floor,side):[1,1]
+ const u=unit?.pane?0:unit?unit.u*(1-2*X/w):w*(right-.5)-X
+ const v=unit?.pane?-Z:unit?unit.v-Z:d*(front-.5)-Z
  x+=c*u+s*v;z+=c*v-s*u
  const y=4.2+(site?0:.074)+3.18*(floor-1)
  const blocks=[]
  const sill=p.style===3?.12:.46
- const cat=(!unit||unit.cat)&&catAt(site||p,floor,side,town)
+ const cat=(!unit||unit.cat)&&catAt(site||p,floor,side,town,unit?.frontOnly)
  if(cat){
   // Smaller flats lack a clear lane between the furniture. Give those
   // cats the window seat too, clear of the curtain and the Window shortcut.
@@ -38,13 +53,14 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
  if(unit){
   let best=Infinity
   for(let i=0;i<2*bays;i++){
-   const target=X*((i+.5)/bays-1),gap=Math.abs(target-(unit.u-u))
+   const target=X*((i+.5)/bays-1),gap=Math.abs(target-(unit.pane?0:unit.u-u))
    if(target<-X+.94||target>X-1.16||cat?.perched&&Math.abs(target-cat.u)<.7)continue
    if(gap<best){windowU=target;best=gap}
   }
  }
  const [fabric,accent,wool,timber,wall,linen]=paletteFor(home)
- function draw({facade,box,pole,ball,flat,end,wood,concrete}){
+ const food=regionalFood[home.seed%regionalFood.length]
+ function draw({facade,box,pole,ball,flat,end,wood,concrete,sign,keepsake}){
   const oak=0xe9d8be,slate=0x222b2c,cream=0xe9dfcb,brown=0x6c4029,brass=0xcc9353
   const B=(i,h,j,w,H,d,k,t=0,m=9)=>box(i,h+y,j,w,H,d,k,m,t,2.55)
   const O=(i,h,j,w,H,k,m=9)=>pole(i,h+y,j,w,H,k,m)
@@ -102,7 +118,8 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
    B(-X+.75,.951,-Z+.4,.83,.02,.4,slate)
    O(-X+.73,1.1,-Z+.22,.045,.29,brass)
    B(-X+.73,1.24,-Z+.32,.045,.045,.24,brass)
-   if(!home.second)for(let j=0;j<3;j++)O(-X+1.53+j*.24,1.06,-Z+.4,.168,.22,[brown,cream,slate][j])
+   packagedFood(food,-X+1.4,y+.952,-Z+.4,{box,sign})
+   if(!home.second)for(let j=1;j<3;j++)O(-X+1.53+j*.24,1.06,-Z+.4,.168,.22,[brown,cream,slate][j])
    // A family bunk, single or double. Keep the central entry clear.
    const bx=X-1.14,bw=home.people===1?1.21:1.65,bunk=home.kids>0
    solid(bx,-Z+1.2,bw,2.27)
@@ -134,11 +151,12 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
     B(.15,1.045,-Z+.162,.87,2.09,.075,oak,wood)
     B(.45,1,-Z+.23,.135,.035,.062,brass)
    }
+   if(keepsake)display({B,L,Z},keepsake)
    furnish(home,{X,Z,B,O,L,solid,corner:!unit||unit.corner})
   })
   const mesh=end()
   mesh.base=true
   return mesh
  }
- return {x,y,z,a,X,Z,world,draw,step,windowU,cat,home}
+ return {x,y,z,a,X,Z,world,draw,step,windowU,cat,home,food}
 }

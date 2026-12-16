@@ -1,3 +1,14 @@
+import {drawPolicy} from './machinePolicy.js'
+import {villageScene,villageWalkers} from './atlasSettlementScene.js'
+import {onCircuit} from './forestRangers.js'
+import {rangerScene} from './rangerScene.js'
+import {station,range} from './listening.js'
+import {listeningScene} from './listeningScene.js'
+import {animalParts} from './lastChanceWildlife.js'
+import {inTown,lastChance,deckHeight,grade,stairCut,bunker} from './lastChance.js'
+import {drawLastChance} from './lastChanceScene.js'
+import {auroraGLSL} from './aurora.js'
+import {forestScenery} from './forestScenery.js'
 import {standReader} from './forestLife.js'
 import * as T from './three.js'
 import {hash,region,surveyForest,clamp} from './longwater.js'
@@ -37,7 +48,7 @@ function sceneryTexture(){
  const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping
  return tex
 }
-export function createView(canvas,state,season,berry=()=>null){
+export function createView(canvas,state,season,berry=()=>null,low=false,cars=[],machine=null){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true})
  if(!gl)return null
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
@@ -57,19 +68,46 @@ export function createView(canvas,state,season,berry=()=>null){
  const plain=hold(new T.MeshLambertMaterial({side:T.DoubleSide}))
  const timber=geo(new T.CylinderGeometry(.58,1,1,8)),cube=geo(new T.BoxGeometry()),stone=geo(new T.DodecahedronGeometry(1,0))
  const branch=geo(new T.PlaneGeometry(1,1)),cone=geo(new T.ConeGeometry(1,1,5))
+ const works=forestScenery(state,{cube,timber,stone,scene,cars})
  const water=hold(new T.MeshPhongMaterial({color:0x216074,specular:0x98d5d1,shininess:28}))
  const sea=new T.Mesh(geo(new T.PlaneGeometry(64000,64000,64,64)),water)
  sea.rotation.x=-PI/2;scene.add(sea)
  const sky=new T.Color(0xb3cbd0),hemi=new T.HemisphereLight(0xddeaff,0x80775c,1.65)
+ // Camera-centred sky, behind the canopy and mountains. Match the original
+ // background colour at the fog line, then add the same light as over the Sound.
+ const polarSky=new T.Vector2()
+ const dome=new T.Mesh(cube,hold(new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  uniforms:{polarSky:{value:polarSky},horizon:{value:sky}},
+  vertexShader:`
+   varying vec3 ray;
+   void main(){
+    ray=position;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_Position.z=gl_Position.w;
+   }`,
+  fragmentShader:auroraGLSL+`
+   varying vec3 ray;
+   uniform vec3 horizon;
+   void main(){
+    vec3 base=linearToOutputTexel(vec4(horizon,1.)).rgb;
+    gl_FragColor=vec4(northernLights(base,ray),1.);
+   }`
+ })))
+ dome.scale.setScalar(20000);scene.add(dome)
  const sun=new T.DirectionalLight(0xffe6b6,2.05);sun.position.set(-.75,.86,.38)
  scene.background=sky;scene.fog=new T.FogExp2(sky,.00045);scene.add(hemi,sun)
  const dummy=new T.Object3D(),tint=new T.Color()
- const points=[...sites,...gates.filter(Boolean),...state.projects]
+ let receiver,ranger,walkers
+ const villages=state.projects.filter(p=>p.village?.population)
+ const turnout=(x,z)=>abs(x-station.x+9)<4&&z>station.z+7&&z<station.z+46
+ const points=[station,...sites,...gates.filter(Boolean),...state.projects]
  // A clearing around a landing, or a level building pad blending into the slope.
  function local(x,z){
   const y=height(x,z)
   for(const p of points)if(abs(p.x-x)<55&&abs(p.z-z)<55){
    const d=hypot(p.x-x,p.z-z)
+   if(p===station&&d<44)return y+(height(p.x,p.z)-y)*clamp((44-d)/18,0,1)
    if(p.use!=null&&d<50)return y+(height(p.x,p.z)-y)*clamp((50-d)/20,0,1)
    if(d<30)return y+(height(p.x,p.z)-y)*clamp((30-d)/12,0,1)
   }
@@ -85,7 +123,7 @@ export function createView(canvas,state,season,berry=()=>null){
    for(const [g,{items,m}] of lists){
     const mesh=new T.InstancedMesh(g,m,items.length)
     items.forEach(([color,x,y,z,w,h,d,a,b,c],i)=>{
-     dummy.position.set(x,y,z);dummy.rotation.set(a,b,c);dummy.scale.set(w,h,d);dummy.updateMatrix()
+     dummy.position.set(x,y,z);dummy.rotation.set(a,b,c,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix()
      mesh.setMatrixAt(i,dummy.matrix)
      mesh.setColorAt(i,tint.set(color))
     })
@@ -96,19 +134,24 @@ export function createView(canvas,state,season,berry=()=>null){
  }
  function chunk(x,z,size,flight){
   const group=new T.Group(),{put,finish}=batches(group)
-  const n=size===128?32:size>=2048?12:16,step=size/n,vert=[],uv=[],indices=[],colors=[]
+  const graded=size<=512&&works.roads.nearby(x,z,size)
+  const n=graded?min(64,size/4):size===128?32:size>=2048?12:16,step=size/n,vert=[],uv=[],indices=[],colors=[]
   const near=size<=256,marks=points.filter(p=>p.x>x-60&&p.x<x+size+60&&p.z>z-60&&p.z<z+size+60)
-  const groundAt=marks.length?local:height
+  const base=marks.length?local:height
+  const groundAt=graded?(u,v)=>works.roads.sample(u,v,step*1.5)??base(u,v):base
+  const onRoad=(u,v)=>graded&&works.roads.sample(u,v,1.8)!=null
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const u=x+i*step,v=z+j*step,y=groundAt(u,v),r=region(u,v),k=j*(n+1)+i
-   const onTrail=marks.some(p=>p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60)
+   const onTrail=turnout(u,v)||inTown(u,v)&&abs(u-lastChance.x)<5||marks.some(p=>p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60)
    const ice=y>(winter?230:r===3?1350:1510)+hash(u,v)*75
    const col=onTrail?0xb89a71:ice?(r===3?0xc3e8f1:0xf1f4f9):y>1070?0x7c8585:y<3?0xa5997b:r===5?0x99804a:
     winter?0xc2d2cf:size>256?0x35584a:[0x70913d,0x55753e,0x616735][season]
-   const a=!onTrail&&!ice&&!winter&&size<=512&&y>3&&stand(u,v,r,y)
+   const a=!onTrail&&!ice&&(!winter||works.at(u,v))&&(size<=512||works.at(u,v))&&y>3&&stand(u,v,r,y)
    tint.set(a?a.floor:col).multiplyScalar((.57+hash(u,v)*.53)*(a?.closed?.54:1))
    colors.push(tint.r,tint.g,tint.b);vert.push(u,y,v);uv.push((u-x)/8,(v-z)/8)
-   if(i&&j)indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
+   // Omit only the two quads above the stairwell. The intact terrain
+   // over the room is its roof. Coarser flight tiles keep the surface.
+   if(i&&j&&!(step===4&&stairCut(u-2,v-2)))indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
   }
   // Edge skirts hide differences in resolution at terrain tile seams.
   for(let j=0;j<=n;j++)for(const [i,d] of [[j,1],[n*(n+1)+j,1],[j*(n+1),n+1],[j*(n+1)+n,n+1]]){
@@ -127,7 +170,7 @@ export function createView(canvas,state,season,berry=()=>null){
    for(let i=x;i<x+size;i+=spacing)for(let j=z;j<z+size;j+=spacing){
     const u=i+1+hash(i,j)*(spacing-2),v=j+1+hash(i,j,5)*(spacing-2)
     const y=groundAt(u,v),r=region(u,v),q=hash(i,j,17)
-    if(y<1||marks.some(p=>hypot(u-p.x,v-p.z)<(p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||abs(u-bunker.x)<7&&abs(v-bunker.z)<8||inTown(u,v)&&abs(u-lastChance.x)<(v<8950&&v>8880||v>27872||v<8735&&v>8650?32:17)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
     const a=stand(u,v,r,y)
     const tall=y<1070&&q>(a?1-a.density:r===5?.77:r===7?.36:.09)
     if(a&&size===128&&hash(i,j,74)<a.logs){
@@ -184,7 +227,7 @@ export function createView(canvas,state,season,berry=()=>null){
    const gap=software?8:4
    for(let i=x;i<x+size;i+=gap)for(let j=z;j<z+size;j+=gap){
     const u=i+hash(i,j,49)*3,v=j+hash(i,j,44)*3,y=groundAt(u,v)
-    if(y<1||y>1020||hash(i,j,29)<.26||marks.some(p=>p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||abs(u-bunker.x)<7&&abs(v-bunker.z)<8||inTown(u,v)&&abs(u-lastChance.x)<16||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
     const groundCover=stand(u,v,region(u,v),y)
     if(groundCover&&hash(i,j,26)>groundCover.browse)continue
     const s=.34+hash(i,j,90)*.77
@@ -195,6 +238,7 @@ export function createView(canvas,state,season,berry=()=>null){
    }
   }
   for(const p of marks){
+   if(p===station)continue
    const u=p.x,v=p.z,y=height(u,v)
    if(u<x||v<z||u>=x+size||v>=z+size)continue
    const box=(dx,dy,dz,w,h,d,color,roll=0)=>put(cube,color,u+dx,y+dy,v+dz,w,h,d,0,0,roll)
@@ -208,11 +252,19 @@ export function createView(canvas,state,season,berry=()=>null){
     box(a,1.2,b+3.06,1.25,2.4,.13,0x45382d)
     box(a,.15,b+4,8,.3,2,0xb0916d);box(a+2,h+2,b,1,3,1,0x504b47)
    }
-   if(p.use!=null){
-    const count=[1,1,3,6,8][p.use]
+   if(p.village)villageScene(p,y,group,box,near,winter)
+   else if(p.use!=null){
+    const count=[1,1,3,6,8,1,1][p.use]
     for(let l=0;l<count;l++)hut(count===1?0:(l%2?9:-9),-7+floor(l/2)*10,l%2?0x9e523b:0xd9b37e,p.use===4&&l<2)
-    if(p.use===1)for(let j=0;j<7;j++)put(timber,0x906646,u+8,y+.4+j%2,v-6+floor(j/2),.52,8,.52,0,0,PI/2)
-    box(0,.08,7,4,.15,33,0xa59271)
+    if(p.use===5||p.use===6){
+     box(11,2,-6,10,4,16,p.use===5?0x9b4933:0x556569)
+     box(11,4.3,-6,11,.55,17,0x353d40)
+     if(p.use===5)put(timber,0x303638,u+14,y+5,v-11,.55,12,.55)
+     for(let j=0;j<7;j++)box(-9,.3+j*.34,-3,4,.24,7,0xd2a261)
+    }
+    if([1,5,6].includes(p.use))for(let j=0;j<7;j++)put(timber,0x906646,u+8,y+.4+j%2,v-6+floor(j/2),.52,8,.52,0,0,PI/2)
+    if(p.use===3)box(0,.035,0,5,.12,48,0xa59271)
+    else box(0,.08,7,4,.15,33,0xa59271)
    }else if(p.r===6){
     put(timber,0xfff5d9,u+4,y+6,v-9,2.3,13,2.3)
     box(4,12,-9,4,1,4,0xa63221);box(4,13.3,-9,2.4,2,2.4,0xffdf91)
@@ -247,8 +299,10 @@ export function createView(canvas,state,season,berry=()=>null){
       if(phase==='ring'&&n%2)put(stone,0xbc844b,x+.21*cos(n*2.51),y+.21,z+.21*sin(n*2.51),.055,.06,.055)
      }
     }
-    box(3,1.42,-6,2.6,1.2,.2,0x68462d)
-    for(let j of [-1,1])box(3+j,.94,-6,.15,2.4,.16,0x47321f)
+    // Keep the town marker on the shoulder of the access road.
+    const post=onRoad(u+3,v-6)?[10,-10,15,-15].find(dx=>!onRoad(u+dx,v-6))??10:3
+    box(post,1.42,-6,2.6,1.2,.2,0x68462d)
+    for(let j of [-1,1])box(post+j,.94,-6,.15,2.4,.16,0x47321f)
     const c=document.createElement('canvas');c.width=512;c.height=192
     const ink=c.getContext('2d')
     ink.fillStyle='#2a443b';ink.fillRect(0,0,512,192)
@@ -257,9 +311,12 @@ export function createView(canvas,state,season,berry=()=>null){
     ink.font='52px Georgia';ink.fillText(p.label||p.name,256,135,462)
     const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
     const sign=new T.Mesh(new T.PlaneGeometry(2.48,1.06),new T.MeshBasicMaterial({map:tex}))
-    sign.position.set(u+3,y+1.44,v-5.87);sign.userData.sign=true;group.add(sign)
+    sign.position.set(u+post,y+1.44,v-5.87);sign.userData.sign=true;group.add(sign)
    }
   }
+  drawLastChance({group,put,cube,stone,cone,winter,height},x,z,size)
+  drawPolicy(machine,{T,group,put,cube,height},x,z,size)
+  works.draw(put,x,z,size,flight)
   finish();return group
  }
  function release(g){
@@ -306,36 +363,119 @@ export function createView(canvas,state,season,berry=()=>null){
   for(const j of [-1,1])legs.push(part(timber,.46*i,.49,.15*j,.061,.96,.062,bark))
  }
  scene.add(deer)
+ // Match the triangles of the 4 m terrain grid under the ranger’s boots.
+ function rangerGround(x,z){
+  const a=floor(x/4)*4,b=floor(z/4)*4,u=(x-a)/4,v=(z-b)/4
+  const nw=local(a,b),se=local(a+4,b+4)
+  return u>v?nw*(1-u)+local(a+4,b)*(u-v)+se*v:nw*(1-v)+local(a,b+4)*(v-u)+se*u
+ }
+ // Share two draw calls across the visible animals. Their positions are
+ // local to the street so that small features survive float32 rounding.
+ let animals=null
+ function animateTown(list){
+  if(!animals&&!list?.length)return
+  if(!animals){
+   animals=[stone,cone].map(g=>{
+    const mesh=new T.InstancedMesh(g,plain,512)
+    mesh.position.set(lastChance.x,height(lastChance.x,lastChance.z),lastChance.z)
+    mesh.frustumCulled=false
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    scene.add(mesh)
+    return mesh
+   })
+  }
+  for(const mesh of animals)mesh.count=0
+  for(const a of list||[]){
+   const c=cos(a.yaw),s=sin(a.yaw)
+   animalParts(a,(point,color,x,y,z,w,h,d,roll,tilt)=>{
+    const mesh=animals[+point],i=mesh.count++
+    dummy.position.set(a.x-lastChance.x+c*x+s*z,a.y+y+height(a.x,a.z)-animals[0].position.y,a.z-lastChance.z-s*x+c*z)
+    dummy.rotation.set(tilt,a.yaw,roll,'YZX')
+    dummy.scale.set(w,h,d);dummy.updateMatrix()
+    mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,tint.set(color))
+   })
+  }
+  for(const mesh of animals){
+   mesh.visible=mesh.count>0
+   if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}
+  }
+ }
+ // A single additive batch for the fourteen lanterns, allocated on approach.
+ let lamps
+ function bridgeLights(p,day){
+  const visible=Math.abs(p.x-lastChance.x)<145&&Math.abs(p.z-lastChance.z+510)<185
+  if(!visible){if(lamps)lamps.visible=false;return}
+  if(!lamps){
+   const img=document.createElement('canvas')
+   img.width=img.height=64
+   const ctx=img.getContext('2d'),halo=ctx.createRadialGradient(32,32,0,32,32,32)
+   for(const [stop,alpha] of [[0,1],[.17,.98],[.3,.34],[.6,.083],[1,0]])halo.addColorStop(stop,'rgba(255,255,255,'+alpha+')')
+   ctx.fillStyle=halo;ctx.fillRect(0,0,64,64)
+   const map=new T.CanvasTexture(img);textures.push(map)
+   const pos=[]
+   for(let m=492;m<=528;m+=6)for(const side of [-1,1]){
+    pos.push(side*2.23,deckHeight(lastChance.x,lastChance.z-m)-grade(510)+1.86,510-m)
+   }
+   const dots=geo(new T.BufferGeometry())
+   dots.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   const mat=hold(new T.PointsMaterial({map,color:0xffb457,depthWrite:false,transparent:true,size:2.9,blending:T.AdditiveBlending}))
+   lamps=new T.Points(dots,mat);lamps.position.set(lastChance.x,grade(510),lastChance.z-510);scene.add(lamps)
+  }
+  lamps.visible=true;lamps.material.opacity=.15+(.99-day)*.99
+ }
  let herd=null
- function draw(p,yaw,pitch,flight,time,weather,hour){
+ function draw(p,yaw,pitch,flight,time,weather,hour,aurora=0,patrol=null,lift=0,animalsInView){
   const {x,z}=p
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
   const ratio=min(1.5,Math.sqrt((software?172000:660000)/(w*h)))
-  const clip=flight?15:.25
-  if(eye.near!==clip){eye.near=clip;eye.updateProjectionMatrix()}
+  const clip=flight&&!low?15:.25
+  // Keep the full pair of dishes in frame in portrait orientation.
+  const fov=68+clamp((h/w-1)*28,0,36)*clamp((50-range(p))/25,0,1)
+  if(eye.near!==clip||eye.fov!==fov){eye.near=clip;eye.fov=fov;eye.updateProjectionMatrix()}
   if(canvas.width!==floor(w*ratio)||canvas.height!==floor(h*ratio)){
    renderer.setSize(floor(w*ratio),floor(h*ratio),false);eye.aspect=w/h;eye.updateProjectionMatrix()
   }
-  stream(x,z,flight)
+  stream(x,z,flight&&!low)
+  works.animate(p,time,flight)
+  const village=!flight&&villages.find(q=>hypot(q.x-x,q.z-z)<80)
+  if(village)walkers??=villageWalkers(scene,cube,plain)
+  walkers?.draw(village,village?height(village.x,village.z):0,time,hour)
+  if(patrol&&!flight){
+   ranger??=rangerScene({scene,cube,geo,hold,ground:rangerGround})
+   ranger.draw(patrol,time)
+  }else ranger?.hide()
+  const nearStation=range(p)<(flight?1700:650)
+  if(nearStation){
+   receiver??=listeningScene({scene,cube,geo,hold,height:local,winter,textures})
+   receiver.draw(time,hour)
+  }else receiver?.hide()
+  animateTown(animalsInView)
   sea.position.set(x,0,z)
-  const y=local(x,z)
-  eye.position.set(x,max(0,y)+(flight?1050:y<0?.86:1.74),z)
+  const y=(!flight?deckHeight(x,z):null)??works.roads.sample(x,z)??local(x,z)
+  eye.position.set(x,max(0,y)+lift+(flight?low?90:1050:y<0?.86:1.74),z)
   eye.rotation.set(pitch,-yaw,0,'YXZ')
   const day=clamp(.6+.9*cos((hour-780)*PI/720),.24,1)
+  bridgeLights(p,day)
   sky.set(weather===2?0x97c7e2:0xbdcdd0).multiplyScalar(day)
-  scene.fog.color.copy(sky);scene.fog.density=flight?.000077:weather===2?.0016:weather===3?.0085:.0045
+  dome.visible=aurora>0;dome.position.copy(eye.position);polarSky.set(aurora,time)
+  scene.fog.color.copy(sky);scene.fog.density=flight?.000077:(weather===2?.0016:weather===3?.0085:.0045)/(1+lift*.02)
   sun.intensity=day*(weather===2?2.6:1.36);hemi.intensity=day*1.85
   if(!herd||hypot(herd.x-x,herd.z-z)>170)herd={x,z,t:time}
   const a=time-herd.t,u=herd.x-6+a*.55,v=herd.z-7+sin(a*.36)*1.2,b=local(u,v)
   const patch=stand(herd.x,herd.z,region(herd.x,herd.z),local(herd.x,herd.z))
-  deer.visible=!flight&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
+  deer.visible=!flight&&!inTown(u,v,6)&&(!patrol||!onCircuit(patrol.site,u,v))&&hypot(u-station.x,v-station.z)>22&&!works.at(u,v)&&(!patch||patch.browse>.35)&&b>2&&b<1050&&a<140&&!state.projects.some(q=>hypot(q.x-u,q.z-v)<34)
   deer.position.set(u,b+.045*sin(4*a),v)
   legs.forEach((l,i)=>l.rotation.z=.25*sin(4*a)*(i===0||i===3?1:-1))
   renderer.render(scene,eye)
   return y
  }
  return {draw,dispose(){
+  walkers?.dispose()
+  ranger?.dispose()
+  receiver?.dispose()
+  works.dispose()
+  if(animals)for(const mesh of animals)mesh.dispose()
   for(const g of tiles.values())release(g)
   for(const o of [...geometry,...materials,...textures])o.dispose()
   renderer.resetState();renderer.dispose()

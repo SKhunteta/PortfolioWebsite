@@ -9,6 +9,7 @@ const g=await loadGame(`
  window.getSelection=()=>null
  canvas.setPointerCapture=()=>{}
  resize()
+ export function invertY(){setDragOption('invertY',true)}
  export {phoneSettings,turnGoal,lookGoal,azimuth,tilt,aim,pos,mode,panel}
  export function drag(view,pointerType='touch',follow=false){
   mode=view
@@ -37,10 +38,10 @@ function near(values,expected){
 near(g.drag(0),[.168,-.084])
 setPhoneOption(g.phoneSettings,'walkLook',0)
 setPhoneOption(g.phoneSettings,'aerialLook',2)
-setPhoneOption(g.phoneSettings,'invert',1)
+g.invertY()
 assert.deepEqual(readPhoneSettings(),g.phoneSettings)
 near(g.drag(0),[.168*.6,.084*.6])
-near(g.drag(0,'mouse'),[.168,-.084])
+near(g.drag(0,'mouse'),[.168,.084])
 near(g.drag(0,'touch',true),[.2*.6,.1*.6])
 const heading=g.turnGoal,feet=g.pos.clone()
 assert.match(g.reset(),/Recenter camera/)
@@ -49,7 +50,12 @@ assert.equal(g.turnGoal,heading)
 assert.equal(g.lookGoal,0)
 assert.deepEqual(g.pos,feet)
 for(const view of [1,2]){
- near(g.drag(view),[.2*1.6,-.08*1.6])
+ if(view===1)near(g.drag(view),[.2*1.6,-.08*1.6])
+ else {
+  const before=g.aim.clone()
+  near(g.drag(view),[0,0])
+  assert.ok(g.aim.distanceTo(before)>0,"City view must pan instead of rotating")
+ }
  g.reset()
  assert.equal(g.mode,view)
  near([g.aim.x,g.aim.z,g.azimuth,g.tilt],[-4,-20,view===1?1:0,view===1?.42:.79])

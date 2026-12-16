@@ -1,5 +1,6 @@
-// Stored edits are [west,north,east,south,surface] in whole street metres.
+// Stored edits are [west,north,east,south,surface,optional section] in whole street metres.
 // A block matching a civic right of way overrides it. Other links reserve land.
+import {maxRow,sectionIssue,sectionRate,renderSection} from './streetSection.js'
 import {footprint,overlap,protectedLand} from './plots.js'
 
 export const emptyGrid=()=>Array.from({length:8},()=>[])
@@ -38,6 +39,9 @@ export function additions(id,edits=[]){
  const fixed=blocks(id)
  return edits.filter(r=>!fixed.some(b=>same(b,r)))
 }
+// The 3D picker and the street planner must agree on the editable links.
+// Alderton passages can be removed with the Passage tool, never widened.
+export const editableBlocks=(d,grid,fixed=blocks(d))=>fixed.concat(d?additions(d,grid):[])
 const orient=r=>vertical(r)?[r[1],r[0],r[3],r[2]]:r.slice(0,4)
 const parallel=(a,b)=>vertical(a)===vertical(b)&&orient(a)[1]===orient(b)[1]
 export function networkRoads(id,edits=[]){
@@ -62,12 +66,13 @@ export function networkRoads(id,edits=[]){
  return roads
 }
 const touch=([x,z,u,v],[a,b,c,d])=>x<=c&&a<=u&&z<=d&&b<=v
-export function reserve([x,z,u,v,type]){
- const h=type==='road'?6.5:2
+export function reserve([x,z,u,v,type,design]){
+ const h=design?design[0]/2:type==='road'?6.5:2
  return [(x+u)/2,(z+v)/2,(u-x)/2+h,(v-z)/2+h,'Street project']
 }
 export function corridors(id,edits){
- return additions(id,edits).map(reserve)
+ const other=additions(id,edits)
+ return edits.filter(r=>other.includes(r)||r[5]).map(reserve)
 }
 const publicWays=['Street project','Cross street','Main street','East road','Forest walk','Cedar walk','Pier trail','Lantern walk','Crossing']
 export function obstacles(land,plots){
@@ -84,9 +89,16 @@ export function checkGrid(id,edits,areas=[]){
  if(!Array.isArray(edits)||edits.length>36)return 'Keep the district within 36 street edits.'
  const fixed=blocks(id),extra=[],original=streets(id)
  for(const r of edits){
-  if(!Array.isArray(r)||r.length!==5||!r.slice(0,4).every(Number.isInteger)||!['road','walk'].includes(r[4]))return 'Invalid street.'
-  if(fixed.some(b=>same(b,r))||!id&&passages.some(b=>same(b,r))){
-   if(r[4]==='road')return 'Already a street.'
+  if(!Array.isArray(r)||![5,6].includes(r.length)||!r.slice(0,4).every(Number.isInteger)||!['road','walk'].includes(r[4]))return 'Invalid street.'
+  const existing=fixed.some(b=>same(b,r))
+  if(r.length===6){
+   const issue=sectionIssue(r,maxRow(id,existing,vertical(r)))
+   if(issue)return issue
+   if(id>=6||!id&&!existing)return 'Choose a street block.'
+   if(existing&&id&&areas.some(a=>overlap(a,reserve(r))))return 'Narrow the right of way to clear neighbouring plots.'
+  }
+  if(existing||!id&&passages.some(b=>same(b,r))){
+   if(r[4]==='road'&&!r[5])return 'Already a street.'
    continue
   }
   const [x,z,u,v,kind]=r
@@ -102,7 +114,7 @@ export function checkGrid(id,edits,areas=[]){
    const [l,t,h]=orient(r),[a,b,c]=orient(s)
    const gap=Math.max(l-c,a-h)
    if(t===b&&gap===0)continue
-   if(gap<=0&&Math.abs(t-b)<(kind==='road'?6:2)+(s[4]==='walk'||id>=6?2:6))
+   if(gap<=0&&Math.abs(t-b)<(r[5]?r[5][0]/2:kind==='road'?6:2)+(s[5]?s[5][0]/2:s[4]==='walk'||id>=6?2:6))
     return 'Too close to a parallel street or path.'
   }
   extra.push(r)
@@ -123,20 +135,23 @@ export function restoreGrid(grid,plots){
  })
 }
 // Charge only for final differences. Planning, erasing drafts and undo are free.
+export const identical=(a,b)=>same(a,b)&&a[4]===b[4]&&JSON.stringify(a[5])===JSON.stringify(b[5])
 export function quote(before,after){
  let cost=0,count=0
- for(const r of after)if(!before.some(b=>same(r,b)&&b[4]===r[4])){
-  cost+=Math.ceil(length(r)*(r[4]==='road'?.68:.29))+4;count++
+ for(const r of after)if(!before.some(b=>identical(r,b))){
+  cost+=Math.ceil(length(r)*sectionRate(r))+4;count++
  }
  for(const b of before)if(!after.some(r=>same(r,b))){
   cost+=Math.ceil(length(b)*.16)+2;count++
  }
  return {cost,count}
 }
-export function streetScene(id,edits,{flat,box,end,white,asphalt,paving,wood},width=5){
+export function streetScene(id,edits,kit,width=5){
+ const {flat,box,end,white,asphalt,paving,wood}=kit
  const fixed=blocks(id)
  for(const r of edits){
   const [x,z,,,kind]=r,ns=vertical(r),old=fixed.some(b=>same(b,r))
+  if(r[5]){renderSection(r,kit,old);continue}
   const offset=old?6:!id?width:0,n=length(r)-2*offset
   const xy=(s,k)=>ns?[x+k,z+offset+s]:[x+offset+s,z+k]
   function stripe(s,k,len,w,y,color,m=0,mat=0){

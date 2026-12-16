@@ -1,4 +1,9 @@
+import {dragX,dragY} from './cameraDrag.js'
+import {station} from './listening.js'
+import {lastChance,traces,inTown,spruceSpan,districts,mileposts} from './lastChance.js'
+import {portsNorth} from './northernRoutes.js'
 import {surveyForest,width,length,colors,hash,inside,clamp} from './longwater.js'
+import {isCut,pieces,workPoint} from './forestFootprint.js'
 const {floor,abs,min,max,hypot}=Math
 const raster=[]
 function relief(zones){
@@ -54,7 +59,9 @@ export function atlas(canvas,f,select){
  const fingers=new Map()
  const project=p=>[w/2+(p.x-x)*scale,h/2+offset+(p.z-z)*scale]
  const inverse=(a,b)=>({x:x+(a-w/2)/scale,z:z+(b-h/2-offset)/scale})
- function draw(p=current,land=overlay){
+ let preview=null
+ function draw(p=current,land=overlay,proposal=preview){
+  preview=proposal
   current=p;overlay=land
   w=canvas.clientWidth;h=canvas.clientHeight
   if(!w||!h)return
@@ -91,12 +98,56 @@ export function atlas(canvas,f,select){
    sites.forEach(s=>mark(s,s.label,'#f6d69f'))
    gates.forEach((s,i)=>s&&mark(s,s.name,'#cee6f9',i>=6?-1:1,0,'town'))
   }
+  if(!land)mark(station,zoom<2?'':'Listening station','#91e1bd',-1,0,'town')
+  if(!land)for(const q of portsNorth)mark(q,q.name,'#ffc64d',1,0,'town')
+  if(!land){
+   if(scale>.12){
+    g.strokeStyle='#dca85e';g.lineWidth=3
+    g.beginPath();g.moveTo(...project(districts[0]));g.lineTo(...project(spruceSpan));g.stroke()
+    for(const q of [...mileposts,districts[0],spruceSpan])mark(q,q.name,'#9bdcca',1,0,'town')
+    for(const t of traces.slice(1))mark(t,scale>.24?t.name:'','#f0b575',t.metres===124||t.metres===284?-1:1,0,'town')
+   }
+   mark(lastChance,'Last Chance','#f0b575',-1,zoom===1?-8:0)
+  }
   for(const q of [...f.pins,...f.projects])mark(q,zoom>22?q.name:'',q.use==null?'#87dfdd':'#ffa96e',1,0,'town')
+  function corridor(q,planned){
+   if(!q?.points?.length)return
+   const ink=planned?q.error?'#ff9e7d':'#fff1ac':q.retired!=null||q.planted!=null?'#a7e7a9':!q.open?'#ff975a':isCut(q)?'#e2ad77':q.type==='single'||q.type==='double'?'#90eff2':'#f7e4cb'
+   g.save()
+   g.strokeStyle=ink;g.fillStyle=ink;g.lineCap='round'
+   if(!q.error&&isCut(q)){
+    const [u,v]=project(q.points[0]),r=max(4,scale*32)
+    g.globalAlpha=.55;g.fillRect(u-r,v-r,r*2,r*2)
+    g.globalAlpha=1;g.strokeRect(u-r,v-r,r*2,r*2)
+   }else{
+    for(const bore of [false,true]){
+     const list=q.error?[]:pieces(q),r=list[0]?.r||2
+     g.lineWidth=max(planned?3:2,r*scale*2)
+     g.setLineDash(bore?[4,6]:[]);g.globalAlpha=bore?.6:.92
+     g.beginPath()
+     if(q.error&&!bore)q.points.forEach((pt,i)=>i?g.lineTo(...project(pt)):g.moveTo(...project(pt)))
+     let last=null
+     for(const s of list){
+      if(!!s.bore!==bore){last=null;continue}
+      if(!last)g.moveTo(...project(s.a))
+      g.lineTo(...project(s.b));last=s
+     }
+     g.stroke()
+    }
+    if(planned)for(const pt of q.points){
+     g.globalAlpha=1;g.beginPath();g.arc(...project(pt),5,0,7);g.fill()
+    }
+   }
+   g.restore()
+   if(!planned&&zoom>6)mark(workPoint(q),zoom>32?q.name:'',ink,1,0,'town')
+  }
+  for(const work of f.works||[])corridor(work,false)
+  corridor(preview,true)
   if(f.last)mark(f.last,'','#75cbff')
   if(p){
    const [u,v]=project(p)
    g.lineWidth=2;g.strokeStyle='#fff1bd';g.beginPath();g.arc(u,v,11,0,7);g.stroke()
-   if(zoom>60){
+   if(zoom>60&&(land||scale<=.12||!inTown(p.x,p.z))){
     const [ax,ay]=project({x:floor(p.x/1000)*1000,z:floor(p.z/1000)*1000})
     g.strokeRect(ax,ay,scale*1000,scale*1000)
     if(land)g.strokeRect(u-32*scale,v-32*scale,64*scale,64*scale)
@@ -128,7 +179,7 @@ export function atlas(canvas,f,select){
    if(spread)magnify(n/spread,(u.x+v.x)/2,(u.y+v.y)/2)
    spread=n;return
   }
-  if(p.t>4){x-=dx/scale;z-=dy/scale;draw()}
+  if(p.t>4){x-=dragX(dx)/scale;z-=dragY(dy)/scale;draw()}
  }
  canvas.onpointercancel=e=>fingers.delete(e.pointerId)
  canvas.onpointerup=e=>{

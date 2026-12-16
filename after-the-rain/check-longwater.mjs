@@ -27,6 +27,11 @@ assert.equal(s.cash,1500)
 for(const [i,[title,cost,net,required]] of uses.entries()){
  const p=centre(land.find(k=>zone[k]===required&&!checkSite(f,centre(k),i)))
  const balance=s.cash,before=income(f)
+ if(i===4){
+  assert.match(commission(s,p,i,title),/Connect this site/)
+  assert.equal(s.cash,balance)
+  continue
+ }
  assert.equal(commission(s,p,i,title),'')
  assert.ok(commission(s,p,i,title))
  assert.equal(s.cash,balance-cost)

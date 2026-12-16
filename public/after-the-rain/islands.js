@@ -1,3 +1,5 @@
+import {village as lanternVillage} from './lanternScene.js'
+import {pierMarket} from './fishingScene.js'
 import {spruce,spruceRoom,bookFixtures} from './bookshop.js'
 import {ports} from './passage.js'
 const {PI,sin,cos,abs,max,min,hypot}=Math
@@ -17,6 +19,15 @@ export function terminal(api,id,h){
    for(let y of [.53,1])box((endX+right)/2,y,z+s*5.77,right-endX,.05,.06,steel)
   }
   for(let j=-4;j<=4;j++)box(endX+1.4,.073,z+j*.82,1.72,.023,.31,0xe6b95b)
+ }
+ if(id===5||id===7){
+  box(x,1.82,z-3.04,1.27,1.84,.09,0xeac58a)
+  sign(x,2.54,z-2.98,1.18,.25,'LONGWATER   1961','#1b5653','#ffe4aa')
+  for(let i=-5;i<=5;i++)box(x,1.88+i*.085,z-2.96,.94*Math.sqrt(1-(i/6)**2),.087,.018,0xb84c30)
+  box(x,2.37,z-2.94,.045,.15,.025,iron)
+  box(x,1.87,z-2.85,.83,.47,.05,iron)
+  for(const k of [-1,1])box(x+k*.14,1.86,z-2.81,.063,.21,.04,cream)
+  sign(x,1.18,z-2.98,1.18,.24,'GUIDING US HOME','#1b5653','#ffe4aa')
  }
  const y=3.67
  // Ribbed gable, glazed barrel or alternating sawtooth shell.
@@ -204,6 +215,19 @@ export function village(a){
  store(-25,15,fishing?'BELLHAVEN CANNERY':'NARROWS SUPPLY',fishing?red:pine,fishing?20:14)
  if(fishing){
   store(-25,33,'NET LOFT',0x3c5366)
+  if(a.fishery?.smoke){
+   // A rack and brick flue in the cannery's south loading bay.
+   facade(-31,21.7,-PI/2,()=>{
+    box(0,1.48,-.36,2.48,2.85,.92,0x593328,0,wood)
+    for(let j=0;j<3;j++)box(0,1.04+j*.52,.23,2.42,.067,.68,iron)
+    box(0,2.67,.16,2.6,.51,.14,iron)
+    sign(0,2.67,.24,2.48,.45,'CEDAR SMOKEHOUSE','#48271c','#ffe6c4',true)
+    box(0,3.9,-.7,.52,2.18,.49,slate)
+   })
+   block(-31,21.7,.61,1.24)
+   landmark('Cedar Smokehouse',-35,21.7)
+   end()
+  }
   pole(-19.7,8,22,1.51,16,0x6c4b40);pole(-19.7,15.7,22,1.69,.68,iron)
   for(let j=0;j<4;j++){
    box(-31.8,.71,27+j*2,2.19,1.37,1.7,hulls[j])
@@ -211,6 +235,7 @@ export function village(a){
   }
   end()
  }else{
+  lanternVillage(a,a.restoredPark)
   for(let z of [28,34]){table(-29,z);table(-23,z);block(-26,z,4.45,1.6)}
   end()
  }
@@ -247,6 +272,7 @@ export function village(a){
   end()
  }
  landmark('Ferry landing',-75,0);landmark('Floatplane dock',-62,-44)
+ pierMarket(a)
  landmark('Fishing pier',-65,46);landmark('Lantern walk',8,-44)
 }
 

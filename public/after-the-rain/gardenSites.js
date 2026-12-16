@@ -6,6 +6,7 @@ import {overlap,footprint} from './plots.js'
 export function gardenSites(state,coords){
  const sites=[]
  state.lots.forEach((lot,i)=>{
+  if(coords[i]?.frontage)return
   const park=lot.style===4
   if(!park&&!(i>=24&&lot.style===6&&!lot.newWork))return
   if(state.jobs.some(job=>job.i===i))return

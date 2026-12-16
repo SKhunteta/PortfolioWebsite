@@ -1,3 +1,4 @@
+import {portsNorth} from './northernRoutes.js'
 import {ageBands,places,populations} from './census.js'
 import {profilesFor} from './migration.js'
 import {zoningPanel} from './development.js'
@@ -73,6 +74,13 @@ export function demographics(s,metrics,view,btn,row){
    out+='<hr>'+row('Five-year projection',fmt(Math.max(0,Math.round(end+rate*5))))+'<p>Continues the average daily change over '+fmt(days)+' days. Future projects and housing limits may change the trend.</p>'
   }else out+='<p>A five-year projection appears after 90 days of records.</p>'
   if(d<0)out+='<hr><small>Compare towns</small>'+places.map(i=>btn('censusTown-'+i,name(i)+' · '+fmt(live?counts[i]:y.areas[i].end)+' &nbsp; ('+signed((live?counts[i]:y.areas[i].end)-y.areas[i].start)+')','action')).join('')
+  if(d<0&&live&&s.north){
+   const settlements=s.longwater?.projects?.filter(p=>p.village)||[]
+   const total=portsNorth.reduce((a,q)=>a+s.north.towns[q.id].count,0)+sum(settlements,p=>p.village.population)
+   out+='<hr><small>Longwater · Northern communities</small>'+portsNorth.map(q=>row(q.name,fmt(s.north.towns[q.id].count))).join('')+
+    (settlements.length?'<small>Longwater · Settlements</small>'+settlements.map(p=>row(p.name,fmt(p.village.population))).join('')+btn('worldMap','Manage settlements','action'):'')+
+    row('Longwater residents',fmt(total))+row('Sound and Longwater',fmt(total+now))+btn('north-board','Northern routes','action')
+  }
  }else if(tab===1){
   out+='<h3>Moves within the Sound</h3>'+routes(y,ids,row)+'<hr><small>From outside the Sound</small>'+
    row('New residents',fmt(total('arrivals')))+row('Former visitors',fmt(total('visitors')))+row('Recruited workers in rentals',fmt(total('workers')))+

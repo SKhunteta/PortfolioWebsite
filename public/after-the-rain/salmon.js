@@ -1,3 +1,4 @@
+import {impact} from './forestIndustry.js'
 import {dateOf} from './calendar.js'
 import {season} from './seasons.js'
 import {walkLegs,walkBody} from './streetlife.js'
@@ -24,6 +25,7 @@ export function restore(s){
  }
  return x
 }
+const spawningBonus=s=>min(15,Math.floor((s.fishery?.spawners||0)/450))
 export function nursery(s){
  // The editable edge of Stillwater starts 18 metres inland. On the first
  // blocks by West Fork, roofs and paving shed water into the small creeks.
@@ -36,7 +38,7 @@ export function nursery(s){
  }
  for(const [x,,,,kind] of s.region?.grid?.[4]||[])if(kind==='road'&&x<=-78)hard+=6
  const {open,wood}=s.salmon||blank()
- return max(10,28+(open?30:0)+(wood?32:0)+min(10,shade)-min(32,hard))
+ return min(100,max(10,28+spawningBonus(s)+(open?30:0)+(wood?32:0)+min(10,shade)-min(32,hard)-impact(s).fish))
 }
 
 export function daily(s){
@@ -46,6 +48,7 @@ export function daily(s){
  if(x.broods.some(b=>b.year===year))return
  x.broods=x.broods.filter(b=>b.year>=year-3)
  x.broods.push({year,fry:nursery(s)})
+ if(s.fishery)s.fishery.spawners=0
 }
 
 // Only the view uses the festival calendar. Daily landing fees are always
@@ -57,9 +60,10 @@ export function run(s,preview=false){
  const fry=s.salmon?.broods?.find(b=>b.year===brood)?.fry??60
  const ocean=.93+.11*cos((year-2042)*2.3)
  const strength=round(fry*ocean*([0,0,0,0,0,0,0,.23,.53,1,.94,.44,0][month]||0))
- const shifts=!strength?0:strength>=79?3:strength>=40?2:1
- const cases=round(strength*1.7)
- return {year,brood,fry,strength,shifts,cases,fees:round(cases/18)}
+ const allowance=round(strength*1.7),share=(s.fishery?.coho??100)/100
+ const cases=round(allowance*share),landed=strength*share
+ const shifts=!cases?0:landed>=79?3:landed>=40?2:1
+ return {year,brood,fry,strength,allowance,shifts,cases,fees:round(cases/18)}
 }
 
 const works={
@@ -87,7 +91,7 @@ const shiftsText=n=>n===0?'Off season':n+' shift'+(n===1?'':'s')+' · 05:00–'+
 export function panel(s,d,btn){
  if(d!==4&&d!==6&&d!==0)return ''
  const a=run(s,true)
- return '<p><b>West Fork coho</b> · '+(a.shifts?a.cases+' cases at Bellhaven. Look for red backs under the bridge and the coho special at Drift Coffee.':'Fish return July through November. Try Autumn to catch the run.')+'</p>'+
+ return '<p><b>West Fork coho</b> · '+(a.shifts?a.cases+' cases at Bellhaven. Look for red backs under the bridge and the coho special at Drift Coffee.':a.strength?'Fishing is closed. Watch the run under the bridge.':'Fish return July through November. Try Autumn to catch the run.')+'</p>'+
   stamp('visit','Watch from West Fork Bridge',btn)+stamp('landing','Visit Bellhaven Cannery',btn)+
   btn(d===4?'hydro':'yard','Manage the salmon run','action')
 }
@@ -95,12 +99,14 @@ export function fishery(s,btn,row){
  const a=run(s),x=s.salmon||blank()
  const year=a.year+(dateOf(s.day??0).getUTCMonth()>=5?1:0)
  let h='<hr><small>Stillwater to Bellhaven · West Fork coho</small>'+
-  row('Landings today',a.cases+' cases · +$'+a.fees+'k')+row('Cannery',shiftsText(a.shifts))+
+  row('Landings today',a.cases+' cases · +$'+a.fees+'k')+row('Cannery',a.strength&&!a.cases?'Conservation closure':shiftsText(a.shifts))+btn('fisheries','Fishing fleet, quotas & pier markets','action')+
   '<p>'+a.brood+' fry shelter index · '+a.fry+'/100. Coho run July–November, strongest in September and October. Ocean conditions vary each year.</p>'
  if(s.sound?.view)h+='<p>Season preview changes the scene. Accounts follow the civic date.</p>'
  h+=stamp('landing','Visit the cannery',btn)+stamp('visit','Watch from West Fork Bridge',btn)+
   '<p>On 1 June '+year+', we count the young fish. After two winters in the river and a year at sea, survivors return in '+(year+3)+'.</p>'+
   row('Next fry count · forecast',nursery(s)+'/100')+
+  (spawningBonus(s)?row('Coho protected by quotas','+'+spawningBonus(s)+' points'):'')+
+  (impact(s).fish?row('Longwater sediment','−'+impact(s).fish+' points'):'')+
   '<p>'+ (x.open?'A small bridge keeps the spring channel open in winter.':'A steep pipe cuts off the warm spring refuge.')+' '+
   (x.wood?'Stranded cedar shelters fry in floods.':'Young fish have lost the calm pools under the roots.')+
   ' Parks and trees near the west bank help. Paving it hurts.</p>'
@@ -121,7 +127,7 @@ export function observations(s,d,pos){
   return [{id:'drift-coho',title:'Fresh at Drift Coffee',kind:'fish',x:-33,z:-12,phase:String(a.year),
    text:'The chalk fish is back on the board at Drift. Ida saves the collars for the crew coming off shift.'}]
  const fork=d===4,x=fork?-135:-36,z=fork?52:15
- if(!a.shifts||Math.hypot(pos.x-x,pos.z-z)>13)return []
+ if(!(fork?a.strength:a.shifts)||Math.hypot(pos.x-x,pos.z-z)>13)return []
  const phase=a.year+'-'+a.shifts
  return [{id:fork?'fork-coho':'bellhaven-catch',title:fork?'The bridge count':'Tam’s second bell',kind:'fish',x,z,phase,
   text:fork?'A silver back turns red in the shallows. These fish first came up through the gravel in '+a.brood+'.':
@@ -209,7 +215,7 @@ export function draw({s,d,pos,t,push,models:m,actors}){
    push(m.log,-132.7,-2.86,36.4,-.14)
   }
   const a=run(s,true)
-  if(!a.shifts)return
+  if(!a.strength)return
   // Upstream on the north side of the deck. Each fish rises briefly,
   // flicks its tail in the faster water, then dives before cycling back.
   for(let i=0;i<5+round(.22*a.strength);i++){

@@ -1,0 +1,40 @@
+#lantern{color:#213738;background:#f8efd9;border:none;border-radius:14px;box-shadow:0 25px 70px #07191bab;width:min(92vw,510px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;margin:auto;padding:0;touch-action:pan-y}
+#lantern::backdrop{background:#081c24ad}
+#lantern header,#lantern footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#lantern header{position:sticky;top:0;z-index:1;justify-content:space-between;padding:6px 12px 6px 20px;background:#193e40;color:#fff1c8;font:600 13px system-ui}
+#lantern section{padding:20px}
+#lantern small{font:700 11px system-ui;text-transform:uppercase;letter-spacing:.13em;color:#9c442c}
+#lantern h2{font:normal 28px/1.08 Georgia,serif;color:#153d41;margin:6px 0 15px;letter-spacing:-.02em}
+#lantern p{white-space:pre-line;font:17px/1.48 Georgia,serif;color:#2e403d;margin:12px 0 16px}
+#lantern button{background:#1b5554;color:#fff7de;font:600 14px system-ui;min-height:44px;border:none;border-radius:7px;padding:9px 14px;cursor:pointer;touch-action:manipulation}
+#lantern header button{background:#ffffff19;min-width:44px;font-size:20px}
+#lantern button:hover{background:#903e25}
+#lantern button:focus-visible{outline:3px solid #eb922b}
+#lantern .entry{display:flex;justify-content:space-between;align-items:center;width:100%;margin:7px 0;text-align:left}
+#lantern svg{display:block;width:100%;margin:8px 0 12px;border-radius:5px;max-height:40dvh}
+#lantern input{width:100%;accent-color:#1b5554;touch-action:pan-x;height:32px}
+#lantern .film{background:#122b30;padding:6px 10px;border-radius:8px;margin-bottom:10px}
+#lantern .film svg{filter:sepia(.25)}
+#lantern .film.lake svg{filter:sepia(.6) contrast(.94)}
+#lantern .film output{font:13px monospace;color:#fff3ce}
+#lantern .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:235px;margin:8px auto}
+#lantern .pad button{font-size:20px;padding:4px}
+#lantern .pad button:first-child{grid-column:2}
+#lantern .pad button:nth-child(2){grid-column:1}
+#lantern .controls{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#lantern .controls button{padding-inline:11px}
+#lantern button:disabled{background:#657573;color:#e2e6df;cursor:default}
+#lantern [data-ll=advance]{background:#9b4228}
+#lantern .board svg{margin:0 0 6px}
+#lantern .pixel [role=status]{font-size:clamp(11px,3.6vw,14px)}
+#lantern .pixel{background:#122534;color:#a0ffde;font:700 14px monospace;text-align:center;border:6px solid #213938;border-radius:6px;padding:8px}
+#lantern .pixel svg{max-height:31dvh}
+#lantern .letter{font:italic 19px/1.65 Georgia,serif;background:repeating-linear-gradient(transparent 0 30px,#54778640 30px 31px)}
+@media(max-height:560px){#lantern .pixel{float:left;width:59%;margin-right:2%}#lantern .pad{margin:3px auto}#lantern footer{clear:both}#lantern section{padding:9px}#lantern p{font-size:15px}#lantern h2{font-size:20px}}
+#lantern svg{height:auto;stroke:none}
+#lantern .manuscript{border-block:1px solid #b3936b;margin-bottom:15px;padding:4px 12px;background:#f3e5c8}
+#lantern .manuscript p{font:15px/1.65 "Courier New",monospace}
+#lantern header{flex-wrap:nowrap}
+#lantern header button{flex:none}
+#lantern .entry span{font-size:12px;color:#ffebbb}
+#lantern .film input{min-height:40px}

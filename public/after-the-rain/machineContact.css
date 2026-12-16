@@ -1,0 +1,18 @@
+.mc-encounter button{white-space:normal;min-height:44px}
+.mc-contact{margin:12px 0;border:1px solid #35555b;border-radius:5px;background:#0a1b20;overflow:hidden}
+.mc-contact svg{display:block;width:100%;height:auto;stroke:none}
+.mc-contact figcaption{color:#f5e5c3;padding:9px 5px;font-size:13px;text-align:center}
+.mc-wave{opacity:0;transform-box:fill-box;transform-origin:center;animation:mc-wave ease-out}
+.mc-eyes{transform-box:fill-box;transform-origin:center;animation:mc-blink 4.8s infinite}
+.mc-hover{animation:mc-hover 2.1s ease-in-out infinite alternate,mc-correct 6s ease-in-out infinite}
+.mc-drift{animation:mc-drift 3.5s ease-in-out infinite,mc-correct 6s ease-in-out infinite}
+.mc-pair{animation:mc-hover 1.7s ease-in-out infinite alternate,mc-correct 6s ease-in-out infinite}
+.mc-pair .mc-eyes{animation:mc-amber 2.9s ease-out,mc-blink 4.8s infinite}
+@keyframes mc-wave{from{transform:scale(.94);opacity:1}to{transform:scale(2.45);opacity:0}}
+@keyframes mc-blink{0%,68%,72%,100%{transform:scaleY(1)}70%{transform:scaleY(.13)}}
+/* Match the paired lifts in robotMotion.js without replacing the underlying drift. */
+@keyframes mc-correct{0%,4.83%,6%,10%,100%{translate:0 0}2.42%{translate:0 -4px}8%{translate:0 -2.3px}}
+@keyframes mc-hover{from{transform:translateY(3px)}to{transform:translateY(-5px)}}
+@keyframes mc-drift{0%,100%{transform:translate(0,3px)}25%{transform:translate(2px,-7px)}34%{transform:translate(3px,-3px)}70%{transform:translate(1px,-6px)}}
+@keyframes mc-amber{64%,89%{stroke:#ffbd60}}
+@media(prefers-reduced-motion:reduce){.mc-contact *{animation:none!important}}

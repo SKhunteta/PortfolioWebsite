@@ -1,3 +1,4 @@
+import {menuFor} from './restaurants.js'
 import {groundCount,upper,sectors,active,frontage,signs} from './premises.js'
 import {bookseller,bookRoom,spruce} from './bookshop.js'
 import {gardenAt,gardenSites} from './gardenSites.js'
@@ -11,7 +12,10 @@ export const office=p=>p.style<4&&p.layout===4
 export function venueType(p,d){
  if(!frontage(p,d)||office(p)||bookseller(p,d))return
  const b=p.tenants?.[0]
- if(b)return active(b)?({0:'cafe',5:'bar',28:'bar',35:'bar'})[b.k]:undefined
+ const primary=active(b)&&({0:'cafe',5:'bar',28:'bar',35:'bar'})[b.k]
+ if(primary)return primary
+ if(active(b)&&menuFor(b)?.taproom)return 'taproom'
+ if(p.tenants?.some(b=>active(b)&&menuFor(b)))return 'restaurant'
  if(!signs(p).length)return p.shop===6?'bar':p.shop===0?'cafe':undefined
 }
 export const openShop=(p,i)=>p?.style<4&&(shopDoors.includes(i)||p.tenants?.[0]?.k===6||venueType(p,0))&&

@@ -1,6 +1,7 @@
 /* Keep the scene edge-to-edge. Inset its controls separately so touch
    coordinates still line up with the canvas and the floating stick. */
 @media (pointer:coarse), (any-pointer:coarse) and (max-width:1024px){
+ .glass{backdrop-filter:none}
  body{
   --safe-top:max(var(--pad),env(safe-area-inset-top));
   --safe-bottom:max(var(--pad),env(safe-area-inset-bottom));
@@ -22,9 +23,8 @@
  #brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #status{flex-shrink:0}
  #hud nav{bottom:var(--safe-bottom)}
- #design{right:var(--safe-right);bottom:var(--safe-bottom)}
  #landTool{top:calc(var(--safe-top) + 62px);right:var(--safe-right)}
- #letter,#guide,#tip,#message{top:calc(var(--safe-top) + 54px)}
+ #letter,#guide,#message{top:calc(var(--safe-top) + 54px)}
  #letter:not(.hide)~:is(#stick,#walkSpeed,#near,#landTool){visibility:hidden}
  #letter .letterCopy small{padding-right:22px}
  #letter{left:var(--safe-left);max-width:calc(100% - var(--safe-left) - var(--safe-right))}
@@ -50,7 +50,6 @@
  #architect .drawingGrid{grid-template-columns:repeat(6,minmax(44px,1fr))}
  #architect .paper{overflow-x:auto}
  @media(max-width:780px){
-  #hud nav{left:var(--safe-left);right:calc(var(--safe-right) + 62px)}
  }
  @media(max-width:365px){
   body{--pad:9px}
@@ -75,7 +74,6 @@
   #architect[open]{padding-left:var(--safe-left);padding-right:var(--safe-right);padding-bottom:var(--safe-bottom)}
   @media(max-height:600px){
    #crouch{left:calc(max(22px,env(safe-area-inset-left)) + 94px)}
-   #tip{left:calc(var(--safe-left) + 202px);width:min(400px,100% - var(--safe-left) - var(--safe-right) - 202px)}
    #letter{top:calc(var(--safe-top) + 52px)}
    #letter .letterCopy small{padding-right:0}
    #regionInfo{padding:14px}

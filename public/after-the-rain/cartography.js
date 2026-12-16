@@ -1,3 +1,5 @@
+import {drawCurbs} from './siteSurvey.js'
+import {nameText} from './stationDesign.js'
 import {corridors,streetScene} from './streetGrid.js'
 import {localWalks} from './sound.js'
 import {plant} from './nursery.js'
@@ -5,17 +7,20 @@ import {railColor} from './rail.js'
 import {tenantFirm} from './commerce.js'
 // Draw the same static scenes in plan, without switching districts, advancing
 // simulation time, or allocating any meshes in the game's WASM heap.
-import {quay,cityStops,cityTrack,siteX,cityLimits} from './quay.js'
+import {quay,cityStops,cityTrack,siteX,siteZ,cityLimits} from './quay.js'
 import {sceneSeed,settlementScene,industrySites} from './district.js'
 import {valleyStop} from './valley.js'
 import {airportMarks,terminalScene} from './airport.js'
 import {ports} from './passage.js'
 import {terminal} from './islands.js'
 import {lotFrame,footprint,overlap} from './plots.js'
+import {lotUse,uses} from './fuel.js'
+import {millRoute,exitsFor,roads} from './highways.js'
 import * as river from './millRiver.js'
 import {foodType,storeFrame} from './groceries.js'
 import {forkTrack,spanSeconds} from './works.js'
 import {inks,locate,stopsOf} from './bus.js'
+import {drawNorth,northernSites} from './northernScene.js'
 
 const {min,max,cos,sin,abs}=Math
 const noop=()=>{}
@@ -25,12 +30,13 @@ const bounds=[
  [-232,-210,209,132],[-131,-214,209,120],[-95,-120,211,120],[-95,-120,211,120]
 ]
 export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.customName||(!id&&coords[i].name)){
- const corridor=id===-1,extent=corridor?[-310,72,310,river.length-108]:bounds[id]
- const region=state.region,faces=[],marks=[],houses=[],plots=corridor?[]:region.plots[id]
+ const corridor=id===-1,north=id>=8
+ const extent=north?[-132,-296,[543,736,302][id-8],142]:corridor?[-310,72,310,river.length-108]:bounds[id]
+ const region=state.region,faces=[],marks=[],houses=[],plots=corridor||north?[]:region.plots[id]
  const edits=region.grid?.[id]||[]
  const cleared=plots.map(p=>footprint(p,.22)).concat(corridors(id,edits))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
- const landmark=(name,x,z)=>marks.push({name,x,z})
+ const landmark=(name,x,z,extra)=>marks.push({name:nameText(name),x,z,...extra})
  let seed=sceneSeed(id),ox=0,oz=0,angle=0
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const point=(x,z)=>[ox+x*cos(angle)+z*sin(angle),oz+z*cos(angle)-x*sin(angle)]
@@ -81,12 +87,20 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   rect(0,6,0,9.32*sx,8.49*sz,roof,'house')
   houses.push({x:ox,z:oz,w:9.32*sx,d:8.49*sz,angle})
  }
- const api={...context,id,box,flat,tree,facade,stampMesh,clears,cleared,landmark,rand,
+ const api={station:region.stations?.[id]||undefined,...context,id,box,flat,tree,facade,stampMesh,clears,cleared,landmark,rand,
   reset:n=>seed=n,pick:list=>list[Math.floor(rand()*list.length)],end:()=>({}),
   wall:noop,pole:noop,ball:noop,block:noop,sign:noop,bench:noop,table:noop,lamp:noop,win:[0,0],leaves:[6,7,8],
   white:0xffffff,steel:0x526062,wood:1,paving:2,concrete:3,asphalt:4,brick:5,
   tri:(a,b,c,col,m)=>polygon([a,b,c],col,m),quad:(a,b,c,d,col,m)=>polygon([a,b,c,d],col,m)}
+ // Remote ports use the same static scene pass but have no city grid or
+ // editable parcels. The public walk list includes landing and airport stops.
+ if(north){
+  const location={at:id}
+  drawNorth({...api,landmark:noop},location)
+  return {id,beds:[],bounds:extent,faces:faces.sort((a,b)=>a.y-b.y),marks:northernSites(location),parcels:[],houses}
+ }
  if(corridor){
+  api.highway=region.highways?.[millRoute]!=null&&region.highways[millRoute]>=0
   for(let i=0;i<river.length/river.span;i++)river.section(api,i,0)
  }else if(!id){
   const scene=quay(api)
@@ -97,6 +111,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
   industrySites(id,region.industry,api)
  }
  streetScene(id,edits,api,state.street)
+ if(!id)drawCurbs(state,coords,api)
  if(ports[id]){
   terminal(api,id,region.sea.halls[id])
   if(id<6)landmark('Ferry landing',...ports[id].berth)
@@ -107,16 +122,21 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
  const parcels=(id?plots:coords).map((site,i)=>{
   const p=id?site:state.jobs.find(j=>j.i===i&&j.p.style<4)?.p||state.lots[i]
   const store=foodType(p,id),park=p.style===4,house=p.style===7
-  let [x,z,w,d]=id?footprint(p):[store?site.x:siteX(site,p),site.z,p.d/2,p.w/2]
+  let [x,z,w,d]=id?footprint(p):[store?site.x:siteX(site,p),house?site.z:siteZ(site,p),p.d/2,p.w/2]
   if(!id&&p.style>=4&&!store){w=8;d=8.9}
-  const building=p.style<4||house||store||id&&p.style===8
+  const use=lotUse(p)
+  const building=p.style<4||house||store||id&&p.style===8||use===4
   const vacant=!id&&i>=24&&p.style===6&&!p.newWork
-  const color=vacant?'#58744f':park||id&&p.style===10?'#6c9855':store?'#eeb868':building?'#d3b998':p.style===6?'#39474b':'#899697'
+  const color=Number.isInteger(p.exitIndex)?'#2477a8':use===1?'#46ccbd':use===2?'#f17d55':use===4?'#99b7bd':vacant?'#58744f':park||id&&p.style===10?'#6c9855':store?'#eeb868':building?'#d3b998':p.style===6?'#39474b':'#899697'
   const firm=tenantFirm(p,id)
-  const name=(p.customName&&projectName(p,i))||firm?.name||store?.name||projectName(p,i)
-  if(name)marks.push({name,x,z,custom:!!(p.customName||firm)})
+  const name=(p.customName&&projectName(p,i))||firm?.name||store?.name||(use&&uses[use])||projectName(p,i)
+  if(name)marks.push({name,x,z,lot:i,custom:!!(p.customName||firm||use)})
   const parcel={x,z,w:w*2,d:d*2,color,building:!!building,house}
-  if(store){
+  if(use===4){
+   const frame=id?lotFrame(p):{scaleX:1,scaleZ:1},a=id?p.r*Math.PI/2:site.angle
+   const offset=-2.83*frame.scaleZ
+   parcel.structure={x:x+sin(a)*offset,z:z+cos(a)*offset,angle:a,w:16.44*frame.scaleX,d:6.32*frame.scaleZ}
+  }else if(store){
    const f=storeFrame(p,id?null:site)
    const [u,v,a,b]=f.block(0,(f.back+f.front)/2,f.side*2,f.front-f.back)
    parcel.structure={x:u,z:v,w:a,d:b}
@@ -124,7 +144,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
    const f=lotFrame(p),a=p.r*Math.PI/2,offset=-f.center*f.scaleZ
    parcel.structure={x:x+sin(a)*offset,z:z+cos(a)*offset,angle:a,
     w:(house?9.32:f.width)*f.scaleX,d:(house?8.49*14/16:f.depth)*f.scaleZ}
-  }else if(house)parcel.structure={x,z,w:8.49*p.d/16,d:9.32*p.w/16}
+  }else if(house)parcel.structure={x,z:siteZ(site,p),w:8.49*p.d/16,d:9.32*p.w/16}
   if(house)houses.push(parcel.structure)
   return parcel
  })
@@ -187,6 +207,11 @@ export function transit(g,plan,region,seconds,xy,showRail=true,showBuses=true){
  function rail(path,stops,building=false){
   line(path,'#112935',5,building);line(path,building?railColor:'#85e9d3',2.6,building)
   for(const p of stops)dot(p,'#a2f1de',6)
+ }
+ for(const {x,z,index,age} of exitsFor(region,id)){
+  const [u,v]=xy([x,z])
+  dot([x,z],age<0?'#ff853e':'#2477a8',9)
+  g.font='bold 11px Arial';g.fillStyle='#fff6dc';g.fillText(roads[index].number,u,v+4)
  }
  if(showRail&&(region.rail[id]||region.railWork?.[id]!=null)){
   const {x,from,to}=cityTrack

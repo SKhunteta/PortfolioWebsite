@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import {loadGame} from './headless-game.mjs'
 
 const game=await loadGame(`
- export function frame(scene,dt,pan){
+ export function start(){walkAt(0,65,0,0)}
+ export function frame(scene,dt,pan,speed=0){
+  pos.z-=speed*dt
   t+=dt
   yaw+=pan
   panel=scene==='journal'?'pip':''
@@ -12,8 +14,11 @@ const game=await loadGame(`
   moveActors(dt)
   const shell=moving.find(([m])=>m===actors.pip)
   const visor=moving.find(([m])=>Object.values(actors.eyes).includes(m))
-  const [,x,,z,angle]=shell
+  const [,x,y,z,angle]=shell
+  const [u,v,d]=project(x,y,z)
   return {shell:shell.slice(1),visor:visor.slice(1),angle,
+   bearing:angleDelta(Math.atan2(x-pos.x,pos.z-z),yaw),
+   visible:d>0&&u>=0&&u<W&&v>=0&&v<H,range:hypot(x-pos.x,z-pos.z),
    offset:angleDelta(angle,Math.atan2(pos.x-x,pos.z-z))}
  }
  export function speak(){react('pleased',1.18)}
@@ -48,9 +53,39 @@ facePlayer('journal')
 lookAway('street')
 game.speak()
 facePlayer('street')
+// A stationary camera should see Pip leave and come back without a cut.
+game.start()
+let out=0,returned=false,prior
+for(let i=0;i<160;i++){
+ const {shell,range,visible}=game.frame('street',.1,0)
+ assert(range>=1.19&&range<=3.401)
+ if(prior)assert(Math.hypot(shell[0]-prior[0],shell[2]-prior[2])<.6,'Pip jumped')
+ if(!visible)out++
+ else{if(out>=20)returned=true;out=0}
+ prior=shell
+}
+assert(returned,'Pip should wander out of view for a while and return')
+// Turning to find a hovering Pip should not move it around the player.
+game.start()
+let last
+for(let i=0;i<60;i++)last=game.frame('street',.1,0)
+assert(!last.visible)
+const found=game.frame('street',.1,last.bearing)
+assert(found.visible)
+assert(Math.hypot(found.shell[0]-last.shell[0],found.shell[2]-last.shell[2])<.05)
+game.start()
+for(let i=0;i<60;i++)last=game.frame('street',.1,0,1.84)
+assert(!last.visible)
+for(let i=0;i<10;i++)last=game.frame('journal',.1,0)
+assert(last.visible&&last.range<2,'Opening the notebook calls Pip back')
+for(let i=0;i<36;i++){
+ const {range}=game.frame('street',.25,0,8.2)
+ assert(range<=3.401,'Pip fell behind at cycling speed')
+}
+previous=null
 for(const ride of ['train','regional']){
  game.speak()
  facePlayer(ride)
  lookAway(ride)
 }
-console.log('Pip turns, reactions, journal and train rides passed')
+console.log('Pip roaming, turns, reactions, journal and train rides passed')

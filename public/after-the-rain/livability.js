@@ -1,3 +1,8 @@
+import {roadStress} from './roadEnvironment.js'
+import {parkingEffects} from './parking.js'
+import {station} from './fuel.js'
+import {roadImpact} from './highways.js'
+import {publicBenefits} from './communitySites.js'
 import {coverage} from './bus.js'
 import {edges} from './passage.js'
 import {active,sectorFor} from './premises.js'
@@ -19,7 +24,7 @@ export function livability(s,d,metrics={}){
  const r=s.region||{},life=r.life?.[d]||{},works=r.works?.[d]
  const [school,care,walk,green,culture,travel]=amenities[d]
  const plots=(d?r.plots?.[d]:s.lots)||[]
- let clinics=0,venues=0,art=0,lights=0,vacant=0,paths=0,trees=0,parking=0
+ let clinics=0,venues=0,art=0,lights=0,vacant=0,paths=0,trees=0,parking=0,gas=0
  for(let i=0;i<plots.length;i++){
   const p=plots[i]
   if(!p)continue
@@ -30,6 +35,7 @@ export function livability(s,d,metrics={}){
   trees+=p.trees||0
   if(p.light||p.style===11)lights++
   if(p.style===6)parking++
+  if(station(p)===2)gas++
   if(p.art||p.style===13||p.style===5)art++
   if(p.cover||p.style===9||p.style===12)paths++
   if(p.vacancy)vacant++
@@ -53,13 +59,19 @@ export function livability(s,d,metrics={}){
  // only updates when the player visits and would bias migration decisions.
  const valleyTraffic=d<6&&!life.filtered?5+(r.estates?.[d]||0)*2-(rail?3:0):0
  const traffic=d?valleyTraffic:Math.min(14,(metrics.jam||0)/2)
+ const [education,access,music]=publicBenefits(s,d)
+ const {open,works:closures,lifts}=roadImpact(r,d,plots)
+ const curb=parkingEffects(r,d),stress=roadStress(s,d)
+ const air=Math.round((stress.exhaust+stress.tires)/11)
+ const noise=Math.round(stress.noise/10)
+ const reclaimed=r.reclaimed?.[d]||0
  const factors={
-  Education:points(school+crossing*9+(life.rack?7:0)+(training?16:0)+bus*.4),
-  Healthcare:points(care+Math.min(42,clinics*25)+transit*.22),
-  'Street safety':points(57+Math.min(15,lights*3)-Math.min(20,vacant*5)-traffic+crossing*9+(life.filtered?10:0)),
-  Walkability:points((d?walk:metrics.walk??walk)+crossing*10+(life.dry?8:0)+(works===2?5:0)+Math.min(14,paths*3+bike*2)-Math.min(18,parking*3)-traffic*.5),
-  Nature:points(green+Math.min(32,trees*1.2)+(works===1?10:works===2?-5:0)-(r.estates?.[d]||0)*4),
-  Culture:points((d?culture:metrics.culture??culture)+Math.min(35,venues*8+art*4)+(life.tables?6:0)),
+  Education:points(school+education-noise+crossing*9+(life.rack?7:0)+(training?16:0)+bus*.4),
+  Healthcare:points(care-air+Math.min(42,clinics*25)+transit*.22),
+  'Street safety':points(57+Math.min(15,lights*3)-Math.min(20,vacant*5)-traffic-open*3-closures*2-lifts+crossing*9+(life.filtered?10:0)),
+  Walkability:points(access+(d?walk+curb.walk:metrics.walk??walk)+reclaimed-curb.bike+crossing*10+(life.dry?8:0)+(works===2?5:0)+Math.min(14,paths*3+bike*2)-Math.min(18,parking*3)-traffic*.5-(d?open*3+lifts:0)),
+  Nature:points(green+curb.nature-open*4-gas*3+Math.min(32,trees*1.2)+(works===1?10:works===2?-5:0)-(r.estates?.[d]||0)*4),
+  Culture:points(music+(d?culture:metrics.culture??culture)+Math.min(35,venues*8+art*4)+(life.tables?6:0)),
   Transit:transit
  }
  const scores=Object.values(factors)

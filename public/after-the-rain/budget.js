@@ -1,4 +1,13 @@
-import {run} from './salmon.js'
+import {serviceCost} from './settlementLinks.js'
+import {civicCost} from './atlasSettlementModel.js'
+import {frontage} from './coastRoad.js'
+import {impact} from './forestIndustry.js'
+import {roadMaintenance} from './roadEnvironment.js'
+import {parkingBudget} from './parking.js'
+import {garage} from './garages.js'
+import {fuelReport} from './fuel.js'
+import {roadBudget} from './highways.js'
+import {report} from './fisheries.js'
 import {floorArea} from './architecture.js'
 import {income as forestIncome} from './longwater.js'
 
@@ -13,26 +22,39 @@ function siteCost(p,town){
  return 0 // parking, paths, plants and street furniture
 }
 
-export function dailyBudget(state,lots,operations,fleet){
+export function dailyBudget(state,lots,operations,fleet,books){
  const r=state.region
  let sites=lots.reduce((n,p)=>n+siteCost(p,false),0)
  for(const town of r.plots)for(const p of town)sites+=siteCost(p,true)
  const forest=forestIncome(state.longwater)
- sites=Math.round(sites+forest*.2+r.estates.reduce((n,count)=>n+count,0))
+ const env=impact(state),forestCare=env.cleanup+env.upkeep+serviceCost(state.longwater)
+ const villageServices=state.longwater?.projects?.reduce((n,p)=>n+civicCost(p),0)||0
+ sites=Math.round(sites+villageServices+forest*.2+r.estates.reduce((n,count)=>n+count,0))
  // Two original stops share the Sound Line. New branches start paying on opening.
  const rail=3*(r.rail.filter(Boolean).length-1)+state.transit
  // Ferry operating costs are already in fleet.net. Split them out once for display.
  const ferries=fleet.upkeep
- const salmon=Number.isSafeInteger(state.day)?run(state).fees:0
- const receipts=operations+salmon+forest+fleet.net+ferries
- const upkeep=sites+rail+ferries
+ const fish=Number.isSafeInteger(state.day)?report(state):null
+ const salmon=fish?.salmon.fees??0,fishFees=fish?.fees??0
+ const {upkeep:highways,fees,parking}=roadBudget(r,lots)
+ const garages=[lots,...r.plots.slice(2,6)].reduce((n,sites)=>n+sites.reduce((sum,p)=>sum+garage(p).upkeep,0),0)
+ const fuel=fuelReport(r,lots)
+ const curb=parkingBudget(state,lots,books),roadCare=roadMaintenance(state)
+ const road=frontage(r)
+ const coastTax=Math.round(road.jobs*.018+road.people*.004)
+ const coastCare=Math.round(road.sites*.18+road.people*.002)
+ const receipts=coastTax+curb.fees+fuel.fees+fees+operations+salmon+fishFees+forest+fleet.net+ferries
+ const upkeep=coastCare+forestCare+roadCare+curb.upkeep+sites+rail+ferries+highways+parking+garages+fuel.upkeep
  const surplus=receipts-upkeep
  const services=Math.floor(Math.max(0,surplus)*.75)
  const reserve=Math.min(6000,3000+20*upkeep)
  // Only new operating surpluses are rebated. Never confiscate a grant or an
  // older save's balance, and do not let a deficit compound into permanent debt.
- const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash))
- const shortfall=Math.max(0,-surplus-Math.max(0,state.cash))
+ // Add back today's paid portion when testing reserve headroom. Then
+ // reconcile only the unpaid portion, including any change in the forecast.
+ const advanced=state.finance?.advanced??0
+ const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash+advanced))
+ const shortfall=Math.max(0,advanced-(surplus-services-rebate)-Math.max(0,state.cash))
  const income=surplus-services-rebate+shortfall
- return {receipts,forest,salmon,sites,rail,ferries,services,reserve,rebate,shortfall,income}
+ return {receipts,upkeep,coastTax,coastCare,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,fishFees,sites,rail,ferries,services,reserve,rebate,shortfall,income}
 }

@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 import {evaluate,suggestions,placeStops} from './demand.js'
 import {paintPlan,drawPlan,transit} from './cartography.js'
 import {roadsFor,sketch,locate,closest,lengthOf,inks,routeName,valid,cost,busAt,busDelay,stopsOf,looped} from './bus.js'
@@ -6,7 +7,7 @@ export function dispatch({state,id,data,petition,name,here,pos,plan,commit,board
  const root=document.createElement('dialog')
  root.id='dispatch'
  root.setAttribute('aria-label','Bus route studio')
- root.innerHTML=`<section><header><small>Alderton Transit &nbsp; / &nbsp; Bus routes</small><h2>${name}</h2></header>
+ root.innerHTML=`<section><header>${feedbackButton}<small>Alderton Transit &nbsp; / &nbsp; Bus routes</small><h2>${name}</h2></header>
  <div class="streetPlan"><canvas aria-label="Sketch a bus route on the street map"></canvas></div>
  <footer><span class="keydot"></span> Stop · <span style="color:#f8a096">○ Unserved</span> · <span style="color:#89dfd0">● Served</span> · <span style="color:#ffd27a">● Draft</span> · ◆ Destination</footer></section>
  <aside><button class="dismiss" aria-label="Close bus planner" data-b="exit">×</button>

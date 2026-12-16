@@ -3,26 +3,24 @@ import {stationLoss} from './growth.js'
 import {stopsOf,locate} from './bus.js'
 import {valleyStop} from './valley.js'
 // Frontage concessions stay with the premises. Editing the use ends the lease.
-import {firms,frontage,sectors,tenantList,active} from './premises.js'
+import {firms,frontage,businessFor,tenantList,active,grantFits,validGrant,groundCount} from './premises.js'
 export {firms,frontage}
 export function tenantFirm(p,id){
- const b=tenantList(p)[0]
- if(b&&frontage(p,id))return {...sectors[b.k],name:b.name}
- const f=Number.isInteger(p?.business)&&firms[p.business-1]
- return f&&frontage(p,id)&&f.shop===p.shop?f:null
+ const b=p?.tenants?.slice(0,groundCount(p)).find(Boolean)
+ if(b&&frontage(p,id))return {...businessFor(b),name:b.name}
+ return p&&validGrant(p,id)?firms[p.business-1]:null
 }
-export function eligible(s,id,i){
+export function eligible(s,id,i,k){
  const p=(id?s.region.plots[id]:s.lots)[i]
- return frontage(p,id)&&!p.layout&&!tenantFirm(p,id)&&!p.protected&&(id||!s.jobs.some(j=>j.i===i))
+ return frontage(p,id)&&!p.layout&&!tenantFirm(p,id)&&!p.protected&&(id||!s.jobs.some(j=>j.i===i))&&(k===undefined||grantFits(p,k))
 }
 // Allocate each household to the nearest branch of each business. A second
 // cafe across the street splits local trade instead of duplicating it.
 export function trade(stock,coords,id,points,region){
  const branches=[]
  stock.forEach((p,i)=>{
-  if(tenantList(p).length)return
-  const f=tenantFirm(p,id)
-  if(f)branches.push({i,f,at:id?p:coords[i],customers:0})
+  if(p?.tenants?.[0]||!p?.business||!validGrant(p,id))return
+  branches.push({i,f:firms[p.business-1],at:id?p:coords[i],customers:0})
  })
  for(const p of points){
   const nearest=new Map()
@@ -47,7 +45,7 @@ export function trade(stock,coords,id,points,region){
  }
  stock.forEach((p,i)=>{
   for(const b of tenantList(p).filter(active)){
-   const f={...sectors[b.k],name:b.name}
+   const f={...businessFor(b),name:b.name}
    branches.push({i,f,at:id?p:coords[i],customers:b.customers,jobs:b.jobs,loss:b.loss})
    jobs+=b.jobs
    income+=b.tax
@@ -58,7 +56,7 @@ export function trade(stock,coords,id,points,region){
 }
 export function invite(s,id,i,k){
  const f=firms[k]
- if(!f||!eligible(s,id,i)||s.cash<f.grant)return false
+ if(!f||!eligible(s,id,i,k)||s.cash<f.grant)return false
  Object.assign((id?s.region.plots[id]:s.lots)[i],{business:k+1,shop:f.shop})
  delete (id?s.region.plots[id]:s.lots)[i].vacancy
  s.cash-=f.grant
@@ -75,7 +73,7 @@ export function commercePanel(s,id,coords,points,choice,{row,btn,money,address})
   h+=btn('commerce','‹ All businesses','action')+'<h3>'+f.name+'</h3><p>Sign a flexible storefront for a one-time grant of '+money(f.grant)+'. Homes above stay occupied. The opening forecast uses nearby homes. Operating results begin next budget.</p>'
   const offers=[]
   stock.forEach((p,i)=>{
-   if(!eligible(s,id,i))return
+   if(!eligible(s,id,i,choice))return
    const list=stock.slice()
    list[i]={...p,shop:f.shop,business:choice+1}
    const next=trade(list,coords,id,points,s.region)

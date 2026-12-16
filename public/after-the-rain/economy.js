@@ -1,5 +1,10 @@
+import {report as landings} from './fisheries.js'
+import {restaurant} from './restaurants.js'
+import {roadExposure,footfallLoss} from './roadEnvironment.js'
+import {exitsFor} from './highways.js'
+import {canReachJob} from './sprawl.js'
 import {dailyCall} from './seasons.js'
-import {powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList} from './premises.js'
+import {businessFor,powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList,validGrant} from './premises.js'
 import {foodReport} from './groceries.js'
 import {totals} from './housing.js'
 import {roster,record,placeName} from './people.js'
@@ -48,7 +53,7 @@ export function initEconomy(s){
   const copy={...p}
   for(const key of ['tenants','layout','offices','vacancy'])delete p[key]
   readSpace(copy,p,d)
-  if(tenantList(p).length||p.layout||!firms[p.business-1]||!frontage(p,d)||firms[p.business-1].shop!==p.shop)delete p.business
+  if(p.tenants?.[0]||!validGrant(p,d))delete p.business
   for(const b of tenantList(p)){
    if(ids.has(b.uid))b.uid=++e.serial
    ids.add(b.uid);e.serial=max(e.serial,b.uid)
@@ -63,6 +68,7 @@ function news(s,d,text){
  e.news.length=min(42,e.news.length)
 }
 const worker=p=>p.house===undefined&&p.status==='housed'&&p.age>=18&&p.age<66&&(p.role<0||p.role>2)
+import {impact,industryJobs} from './forestIndustry.js'
 export function refresh(s){
  const e=s.economy
  if(!e)return
@@ -70,7 +76,10 @@ export function refresh(s){
  const taken=new Set(),people=[...(roster(s)?.values()||[])].filter(worker)
  for(const d of districts){
   const pool=people.filter(p=>p.d===d),byId=new Map(pool.map(p=>[p.id,p]))
-  const tenants=stock(s,d).flatMap(tenantList)
+  const tenants=[],workplaces=new Map()
+  stock(s,d).forEach((p,i)=>{
+   for(const b of tenantList(p)){tenants.push(b);workplaces.set(b,i)}
+  })
   let impact=0
   for(const b of tenants){
    if(b.owner&&(!byId.has(b.owner)||taken.has(b.owner)))b.owner=0
@@ -79,18 +88,30 @@ export function refresh(s){
   for(const b of tenants){
    b.staff=[]
    if(!active(b))continue
-   const f=sectors[b.k]
+   const f=businessFor(b)
    if(b.owner)b.staff.push(b.owner)
    for(const skilled of [true,false]){
     for(const p of pool){
      if(b.staff.length>=b.jobs)break
-     if(taken.has(p.id)||skilled&&!f.skills.includes(p.job))continue
+     if(taken.has(p.id)||b.cuisine&&p.job==='University student'||skilled&&!f.skills.includes(p.job))continue
+     if(!canReachJob(s,p,workplaces.get(b)))continue
      taken.add(p.id);b.staff.push(p.id)
     }
    }
    impact+=b.jobs*(f.pay>75?1.5:.65)*(b.homes?.2:1)*(b.local?.6:1)
   }
   e.pressure[d]=min(22,round(impact/(9+totals(s,d).vacant)))
+ }
+ const posts=industryJobs(s.longwater)
+ for(const p of people)delete p.forestry
+ for(const post of posts){
+  let places=post.count
+  for(const p of people){
+   if(taken.has(p.id)||p.role>=0||p.job==='University student'||p.d>=6)continue
+   taken.add(p.id)
+   p.forestry={name:post.name,job:post.job}
+   if(!--places)break
+  }
  }
 }
 // Split a finite pool of purchases across open visitor-facing businesses.
@@ -114,13 +135,14 @@ export function markets(s,c,tradeDay=s.day){
  const r=s.region,e=s.economy,people=[...roster(s).values()].filter(worker)
  const power=powerReport(s,true)
  const calendar=tradeDay===s.day?s:{day:tradeDay,sound:s.sound,region:r}
+ const fish=landings(s,tradeDay)
  const towns=[]
  for(const d of districts){
   const policy=e.policy[d],food=foodReport(s,c,d),housing=totals(s,d),sites=stock(s,d)
   const stops=r.lines.filter(l=>l.id===d).flatMap(l=>stopsOf(l).map(v=>locate(l.path,v)))
   const ferry=sum(edges(d),i=>r.sea.levels[i])
   const connected=d<6||edges(d).some(i=>r.sea.levels[i]&&other(i,d)<6)
-  const regularVisitors=([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
+  const regularVisitors=(1-impact(s).tourism/100)*([8,0,2,7,10,12,4,7][d]+(r.rail[d]?4:0)+min(6,ferry))*(d>=6&&!connected?.4:1)
   const call=dailyCall(calendar,d)
   const visitors=regularVisitors+min(15,Math.floor((call?.visitors||0)/120))
   const pool=people.filter(p=>p.d===d)
@@ -141,7 +163,7 @@ export function markets(s,c,tradeDay=s.day){
     if(!b)continue
     m.counts[b.k]++
     if(active(b)){
-     const f=sectors[b.k]
+     const f=businessFor(b)
      if(f.output)m.output[f.output]=(m.output[f.output]||0)+max(1,round(6*b.jobs/f.jobs))
      if(f.input)m.needs[f.input]=(m.needs[f.input]||0)+3
     }
@@ -153,7 +175,6 @@ export function markets(s,c,tradeDay=s.day){
   if(food.stores.length)m.needs.provisions=(m.needs.provisions||0)+food.stores.length*3
   if(d===6&&m.yard)m.needs.parts=(r.industry.job?6:2)
   if(d===2||d===3)m.output.produce=(m.output.produce||0)+(r.works[d]===2?6:2)
-  if(d===6)m.output.catch=(m.output.catch||0)+2
   if(d===4)m.output.logs=(m.output.logs||0)+2
   for(const a of food.points){
    const closest=new Map()
@@ -163,8 +184,36 @@ export function markets(s,c,tradeDay=s.day){
    }
    for(const {u} of closest.values())u.customers+=a.count
   }
+  // Co-located kitchens tie on distance. Share those households across
+  // the hall without creating a new pool of diners for every menu.
+  const halls=new Map()
+  for(const u of m.busy)if(u.b.k===2&&groundCount(u.p)>1){
+   if(!halls.has(u.p))halls.set(u.p,[])
+   halls.get(u.p).push(u)
+  }
+  for(const units of halls.values()){
+   const total=sum(units,u=>u.customers)
+   units.forEach((u,j)=>u.customers=floor((total+j)/units.length))
+  }
+  // A finite pool of travelers stops along East Road. Divide the potential
+  // visits over every shop entrance so adding empty units cannot mint sales.
+  if(d>=2&&d<=5){
+   const retail=m.units.filter(u=>u.p.style===8&&u.at.x>=145&&u.j<groundCount(u.p))
+   if(retail.length){
+    const pool=sum(exitsFor(r,d),e=>e.age<0?0:(e.kind===1?60:e.kind===2?12:32)*(1+min(e.age,90)/180))
+    for(const u of retail){
+     u.highway=floor(min(120,pool)/retail.length)
+     if(active(u.b)&&visitorShops.has(u.b.k))u.customers+=u.highway
+    }
+   }
+  }
   const severity=s.census?.towns?.[d]?.decline?.severity||0
   if(severity)for(const u of m.busy)u.customers=round(u.customers*(1-.42*severity))
+  // Local roadside exposure affects the walk-in catchment before ship visits.
+  for(const u of m.busy)if(u.customers&&d<6){
+   const loss=footfallLoss(roadExposure(s,d,u.at.x,u.at.z,u.p))
+   if(loss)u.customers=round(u.customers*(1-loss/100))
+  }
   cruiseTrade(m,call)
  }
  const supply={},demand={}
@@ -172,8 +221,21 @@ export function markets(s,c,tradeDay=s.day){
   for(const [key,n] of Object.entries(m.output))supply[key]=(supply[key]||0)+n*(m.connected?1:.2)
   for(const [key,n] of Object.entries(m.needs))demand[key]=(demand[key]||0)+n
  }
+ // Keep the baseline from year-round suppliers for automatic lease retries.
+ // Spring has no crab or coho. Only surplus oysters can be counted on then.
+ const leanSupply={...supply}
+ function land(d,key,amount){
+  if(!amount)return
+  const m=towns[d]
+  m.output[key]=(m.output[key]||0)+amount
+  supply[key]=(supply[key]||0)+amount*(m.connected?1:.2)
+ }
+ land(6,'catch',fish.supply[6])
+ land(7,'catch',fish.supply[7])
+ land(6,'provisions',fish.provisions)
+ if(fish.oysterFloor)leanSupply.catch=(leanSupply.catch||0)+fish.oysterFloor*(towns[7].connected?1:.2)
  for(const m of towns.filter(Boolean)){
-  m.supply=supply;m.demand=demand
+  m.supply=supply;m.leanSupply=leanSupply;m.demand=demand
   m.freight=min(1,(m.connected?.55:.05)+(m.rail?.15:0)+min(.18,m.ferry*.06)+(m.policy[4]?.28:0)+(supply.freight?.16:0))
   // A mainland connection lets each island trade through its neighbor as well.
   if(!m.connected&&r.sea.levels[5]&&towns[m.d===6?7:6].connected)m.freight=min(1,m.freight+.35)
@@ -191,10 +253,11 @@ export function suitability(m,u,f){
  add(a?18:0,'Local specialty')
  add(min(11,round((u.area-f.min)/14)),'Floor space')
  add(passers?10:0,'Transit nearby')
+ if(u.highway&&visitorShops.has(f.k))add(min(18,u.highway),'Highway visitors')
  add(u.p.cover?4:0,'Sheltered frontage')
  add(policy[1]||publiclyRun.includes(u.layout)?9:0,'Lower rent')
- add(policy[2]||skilled(m,f)>1?7:0,'Skilled workers')
- add(m.housing.vacant>=4?5:f.jobs>30?-7:0,'Workforce housing')
+ add(policy[2]||(!m.leanSeason&&skilled(m,f)>1)?7:0,'Skilled workers')
+ add(!m.leanSeason&&m.housing.vacant>=4?5:f.jobs>30?-7:0,'Workforce housing')
  if(f.k<7||f.k>=24&&f.k<=30||[10,16,20].includes(f.k))add(min(22,round(u.homes/2)),'Nearby households')
  if([0,2,6,9,10,14,25,26,27,28,29,35].includes(f.k))add(round(m.visitors*.9),'Visitors')
  if([7,14,15,21,31,32].includes(f.k))add(policy[3]?16:-6,'Broadband')
@@ -205,7 +268,10 @@ export function suitability(m,u,f){
  if([17,22].includes(f.k))add(m.works===2?10:0,'Orchards')
  if(f.mw)add(round(m.freight*14)-6,'Freight connections')
  if(f.input)add(m.supply[f.input]?6:-4,'Regional suppliers')
- add(-min(32,max(0,m.counts[f.k]-(u.b?.k===f.k?1:0))*12),'Competitors')
+ // Different menus still compete for the same diners, but less directly.
+ const others=max(0,m.counts[f.k]-(u.b?.k===f.k?1:0))
+ const same=f.id?m.units.filter(v=>v.b&&v.b!==u.b&&v.b.cuisine===f.id).length:others
+ add(-min(32,same*12+min(12,(others-same)*3)),'Competitors')
  add(-round(u.loss/2),u.loss<0?'Station footfall':'Street works')
  return {score:max(0,min(100,score)),reasons}
 }
@@ -250,6 +316,16 @@ export function decide(s,c,d,action){
  const e=s.economy,towns=markets(s,c),m=towns[d],f=sectors[k]
  const unit=m.free.find(u=>u.i===i&&u.j===j)
  const cooldown=()=>e.wait[d][k]>s.housing.cycle
+ if(verb==='kitchen'){
+  const r=restaurant(args[0])
+  if(!r||!unit||s.cash<r.grant||!suitability(m,unit,businessFor({k:2,cuisine:r.id})))return
+  s.cash-=r.grant
+  // Hire from a forecast now. Do not post receipts before settlement.
+  const b=open(s,unit,2,{name:r.name,cuisine:r.id,opening:0})
+  b.jobs=accounts(m,{...unit,b,customers:unit.homes}).jobs
+  refresh(s)
+  return r.name+' opened in '+placeName(d)+' · '+r.type+' · '+r.hours
+ }
  if(verb==='policy'&&policies[k]){
   m.policy[k]=!m.policy[k]
   return policies[k][0]+(m.policy[k]?' enabled.':' disabled.')
@@ -286,9 +362,8 @@ export function decide(s,c,d,action){
   }
   s.cash-=cost
   open(s,unit,k,{opening:f.jobs>25?3:2,holiday:n===1?8:0,local:n===2,homes:n===3,green:n===4,small:n===5})
-  const vote=pressure>=5?-4:n===3||n===2||n===4?2:0
-  s.trust=max(0,min(100,s.trust+vote))
-  if(vote)news(s,d,vote<0?'Renters protested the deal with '+f.name+'. Trust fell by four.':'Residents backed the terms for '+f.name+'. Trust rose by two.')
+  if(pressure>=5)news(s,d,'Renters protested the deal with '+f.name+' over rising housing costs.')
+  else if([2,3,4].includes(n))news(s,d,'Residents backed the terms for '+f.name+'.')
  }else return
  refresh(s)
  return f.type+' approved in '+placeName(d)+'.'
@@ -296,7 +371,7 @@ export function decide(s,c,d,action){
 const lowSeason=36
 // All operating figures are in thousands per representative budget period.
 export function accounts(m,u){
- const b=u.b,f=sectors[b.k],fit=suitability(m,u,f)?.score||0
+ const b=u.b,f=businessFor(b),fit=suitability(m,u,f)?.score||0
  const cap=ceil(f.jobs*(b.small?.5:1))
  const local=b.owner||b.coop
  const shared=publiclyRun.includes(u.layout)
@@ -343,7 +418,7 @@ function operate(s,m,u){
  return (old>=4)!==(b.bad>=4)||b.age===1
 }
 function departure(s,m,u){
- const b=u.b,f=sectors[b.k]
+ const b=u.b,f=businessFor(b)
  const next=choices(m,f).find(v=>v.score>=62&&v.score>(suitability(m,u,f)?.score||0)+10&&v.u.p!==u.p&&!v.u.b&&!v.u.p.tenants?.[v.u.j])
  u.p.tenants[u.j]=null
  u.p.vacancy=5
@@ -360,21 +435,22 @@ function departure(s,m,u){
 }
 // Do not automatically repeat a failed lease on the strength of a high
 // site score alone. Forecast actual sales, including the next low season.
-function viable(m,u,k,owner){
+function viable(m,u,k,owner,cuisine){
  if(!m.wait[k])return true
- const f=sectors[k],rivals=m.busy.filter(v=>v.b.k===k)
- const customers=sum(m.food.points,a=>{
+ const f=businessFor({k,cuisine}),rivals=m.busy.filter(v=>v.b.k===k)
+ const customers=(visitorShops.has(k)?u.highway||0:0)+sum(m.food.points,a=>{
   const d=distance(a,u.at)
   return d<=f.radius&&!rivals.some(v=>distance(a,v.at)<=d)?a.count:0
  })
  // Include the new firm's own effect on rents and on the regional market.
- // A one-day cruise visit cannot sustain a year-round storefront.
- const market={...m,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
+ // Check repeat leases without a cruise call, transient skills or vacant
+ // workforce housing. Trade school training still counts.
+ const market={...m,leanSeason:true,supply:m.leanSupply,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
   pressure:min(22,m.pressure+ceil(f.jobs*(f.pay>75?1.5:.65)/(9+m.housing.vacant)))}
  market.counts[k]++
  if(f.input)market.demand={...m.demand,[f.input]:(m.demand[f.input]||0)+3}
- if(f.output)market.supply={...m.supply,[f.output]:(m.supply[f.output]||0)+6*(m.connected?1:.2)}
- const {revenue,cost,tax}=accounts(market,{...u,customers,b:{k,owner}})
+ if(f.output)market.supply={...market.supply,[f.output]:(market.supply[f.output]||0)+6*(m.connected?1:.2)}
+ const {revenue,cost,tax}=accounts(market,{...u,customers,b:{k,owner,cuisine}})
  return revenue>cost+tax
 }
 function arrivals(s,m,towns){
@@ -383,9 +459,9 @@ function arrivals(s,m,towns){
  const eligible=u=>!(u.p.vacancy>1)&&!u.p.tenants?.[u.j]
  for(const {b} of m.busy){
   if(b.good<12||b.branch||m.counts[b.k]>=2||m.wait[b.k]>m.cycle)continue
-  const spot=choices(m,sectors[b.k]).find(v=>eligible(v.u)&&v.score>=62&&viable(m,v.u,b.k))
+  const spot=choices(m,businessFor(b)).find(v=>eligible(v.u)&&v.score>=62&&viable(m,v.u,b.k,undefined,b.cuisine))
   if(!spot)continue
-  open(s,spot.u,b.k,{name:b.name,branch:true})
+  open(s,spot.u,b.k,{name:b.name,branch:true,cuisine:b.cuisine})
   b.good=0
   if(b.owner)record(s,b.owner,'Opened a second location for '+b.name+'.')
   return true
@@ -409,8 +485,8 @@ export function settle(s,c,tradeDay=s.day){
  // Adopt the original six one-off grants without charging an existing lease twice.
  for(const d of districts)for(const p of stock(s,d)){
   if(p.vacancy>1){p.vacancy--;if(p.vacancy===1)changed.add(d)}
-  if(p.business&&frontage(p,d)&&firms[p.business-1]?.shop===p.shop){
-   open(s,{p,j:0,d},sectorFor(p.business-1),{opening:0})
+  if(p.business){
+   if(validGrant(p,d))open(s,{p,j:0,d},sectorFor(p.business-1),{opening:0})
    delete p.business;changed.add(d)
   }
  }
@@ -439,4 +515,25 @@ export function balance(s,d){
   }
  }
  return net
+}
+
+// A deliberate use conversion includes the first operator. Secondary units
+// remain available for recruitment. Ordinary renovations never revive a
+// closed business, and the preview cannot allocate a real lease or staff.
+export function openingTenant(p,old,d){
+ if(!frontage(p,d))return
+ const layout=p.layout||0
+ if(frontage(old,d)&&(old.layout||0)===layout&&(layout||old.shop===p.shop))return
+ const area=spaces(p).find(u=>u.j===0)?.area
+ const preferred=layout?[0,10,2,17,8,20,16,12,19,9,11,2][layout]:[0,1,2,3,4,30,28][p.shop]
+ const fits=f=>f&&f.uses.includes(layout)&&f.min<=area&&(layout||f.shop===p.shop)
+ const f=fits(sectors[preferred])?sectors[preferred]:sectors.find(fits)
+ return f||null
+}
+export function fitFront(s,p,old,d){
+ const f=openingTenant(p,old,d)
+ if(!f)return p
+ if(!s)return {...p,shop:f.shop,tenants:[{k:f.k,name:f.name,opening:0}]}
+ open(s,{p,d,j:0},f.k,{jobs:f.jobs,opening:0})
+ return p
 }

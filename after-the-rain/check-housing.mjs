@@ -6,7 +6,7 @@ import {preset} from '../public/after-the-rain/plots.js'
 
 const coords=[{x:19,z:15,angle:-Math.PI/2},{x:19,z:35,angle:-Math.PI/2}]
 const tower={...preset(1),w:17,d:17,h:8,set:1,bays:5}
-const s={region:newRegion(),trust:70,transit:0,lots:[tower,preset(6)]}
+const s={region:newRegion(),transit:0,lots:[tower,preset(6)]}
 delete tower.reserve
 const cycle=()=>renew(s,coords,2100,(_,i)=>'Address '+i)
 initHousing(s,coords,2100)
@@ -31,7 +31,8 @@ assert.equal(city.wins,1)
 assert.equal(totals(s,0).petitions,0)
 const ids=city.sites[0].leases.map(h=>h.id)
 decide(s,0,0,preset(6),'Address 0')
-assert.ok(s.trust<70)
+assert.equal(city.overruled,1)
+assert.match(s.housing.news[0].msg,/residents opposed/)
 s.lots[0]=preset(6)
 handover(s,coords,2100,0,0,'Address 0')
 assert.equal(city.displaced,ids.length)
@@ -58,7 +59,7 @@ handover(s,coords,2100,4,0,'Stillwater','remove')
 assert.equal(totals(s,4).homes,0)
 // One market-rate home with a high asking rent. At 39% the lease is safe,
 // even if a prior save carried a few days of stress.
-const test={region:newRegion(),trust:70,transit:0,lots:[preset(7)]}
+const test={region:newRegion(),transit:0,lots:[preset(7)]}
 initHousing(test,coords,2100)
 const tick=(days,base=2100)=>{
  for(let i=0;i<days;i++)renew(test,coords,base,()=>'House')

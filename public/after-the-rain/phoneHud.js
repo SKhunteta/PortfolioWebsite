@@ -1,7 +1,7 @@
 // The game calls update on rendered frames, so paused views never start a
 // second timer. A held thumb counts as input even when it is not moving.
 export function installPhoneHud(hud,canvas){
- const letter=hud.querySelector('#letter'),tip=hud.querySelector('#tip')
+ const letter=hud.querySelector('#letter')
  const held=new Set()
  let last=performance.now(),quiet=false,waking=null,ignoreClick=false
  function wake(){
@@ -37,7 +37,7 @@ export function installPhoneHud(hud,canvas){
  document.addEventListener('visibilitychange',reset)
  return {
   update(enabled){
-   if(!enabled||held.size||!letter.classList.contains('hide')||!tip.hidden)return wake()
+   if(!enabled||held.size||!letter.classList.contains('hide'))return wake()
    if(quiet||performance.now()-last<4000)return
    if(hud.querySelector(':focus-visible'))return wake()
    quiet=true

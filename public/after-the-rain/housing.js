@@ -1,5 +1,8 @@
-import {officeArea} from './premises.js'
-import {floorArea} from './architecture.js'
+import {rememberAddresses} from './sprawl.js'
+import {roadExposure} from './roadEnvironment.js'
+import {transportCost} from './ownership.js'
+import {officeArea,upper} from './premises.js'
+import {floorArea,residentialArea} from './architecture.js'
 // Household rents and incomes are monthly dollars. Construction grants are in $k.
 // Each district mirrors its editable plots. A renovation retains the lease book.
 import {units} from './plots.js'
@@ -9,7 +12,24 @@ const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1e9
 const leaseDays=365
 export const rentCapPercent=5,stressDays=90
 export const shares=[0,10,20,30,50,75,100]
-export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.style<4?max(1,round((floorArea(p,true)-officeArea(p))/56)):0
+// Keep the original storefront's first-floor allowance when changing desks.
+// Hand-painted streets have their own ground layout. Only their actual
+// residential modules above it can house people.
+const originalFront=p=>!p.plan.ground||p.plan.ground.every(cell=>cell===2)
+const existingUnits=new WeakMap()
+// Summing a series of fractional bays can fall a few ulps below half a unit.
+const homesForArea=area=>round(area/56+1e-9)
+export function capacity(p,id){
+ if(!p)return 0
+ if(id)return units(p)
+ if(p.style===7)return 1
+ const top=upper(p)
+ if(!(p.style<4&&top<p.h))return 0
+ if(!p.plan?.layers)return max(1,homesForArea(floorArea(p,true)-officeArea(p)))
+ if(!originalFront(p))return homesForArea(residentialArea(p,top))
+ if(!p.plan.layers.some((l,i)=>i>=top&&(l.kind==='rooms'||l.kind==='cottages')&&l.cells.some(Boolean)))return 0
+ return max(1,existingUnits.get(p)||0,homesForArea(residentialArea(p,1)-officeArea(p)))
+}
 export const protectedCount=(p,id)=>ceil(capacity(p,id)*(shares[p?.reserve]||0)/100)
 export const grant=(p,old,id)=>max(0,protectedCount(p,id)-protectedCount(old,id))*6
 const district=()=>({sites:[],displaced:0,returned:0,left:0,arrivals:0,wins:0,overruled:0,trend:[]})
@@ -38,6 +58,7 @@ function assignUnits(r,n){
  }
 }
 export function initHousing(s,coords,lease){
+ rememberAddresses(s,coords)
  const last=s.housing,restore=last?.version===1&&valid(last.serial)&&valid(last.cycle)
  const m=s.housing={version:1,serial:restore?last.serial:0,cycle:restore?last.cycle:0,areas:[],queue:[],news:[]}
  if(restore){
@@ -53,10 +74,17 @@ export function initHousing(s,coords,lease){
   }
   stock(s,id).forEach((p,i)=>{
    if(!valid(p.reserve)||p.reserve>=shares.length)p.reserve=0
-   const n=capacity(p,id),r=register(),old=prev?.sites?.[i]
+   const r=register(),old=prev?.sites?.[i]
+   let n=capacity(p,id)
    d.sites.push(r)
    if(!n)return
    if(Array.isArray(old?.leases)&&valid(old.ask)&&old.leases.every(okTenant)){
+    // Older layered saves counted the first floor as housing. Honor occupied
+    // homes until redevelopment, without transferring them to new drafts.
+    if(!id&&p.plan?.layers&&originalFront(p)&&old.leases.length>n){
+     n=max(n,min(old.leases.length,round(residentialArea(p,upper(p))/56)))
+     existingUnits.set(p,n)
+    }
     r.leases=old.leases.slice(0,n)
     assignUnits(r,n)
     if(valid(old.addressId))r.addressId=old.addressId
@@ -85,6 +113,7 @@ export function asking(s,coords,base,id,i,p){
   const a=point(q,id,j,coords),dist=hypot(x-a.x,z-a.z)
   if(dist<38)premium+=(1-dist/38)*([4,5].includes(q.style)?145:q.style===6?-65:q.newWork?82:6*q.trees)
  })
+ if(s.region.highways?.some(age=>age!=null))premium-=roadExposure(s,id,x,z,p).rent
  return round(max(640,base*zoneFactor(id)*(1+(s.economy?.pressure?.[id]||0)/100)+premium))
 }
 function reachable(id,x,z,grid){
@@ -113,7 +142,7 @@ function news(m,id,msg){
 export function decide(s,id,i,p,label){
  const m=s.housing,d=m.areas[id],a=hearing(s,id,i,p)
  if(!a.signatures)return
- d.overruled++;s.trust=max(0,s.trust-min(12,2+ceil(a.signatures/12)))
+ d.overruled++
  news(m,id,label+' · '+a.signatures+' residents opposed the approved plan. “'+a.demand+'.”')
 }
 function displace(s,id,h){
@@ -182,7 +211,9 @@ export function renew(s,coords,base,label,migration){
      if(r.ask<h.rent)h.rent=max(h.rent-85,r.ask)
      else if(h.tenure%leaseDays===0)h.rent=min(r.ask,h.rent+Math.floor(h.rent*rentCapPercent/100))
     }
-    h.stress=h.rent>h.pay*.39?h.stress+1:0
+    // Private transport expenses reduce the income available to pay rent.
+    // Protected rent caps still apply to gross household pay.
+    h.stress=h.rent>(h.pay-transportCost(s,h))*.39?h.stress+1:0
     // Stagger voluntary moves across a roughly annual renewal window.
     // Only a fraction leave each time, so some families can span generations.
     if(h.stress<stressDays){
@@ -197,7 +228,7 @@ export function renew(s,coords,base,label,migration){
    if(serviceAt(s,id,x,z)){
     if(r.signers){
      news(m,id,label(id,i)+' · '+r.signers+' signatures. Residents celebrated new service.')
-     d.wins++;s.trust=min(100,s.trust+2)
+     d.wins++
     }
     r.wait=r.signers=0
    }else if(reachable(id,x,z,s.region.grid)&&(r.signers||r.leases.length>=18&&d.sites.filter(v=>v.signers).length<2)){

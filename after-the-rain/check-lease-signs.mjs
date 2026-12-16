@@ -5,7 +5,7 @@ import {signs} from '../public/after-the-rain/premises.js'
 const query=document.querySelector,panel=query('#panel')
 document.querySelector=k=>k==='#buildingName'?null:k==='#panel'?panel:query(k)
 const game=await loadGame(`
- export {state,build,shopAction,closePanel}
+ export {state,build,shopAction,closePanel,action,panel,draft}
  export function inspectFront(x,y,z,angle,touch=false){
   closePanel()
   pos.set(x+sin(angle)*2,y,z+cos(angle)*2)
@@ -15,7 +15,7 @@ const game=await loadGame(`
  }
  export function stageMarket(){
   town=3
-  const p={...preset(8),layout:3,r:1,x:95,z:60,w:16,d:14,vacancy:4}
+  const p={...preset(8),customName:'Pier Market',layout:3,r:1,x:95,z:60,w:16,d:14,vacancy:4}
   state.region.plots[town]=[p]
   Object.assign(state.region.life[town],{worksX:p.x,worksZ:p.z,worksStart:state.seconds})
   build()
@@ -26,7 +26,7 @@ const game=await loadGame(`
  }
 `)
 const lot=game.state.lots[0],cash=game.state.cash
-Object.assign(lot,{layout:1,tenants:[],vacancy:1,cover:false})
+Object.assign(lot,{layout:1,tenants:[],vacancy:1,cover:false,customName:'Harbor Arcade'})
 game.build()
 game.build() // Reuse the cached mesh
 const tap=j=>game.inspectFront(19-lot.d/2-.397,3.79,-15+(j-.5)*lot.w/2,-Math.PI/2)
@@ -50,7 +50,14 @@ assert.deepEqual(signs(lot),['FOR LEASE','SOON · Tidepool Books'])
 game.shopAction('eco-lease-0-1')
 assert.match(panel.innerHTML,/no longer available/)
 assert.equal(tap(0),'lease-0-0')
-assert.equal(tap(1),'design')
+// A pending tenant's sign opens the property inspection before editing.
+assert.equal(tap(1),'inspect')
+assert.match(panel.innerHTML,/Harbor Arcade/)
+assert.match(panel.innerHTML,/editProperty/)
+assert.ok(!game.draft)
+game.action('editProperty')
+assert.equal(game.panel,'design')
+assert.equal(game.draft.customName,lot.customName)
 game.closePanel()
 
 // The regional renderer scales and rotates this four-stall market.

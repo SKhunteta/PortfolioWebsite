@@ -5,7 +5,19 @@ export const cityLimits={west:-64.9,north:-274,east:296,south:160}
 export const publicPiers=[-4,33]
 export const cityTrack={x:-11,from:cityLimits.north-10,to:184}
 export const cityStops=[12,-65].map(z=>[cityTrack.x,z])
-export const siteX=(site,p)=>site.x-Math.sin(site.angle)*p.set
+// The street line stays fixed as depth changes. Setback translates both walls.
+export const parcelDepth=site=>site.x===19?17:14
+export const siteFront=(site,p)=>(p.style<4?parcelDepth(site):p.d)/2-(p.set||0)
+export const siteX=(site,p)=>site.x+Math.sin(site.angle)*(siteFront(site,p)-p.d/2)
+
+// Sideways distance is positive to the right when facing the building.
+// Parcel centres, road edits and assessments stay fixed. A split reserves
+// the north end until applySplits moves the address itself at handover.
+export function siteZ(site,p){
+ if(p.split&&p.style<4&&!site.frontage&&p.w<=10)return site.z-(18-p.w)/2
+ return p.sideShift?site.z-Math.sin(site.angle)*p.sideShift:site.z
+}
+export const drivewayX=p=>p.sideShift>0?-6.32:6.32
 
 // The street view and the cartographic pass supply different drawing primitives.
 export function quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
@@ -118,13 +130,18 @@ function outerWalks(){
   box(x,.51,z,w,1.02,d,0x818d89,0,concrete)
   box(x,1.06,z,w+.04,.1,d+.04,steel)
  }
- for(const z of [north-.36,south+.36])rail((west+east)/2,z,east-west+1,.22)
+ rail((west+east)/2,north-.36,east-west+1,.22)
+ // Keep the southern road and both verges clear when a streamed route
+ // continues beyond the Quay. Preserve the boundary in the local view.
+ for(const [a,b] of [[west-.5,-10],[10,east+.5]])rail((a+b)/2,south+.36,b-a,.22)
  rail(east+.36,(north+south)/2,.22,south-north)
  rail(west-.45,-206,.22,136)
  rail(west-.45,140,.22,40)
  end()
+ rail(0,south+.36,20,.22)
+ end().approach=true
 }
-function roads(streetWidth){
+function roads(streetWidth,parkingCurb=0){
  overhead(0,streetWidth,{pole,box,quad,end})
  let b=streetWidth
  for(let x of [0,51,103,155]){
@@ -160,7 +177,13 @@ function roads(streetWidth){
  for(let k of [-1,1])for(let j of [-13,0,13]){
  let x=k*(b+1.21)
  if(j!=0)lamp(x,z+j)
- if(j!=0&&k>0){tree(x+.97,z+j+2,7+rand()*2,j>0?2:1);flat(x+.97,.057,z+j+2,1.3,1.3,black)}
+ if(j!=0&&k>0){
+  const height=7+rand()*2
+  if(parkingCurb!==2){
+   tree(x+.97,z+j+2,height,j>0?2:1)
+   flat(x+.97,.057,z+j+2,1.3,1.3,black)
+  }
+ }
  if(j==0&&k<0)bench(x-2,z+j)
  }
  }

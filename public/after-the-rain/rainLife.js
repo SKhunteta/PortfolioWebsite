@@ -1,3 +1,4 @@
+import {feedbackButton} from './feedback.js'
 // Carstensen, Armstrong & O’Clair, pp. 220, 230–232. Two little worlds at
 // the edge of a shower. Durations are compressed for the Sound's clock.
 import {minutesPerSecond} from './calendar.js'
@@ -41,12 +42,18 @@ export function restore(s){
  const r=s.rainLife
  s.rainLife=r&&Number.isFinite(r.since)&&r.since>=0&&r.since<=s.seconds&&typeof r.wet==='boolean'?
   {since:r.since,wet:r.wet,shower:r.shower===true}:{since:s.seconds,wet:wet(s.weather),shower:false}
+ s.rainLife.storm=typeof r?.storm==='boolean'?r.storm:s.weather===3&&!s.sound?.view
+ if(Number.isFinite(r?.repairAt)&&r.repairAt>=0&&r.repairAt<=s.seconds)s.rainLife.repairAt=r.repairAt
  trackWeather(s)
 }
 export function trackWeather(s){
  if(!s.rainLife)return restore(s)
  if(s.sound?.view)return
  const r=s.rainLife,now=wet(s.weather)
+ // A downpour can taper to drizzle without changing the wet/dry flag.
+ if(r.storm&&s.weather!==3)r.repairAt=s.seconds
+ r.storm=s.weather===3
+ if(r.storm)delete r.repairAt
  if(r.wet===now)return
  r.shower=!now&&s.weather!==4
  r.wet=now
@@ -217,7 +224,7 @@ export function inspect(s,d,api){
  const lens=document.createElement('dialog')
  lens.id='rainLens'
  lens.setAttribute('aria-labelledby','rainSubject')
- lens.innerHTML='<small>Hand lens &nbsp; / &nbsp; '+labels[o.phase]+'</small><h2 id="rainSubject">'+o.title+'</h2>'+
+ lens.innerHTML=feedbackButton+'<small>Hand lens &nbsp; / &nbsp; '+labels[o.phase]+'</small><h2 id="rainSubject">'+o.title+'</h2>'+
   '<div class="rainArt">'+lensArt(d===4,o.phase)+'</div><p>'+o.text+'</p>'+
   '<div><button type="button" aria-pressed="false">Magnify</button><button type="button" aria-pressed="false">Pause</button><button type="button">Put lens away</button></div>'
  document.body.append(lens)

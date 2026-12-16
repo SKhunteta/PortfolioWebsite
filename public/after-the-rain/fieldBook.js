@@ -1,3 +1,5 @@
+import {regionalFood,foodByWalk} from './regionalFood.js'
+import {dayTrips} from './valley.js'
 import {iceContour} from './glacierLife.js'
 import {season,callAt,calls} from './seasons.js'
 import {byWalk,localWalks,album,localMoment,yardOptions} from './sound.js'
@@ -35,6 +37,8 @@ export function fieldBook(s,d,key,btn){
  let h='<section class="fieldBook"><small>Field walks &nbsp; / &nbsp; '+f.name+'</small>'
  if(p&&p.d===d){
   h+='<h2>'+p.name+'</h2><p class="quote">'+localMoment(s,p)+'</p><p>'+p.story+'</p>'
+  const local=foodByWalk[key]
+  if(local)h+='<h3>'+local.name+'</h3><p>'+local.story+'</p>'+link('foodGuide','Food of the Sound · See all seven')
   if(p.key==='porch')h+=link('seeHockey','Watch hockey · Set clock to 17:47')
   if(p.key==='debate')h+='<small>Preview at the design desk</small>'+yardOptions.map(([label],i)=>link('proposal-'+i,label)).join('')+'<p>The ticket hall is a covered plaza. Berth agreements stay with the port.</p>'
   if(album.includes(key))h+=plate(s)
@@ -62,4 +66,26 @@ export function fieldBook(s,d,key,btn){
  const locals=localRoll[d].filter(v=>roster(s).get(v.id)?.status==='housed')
  if(locals.length)h+='<hr><small>People here</small>'+locals.map(v=>link('ps-'+v.id,v.name+' · '+v.job)).join('')
  return h+'</section>'
+}
+
+// Food walks reuse the seven corresponding street postcards in existing saves.
+export function foodGuide(s,d,btn,address){
+ const lots=d?s.region.plots[d]:s.lots
+ const visited=r=>complete(s,r.walk)
+ const here=r=>byWalk[r.walk].d===d
+ const link=(id,label)=>btn(id,label,'action')
+ const cards=regionalFood.slice().sort((a,b)=>Number(here(b))-Number(here(a)))
+ let h='<p>Look for the labels on grocery shelves and kitchen counters. Visit the street notes to collect all seven postcards.</p>'+
+  '<small>Food walks · '+cards.filter(visited).length+' / '+cards.length+'</small>'
+ for(const r of cards){
+  const spot=byWalk[r.walk]
+  const branches=lots.flatMap((p,i)=>p.tenants?.some(b=>b?.cuisine===r.id&&!b.opening)?[i]:[])
+  h+='<article class="report localFood"><div style="background:'+r.color+'"><small>'+
+   (visited(r)?'✓  ':'')+(dayTrips[spot.d]||'Alderton')+'</small><h3>'+r.name+'</h3>'+r.product+'</div>'+
+   '<p>'+r.story+'</p><p><b>On the menu</b> · '+r.menu+'</p>'+
+   (here(r)?link(spot.go,'Walk to '+spot.name):'<p>Street note · '+spot.name+'</p>')+
+   branches.map(i=>link('menus-'+i,'Menu & hours · '+address(d,i))).join('')+
+   link('dining-'+r.id,'Open a branch · '+(dayTrips[d]||'Alderton'))+'</article>'
+ }
+ return h+link('groceries','Find a grocery store')+link('worldMap','Travel to another town')
 }

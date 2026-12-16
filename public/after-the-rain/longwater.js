@@ -1,3 +1,9 @@
+import {restoreChance} from './chanceArchive.js'
+import {restoreSightings} from './lastChanceWildlife.js'
+import {inTown,lastChance,restoreTraces,edge as townEdge,grade,creek} from './lastChance.js'
+import {accessLimit,restoreLinks,retired,at} from './settlementLinks.js'
+import {charter,projectIncome,localMarkup} from './atlasSettlementModel.js'
+import {restoreIndustry,overlapWork,localDiscount,useBoards,readTrees,logLimit} from './forestIndustry.js'
 import {restoreStands} from './forestLife.js'
 // Longwater uses metres east and south. A hectare survey would be wasteful:
 // keep one record per km² and synthesize detail only near the traveller.
@@ -17,10 +23,12 @@ export const regions=[
 ]
 export const uses=[
  ['Trail cabin',42,1,2,'A cedar cabin and a sheltered porch.'],
- ['Forest cooperative',115,3,2,'A working yard, shed and log store.'],
+ ['Forest cooperative',115,3,2,'A working yard and small saw. Processes 6 m³ of logs a day.'],
  ['Forest lodge',175,5,2,'Two guest wings and a reception hall.'],
  ['Housing',220,6,3,'A cluster of six homes beside a shared lane.'],
- ['Village centre',395,10,3,'Homes, shops and a public green.']
+ ['Village centre',395,10,3,'Homes, shops and a public green.'],
+ ['Sawmill',148,2,2,'Turn up to 48 m³ of logs a day into boards.'],
+ ['Lumberyard',82,1,2,'Store extra logs and boards and load barges for Port Ellis.']
 ]
 const {floor,abs,sin,cos,hypot,min,max}=Math
 export const clamp=(v,a,b)=>max(a,min(b,v))
@@ -82,7 +90,11 @@ export function surveyForest(){
   const a=x*.001-.5,b=z*.001-.5,i=floor(a),j=floor(b)
   const base=mix(mix(at(i,j),at(i+1,j),a-i),mix(at(i,j+1),at(i+1,j+1),a-i),b-j)
   const amp=min(1,abs(base)/12)
-  return base+amp*(noise(x/165,z/165)*11+noise(x/39,z/39)*2.1+noise(x/8,z/8)*.34)
+  const y=base+amp*(noise(x/165,z/165)*11+noise(x/39,z/39)*2.1+noise(x/8,z/8)*.34)
+  // Cut a level bench under the old freight road. Feather it back into the ridge.
+  if(!inTown(x,z,36))return y
+  const edge=townEdge(x,z)
+  return mix(grade(lastChance.z-z,x-lastChance.x)-8*creek(lastChance.z-z),y,clamp(edge/36,0,1))
  }
  function find(rx,rz,rank){
   let best=Infinity,p
@@ -117,7 +129,7 @@ export function surveyForest(){
  })
  return model={h,zone,sites,gates,height,land}
 }
-export const income=f=>f?.projects?.reduce((s,p)=>s+uses[p.use][2],0)||0
+export const income=f=>f?.projects?.reduce((s,p)=>s+projectIncome(p,uses[p.use][2],f),0)||0
 const valid=p=>p&&inside(p.x,p.z)
 export function checkSite(f,p,use){
  if(!valid(p)||!Number.isInteger(use)||!uses[use])return 'Choose a site within Longwater.'
@@ -127,6 +139,8 @@ export function checkSite(f,p,use){
  if(c<uses[use][3])return 'Housing and village centres require settlement land.'
  if(f.projects.length>=200)return 'Forest project limit reached.'
  if([...sites,...gates.filter(Boolean),...f.projects].some(q=>hypot(q.x-p.x,q.z-p.z)<110))return 'Keep 110 m clear of other projects and trailheads.'
+ if(f.links?.some(l=>!retired(f,l)&&hypot(l.x-p.x,l.z-p.z)<110&&(!at(l,p)||![3,4].includes(use))))return 'Keep this site clear for the funded settlement connection.'
+ if(overlapWork(f,p,46,false,use===3||use===4))return 'Keep buildings clear of forest works.'
  const base=height(p.x,p.z)
  for(const i of [-32,0,32])for(const j of [-32,0,32]){
   const x=p.x+i,z=p.z+j,y=height(x,z)
@@ -135,12 +149,24 @@ export function checkSite(f,p,use){
  }
  return ''
 }
+export function forestLot(s,p,use){
+ const f=s.longwater,base=uses[use][1],a=readTrees(f,p)
+ const felled=a&&a.age>=15?Math.round(a.density*50):0
+ const wood=felled?Math.round(felled*a.height*.072):0
+ const discount=localDiscount(s,base)
+ return {cost:Math.ceil((base-discount)*(100+localMarkup(f,p))/100),discount,felled,wood}
+}
 export function commission(s,p,use,name){
  const f=s.longwater,error=checkSite(f,p,use)
  if(error)return error
- const [title,cost]=uses[use]
+ if(use===4&&!accessLimit(f,p))return 'Connect this site to a populated town first. Open Map → Start a settlement.'
+ const [title]=uses[use],{cost,discount,felled,wood}=forestLot(s,p,use)
  if(s.cash<cost)return 'Insufficient funds.'
- f.projects.push({x:p.x,z:p.z,use,name:clean(name)||title})
+ useBoards(s,discount)
+ f.projects.push(charter({x:p.x,z:p.z,use,name:clean(name)||title,felled},s.day))
+ const t=f.timber
+ t.cut+=wood
+ t.logs+=Math.max(0,Math.min(wood,logLimit(f)-t.logs))
  s.cash-=cost
  return ''
 }
@@ -148,13 +174,16 @@ const clean=name=>typeof name==='string'?name.replace(/[<>&]/g,'').trim().slice(
 const point=p=>({x:p.x,z:p.z})
 export function restoreForest(s){
  const old=s.longwater||{}
- const f=s.longwater={projects:[],pins:[],
+ const f=s.longwater={projects:[],pins:[],chance:restoreChance(old.chance),traces:restoreTraces(old.traces),sightings:restoreSightings(old.sightings),
+  rangerNotes:Number.isInteger(old.rangerNotes)&&old.rangerNotes>=0&&old.rangerNotes<512?old.rangerNotes:0,
   seen:Array.from(new Set(Array.isArray(old.seen)?old.seen.filter(i=>Number.isInteger(i)&&regions[i]):[])),
   last:valid(old.last)?point(old.last):null}
  if(Array.isArray(old.projects))for(const p of old.projects.slice(0,200)){
-  if(p&&!checkSite(f,p,p.use))f.projects.push({...point(p),use:p.use,name:clean(p.name)||uses[p.use][0]})
+  if(p&&!checkSite(f,p,p.use))f.projects.push(charter({...point(p),use:p.use,name:clean(p.name)||uses[p.use][0],felled:Number.isInteger(p.felled)&&p.felled>=0&&p.felled<=50?p.felled:0},s.day,p.village))
  }
  if(Array.isArray(old.pins))for(const p of old.pins.slice(0,48))if(valid(p)&&clean(p.name))f.pins.push({...point(p),name:clean(p.name)})
  restoreStands(f,old,s.day,valid)
+ restoreIndustry(f,old)
+ restoreLinks(f,old)
  return f
 }

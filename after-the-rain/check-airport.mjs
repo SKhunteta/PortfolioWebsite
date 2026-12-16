@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {terminalScene,airportZone,places,covered,outsidePublicArea} from '../public/after-the-rain/airport.js'
+import {terminalScene,airportZone,places,covered,outsidePublicArea,concourseTraffic} from '../public/after-the-rain/airport.js'
 import {period,boarding,airliner,service,airportModels,bagPose} from '../public/after-the-rain/ellisair.js'
 const {hypot,abs,round}=Math
 const walls=[]
@@ -21,7 +21,7 @@ const q=[[-7,-111]],seen=new Set()
 for(const [x,z] of q){
  for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]]){
   const a=x+dx,b=z+dz,key=a+','+b
-  if(a>3||a< -106||b> -95||seen.has(key)||!clear(a,b)||!clear(x+dx/2,z+dz/2))continue
+  if(a>50||a< -106||b> -95||seen.has(key)||!clear(a,b)||!clear(x+dx/2,z+dz/2))continue
   seen.add(key);q.push([a,b])
  }
 }
@@ -36,6 +36,33 @@ assert.ok(!covered({x:-36,z:-148,y:10.39}))
 assert.equal(airportZone(-36,-148,true),'Observation deck')
 assert.ok(clear(-36,-136)&&clear(-28,-166)&&clear(-62,-151))
 assert.ok(!clear(-36,-166)&&!clear(-28,-185)&&!clear(10,-264))
+// The east wing nearly doubles indoor floor space. Require a continuous
+// covered route from the original departures hall to both new gates.
+for(const [name,zone] of [['gate3','Gate 3 · Mercy Harbor'],['gate4','Gate 4 · Black Bear'],['longwater','Longwater concourse']]){
+ const [x,z]=places[name]
+ assert.equal(airportZone(x,z),zone)
+ assert.ok(covered({x,z,y:1.67})&&!covered({x,z,y:9}))
+ assert.ok(!clear(x,-167))
+}
+for(let x=-33;x<40;x+=.25){
+ const z=x<-11?-150:x<-9?-150-(x+11)*2.2:-154.4
+ assert.ok(clear(x,z)&&covered({x,z,y:1.67}),'Transfer at '+x)
+}
+function eastTraffic(t,minute){
+ const planes=[]
+ concourseTraffic((part,...pose)=>{
+  finite(pose)
+  if(part===model.plane)planes.push(pose[0])
+ },(i,x,z,a,walking,speed,y,seated)=>{
+  finite(i,x,z,a,speed,y)
+  if(!seated)assert.ok(clear(x,z),'Staff or passenger in fixture '+[x,z])
+ },model,t,minute)
+ return planes
+}
+assert.deepEqual(eastTraffic(0,30),[])
+assert.deepEqual(eastTraffic(0,330),[36])
+assert.deepEqual(eastTraffic(0,390),[4])
+for(let t=0;t<81;t+=.5)eastTraffic(t,358)
 assert.equal(service(0),'Boarding')
 assert.equal(service(boarding),'Taxiing')
 assert.deepEqual(airliner(0),airliner(period))

@@ -1,3 +1,4 @@
+import {syncVehicles} from './vehicles.js'
 import {locals,localById,wants,cottageRelation} from './locals.js'
 import {serviceAt as hasService} from './housing.js'
 // Resident numbers are separate from lease numbers. The low two bits identify
@@ -96,7 +97,7 @@ export function initPeople(s,coords){
  }
  syncPeople(s,coords)
 }
-function personal(s,id,origin,h,born){
+export function personal(s,id,origin,h,born){
  const role=s.people.cast.indexOf(id),c=cast[role],family=Math.floor(id/4),part=id%4,u=seed(id)
  const local=localById.get(id)
  if(local){
@@ -112,7 +113,7 @@ function personal(s,id,origin,h,born){
  const age=born===undefined?base+years:Math.floor((s.day-born)/365.2425)
  const trade=head&&typeof h?.occupation==='string'&&/^[^<>]{1,49}$/.test(h.occupation)?h.occupation:null
  const job=student?'University student':c?.[3]??trade??jobs[(u>>>8)%jobs.length]
- const title=age<6?'At home':age>=66&&!job.startsWith('Retired')?'Retired '+job.toLowerCase():age<18?'Student':job
+ const title=age<5?'At home':age>=66&&!job.startsWith('Retired')?'Retired '+job.toLowerCase():age<18?'Student':job
  return {id,role,name,age,want:wants[role],job:title,habit:c?.[4]??habits[u%habits.length],model:c?.[5]??(u>>>13)%33,pip:c?.[6]??(u>>>18)%6,part,...(born===undefined?{}:{born})}
 }
 // One stable slot each for a child and grandchild. A deterministic date
@@ -160,7 +161,7 @@ export function syncPeople(s,coords,undo=false){
   if(home.status==='seeking')p.home=e?.home||old?.get(id)?.home||placeName(home.d)
   all.set(id,p)
   if(!e&&p.role<0&&!old?.has(id)&&!localById.has(id)&&born===undefined&&!home.h?.collegeAge&&!familyBirth)return
-  if(!e&&!familyBirth&&old?.get(id)?.site===home.site&&old.get(id).status===home.status)return
+  if(!e&&!familyBirth&&old?.get(id)?.site===home.site&&old.get(id).status===home.status&&!(p.age===18&&old.get(id).age===17))return
   e=entry(s,id);e.origin=origin
   if(born!==undefined)e.born=born
   if(!p.part&&home.h?.collegeAge)e.collegeAge=home.h.collegeAge
@@ -184,7 +185,7 @@ export function syncPeople(s,coords,undo=false){
    }
   }
   if(p.age>=66&&e.work&&p.job!==e.work)record(s,id,'Retired from work as '+e.work+'.')
-  if(e.work==='Student'&&p.job!==e.work)record(s,id,'Finished school and started work as '+p.job+'.')
+  if((e.work==='Student'||old?.get(id)?.age===17&&p.age===18)&&p.job!=='Student'&&e.work!==p.job)record(s,id,'Finished school and started work as '+p.job+'.')
   if(e.work==='University student'&&p.job!==e.work)record(s,id,'Graduated and found work in '+placeName(p.d)+'.')
   e.work=p.job;e.status=home.status
   if(home.status==='seeking')e.home=p.home
@@ -241,6 +242,7 @@ export function syncPeople(s,coords,undo=false){
   all.set(id,{...personal({...s,day:e.left},id,e.origin||0,e,e.born),home:e.home,status:'away',members:[]})
  }
  population.set(s,all)
+ if(s.region.plots)syncVehicles(s,all)
 }
 export const linkKey=(a,b)=>Math.min(a,b)+'-'+Math.max(a,b)
 export function friends(s,id){

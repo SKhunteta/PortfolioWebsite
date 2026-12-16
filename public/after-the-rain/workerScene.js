@@ -113,7 +113,8 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
  const pencil=mesh()
  // Glass must render after the occupants in both depth-buffered renderers.
  const panes=new Map()
- for(const w of [7.6,11,12,13,14,15,16,17,18]){
+ // Port Ellis uses 7.6 m. Alderton permits every integer from 8 to 18 m, including split lots.
+ for(const w of [7.6,8,9,10,11,12,13,14,15,16,17,18]){
   for(const key of ['wide','shop','floor']){
    if(key==='floor')wall(0,1.72,0,w,2.49,0x91b1ba,4)
    else for(const k of [-1,1]){
@@ -129,8 +130,9 @@ export function workerKit(actors,{walker,box,quad,tri,wall,end}){
 export function working(actors,m,p,q,task,time,push,inside=!!(q.desk||q.counter)){
  const g=actors.work,{x,z,a,desk}=q,y=q.y??.075,t=time+p.id%71
  const put=(obj,u,h,v,turn=0)=>push(obj,x+u*cos(a)+v*sin(a),y+h,z+v*cos(a)-u*sin(a),a+turn)
- const look=max(0,sin(t*.72)-.56),bob=.016*sin(t*3),base=desk?-.28:0
- if(desk)put(g.seated,0,0,0)
+ const look=max(0,sin(t*.72)-.56),bob=.016*sin(t*3),base=desk||q.mobile?-.28:0
+ if(q.mobile)put(g.chairLegs,0,0,0)
+ else if(desk)put(g.seated,0,0,0)
  else for(const k of [-1,1])put(m.leg,k*.123,0,0,k*.11)
  const bite=task==='smoke'||task==='lunch'
  const frame=bite?round(9*min(1,max(0,1.75*sin(t*(task==='lunch'?1.2:.76))))):0
@@ -142,12 +144,12 @@ export function working(actors,m,p,q,task,time,push,inside=!!(q.desk||q.counter)
  wearHood(m,inside,put,base+bob,look*1.47)
  put(m.work.arms[0],0,base-tap,0,reach)
  put(m.work.arms[frame+1],0,base+tap*(bite?0:1),0,-reach*(bite?0:1))
- if(desk)return
+ if(desk||task==='music'||task==='travel')return
  if(bite){
-  put(g[task],u,h,v)
+  put(g[task],u,h+base,v)
   if(task==='smoke')for(let i=0;i<3;i++){
    const f=(t*.73+i/3)%1
-   put(g.wisp,u+.11*f+.038*sin(t*3+i),h+.53*f,v+.14+.063*f)
+   put(g.wisp,u+.11*f+.038*sin(t*3+i),h+base+.53*f,v+.14+.063*f)
   }
  }else if(task==='serve')put(g.serve,0,1.145+bob,.45,.17*sin(t*2))
  else if(task==='scan')put(g.scan,.24*sin(t*3),1.16+bob,.47)

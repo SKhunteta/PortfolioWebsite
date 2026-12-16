@@ -1,0 +1,51 @@
+.mm {
+ position:absolute;inset:0;overflow:hidden;isolation:isolate;outline:none;
+ background:#09151f;color:#f4f1e9;pointer-events:auto;
+ --edge:clamp(10px,2.4vw,26px);
+ --upper:max(env(safe-area-inset-top),var(--edge));
+ --bottom:max(env(safe-area-inset-bottom),var(--edge))
+}
+.mm canvas {width:100%;height:100%;cursor:grab;touch-action:none;display:block}
+.mm canvas:active {cursor:grabbing}
+.mm button {
+ border:1px solid #bce6e950;background:#0c1b24dd;color:#ffedcf;
+ min-height:44px;border-radius:6px;padding:9px 14px;font:600 14px/1.28 system-ui;white-space:normal
+}
+.mm button:hover,.mm button:active,.mm button[aria-current],.mm button.mmGold{background:#efd2a0;color:#15232c}
+.mm button:focus-visible {outline:3px solid #8ce9ff}
+.mmBar{position:absolute;inset:0 0 auto;padding:var(--upper) var(--edge) 42px;display:flex;gap:8px;align-items:flex-start;
+ background:linear-gradient(#050f18ee,transparent);pointer-events:none}
+.mmBar div{flex:1;min-width:0;text-shadow:0 1px 5px #000}
+.mmBar strong{display:block;font:clamp(18px,3vw,28px)/1.25 Georgia}
+.mmPad,.mmInspect,.mmHelp{position:absolute;bottom:var(--bottom)}
+.mmPad{left:var(--edge);display:grid;grid-template-columns:repeat(3,46px);gap:4px;touch-action:none}
+.mmPad button{touch-action:none;font-size:19px;padding:0;background:#10232cd9}
+.mmInspect{right:var(--edge);max-width:min(300px,calc(100% - 156px - 2 * var(--edge)))}
+.mmInspect button{min-height:52px;text-align:left;color:#a0eeef}
+.mmInspect button:before{content:'Inspect';font:600 10px system-ui;text-transform:uppercase;letter-spacing:.13em;color:inherit;opacity:.75}
+.mmHelp{left:50%;transform:translateX(-50%);font:13px/1.6 system-ui;padding:6px 16px;background:#06151dba;border-radius:24px;white-space:nowrap;pointer-events:none}
+.mmCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(505px,96%);padding:clamp(14px,3vw,28px);
+ max-height:calc(100% - var(--upper) - var(--bottom));overflow:auto;overscroll-behavior:contain;
+ background:#0e2029fa;box-shadow:0 0 0 100vmax #020d166b,0 16px 56px #02090c99;border:1px solid #efcb8c75;border-radius:9px}
+.mmCard p{font:17px/1.5 Georgia;margin:12px 0 19px}
+.mmCard h2{margin:5px 0 10px}
+.mmCard .mmClose{float:right;margin-left:8px}
+.mmCard .mmGold{margin:0 0 22px;width:100%}
+.mmOpen>:is(.mmBar,.mmPad,.mmInspect,.mmHelp){visibility:hidden}
+.mmPaths{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mmPaths button{flex:1 1 150px}
+.mmPlan{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:
+ linear-gradient(#407075,#407075) center / 2px 85% no-repeat,
+ linear-gradient(#407075,#407075) center 13% / 70% 2px no-repeat,
+ linear-gradient(#407075,#407075) center 38% / 70% 2px no-repeat,
+ linear-gradient(#407075,#407075) 16% 15% / 2px 30% no-repeat,
+ linear-gradient(#407075,#407075) 84% 15% / 2px 30% no-repeat}
+.mmPlan button{padding:7px 3px;font-size:13px;min-width:0;background:#183742}
+@media(max-width:1030px),(pointer:coarse){.mmHelp{display:none}}
+@media(max-width:550px){
+ .mmBar button{font-size:12px;padding:7px 9px}
+ .mmBar small{font-size:9px;letter-spacing:.09em}
+ .mmInspect button{display:flex;flex-direction:column;gap:3px;align-items:flex-start;padding:10px;font-size:13px}
+ .mmCard p{font-size:16px}
+}
+.mmInspect .mmBetween:before{content:none}

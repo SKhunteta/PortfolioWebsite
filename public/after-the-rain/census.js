@@ -1,3 +1,4 @@
+import {frontage} from './coastRoad.js'
 // Editable homes use individual lives. The rest of each town uses single-year
 // age cohorts, including estates and station housing outside the lease book.
 import {roster,diedAt} from './people.js'
@@ -12,8 +13,8 @@ export const places=[0,2,3,4,5,6,7]
 const list=f=>Array.from({length:8},(_,d)=>d===1?null:f(d))
 const sum=a=>a.reduce((n,v)=>n+v,0)
 const base=d=>!d?1862:d<6?towns[d][3]:ports[d].pop
-const extra=(r,d)=>d>=2&&d<=5?105*r.estates[d]+(r.works[d]===3?14:0)+
- (r.rail[d]?Math.round(2.1*stationHomes(r.age[d])):0):0
+const extra=(r,d)=>frontage(r,d).people+(d>=2&&d<=5?105*r.estates[d]+(r.works[d]===3?14:0)+
+ (r.rail[d]?Math.round(2.1*stationHomes(r.age[d])):0):0)
 const count=(n,limit=1e7)=>Number.isSafeInteger(n)&&n>=0&&n<=limit
 const fields=['start','births','deaths','arrivals','departures','inward','outward','students','graduates','stayed','visitors','workers','end']
 const record=start=>Object.fromEntries(fields.map(k=>[k,k==='start'||k==='end'?start:0]))

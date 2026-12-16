@@ -1,3 +1,8 @@
+import {siteFront,siteZ} from './quay.js'
+import {diningDay,guestSeat,serviceSeat,kitchenShift} from './dining.js'
+import {menuFor,service} from './restaurants.js'
+import {travelPlan} from './travelChoices.js'
+import {schoolPlan,eveningPlan,localDay,barriers} from './community.js'
 import {serviceDay,servicePost} from './serviceShifts.js'
 import {station,deskSeat,counterSeat,ellisOffice,point,taskFor,openShop} from './workplaces.js'
 import {bookRoom,bookseller} from './bookshop.js'
@@ -13,8 +18,8 @@ const {sin,cos,hypot,PI}=Math
 const stop=(d,x,z,label)=>({d,x,z,label})
 function door(s,coords,d,i,label){
  const q=d?s.region.plots[d][i]:s.lots[i],c=d?q:coords[i],a=d?q.r*PI/2:c.angle
- const off=q.d/2+1.25-(d?0:q.set)
- return stop(d,c.x+sin(a)*off,c.z+cos(a)*off,label)
+ const off=(d?q.d/2:siteFront(c,q))+1.25
+ return stop(d,c.x+sin(a)*off,(d?c.z:siteZ(c,q))+cos(a)*off,label)
 }
 const green=d=>d>=6?stop(d,8,0,'Forest walk'):d?stop(d,7,6,'Town center'):stop(0,-59,12,'West Promenade')
 // Spread packed lunches along the promenade, plaza and station walk.
@@ -147,6 +152,7 @@ function plan(s,p,c){
  if(p.house!==undefined)return cottageDay(s,p)
  const d=p.d,role=p.role,home=p.id===1?stop(7,-24,-53,'Lantern Walk'):door(s,c,d,p.i,p.home)
  const u=p.id%11,day=[at(0,home,'At home','private')]
+ if(s.community&&p.age<18&&roster(s))return schoolPlan(s,p,c,home)
  if(p.age<6)return [...day,at(720,home,'Family time','private')]
  let here=home
  const walk=(t,end,to,activity)=>{
@@ -171,6 +177,15 @@ function plan(s,p,c){
   duty('lunch')
   walk(t+51,t+61,work,label)
   duty(task,seat)
+ }
+ if(s.community&&p.job==='Teacher'&&roster(s)){
+  const school=localDay(s,d,c).teachers.get(p.id)
+  if(school){
+   walk(450,470,school,'Preparing the classroom')
+   day.push(at(510,school,'Teaching morning classes'))
+   midday(school,packedLunch(d,p),690,'Teaching afternoon classes','teach')
+   return end(980)
+  }
  }
  const sea=s.region.sea.levels,yard=s.region.industry.yard,b=evening(s)
  if(role===2&&p.age<66){
@@ -211,6 +226,13 @@ function plan(s,p,c){
   walk(1030,1050,green(0),'Sketching the harbor')
   walk(1069,1077,hall,'Community choir')
   return end(1120)
+ }
+ if(p.forestry){
+  const job=stop(d,d?-6.7:-6.6,12,p.forestry.name+' · Crew stop')
+  walk(405+u,420+u,job,'Leaving for Longwater · '+p.forestry.job)
+  day.push(at(430+u,job,p.forestry.name+' · '+p.forestry.job+' shift','private'))
+  day.push(at(940+u,job,'Back from Longwater'))
+  return end(950+u)
  }
  if(p.job==='University student'){
   const library=(d?s.region.plots[d]:s.lots).findIndex(q=>bookseller(q,d))
@@ -258,6 +280,27 @@ function plan(s,p,c){
  // Approach the chair through the open ground floor. Upper-floor
  // commuters use the street entrance, the same as apartment residents.
  if(seat?.entry)Object.assign(work,seat.entry)
+ const kitchen=menuFor(employer)
+ if(kitchen){
+  const {start,finish}=kitchenShift(kitchen,employer.staff.indexOf(p.id))
+  const counter=serviceSeat(q,d?null:c[site],employer)
+  walk(start-14,start,work,'Serving at '+employer.name)
+  duty('serve',counter,site)
+  if(finish-start>=240){
+   const rest=Math.floor((start+finish)/2)+u
+   walk(rest,rest+6,packedLunch(d,p),'Meal break')
+   duty('lunch')
+   walk(rest+30,rest+36,work,'Back at '+employer.name)
+   duty('serve',counter,site)
+  }
+  return end(finish)
+ }
+ const booking=diningDay(s,d).guests.get(p.id)
+ function dine(){
+  const {b,i,time,meal,chair}=booking
+  walk(time-14,time,door(s,c,d,i,b.name),meal+' at '+b.name)
+  duty('lunch',guestSeat(options[i],d?null:c[i],chair),i)
+ }
  const task=taskFor(p,employer)
  const start=night?940:retired?560+u:seat?.desk?480+u*5:role===3?332:429+u*5
  const shift=()=>{if(adult)duty(task,seat,site)}
@@ -273,19 +316,33 @@ function plan(s,p,c){
   walk(t+10,t+13,work,'Back on shift')
   shift()
  }
- {
-  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6,25,27,29].includes(b.k)&&b!==employer?[door(s,c,d,i,b.name)]:[]))
+ if(booking?.meal==='Lunch'){
+  dine()
+  walk(booking.time+36,booking.time+50,work,'Back for the afternoon')
+  shift()
+ }else{
+  const time=night?1030+u:adult?690+(p.id*13)%64:702+u
+  const cafes=options.flatMap((q,i)=>(q.tenants||[]).flatMap(b=>b&&!b.opening&&[0,2,6,25,27,29].includes(b.k)&&b!==employer&&(!menuFor(b)||service(menuFor(b),time+14))?[door(s,c,d,i,b.name)]:[]))
   const lunch=p.id%3!==0&&cafes[p.id%cafes.length]
   const outdoors=packedLunch(d,p)
-  const time=night?1030+u:adult?690+(p.id*13)%64:702+u
   walk(time,time+14,lunch||outdoors,night?'Dinner break':lunch?'Lunch at '+lunch.label:'Lunch outdoors')
   day.at(-1).task='lunch'
   walk(time+55,time+69,work,night?'Back on shift':retired?'Afternoon stroll':'Back for the afternoon')
   shift()
  }
  const finish=night?1390:seat?.desk?1040+u*7:975+u*6
+ if(booking&&booking.meal!=='Lunch'){
+  walk(finish,finish+15,local,'Off work at '+local.label)
+  dine()
+  return end(booking.time+36)
+ }
  const visit=cityErrand(s,p)
  const errand=visit?.[0]||destination(s,p,c)
+ if(s.community&&!night&&barriers(s,p,here,errand).length){
+  walk(finish,finish+15,home,'Home · errand route blocked')
+  day.at(-1).how='private'
+  return day
+ }
  walk(finish,finish+15,errand,visit?visit[1]:errand.label.includes('Foods')||errand.label.includes('Grocery')||errand.label.includes('Costco')?'Buying groceries':'Taking the long way home')
  return end(night?1415:1100+u*4)
 }
@@ -300,14 +357,49 @@ const gatherings={
  'Counting flashes offshore':'Counted the flashes until the light came round again.'
 }
 const cache=new WeakMap()
-export function itinerary(s,p,coords){
+export function baseItinerary(s,p,coords){
  if(!p)return []
- const k=[s.economy?.revision,s.day,s.weather,s.sound?.view,s.sound?.dry,!!s.region.industry.job,s.people.service,s.people.hold,...s.region.sea.levels,s.region.industry.yard].join('/')
+ const k=[s.community?.towns[p.d]?.access,s.community?.towns[p.d]?.festival,s.region.lines?.length,s.economy?.revision,s.day,s.weather,s.sound?.view,s.sound?.dry,!!s.region.industry.job,s.people.service,s.people.hold,...s.region.sea.levels,s.region.industry.yard].join('/')
  const last=cache.get(p)
  if(last?.k===k)return last.steps
- const steps=plan(s,p,coords).filter((a,i,day)=>day[i+1]?.t!==a.t)
+ const steps=eveningPlan(s,p,coords,plan(s,p,coords)).filter((a,i,day)=>day[i+1]?.t!==a.t)
  cache.set(p,{k,steps})
  return steps
+}
+// The commute ends back at home. A later concert or rehearsal is a
+// separate outing, and an off-map shift does not count as returning home.
+export function commuteEnd(steps){
+ const back=steps.findIndex((a,i)=>i>0&&a.how==='private'&&a.to===steps[0].to)
+ return back<0?steps.length-1:back
+}
+// The register, street scene and resident journal consume the same trip
+// intervals. A work break never moves a car out of its reserved visitor bay.
+const travelCache=new WeakMap()
+export function itinerary(s,p,coords){
+ const steps=baseItinerary(s,p,coords)
+ if(!steps.length)return steps
+ const choice=travelPlan(s)?.people.get(p.id)
+ if(!choice||choice.fixed||choice.mode==='walk')return steps
+ const last=travelCache.get(p)
+ if(last?.steps===steps&&last.choice===choice)return last.itinerary
+ const itinerary=steps.slice()
+ if(choice.mode==='drive'){
+  for(const trip of choice.trips){
+   const i=trip.index
+   itinerary[i]={...steps[i],t:trip.start,how:'drive',trip,label:'Driving to '+trip.destination}
+   if(trip.home)itinerary[i+1]={...steps[i+1],t:trip.end}
+  }
+ }else{
+  for(const i of [1,commuteEnd(steps)-1]){
+   if(steps[i]?.how!=='walk')continue
+   const bike=choice.mode==='bike'
+   const from=steps[i].to,to=steps[i+1].to
+   const transitTrip=bike?undefined:{d:from.d,fromX:from.x,fromZ:from.z,x:to.x,z:to.z}
+   itinerary[i]={...steps[i],how:bike?'bike':'bus',transitTrip,label:(bike?'Cycling to ':'Transit to ')+to.label}
+  }
+ }
+ travelCache.set(p,{steps,choice,itinerary})
+ return itinerary
 }
 export function activity(s,p,c,minute=s.minute){
  const steps=itinerary(s,p,c),i=steps.findLastIndex(a=>a.t<=minute)

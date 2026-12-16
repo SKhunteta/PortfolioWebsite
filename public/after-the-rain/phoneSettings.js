@@ -2,9 +2,9 @@
 const options={
  performance:['saver','balanced','high'],stick:['floating','fixed'],
  walkLook:['slow','normal','fast'],aerialLook:['slow','normal','fast'],
- invert:[false,true],fade:[true,false]
+ fade:[true,false]
 }
-const defaults={performance:'balanced',stick:'floating',walkLook:'normal',aerialLook:'normal',invert:false,fade:true}
+const defaults={performance:'balanced',stick:'floating',walkLook:'normal',aerialLook:'normal',fade:true}
 export function readPhoneSettings(){
  const settings={...defaults}
  try{
@@ -30,7 +30,6 @@ export function phoneOptions(settings){
  return '<hr><small>Touch controls</small>'+
   field('stick','Walking stick',['Floating','Fixed'])+
   field('walkLook','Look on foot',speeds)+field('aerialLook','Look from above',speeds)+
-  field('invert','Vertical drag',['Normal','Inverted'])+
   field('fade','Interface',['Fade after 4 s','Always visible'])+
   '<p>Drag from the lower left to walk. Drag elsewhere to look. Tap Pace to change speed. Pinch to zoom from above.</p>'+
   '<p>Open Views to recenter the camera or take a photo. In portrait, drag the handle above a panel to resize it.</p>'+
