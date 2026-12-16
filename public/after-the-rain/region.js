@@ -176,7 +176,7 @@ export function createMap(root,access,commit,leave){
  function fit(){zoom=1;dx=dy=0}
  function seaView(on,dest){
   marine=on;fit();source=null
-  const id=ports[access().current]?access().current:0
+  const {current}=access(),id=ports[current]?current:current>=8?5:0
   pair(id,dest??(id>=6?5:6))
   info();q('aside').scrollTop=0
  }
@@ -510,7 +510,7 @@ export function createMap(root,access,commit,leave){
  }
  html+=row('Bus lines',r.lines.filter(l=>l.id===(i===1?0:i)).length)
  {const b=bikeNetwork(r.bikes,i===1?0:i);if(b.metres||b.docks)html+=row('Bike lanes · docks',b.metres+' m · '+b.docks)}
- if(i===5&&!access().tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
+ if(i===5&&current<8&&!tutorial)html+='<button class="action" data-map="airport">Port Ellis Airport</button>'
  if(i===4&&Number.isFinite(r.life[4].viaduct))html+=row('West Fork rail',access().seconds-r.life[4].viaduct>=spanSeconds?'Open':'Under construction')
  if(rural&&!r.rail[i]&&!work){
   const draw=drawFor(i),open=drawFor(i,1),days=railDays[i]
@@ -523,7 +523,8 @@ export function createMap(root,access,commit,leave){
  }
  if(rural&&n<3&&access().state?.longwater)html+='<details><summary>Willow Lane · Forest impact</summary>'+footprintSummary(regionalQuote(access().state,'e'+i+n))+'</details>'
  if(rural&&n<3)html+='<button class="action" data-map="estate">Build 42 detached homes · $135k</button>'
- if(access().current>=6)html+='<button class="primary" data-map="passage">Plan a return by sea or air</button>'
+ if(current>=8)html+='<button class="primary" data-map="north">Northern departures</button>'
+ else if(current>=6)html+='<button class="primary" data-map="passage">Plan a return by sea or air</button>'
  else if(rural)html+='<button class="primary" data-map="visit">'+(access().current===i?'Explore town':'Travel to '+name)+'</button>'
  else html+='<button class="primary" data-map="visit">Walk at this station</button>'
  q('#placeInfo').innerHTML=html+'<div role="status" id="mapStatus"></div>'
@@ -605,6 +606,7 @@ export function createMap(root,access,commit,leave){
  }
  if(id==='surveyLine')return forest({link:planning?'h'+selected:'r'+chosen,style})
  if(id==='longwater')return forest()
+ if(id==='north'){root.close();leave(-8);return}
  if(id==='airport'){root.close();leave(-4);return}
  if(id==='buses'){root.close();leave(-2,chosen===1?0:chosen);return}
  if(id==='exit'||id==='visit'){root.close();leave(id==='visit'?chosen:-1);return}

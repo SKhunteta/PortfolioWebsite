@@ -1,23 +1,54 @@
+import {groundArea} from './layerGround.js'
+import {occupiedFloorArea} from './layers.js'
 import {parkingArea} from './garages.js'
 import {menuFor,restaurants} from './restaurants.js'
 // Indices are persistent save IDs. Layout zero also accepts the original grants.
 export const layouts=['Flexible shop','Two retail units','Commercial kitchen','Public market · 4 stalls','Offices','Business incubator · 3 desks','Medical suite','Workshop','Warehouse','Hotel','Manufacturing','Food hall · 3 kitchens']
 export const fitting=[0,24,32,95,38,78,56,48,42,90,112,86]
 export const publiclyRun=[3,5,11]
-export const frontage=(p,d)=>!!p&&(p.style<4||d>0&&p.style===8)
-export const layoutOf=p=>Number.isInteger(p.layout)&&layouts[p.layout]?p.layout:0
-// h counts storeys above the separate ground floor. Every one can be leased.
-export const upper=p=>p.style<4&&Number.isInteger(p.offices)&&p.offices>0?Math.min(p.offices,p.h,24):0
+// Custom ground can have no commercial entrance at all. Use the same net
+// floor area in the quote, the lease book and when restoring a saved design.
+const shopArea=p=>(p.plan?.ground?groundArea(p):p.w*(p.d-(p.r!=null?p.set||0:0)))-parkingArea(p)
+const hasShop=p=>!p.plan?.ground||Math.round(shopArea(p))>0
+export const frontage=(p,d)=>!!p&&(p.style<4||d>0&&p.style===8)&&hasShop(p)
+export const layoutOf=p=>Number.isInteger(p.layout)&&layouts[p.layout]&&hasShop(p)?p.layout:0
+// The office setting is a floor number, not a count. Keep physical floor
+// numbers stable when a deck or a specialist module interrupts the stack.
+export const adaptable=l=>l.kind==='rooms'||l.kind==='cottages'
+export function upper(p){
+ if(!(p.style<4&&Number.isInteger(p.offices)&&p.offices>0&&hasShop(p)))return 0
+ let top=Math.min(p.offices,p.h,p.plan?.layers?.length??24)
+ if(p.plan?.layers)while(top&&!adaptable(p.plan.layers[top-1]))top--
+ return top
+}
 // The legacy shop ID also records the last tenant's facade. Specialist layouts
 // only get a storefront from a current ground-floor operator.
-export const storefront=p=>layoutOf(p)?(active(p.tenants?.[0])?sectors[p.tenants[0].k]?.shop:null):p.shop
+export const storefront=p=>!hasShop(p)?null:layoutOf(p)?(active(p.tenants?.[0])?sectors[p.tenants[0].k]?.shop:null):p.shop
 export const groundCount=p=>({1:2,3:4,5:3,11:3})[layoutOf(p)]||1
-export const spaces=p=>Array.from({length:groundCount(p)+upper(p)},(_,j)=>{
- const ground=j<groundCount(p),level=j-groundCount(p)+1
- const fraction=ground?1/groundCount(p):p.plan?p.plan.cells.filter(([h,,,b])=>h>=level&&b<level).length/36:1
- return {j,layout:ground?layoutOf(p):4,area:Math.max(0,Math.round((p.w*(p.d-(p.r!=null?p.set||0:0))-(ground?parkingArea(p):0))*fraction)),label:ground?'Street '+(j+1):'Office floor '+level}
-}).filter(u=>u.area)
-export const fitCost=p=>fitting[layoutOf(p)]+upper(p)*35
+export function spaces(p){
+ const count=groundCount(p),layout=layoutOf(p),area=Math.round(shopArea(p)/count)
+ const units=area>0?Array.from({length:count},(_,j)=>({j,layout,area,label:'Street '+(j+1)})):[]
+ const top=upper(p)
+ for(let level=1;level<=top;level++){
+  let area
+  if(p.plan?.layers){
+   if(!adaptable(p.plan.layers[level-1]))continue
+   area=occupiedFloorArea(p,level)
+  }else{
+   const fraction=p.plan?p.plan.cells.filter(([h,,,b])=>h>=level&&b<level).length/36:1
+   area=p.w*(p.d-(p.r!=null?p.set||0:0))*fraction
+  }
+  // Classic and layered grids multiply fractional bay areas in a different order.
+  const metres=Math.round(area+1e-9)
+  if(metres>0)units.push({j:count+level-1,layout:4,area:metres,label:'Office floor '+level})
+ }
+ return units
+}
+export function fitCost(p){
+ const top=upper(p)
+ const count=p.plan?.layers?p.plan.layers.slice(0,top).filter(adaptable).length:top
+ return fitting[layoutOf(p)]+35*count
+}
 export const officeArea=p=>upper(p)?spaces(p).filter(u=>u.j>=groundCount(p)).reduce((n,u)=>n+u.area,0):0
 export const firms=[
  {name:'Spruce Coffee',shop:0,grant:42,jobs:6,radius:46},
@@ -82,6 +113,8 @@ export const sectors=[
 // adding a new automatic bidder for every menu.
 const kitchens=new Map(restaurants.map(r=>[r.id,{...sectors[2],...r}]))
 export const businessFor=b=>b.k===2&&kitchens.get(b.cuisine)||sectors[b.k]
+export const grantFits=(p,k)=>Number.isInteger(k)&&!!firms[k]&&!layoutOf(p)&&Math.round(shopArea(p))>=sectors[sectorFor(k)].min
+export const validGrant=(p,d,id=p.business)=>Number.isInteger(id)&&frontage(p,d)&&grantFits(p,id-1)&&firms[id-1].shop===p.shop
 const bounded=(n,limit=1e9)=>Number.isSafeInteger(n)&&n>=0&&n<=limit?n:0
 export function readSpace(p,q,d){
  if(!frontage(q,d))return
@@ -114,22 +147,26 @@ export function reconcile(p,old,d){
   delete p.layout;delete p.offices;delete p.business
   return
  }
+ if(p.offices)p.offices=upper(p)
  if(!old||!frontage(old,d)||layoutOf(p)!==layoutOf(old)||(!layoutOf(p)&&p.shop!==old.shop)){
   delete p.business
   p.vacancy=1
   return
  }
  if(old.vacancy)p.vacancy=old.vacancy
- if(old.business)p.business=old.business
+ if(old.business&&validGrant(p,d,old.business))p.business=old.business
  else delete p.business
  for(const {j,layout,area} of spaces(p)){
   const b=old.tenants?.[j]
   if(b&&businessFor(b).uses.includes(layout)&&area>=businessFor(b).min)(p.tenants??=[])[j]=b
  }
+ if((old.business||old.tenants?.[0])&&!p.business&&!p.tenants?.[0]&&!p.vacancy)p.vacancy=1
 }
 export const active=b=>b&&!b.opening
 export const tenantList=p=>(p?.tenants||[]).filter(Boolean)
 export function signs(p){
+ if(!hasShop(p))return []
+ if(p.business&&!p.tenants?.[0]&&validGrant(p,1))return []
  const count=groundCount(p)
  if(!p.tenants&&!p.layout&&!p.vacancy&&(!p.newWork||p.business))return []
  return spaces(p).filter(u=>u.j<count).map(({j})=>{

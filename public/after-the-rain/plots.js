@@ -4,7 +4,7 @@ import {garage,garageCost,setStalls} from './garages.js'
 import {equipment,lotUse,setUse} from './fuel.js'
 import {facilities,facility,civicPrice} from './communitySites.js'
 import {plant,species,restorePlant} from './nursery.js'
-import {firms,readSpace,fitCost,officeArea,upper} from './premises.js'
+import {validGrant,readSpace,fitCost,officeArea,upper} from './premises.js'
 import {floorArea,validPlan} from './architecture.js'
 import {formats,foodPrice} from './groceries.js'
 // Distances in metres. Rotation counts clockwise quarter turns on the ground.
@@ -18,7 +18,9 @@ export function preset(style=7){
  return {style,w,d,h,reserve:0,x:0,z:0,r:0,mat:style<4?style:1,shop:0,trees:style===4?5:style===5?2:0,roof:false,cover:false,light:style<=5||style===8||style>=15,art:false,fountain:false}
 }
 export function limits(s){
- return s===15?[10,16,10,16]:s===16?[17,30,14,26]:s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7||s===8?[7,20,8,22]:[5,32,5,32]
+ // A street shop on a split parcel inherits up to 28 m of building depth.
+ if(s===8)return [7,20,8,28]
+ return s===15?[10,16,10,16]:s===16?[17,30,14,26]:s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7?[7,20,8,22]:[5,32,5,32]
 }
 // Fit the city facade kit inside a free-placement parcel.
 export function lotFrame(p){
@@ -92,7 +94,6 @@ export function restore(list){
   if(b?p.w<b[0]||p.w>b[1]||p.d<b[2]||p.d>b[3]:p.w!==q.w||p.d!==q.d)continue
   for(const k in q)q[k]=typeof q[k]==='boolean'?p[k]===true:p[k]
   if(!Number.isInteger(q.reserve)||q.reserve<0||q.reserve>6)q.reserve=0
-  if(Number.isInteger(p.business)&&p.business>0&&p.business<=firms.length)q.business=p.business
   setStalls(q,garage(p).spaces)
   if(extraBays(p))q.extraBays=p.extraBays
   if(q.style<4&&Number.isInteger(p.requiredParking)&&p.requiredParking>0&&p.requiredParking<=garage(p).spaces+extraBays(p))q.requiredParking=p.requiredParking
@@ -100,13 +101,14 @@ export function restore(list){
   if(q.style===16&&p.costco===true)q.costco=true
   if(typeof p.customName==='string'&&p.customName)q.customName=p.customName
   if(p.plan!==undefined){
-   if(p.style>=4&&!civic||!validPlan(p.plan,p.h,civic))continue
+   if(p.plan?.layers||p.style>=4&&!civic||!validPlan(p.plan,p.h,civic))continue
    q.plan=p.plan
   }
   if((q.style<4||q.style===8)&&Number.isInteger(p.edge)&&Number.isInteger(p.set)&&p.set>=minimumDepth[p.edge]&&p.set<=min(6,p.d-7)){
    q.edge=p.edge;q.set=p.set
   }
   readSpace(p,q,1)
+  if(p.business&&!q.tenants?.[0]&&validGrant(q,1,p.business))q.business=p.business
   if(p.style===10)Object.assign(q,restorePlant(p))
   const rect=footprint(q)
   if(q.x-rect[2]< -120||q.x+rect[2]>196||abs(q.z)+rect[3]>112||out.some(o=>overlap(rect,footprint(o))))continue

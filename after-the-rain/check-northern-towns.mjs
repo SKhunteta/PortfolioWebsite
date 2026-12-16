@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {loadGame} from './headless-game.mjs'
-import {portsNorth,routesNorth,nextNorth,nowNorth,northDay,northFreight,restoreNorth,serviceDays} from '../public/after-the-rain/northernRoutes.js'
+import {portsNorth,routesNorth,northName,nextNorth,nowNorth,northDay,northFreight,restoreNorth,serviceDays} from '../public/after-the-rain/northernRoutes.js'
 import {villages,northernSites} from '../public/after-the-rain/northernScene.js'
 import {northernPanel} from '../public/after-the-rain/northernPanel.js'
 import {northernChart} from '../public/after-the-rain/northernChart.js'
@@ -11,7 +11,7 @@ import {ports} from '../public/after-the-rain/passage.js'
 import {encodeCity} from '../public/after-the-rain/save.js'
 
 const g=await loadGame(`
- export {action,state,pos,moveActors,blocked,btn,row,parseCity,restoreCity,validCity,northRun,status,watchCameraBow,visitDock}
+ export {action,state,pos,moveActors,blocked,btn,row,parseCity,restoreCity,validCity,northRun,status,watchCameraBow,visitDock,message,marineAction,roadTrip,currentTown}
  export function start(id=5){town=state.location=id;build()}
  export function checkActors(){
   for(const [model,x,y,z,angle] of moving){
@@ -99,11 +99,15 @@ for(const id of [0,10,12,13,9,4,5,2,11,1,6,7,8,3]){
  g.northRun(.1);g.moveActors(.1);g.checkActors()
  if(id===0||id===12)roundtrip()
  g.action('north-arrive')
+ assert.equal(s.log[0].s,'Arrived in '+northName(r.to)+(r.sea?' aboard M/V Fireweed.':' by air.'))
  assert.equal(n.at,r.to)
  assert.equal(n.trip,null)
  assert.equal(nowNorth(s),q.arrive)
  assert.ok(!g.blocked(g.pos.x,g.pos.z))
+ assert.equal(g.currentTown(),r.to)
  if(n.at===5)continue
+ g.marineAction({op:'sail',from:5,to:6})
+ assert.equal(g.roadTrip,null)
  if(id===0){
   for(let i=0;i<3;i++)g.action('north-meet'+i)
   g.action('north-crew')
@@ -147,6 +151,8 @@ for(const id of [14,15,16,17,18,19]){
  }else g.action('north-arrive')
  if(id===14)assert.equal(n.views,0,'Skipping should not award sightings')
  assert.equal(nowNorth(s),next.arrive)
+ assert.equal(s.log[0].s,'Arrived in '+northName(r.to)+' aboard M/V Kittiwake.')
+ assert.ok(g.message.textContent.startsWith('Welcome to '+northName(r.to)))
  assert.equal(s.location,r.to===7?7:5)
  assert.equal(n.at,r.to===7?5:r.to)
  assert.ok(!g.blocked(g.pos.x,g.pos.z))

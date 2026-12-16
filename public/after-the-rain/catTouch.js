@@ -33,10 +33,20 @@ export function touchesCat(ray,parts,roomMesh,mem){
 
 // Pause the patrol where the cat was touched. Repeated strokes extend the
 // pause without advancing the walk cycle or stacking several reactions.
-const duration=1.8
+const duration=1.8,playDuration=5.6
+// Freeze the walk cycle under a toy just as we do when the player pets
+// a cat. A new interaction takes over at the exact pose of the previous one.
+export function playCat(cat,time){
+ if(!cat||time-(cat.playAt??-Infinity)<.4)return false
+ cat.delay=time-catMotion(cat,time).clock
+ delete cat.petAt
+ cat.playAt=time
+ return true
+}
 export function petCat(cat,time){
  if(!cat||cat.petAt!=null&&time-cat.petAt<.35)return false
- cat.delay=(cat.delay||0)+Math.max(0,Math.min(duration,time-(cat.petAt??time)))
+ cat.delay=time-catMotion(cat,time).clock
+ delete cat.playAt
  cat.petAt=time
  return true
 }
@@ -44,7 +54,9 @@ export function catMotion(cat,time){
  const elapsed=time-(cat.petAt??time)
  const held=cat.petAt==null?0:Math.min(duration,elapsed)
  const stroke=Math.max(0,Math.min(1,held/.23,(duration-held)/.45))
- return {clock:time-(cat.delay||0)-held,stroke,held}
+ const play=cat.playAt==null?0:Math.min(playDuration,Math.max(0,time-cat.playAt))
+ const chase=Math.max(0,Math.min(1,play/.28,(playDuration-play)/.36))
+ return {clock:time-(cat.delay||0)-held-play,stroke,held,play,chase}
 }
 
 // One short breath of filtered noise pulsed at a cat's purring frequency.

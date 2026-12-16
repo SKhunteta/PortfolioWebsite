@@ -78,7 +78,7 @@ const html=panel(city(),{btn:key=>key,row:(x,y)=>x+y,money:String})
 for(const key of ['med','clinic','mail','food-10','fish','lease-9','stay-5'])assert.ok(html.includes('airOps-'+key))
 
 const g=await loadGame(`
- export {action,state,panel,restoreCity,parseCity,pos,blocked}
+ export {action,state,panel,restoreCity,parseCity,pos,blocked,save}
  export function start(){town=state.location=5;build()}
 `)
 const query=document.querySelector
@@ -138,4 +138,32 @@ assert.equal(g.state.airOps.stays,2)
 assert.ok(g.state.airOps.nights>0)
 assert.equal(g.state.minute,300)
 assert.equal(g.state.north.at,9)
+// The Northern Lights shortcut moves the same-day clock even when paused.
+g.action('north-board'+route(9,5).id)
+g.action('north-arrive')
+g.state.speed=0
+g.action('dusk')
+g.action('airOps')
+g.action('airOps-med')
+const pending=g.parseCity(encodeCity(g.state))
+const med=pending.airOps.flights.find(f=>f.key==='med')
+assert(med&&med.arrive<g.state.day*1440+1380)
+const charged=g.state.cash
+g.action('weather')
+g.action('aurora')
+assert.equal(g.state.airOps.completed.med,1)
+assert(!g.state.airOps.flights.some(f=>f.key==='med'))
+assert.equal(g.state.cash,charged)
+g.action('dusk')
+g.action('aurora')
+assert(g.save())
+const resumed=await loadGame('export {state} // reload after time shortcut')
+assert.equal(resumed.state.airOps.completed.med,1)
+assert.equal(resumed.state.cash,charged)
+// Older saves may still have an unsettled arrival from earlier today.
+pending.minute=1380
+g.restoreCity(pending)
+assert.equal(pending.airOps.completed.med,1)
+assert(!pending.airOps.flights.some(f=>f.key==='med'))
+assert.equal(pending.cash,charged)
 console.log('Air dispatch passed · health, mail, produce, exports, weather, lodging, saves and clock')

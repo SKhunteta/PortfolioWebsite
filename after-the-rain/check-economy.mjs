@@ -200,6 +200,24 @@ advance(branch,23)
 assert.equal(branch.lots.flatMap(tenantList).length,1)
 advance(branch)
 assert(branch.lots.flatMap(tenantList).some(b=>b.branch))
+// Foxglove's vacant homes and current skilled residents can briefly
+// support a gallery. A standing training program makes the retry viable.
+const town=city()
+town.region.plots[3]=[{...store(0),cover:true,w:15,d:15},{...preset(1),h:6,w:15,d:12,x:65,z:16}]
+restore(town)
+town.region.plots[3][1].protected=true
+town.housing.areas[3].sites[1].leases.splice(-4)
+town.economy.wait[3].fill(999)
+town.economy.wait[3][3]=1
+const galleryTenants=()=>tenantList(town.region.plots[3][0])
+advance(town)
+assert.equal(galleryTenants().length,0,'A temporary housing bonus triggered a repeat lease')
+town.economy.policy[3][2]=true
+advance(town,4)
+assert.equal(galleryTenants()[0].k,3)
+advance(town,20)
+assert.equal(galleryTenants()[0].bad,0)
+
 // A November coho run supports the first lease in Foxglove. After the
 // June closure, another strong November alone cannot sustain a retry.
 const fishTown=city()
@@ -219,6 +237,31 @@ advance(fishTown,24)
 assert.ok(fishTown.housing.cycle>fishTown.economy.wait[3][2])
 assert.ok(simulate(fishTown)[3].supply.catch>0)
 assert.equal(kitchens().length,0,'Seasonal catch triggered a repeat lease')
+
+// Foxglove's gallery can turn a profit with two illustrators in town.
+// After a closure, a brief return of those skills alone must not restart it.
+const gallery=city()
+gallery.region.plots[3]=[{...preset(1),x:173,z:77,w:16,d:17,h:3}]
+restore(gallery)
+gallery.economy.wait[3].fill(999)
+gallery.economy.wait[3][3]=0
+const artists=simulate(gallery)[3].pool
+for(const p of artists)p.job='Cook'
+const tenant=()=>tenantList(gallery.region.plots[3][0])[0]
+advance(gallery)
+assert.equal(tenant().k,3)
+advance(gallery,6)
+assert.equal(tenant(),undefined)
+artists[0].job=artists[1].job='Illustrator'
+advance(gallery,32)
+assert.ok(gallery.housing.cycle>gallery.economy.wait[3][3])
+assert.equal(tenant(),undefined,'Transient skills triggered a repeat lease')
+// A trade school supplies lasting training even if both artists leave.
+assert(act(gallery,3,'policy-2'))
+artists[0].job=artists[1].job='Cook'
+advance(gallery,12)
+assert.equal(tenant().k,3)
+assert.equal(tenant().bad,0)
 
 // A new processor's own output used to saturate the market and undo
 // the profits predicted from the pre-opening supply in Bellhaven.

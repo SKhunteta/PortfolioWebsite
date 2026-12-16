@@ -4,7 +4,7 @@ import {roadExposure,footfallLoss} from './roadEnvironment.js'
 import {exitsFor} from './highways.js'
 import {canReachJob} from './sprawl.js'
 import {dailyCall} from './seasons.js'
-import {businessFor,powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList} from './premises.js'
+import {businessFor,powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList,validGrant} from './premises.js'
 import {foodReport} from './groceries.js'
 import {totals} from './housing.js'
 import {roster,record,placeName} from './people.js'
@@ -53,7 +53,7 @@ export function initEconomy(s){
   const copy={...p}
   for(const key of ['tenants','layout','offices','vacancy'])delete p[key]
   readSpace(copy,p,d)
-  if(tenantList(p).length||p.layout||!firms[p.business-1]||!frontage(p,d)||firms[p.business-1].shop!==p.shop)delete p.business
+  if(p.tenants?.[0]||!validGrant(p,d))delete p.business
   for(const b of tenantList(p)){
    if(ids.has(b.uid))b.uid=++e.serial
    ids.add(b.uid);e.serial=max(e.serial,b.uid)
@@ -256,8 +256,8 @@ export function suitability(m,u,f){
  if(u.highway&&visitorShops.has(f.k))add(min(18,u.highway),'Highway visitors')
  add(u.p.cover?4:0,'Sheltered frontage')
  add(policy[1]||publiclyRun.includes(u.layout)?9:0,'Lower rent')
- add(policy[2]||skilled(m,f)>1?7:0,'Skilled workers')
- add(m.housing.vacant>=4?5:f.jobs>30?-7:0,'Workforce housing')
+ add(policy[2]||(!m.leanSeason&&skilled(m,f)>1)?7:0,'Skilled workers')
+ add(!m.leanSeason&&m.housing.vacant>=4?5:f.jobs>30?-7:0,'Workforce housing')
  if(f.k<7||f.k>=24&&f.k<=30||[10,16,20].includes(f.k))add(min(22,round(u.homes/2)),'Nearby households')
  if([0,2,6,9,10,14,25,26,27,28,29,35].includes(f.k))add(round(m.visitors*.9),'Visitors')
  if([7,14,15,21,31,32].includes(f.k))add(policy[3]?16:-6,'Broadband')
@@ -443,8 +443,9 @@ function viable(m,u,k,owner,cuisine){
   return d<=f.radius&&!rivals.some(v=>distance(a,v.at)<=d)?a.count:0
  })
  // Include the new firm's own effect on rents and on the regional market.
- // A one-day cruise visit cannot sustain a year-round storefront.
- const market={...m,supply:m.leanSupply,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
+ // Check repeat leases without a cruise call, transient skills or vacant
+ // workforce housing. Trade school training still counts.
+ const market={...m,leanSeason:true,supply:m.leanSupply,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
   pressure:min(22,m.pressure+ceil(f.jobs*(f.pay>75?1.5:.65)/(9+m.housing.vacant)))}
  market.counts[k]++
  if(f.input)market.demand={...m.demand,[f.input]:(m.demand[f.input]||0)+3}
@@ -484,8 +485,8 @@ export function settle(s,c,tradeDay=s.day){
  // Adopt the original six one-off grants without charging an existing lease twice.
  for(const d of districts)for(const p of stock(s,d)){
   if(p.vacancy>1){p.vacancy--;if(p.vacancy===1)changed.add(d)}
-  if(p.business&&frontage(p,d)&&firms[p.business-1]?.shop===p.shop){
-   open(s,{p,j:0,d},sectorFor(p.business-1),{opening:0})
+  if(p.business){
+   if(validGrant(p,d))open(s,{p,j:0,d},sectorFor(p.business-1),{opening:0})
    delete p.business;changed.add(d)
   }
  }

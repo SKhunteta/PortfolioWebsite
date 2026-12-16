@@ -31,11 +31,13 @@ export function restore(s){
   if(typeof f?.key!=='string'||!Object.hasOwn(services,f.key))continue
   const {key,id,depart,arrive,cases}=f
   if(!(key==='fish'?id===11&&whole(cases,1,12):[8,9,10].includes(id)))continue
-  if(!whole(arrive,floor(now)+1,floor(now)+32*day)||whole(depart,0,arrive-1,-1)<0)continue
+  if(!whole(arrive,s.day*day,floor(now)+32*day)||whole(depart,0,arrive-1,-1)<0)continue
   if(a.flights.some(p=>p.key===key&&(key!=='mail'||p.id===id)))continue
   a.flights.push({key,id,depart,arrive,cases:key==='fish'?cases:0})
  }
  a.flights.sort((a,b)=>a.arrive-b.arrive)
+ // Older saves could contain a paid flight left pending by a same-day clock jump.
+ if(a.flights[0]?.arrive<=now)advance(s)
  return a
 }
 

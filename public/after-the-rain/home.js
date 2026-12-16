@@ -1,14 +1,25 @@
 import {capacity} from './housing.js'
-import {upper} from './premises.js'
 import {pid,roster} from './people.js'
-import {apartmentBays} from './apartmentEntry.js'
+import {apartmentBays,residentialLevels} from './apartmentEntry.js'
+import {occupiedFloorArea} from './architecture.js'
 
 // The simulation counts homes by floor area. Multiple exterior bays can
 // look into the same home. Spread each floor's slots around the perimeter.
 export function unitNumber(p,site,town,level,side,bay){
- const n=capacity(p,town),levels=p.h-upper(p),f=level-1-upper(p)
- const first=Math.floor(n*f/levels)
- const count=Math.max(1,Math.floor(n*(f+1)/levels)-first)
+ const n=capacity(p,town),residential=residentialLevels(p)
+ if(!n||!residential.length)return 0
+ const levels=residential.length,f=Math.max(0,residential.indexOf(level))
+ let first=Math.floor(n*f/levels),after=Math.floor(n*(f+1)/levels)
+ if(p.plan?.layers){
+  // A narrow shaft should share a unit across floors when necessary,
+  // leaving the broad wings their proportional share of the leases.
+  const areas=residential.map(k=>occupiedFloorArea(p,k))
+  const start=areas.slice(0,f).reduce((sum,a)=>sum+a,0)
+  const total=areas.reduce((sum,a)=>sum+a,0)
+  first=Math.floor(n*(start/total))
+  after=Math.floor(n*((start+areas[f])/total))
+ }
+ const count=Math.max(1,after-first)
  const bays=apartmentBays(p,site,level,side)
  const anchor=Math.max(0,bays.findIndex(b=>b.cat))
  const offset=Math.floor(side*count/4)+(bay??anchor)-anchor
