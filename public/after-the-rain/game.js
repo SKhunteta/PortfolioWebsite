@@ -1,3 +1,4 @@
+import {pipSamples} from './pipSamples.js'
 import * as lantern from './lantern.js'
 import * as lanternScene from './lanternScene.js'
 import {open as openCollection} from './lanternView.js'
@@ -1721,6 +1722,7 @@ function plotAction(id){
  undoLot.memory=pipMemory.local(state,town,old,remove?null:p,old&&designName(old,true),label)
  reviseLots(next,cost,(remove?'Removed ':old?'Changed ':'Built ')+label,at,remove?'remove':old?'edit':'insert',remove||plant(p)?'detail':'project')
  react('pleased',.9)
+ if(!remove&&!plant(p))pipCall('proud')
  focusAfterBuild(remove?old:p)
  if(pair){
   startLot(pair.side,-1,false,{...preset(8),...pair.side})
@@ -2539,11 +2541,45 @@ let excursion=null,planning=false,stopLine=null,cycling=false,nearDock=null
 const forkAge=()=>Number.isFinite(state.region.life[4].viaduct)?state.seconds-state.region.life[4].viaduct:-1
 const busClock=()=>state.region.serviceTime
 const localBus=line=>busAt(line,busClock(),streetWidth,trafficRestricted(state.region,line.id))
-function pipSays(line,melody=[523,784,659,880]){
+// [offset in seconds, sampled syllable, playback rate, relative level, optional end rate].
+// Hello preserves the recording's contour and spacing.
+const pipPhrases={
+ hello:[[0,'rise',1,1],[.156,'curl',1,1],[.372,'settle',1,1]],
+ // Pause before the second syllable, then lift through the question.
+ curious:[[0,'rise',.94,.74],[.305,'curl',.81,.95,1.065]],
+ excited:[[0,'rise',1.04,.91],[.12,'rise',1.12,1],[.24,'curl',1.02,1],[.42,'rise',1.15,.8]],
+ // A quick pickup, a held high note and a firm landing.
+ proud:[[0,'rise',1.06,.85],[.125,'curl',.89,.93],[.355,'curl',1.03,1],[.565,'settle',1.04,1]],
+ content:[[0,'settle',.97,.84],[.24,'settle',.83,.59]]
+}
+let pipQuietUntil=0
+function pipCall(phrase){
+ if(skipping||muted||!audio||audio.currentTime<pipQuietUntil)return
+ const start=audio.currentTime
+ const samples=pipSamples(audio)
+ // One call for a batch of projects. Keep the quieter response at night.
+ pipQuietUntil=start+.9
+ const volume=state.minute<360||state.minute>=1320 ? .056 : .09
+ for(const [at,key,rate,level,endRate] of pipPhrases[phrase]){
+  const source=audio.createBufferSource(),gain=audio.createGain()
+  source.buffer=samples[key]
+  if(endRate){
+   const onset=start+at
+   // A linear ramp consumes the clip at its mean playback rate.
+   const duration=2*source.buffer.duration/(rate+endRate)
+   source.playbackRate.setValueAtTime(rate,onset)
+   source.playbackRate.linearRampToValueAtTime(endRate,onset+duration)
+  }else source.playbackRate.value=rate
+  gain.gain.value=volume*level
+  source.connect(gain).connect(master)
+  source.start(start+at)
+ }
+}
+function pipSays(line,phrase='hello'){
  if(skipping)return
- react('pleased',1.18)
+ react(phrase==='curious'?'curious':'pleased',1.18)
  note('Pip  ·  '+line)
- melody.forEach((v,i)=>{tone(v,.036,.105+i*.017,i*.118);tone(v*1.11,.018,.08,i*.118+.047)})
+ pipCall(phrase)
 }
 // Port Ellis Regional
 let onRoof=false
@@ -3095,16 +3131,16 @@ function startOuting(kind,line=null,fishingTrip=null){
  }else if(kind==='shuttle'){
   excursion.west=pos.x>=-164
   yaw=turnGoal=excursion.west?-.32:.32;pitch=lookGoal=-.08
-  pipSays(excursion.west?'Westbank trail, here we come.':'Back to Stillwater.')
+  pipSays(excursion.west?'Westbank trail, here we come.':'Back to Stillwater.',excursion.west?'excited':'hello')
  }else if(kind==='orca'){
   yaw=turnGoal=1.58;pitch=lookGoal=.092
-  pipSays('Watch the seals. Which whales worry them?',[740,1046])
+  pipSays('Watch the seals. Which whales worry them?','curious')
  }else if(kind==='ferry'){
   yaw=turnGoal=1.33;pitch=lookGoal=-.09
   pipSays('Next stop, the Quay.')
  }else{
   yaw=turnGoal=-2.64;pitch=lookGoal=-.32
-  pipSays('Next time, we can take the train.')
+  pipSays('Next time, we can take the train.','content')
  }
  updateNav()
 }
@@ -4414,6 +4450,7 @@ function submit(){
  closePanel(true);note('Construction started · '+seconds+' s');save()
 }
 function finishJob(j){
+ pipCall('proud')
  react('pleased',1.25)
  let p=j.p,o=state.lots[j.i],name=p.customName||siteNames[j.i]
  previous=state.previous={i:j.i,p:o}
@@ -4527,7 +4564,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  if(a>0&&forkAge()>=spanSeconds&&forkAge()-a<spanSeconds){
   state.region.life[4].opening=busClock()
   history('West Fork · Rail bridge opened','project');save()
-  if(town===4)pipSays('Here comes the first train!')
+  if(town===4)pipSays('Here comes the first train!','excited')
  }
  for(let j of [...state.jobs])if((j.left-=a)<=0){state.jobs.splice(state.jobs.indexOf(j),1);finishJob(j)}
  if(midnight){
@@ -5052,7 +5089,7 @@ function updateNav(){
  const active=!panel||panel==='inspect'?'explore':['pipWorks','pipLives'].includes(panel)?'pip':transportPanels.includes(panel)?'manage':['cars','fuel','plots','design','village'].includes(panel)?'buildMenu':['community','journal','timeline','population','neighbors','economy','mail','commerce','housing','yard','hydro','groceries','fisheries'].includes(panel)?'manage':panel
  $('nav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===active))
 }
-function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;tone(880,.035,.23);tone(1320,.024,.17,.14)}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show();$('#panel').scrollTop=0}
+function openPanel(which){if(which=='pip'){react(panel=='pip'?'rest':'pleased',.85);state.lastPip=state.seconds;pipCall(panel==='pip'?'content':'hello')}dismiss();if(panel===which)return closePanel();closePanel();panel=which;show();$('#panel').scrollTop=0}
 function editor(i,assist=false){
  if(!tutorial)record(state,'design')
  if(town)return startLot()
@@ -7147,6 +7184,7 @@ function arrive(){
  walkAt(-6.46,z-1,.63,.06)
  }
  react('pleased',1.4)
+ if(town)pipCall('hello')
  note(stopName(j.to)+(town?' · Open Explore for local projects and walks.':' · Welcome back.'))
  save();updateNav()
 }
@@ -8002,7 +8040,7 @@ function action(id){
    const tilt=key==='iceprint'?.105:['clock','pier'].includes(key)?.10:-.09
    if(blocked(dx,dz))walkAt(x,z,dir,tilt)
    else walkAt(dx,dz,dir,tilt)
-   return pipSays(spot.pip)
+   return pipSays(spot.pip,'curious')
   }
   if(nearby(town,pos.x,pos.z)!==spot)return
   fieldKey=spot.key
