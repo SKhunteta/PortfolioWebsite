@@ -1,3 +1,4 @@
+import {village as lanternVillage} from './lanternScene.js'
 import {pierMarket} from './fishingScene.js'
 import {spruce,spruceRoom,bookFixtures} from './bookshop.js'
 import {ports} from './passage.js'
@@ -18,6 +19,15 @@ export function terminal(api,id,h){
    for(let y of [.53,1])box((endX+right)/2,y,z+s*5.77,right-endX,.05,.06,steel)
   }
   for(let j=-4;j<=4;j++)box(endX+1.4,.073,z+j*.82,1.72,.023,.31,0xe6b95b)
+ }
+ if(id===5||id===7){
+  box(x,1.82,z-3.04,1.27,1.84,.09,0xeac58a)
+  sign(x,2.54,z-2.98,1.18,.25,'LONGWATER   1961','#1b5653','#ffe4aa')
+  for(let i=-5;i<=5;i++)box(x,1.88+i*.085,z-2.96,.94*Math.sqrt(1-(i/6)**2),.087,.018,0xb84c30)
+  box(x,2.37,z-2.94,.045,.15,.025,iron)
+  box(x,1.87,z-2.85,.83,.47,.05,iron)
+  for(const k of [-1,1])box(x+k*.14,1.86,z-2.81,.063,.21,.04,cream)
+  sign(x,1.18,z-2.98,1.18,.24,'GUIDING US HOME','#1b5653','#ffe4aa')
  }
  const y=3.67
  // Ribbed gable, glazed barrel or alternating sawtooth shell.
@@ -225,6 +235,7 @@ export function village(a){
   }
   end()
  }else{
+  lanternVillage(a,a.restoredPark)
   for(let z of [28,34]){table(-29,z);table(-23,z);block(-26,z,4.45,1.6)}
   end()
  }

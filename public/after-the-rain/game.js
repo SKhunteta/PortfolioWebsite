@@ -1,3 +1,6 @@
+import * as lantern from './lantern.js'
+import * as lanternScene from './lanternScene.js'
+import {open as openCollection} from './lanternView.js'
 import * as machine from './firstMachine.js'
 import {cameraToAtlas,planHeight,aerialAngles,wheelFactor,revealCamera} from './atlasZoom.js'
 import {worldToLocal as atlasLocal} from './atlasGeo.js'
@@ -599,6 +602,7 @@ function checkSlot(){
 }
 addEventListener('storage',e=>{if(e.key===saveKey||e.key===null)checkSlot()})
 function restoreCity(s,addresses=coords){
+ lantern.restore(s)
  restoreCommissions(s)
  restoreFinance(s)
  if(s.lots.length===24)s.lots.push(...init().lots.slice(24))
@@ -1051,7 +1055,7 @@ function expression(){
 }
 // Hold a heading in the world while looking around, even if the camera pans.
 let pipHeading=0,pipSeen=-Infinity,pipLook=null,pipNext=0,pipBeat=0
-function drawPip(push,x,y,z,facing,walking=false){
+function drawPip(push,x,y,z,facing,walking=false,watching=false){
  const dt=t-pipSeen
  pipSeen=t
  if(dt>.5||t<emotionEnd||panel==='pip'||panel==='people'){
@@ -1071,9 +1075,9 @@ function drawPip(push,x,y,z,facing,walking=false){
    pipNext=t+2.1+3.3*randStable(i+2)
   }
  }
- const goal=(pipLook??facing)+.075*sin(t*1.84)
+ const goal=(watching?facing:pipLook??facing)+.075*sin(t*1.84)
  const turn=angleDelta(goal,pipHeading)
- let mood=expression()
+ let mood=watching?'curious':expression()
  if(dt>.5)pipHeading=goal
  else{
   // Eyes lead the shell into a turn. Blinks and reactions still take priority.
@@ -1736,7 +1740,7 @@ function buildVillage(){
  const cleared=parcels.map(p=>footprint(p,.22)).concat(corridors(town,state.region.grid[town]))
  const clears=(x,z,r=.15)=>cleared.some(b=>overlap(b,[x,z,r,r]))
  const keep=(x,z,f)=>!clears(ox+x*cos(rot)+z*sin(rot),oz+z*cos(rot)-x*sin(rot),f)
- settlementScene({...context(),fishery:state.fishery,highway:roadTrip?.highway,glacierLife:state.glacierLife,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
+ settlementScene({...context(),restoredPark:state.lantern.restored,fishery:state.fishery,highway:roadTrip?.highway,glacierLife:state.glacierLife,clears,cleared,box,flat,wall,quad,tri,ball,pole,facade,sign,
  tree:(x,z,...rest)=>{if(keep(x,z,.6))tree(x,z,...rest)},
  lamp:(x,z,...rest)=>{if(keep(x,z,.23))lamp(x,z,...rest)},
  bench:(x,z)=>{if(keep(x,z,1))bench(x,z)},table,wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,block,landmark})
@@ -2090,6 +2094,7 @@ actors.spruce=passageKit({box,quad,tri,pole,end})
 actors.longwaterShip=shipKit({box,quad,tri,end})
 actors.bush=remoteAirKit({box,quad,pole,tri,end})
 actors.basketball=bearBall({ball,tri,end})
+actors.lantern=lanternScene.kit({ball,pole,end})
 actors.fishing=fishing.kit({box,quad,tri,pole,ball,end})
 actors.watch=whales.watchKit({box,quad,tri,pole,ball,end})
 actors.marine=boats({box,quad,pole,tri,end})
@@ -2231,17 +2236,19 @@ function assembleDistrict(){
   if(drawing&&!viewing)makeSample(false)
  }
  if(viewing){
-  viewing.roomMesh=viewing.room.draw({facade,box,pole,ball,flat,end,wood,concrete,sign})
+  viewing.roomMesh=viewing.room.draw({keepsake:viewing.room.home&&lantern.shelfToy(state.lantern,viewing.room.home),facade,box,pole,ball,flat,end,wood,concrete,sign})
   if(viewing.room.enclosed){world=[viewing.roomMesh];lights=[]}
  }
 }
 // Northern towns have their own supply ledger. Keep the Sound simulation and
 // its editable parcels on the departure district while traveling off-network.
+const holidayLights=[]
 function northWorld(){
+ holidayLights.length=0
  world=[];ptr=base;lights=[];walls=[];marks=[];lots=[];parcels=[];land=[];sample=null
  streetSeason=streetKey();seed=sceneSeed(state.north.at);ox=oz=rot=0
  const block=(...b)=>walls.push(b),landmark=(name,x,z)=>marks.push({name,x,z})
- drawNorth({box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,
+ drawNorth({holidayLights,box,flat,wall,quad,tri,ball,pole,facade,sign,tree,lamp,bench,table,
   wood,concrete,brick,paving,asphalt,white,steel,warm,black,gold,win,stampMesh,end,rand,pick,
   block,landmark,snow:snowCover,minute:state.minute,day:state.day},state.north)
  if(data.length)end()
@@ -2422,7 +2429,7 @@ function northStatus(){
    const i=closestNorth(n,pos)
    if(i>=0){
     const a=northernSites(n)[i],port=['airport','ferry','dock'].includes(a.kind)
-    near=btn('north-site'+i,a.name)+(a.kind==='hotel'?btn('airCheckIn','Hotel check-in'):'')+(port?btn('north-board','Departures')+btn('mapsNorth','Maps'):'')
+    near=btn('north-site'+i,a.name)+(a.kind==='hotel'?btn('airCheckIn','Hotel check-in'):'')+(port?btn('north-board','Departures')+btn('mapsNorth','Maps'):'')+localLantern()
    }
   }
  }
@@ -3728,11 +3735,22 @@ function moveActors(dt){
  pipStreet.begin(state,town)
  let push=(o,x,y,z,a=0,id)=>moving.push(id?[o,x,y,z,a,id]:[o,x,y,z,a])
  if(away()){
+  let watch
+  if(!state.north.trip&&season(state).month===12){
+   for(const [u,v,a] of holidayLights){
+    const dist=hypot(pos.x-u,pos.z-v)
+    if(dist<45)push(actors.lantern.lantern,u,2.18,v,a)
+    if(dist<5&&t%9<5&&Math.abs(pos.y-1.67)<1)watch=[u,v,a]
+   }
+  }
   actorsNorth({pos,push,t,actors,blocked,minute:state.minute,day:state.day,weather:state.weather,wet},state)
   if(!mode&&!state.north.trip&&!photo){
    const b=yaw+.51+.08*sin(t*.8)
    const x=pos.x+sin(b)*2.2,z=pos.z-cos(b)*2.2
-   if(!blocked(x,z))drawPip(push,x,pos.y-.29+.07*sin(t*2.4),z,b+PI,true)
+   if(watch){
+    const [u,v,a]=watch
+    drawPip(push,u,1.54+.12*sin(t*2.4),v+cos(a)*.6,a+PI,true,true)
+   }else if(!blocked(x,z))drawPip(push,x,pos.y-.29+.07*sin(t*2.4),z,b+PI,true)
   }
   return
  }
@@ -3747,6 +3765,15 @@ function moveActors(dt){
  if(!roadTrip&&town<6){
   parkedCars(push)
   if(!viewing&&state.minute>=480&&state.minute<1200)marketVendors(push)
+ }
+ if(!viewing&&town===7&&state.lantern.restored&&state.minute>=480&&state.minute<1140)lanternScene.child(actors,push,t,pos.x,pos.z)
+ if(!photo&&viewing?.room.home&&state.lantern.shelf==='wood'&&state.lantern.home===viewing.room.home.seed&&t%12<5){
+  const r=viewing.room,[x,z]=r.world(.87,r.Z-1.02)
+  if(hypot(x-pos.x,z-pos.z)>.73)drawPip(push,x,r.y+1.33+.05*sin(t*2),z,r.a-.81,false,true)
+ }
+ if(!photo&&excursion?.kind==='fishing'&&!excursion.cast){
+  const p=excursion.frame
+  drawPip(push,p.x+4.9*sin(p.a),p.y+2+.05*sin(t*3),p.z+4.9*cos(p.a),p.a)
  }
  if(viewing)viewing.catParts=showCat(viewing.room,actors.cats,t,push,pos)
  if(drawing&&!drawing.list&&sample)push(sample,drawing.p.x,0,drawing.p.z,drawing.p.r*PI/2)
@@ -4733,6 +4760,7 @@ function status(){
   const clue=machineLinks(nearby(town,pos.x,pos.z)?.key)
   if(clue)near+=clue
  }
+ if(!panel&&!viewing)near+=localLantern()
  if(escort)near=residentHud()
  if(roadTrip)near=tripHud()
  $('#hud').classList.toggle('hiking',!!(roadTrip?.walk||roadTrip?.coast))
@@ -5247,7 +5275,7 @@ function updateFlat(){
  $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
  choose('floorLevel',Array.from({length:p.h-upper(p)},(_,j)=>'Floor '+(j+1+upper(p))),level-1-upper(p))+choose('facing',[0,1,2,3].map(direction),side)+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
- btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatLobby','Lobby notes')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
+ btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatLobby','Lobby notes')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct&&state.lantern.owned.length?btn('lantern','Souvenirs'):'')+(direct?btn('flatDesign','Design'):'')+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
  build();standInFlat(false)
 }
 function standInFlat(window){
@@ -5368,7 +5396,7 @@ function hubPanel(){
  if(panel==='fisheries')return fishery.panel(state,town,{btn,row,money})
  if(panel==='nature'||panel==='naturalist')return nature.panel(state,town,btn,pos,t,nearbyLife(),panel==='naturalist')
  if(panel==='foodGuide')return head('Food of the Sound')+foodGuide(state,town,btn,address)
- if(panel==='field')return machineLinks(fieldKey)+link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
+ if(panel==='field')return localLantern()+machineLinks(fieldKey)+link('nature','Natural history · On foot with Pip')+fieldBook(state,town,fieldKey,btn)
  if(panel==='population')return demographics(state,metrics,censusView,btn,row)
  if(panel==='timeline')return timelinePanel(state,btn,row)
  if(panel==='journal')return newspaper(state,coords,town,place,dateStr(),btn)
@@ -6272,7 +6300,7 @@ function capture(source,forest=false){
 }
 onkeydown=e=>{
  if(leavingDraft)return
- if(mapsOpen()||atlasWindow.open)return
+ if(document.getElementById('lantern')?.open||mapsOpen()||atlasWindow.open)return
  if(away()){
   if(e.ctrlKey||e.metaKey||e.altKey)return
   if(e.code==='Escape')return photo?togglePhoto():closePanel()
@@ -6572,6 +6600,7 @@ function riverStep(j,dt){
  pos.set(u,j.walk?1.67+.021*sin(bob*2):j.train?9.34:1.256,z)
 }
 function riverActors(j,push){
+ if(j.coast)lanternScene.neon(j,town,t,state.minute,actors.lantern,push)
  const {spin,s}=j
  if(j.train){
   trainStop=false;trainZ=pos.z
@@ -7008,6 +7037,27 @@ function regionChange(id,v,option=0){
  return change
 }
 const forestWindow=$('#longwater')
+function lanternSite(){
+ if(tutorial||mode||ride||roadTrip||excursion||escort||cycling||sightseeing||drawing||draft||changing||following||landing||platform)return
+ if(viewing)return viewing.room.home&&viewing.bay!=null&&state.lantern.owned.length?'shelf':null
+ if(away()){
+  const n=state.north
+  if(!n.trip)return lantern.northern[northernSites(n)[closestNorth(n,pos)]?.name]
+ }else if(pos.y<3)return lantern.street(town,pos,nearby(town,pos.x,pos.z)?.key)
+}
+function localLantern(){
+ const key=lanternSite()
+ return key?btn('lantern',lantern.sites[key].label):''
+}
+function openLantern(){
+ const key=lanternSite()
+ if(!key)return
+ keys={};velocity.set(0,0,0);stick.onpointercancel();pointers.clear()
+ openCollection(state,key,{save,muted,tone,home:viewing?.room.home?.seed,
+  rebuild:()=>{build();metrics=survey()},
+  done:changed=>{last=performance.now();keys={};if(changed&&!save())note(saveMessages[saveStatus])}
+ })
+}
 function machineLinks(key){
  const m=state.firstMachine
  if(!m?.enabled)return ''
@@ -7240,6 +7290,7 @@ function natureAction(id){
 }
 function action(id){
  if(leavingDraft)return
+ if(id==='lantern')return openLantern()
  if(id==='shareView')return sharePhoto(photograph())
  if(id==='shareLast')return sharePhoto()
  if(id==='cityView'&&!panel)return mode===2&&aerialStart?landNearAim():setMode(mode?0:2)
@@ -7671,6 +7722,7 @@ function action(id){
   const m=marks[+id.slice(5)]
   if(m){
    tour.stop()
+   if(m.name==='Pocket park'||m.name==='The Dry Sock')return walkAt(m.x,m.z,PI/2,m.name==='Pocket park'?-.045:.015)
    if(m.name==='Bellhaven Shipyard')return walkAt(-69.2,46,.87,.215)
    if(m.name.endsWith('Light'))return walkAt(-40,town===6?-51:51,town===6?.22:PI-.22,.32)
    return walkAt(m.x,m.z,m.x< -45||m.x>0?PI/2:-1.48,.04)
@@ -8181,7 +8233,7 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 function updateFrame(now){
- if(sharingPhoto()||document.getElementById('firstMachine')||mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||atlasWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
+ if(sharingPhoto()||document.getElementById('lantern')?.open||document.getElementById('firstMachine')||mapsOpen()||changing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open||regionWindow.open||atlasWindow.open||forestWindow.open||planning){timer=now;frameCount=0;last=now;return}
  let dt=last?min(.32,(now-last)*.001):.016;last=now
  lastFrameDuration=dt;t+=dt;frameCount++
  if(now-timer>2000){fps=round(frameCount*1000/(now-timer));frameCount=0;timer=now;const label=$('#frameRate');if(label)label.textContent=fps+' fps'}

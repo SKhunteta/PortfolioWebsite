@@ -24,6 +24,14 @@ Open **Pip → The First Machine** or find the casebook under **Explore**. You c
 
 Run the story checks from the repository root with `for check in after-the-rain/check-last-chance.mjs after-the-rain/check-machine-*.mjs; do node "$check" || exit 1; done`.
 
+## Little Lantern
+
+Old toys, films and local records turn up on foot, even with The First Machine switched off. Try **Explore → Field walks → Salt Gardens** in Port Ellis, then look for **Antiques**. Take Coast Road out of town after dark. In Spruce Narrows, the village walks include The Dry Sock and Pocket park.
+
+The market voucher covers one of every souvenir. Click an apartment window and choose **Souvenirs** inside to unpack a purchase or move the shelf display. Restoring the climber costs the city $4,000 once. All of these choices persist with the city.
+
+Use the arrows or touch pad at the arcade. The film desk supports pause, scrubbing and single frames. The clips are drawn locally. Enable sound for whistles and radio pulses. Run `node after-the-rain/check-lantern.mjs` for the board solver, locations, save recovery and scene checks.
+
 ## Running the game
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory public` and open [the game](http://127.0.0.1:8080/after-the-rain/). With the portfolio's regular `npm run dev` server, open `/after-the-rain/index.html`: the dev server answers `/after-the-rain/` with the React site. The production build serves both paths.

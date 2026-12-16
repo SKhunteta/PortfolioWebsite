@@ -1,3 +1,4 @@
+import {display} from './lanternScene.js'
 import {packagedFood,regionalFood} from './regionalFood.js'
 import {paletteFor,furnish} from './furnish.js'
 import {styleFor} from './home.js'
@@ -46,7 +47,7 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
  }
  const [fabric,accent,wool,timber,wall,linen]=paletteFor(home)
  const food=regionalFood[home.seed%regionalFood.length]
- function draw({facade,box,pole,ball,flat,end,wood,concrete,sign}){
+ function draw({facade,box,pole,ball,flat,end,wood,concrete,sign,keepsake}){
   const oak=0xe9d8be,slate=0x222b2c,cream=0xe9dfcb,brown=0x6c4029,brass=0xcc9353
   const B=(i,h,j,w,H,d,k,t=0,m=9)=>box(i,h+y,j,w,H,d,k,m,t,2.55)
   const O=(i,h,j,w,H,k,m=9)=>pole(i,h+y,j,w,H,k,m)
@@ -137,6 +138,7 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
     B(.15,1.045,-Z+.162,.87,2.09,.075,oak,wood)
     B(.45,1,-Z+.23,.135,.035,.062,brass)
    }
+   if(keepsake)display({B,L,Z},keepsake)
    furnish(home,{X,Z,B,O,L,solid,corner:!unit||unit.corner})
   })
   const mesh=end()

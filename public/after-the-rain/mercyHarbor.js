@@ -529,6 +529,7 @@ function homes(a){
  addresses.push([-18,-18],[-18,-78],[60,-18],[18,78],[96,-42],[96,18],[96,-18])
  for(const [i,[x,z]] of addresses.entries()){
   const k=Math.sign(z),color=paints[i%paints.length]
+  a.holidayLights?.push([x+1.46,z-k*5.73,k<0?0:PI])
   facade(x,z,k<0?0:PI,()=>{
    stampMesh('house',{siding:color,mat:1},1.18,1,1)
    flat(0,.043,6.1,3.12,4.38,cedar,0,wood)

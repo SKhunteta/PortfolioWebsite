@@ -1,3 +1,5 @@
+import {christmas,print} from './lanternArt.js'
+import {items} from './lantern.js'
 import {at,bunker,onStairs,chain,buildings,insideLot,districts,mileposts,lots,traceAt,spruceSpan,lastChance} from './lastChance.js'
 import {byId,records,papers,graves,evidence,families,timeline} from './chanceArchive.js'
 import {species} from './lastChanceWildlife.js'
@@ -75,6 +77,11 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
  }
  function showRecord(r){
   let h='<small>'+r.kind+' &nbsp; / &nbsp; '+(r.lot?place(lots[r.lot]):'North Reach')+'</small><p>'+r.text+'</p>'
+  if(r.id==='home')h+=tab('christmas:wide','Unfold a Christmas print · 1898')
+  if(r.id==='grave2')h+='<p>On the back of the 1911 stone, cut in a finer hand. “To the little friend who stayed with him until the end. Our family will never forget your kindness.”</p>'
+  if(r.id==='school')h+='<details><summary>Turn to winter 1904</summary><p>January through March. An extra row marked Visitor. A tick on every day marked rain, a blank on every dry day. In the margin, a small sketch.</p>'+print('visitor')+'</details>'
+  if(r.id==='mill')h+='<details><summary>Read the slip tucked behind it · 1903</summary><p>'+items.miner[2]+'</p></details>'
+  if(r.id==='wire')h+='<details><summary>Unpin the clipping · 1908</summary><p>'+items.wire[2]+'</p></details>'
   if(r.id==='register')h+=c.signatures.map(s=>'<p>'+s+'</p>').join('')+'<input id="lcname" maxlength="30" placeholder="Sign the register" aria-label="Your signature">'+tab('sign','Sign')
   if(r.id==='press')h+=tab('gazette','Open the newspaper archive','primary')
   if(showCase()&&['plates','wire','ridge','survey','school','press','mill','plaque3'].includes(r.id))h+='<button type="button" data-lw="machine">The First Machine · Optional casebook</button>'
@@ -114,6 +121,10 @@ export function journal(field,f,{go,move,reset,resume,save,hour,say,today,unmute
  function click(id,p,animals){
   const [,cmd,key,mod]=id.split(':')
   const r=byId[key]
+  if(cmd==='christmas'&&has('home')){
+   const zoom=key==='glass'
+   return page('Broadway · December 1898','<figure class="lcplate">'+christmas(zoom)+'<figcaption>R. Pike · After the carols</figcaption></figure>'+tab('christmas:'+(zoom?'wide':'glass'),zoom?'Whole print':'Magnify the shop window')+tab('read:home','Back to the doorstep'))
+  }
   if(cmd==='close')return close()
   if(cmd==='to'){close();return go(destinations[+key],0)}
   if(cmd==='go'){close();return toRecord(r)}

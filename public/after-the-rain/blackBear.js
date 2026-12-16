@@ -458,6 +458,7 @@ export function drawBear(a){
    if(sites.some(s=>s.x===x&&s.center===z))continue
    const front=Math.abs(z)===64?Math.sign(z):-Math.sign(z)
    if(rand()<.7){
+    a.holidayLights?.push([x+1.22,z+front*4.99,front>0?0:Math.PI])
     facade(x,z,front>0?0:Math.PI,()=>{
      stampMesh('house',{siding:[0xbd5c43,0x4d6766,0xedd6a8,0xb7b7a0][Math.floor(rand()*4)],mat:1},1.04,1.04,1)
      flat(0,.045,5.63,1.73,2.65,0xab9177,0,wood)
