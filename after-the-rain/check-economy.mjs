@@ -220,6 +220,31 @@ assert.ok(fishTown.housing.cycle>fishTown.economy.wait[3][2])
 assert.ok(simulate(fishTown)[3].supply.catch>0)
 assert.equal(kitchens().length,0,'Seasonal catch triggered a repeat lease')
 
+// Foxglove's gallery can turn a profit with two illustrators in town.
+// After a closure, a brief return of those skills alone must not restart it.
+const gallery=city()
+gallery.region.plots[3]=[{...preset(1),x:173,z:77,w:16,d:17,h:3}]
+restore(gallery)
+gallery.economy.wait[3].fill(999)
+gallery.economy.wait[3][3]=0
+const artists=simulate(gallery)[3].pool
+for(const p of artists)p.job='Cook'
+const tenant=()=>tenantList(gallery.region.plots[3][0])[0]
+advance(gallery)
+assert.equal(tenant().k,3)
+advance(gallery,6)
+assert.equal(tenant(),undefined)
+artists[0].job=artists[1].job='Illustrator'
+advance(gallery,32)
+assert.ok(gallery.housing.cycle>gallery.economy.wait[3][3])
+assert.equal(tenant(),undefined,'Transient skills triggered a repeat lease')
+// A trade school supplies lasting training even if both artists leave.
+assert(act(gallery,3,'policy-2'))
+artists[0].job=artists[1].job='Cook'
+advance(gallery,12)
+assert.equal(tenant().k,3)
+assert.equal(tenant().bad,0)
+
 // A new processor's own output used to saturate the market and undo
 // the profits predicted from the pre-opening supply in Bellhaven.
 const mixed=city()
