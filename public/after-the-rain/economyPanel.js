@@ -58,10 +58,12 @@ export function localPanel(s,d,c,view,offer,kit){
   const pay=m.jobs?Math.round(m.busy.reduce((n,u)=>n+sectors[u.b.k].pay*u.b.jobs,0)/m.jobs):0
   const risk=m.busy.filter(u=>u.b.bad>=2)
   const best=sectors.filter(q=>!m.counts[q.k]&&m.wait[q.k]<=m.cycle).map(q=>({q,spot:choices(m,q)[0]})).filter(v=>v.spot).sort((a,b)=>b.spot.score-a.spot.score)[0]
-  h+=row('Jobs · average annual pay',current.jobs+' · '+(pay?money(pay):'—'))+
-   row('Available units',m.free.length+' / '+m.units.length)+row('Sectors represented',m.counts.filter(Boolean).length)+
-   row('Net per budget',cash(current.income+balance(s,d)))+row('Housing rent pressure','+'+m.pressure+'%')+
-   line(m.policy[0]?'Vacant units accept applications every four budgets. Build a space and see who moves in.':'Automatic leasing is off. Choose operators under Opportunities.')
+  h+=line(m.policy[0]?'Businesses apply automatically every four days. You can also choose a tenant yourself.':'Automatic leasing is off. Turn it on under Policies or choose tenants yourself.')+
+   row('Open businesses',m.busy.length)+row('Available units',m.free.length)+
+   dining+go('businesses-space','Build commercial space')+
+   '<details><summary>Jobs, trade &amp; recruitment</summary>'+row('Jobs · average annual pay',current.jobs+' · '+(pay?money(pay):'—'))+
+   row('Sectors represented',m.counts.filter(Boolean).length)+
+   row('Net per budget',cash(current.income+balance(s,d)))+row('Housing rent pressure','+'+m.pressure+'%')
   const stops=m.busy.filter(u=>u.excursionCustomers)
   if(stops.length)h+=card('Cruise day · projected shop visits',
    stops.map(u=>row(u.b.name,u.excursionCustomers+' visitors')).join('')+
@@ -71,7 +73,7 @@ export function localPanel(s,d,c,view,offer,kit){
   if(options.length)h+=card('From '+options[0].p.name,line('“I’d like to start a '+sectors[options[0].k].type.toLowerCase()+'. Can we find a space I can afford?”')+go('opportunities-founder-'+options[0].p.id,'Review proposal',true))
   if(best)h+=card('Room for a '+best.q.type.toLowerCase(),line(at(best.spot.u)+' scores '+best.spot.score+'/100. '+best.spot.reasons.filter(r=>r.n>0).slice(0,3).map(r=>r.label).join(' · '))+go('opportunities-firm-'+best.q.k+'-0','Compare proposals'))
   else h+=build(d===4?9:d===6?7:3)
-  h+=dining+go('opportunities','Recruit a business')+go('businesses-space','Build commercial space')+btn('groceries','Groceries · '+(m.food.homes-m.food.served)+' homes beyond reach','action')
+  h+=go('opportunities','Recruit a business')+btn('groceries','Groceries · '+(m.food.homes-m.food.served)+' homes beyond reach','action')
   h+='<hr><small>Regional trade</small>'+row('Freight reliability',Math.round(100*m.freight)+'%')+row('Power demand',m.power.grid+m.power.yard+' MW')
   h+=line('Produces '+(Object.keys(m.output).join(', ')||'no traded goods')+'. Needs '+(Object.keys(m.needs).join(', ')||'no traded inputs')+'.')
   for(const key of new Set([...Object.keys(m.output),...Object.keys(m.needs)])){
@@ -79,6 +81,7 @@ export function localPanel(s,d,c,view,offer,kit){
    h+=row(key+' · supply / demand',Math.round(m.supply[key]||0)+' / '+(m.demand[key]||0))+line((sources.join(', ')||'Outside suppliers')+' → '+(towns.filter(t=>t?.needs[key]).map(t=>placeName(t.d)).join(', ')||'Exports'))
   }
   h+=btn(d>=6?'passage':'metro',d>=6?'Review ferry service':'Review transport','action')
+  h+='</details>'
   for(const n of e.news.filter(n=>n.d===d).slice(0,4))h+=line(n.text)
  }else if(tab==='opportunities'){
   const unit=focused?m.free.find(u=>u.i===+lot&&u.j===+slot):null

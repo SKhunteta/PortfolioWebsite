@@ -45,16 +45,7 @@ export function dailyBudget(state,lots,operations,fleet,books){
  const coastCare=Math.round(road.sites*.18+road.people*.002)
  const receipts=coastTax+curb.fees+fuel.fees+fees+operations+salmon+fishFees+forest+fleet.net+ferries
  const upkeep=coastCare+forestCare+roadCare+curb.upkeep+sites+rail+ferries+highways+parking+garages+fuel.upkeep
- const surplus=receipts-upkeep
- const services=Math.floor(Math.max(0,surplus)*.75)
- const reserve=Math.min(6000,3000+20*upkeep)
- // Only new operating surpluses are rebated. Never confiscate a grant or an
- // older save's balance, and do not let a deficit compound into permanent debt.
- // Add back today's paid portion when testing reserve headroom. Then
- // reconcile only the unpaid portion, including any change in the forecast.
- const advanced=state.finance?.advanced??0
- const rebate=Math.max(0,surplus-services-Math.max(0,reserve-state.cash+advanced))
- const shortfall=Math.max(0,advanced-(surplus-services-rebate)-Math.max(0,state.cash))
- const income=surplus-services-rebate+shortfall
- return {receipts,upkeep,coastTax,coastCare,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,fishFees,sites,rail,ferries,services,reserve,rebate,shortfall,income}
+ const income=receipts-upkeep
+ const shortfall=Math.max(0,-income-state.cash)
+ return {receipts,upkeep,coastTax,coastCare,curb,forestCare,roadCare,garages,fuel,highways,fees,parking,forest,salmon,fishFees,sites,rail,ferries,shortfall,income}
 }

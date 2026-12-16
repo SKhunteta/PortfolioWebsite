@@ -2,7 +2,7 @@ import {alignmentPicker} from './forestPolicy.js'
 import {roads,carDemand,exitTypes,junctions,savings,upkeepFor} from './highways.js'
 import {acquisitions,highwayQuote,removalQuote} from './interchanges.js'
 
-const money=n=>'$'+n.toLocaleString('en-US')+'k'
+const money=n=>n===Infinity?'Unlimited':'$'+n.toLocaleString('en-US')+'k'
 const row=(name,value)=>'<div class="row">'+name+'<b>'+value+'</b></div>'
 const option=(value,title,selected)=>'<option value="'+value+'" '+(selected===value?'selected':'')+'>'+title+'</option>'
 const button=(id,title,disabled=false,style='primary')=>'<button class="'+style+'" data-map="'+id+'" '+(disabled?'disabled':'')+'>'+title+'</button>'

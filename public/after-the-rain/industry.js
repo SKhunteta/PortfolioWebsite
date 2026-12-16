@@ -13,7 +13,7 @@ export const projects={
  storage:['Build a battery bank',95],cable:['Lay the island cable',125]
 }
 export function restoreIndustry(old={},day=0){
- const s={charge:0,done:0,job:null}
+ const s={charge:0,done:0,job:null,automatic:old?.automatic!==false}
  for(const k of Object.keys(projects))s[k]=old?.[k]===true
  if(!s.yard)s.shop=false
  if(!s.plant)s.storage=s.second=false
@@ -22,7 +22,7 @@ export function restoreIndustry(old={},day=0){
  if(s.yard&&Number.isSafeInteger(old.done)&&old.done>0)s.done=old.done
  const j=old?.job
  if(s.yard&&(j?.type===0||j?.type===1&&s.shop)&&Number.isFinite(j.left)&&j.left>0&&j.left<=contracts[j.type].seconds)
-  s.job={type:j.type,left:j.left}
+  s.job={type:j.type,left:j.left,...(j.automatic?{automatic:true}:{})}
  // The booking belongs to the day it was taken, even if the lift runs
  // past midnight. Legacy saves only have the vessel currently on the lift.
  s.bookedOn=contracts.map((_,i)=>{
@@ -56,16 +56,28 @@ export function order(state,key){
   storage:'Stillwater · Battery bank online',cable:'Bellhaven connected to the grid'
  }[key]
 }
+// The yard covers its own booking costs on automatic orders. Pay the
+// net proceeds on launch, including after a save or a change of mode.
+export function scheduleYard(state){
+ const s=state.region.industry
+ if(!s.automatic||!s.yard||s.job)return false
+ const type=s.shop&&!bookedToday(state,1)?1:0
+ if(bookedToday(state,type))return false
+ s.bookedOn[type]=state.day
+ s.job={type,left:contracts[type].seconds,automatic:true}
+ return true
+}
 export function advanceYard(state,seconds){
  const s=state.region.industry
  if(!s.job||seconds<=0)return
  s.job.left-=seconds
  if(s.job.left>0)return
  const c=contracts[s.job.type]
- state.cash+=c.pay
+ const pay=c.pay-(s.job.automatic?c.fee:0)
+ state.cash+=pay
  s.done++
  s.job=null
- return c
+ return {...c,pay}
 }
 export function powerReport(state,daily=false,lots=state.lots){
  const r=state.region,s=r.industry

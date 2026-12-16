@@ -104,7 +104,7 @@ export function berthTime(s,id){
  }
  return best
 }
-const price=v=>(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US')+'k'
+const price=v=>v===Infinity?'Unlimited':(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US')+'k'
 const key=(id,label,style='action',disabled=false)=>'<button data-map="'+id+'" class="'+style+'" '+(disabled?'disabled':'')+'>'+label+'</button>'
 const select=(id,label,value,opts)=>'<label>'+label+'<select id="'+id+'" aria-label="'+label+'">'+opts.map(([k,v])=>'<option value="'+k+'" '+(k===value?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
 export function chartPanel({region:r,current,cash},from,to,level){

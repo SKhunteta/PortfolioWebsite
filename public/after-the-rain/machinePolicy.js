@@ -1,5 +1,5 @@
 // A single revocable charter. Salaries and ticket revenue are settled as a
-// regional project after debt service. Never change the player's loan book.
+// regional project after the city budget.
 import {lots,plotAt} from './lastChance.js'
 
 const siteAt=m=>m===109?lots.lotE109:plotAt(m)
@@ -143,7 +143,7 @@ export function render({s,m,met,btn}){
  }else h+='<p>No charter in force. Take as long as you like. Nothing changes until you approve a proposal.</p>'
  h+='<details><summary>Research · '+p.study+' / 48</summary>'
  for(const [n,title,text,benefit] of studies)h+='<p><b>'+title+' · '+(p.study>=n?'Complete':n+' points')+'</b><br>'+(p.study>=n?text+' ':'')+benefit+'</p>'
- h+='</details><p>Choose one approach. It can be replaced later. Setup is due each time. Daily transfers settle separately after loan payments. Your access to the mine stays open.</p>'
+ h+='</details><p>Choose one approach. It can be replaced later. Setup is due each time. Daily transfers settle separately at midnight. Your access to the mine stays open.</p>'
  for(const c of charters)if(c!==q)h+='<details><summary>'+c.name+'</summary>'+terms(p,c)+btn('ask'+c.id,'Review proposal')+'</details>'
  return h
 }

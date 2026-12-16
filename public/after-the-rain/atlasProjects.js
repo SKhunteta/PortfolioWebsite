@@ -9,7 +9,7 @@ import {railTotal,workDays} from './rail.js'
 import {towns} from './region.js'
 import {outlook} from './atlasSettlement.js'
 
-const money=n=>'$'+n.toLocaleString('en-US')+'k'
+const money=n=>n===Infinity?'Unlimited':'$'+n.toLocaleString('en-US')+'k'
 const button=(action,label,primary=false)=>'<button type="button" data-project="'+action+'"'+(primary?' class="primary"':'')+'>'+label+'</button>'
 const select=(id,label,options,current)=>'<label>'+label+'<select data-project-option="'+id+'">'+
  Object.entries(options).map(([value,name])=>'<option value="'+value+'"'+(String(current)===value?' selected':'')+'>'+name+'</option>').join('')+'</select></label>'

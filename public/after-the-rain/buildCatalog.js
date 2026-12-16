@@ -47,7 +47,7 @@ export function buildCatalog({town,sites,selected,plantings,port,btn,link,bus,fi
    link(town?'newLot':'design',town?'Repeat last design':'Design · '+address(0,selected))+
    link('east',town?(town>=6?'Build along Cedar Walk':'Build along East Road'):'Eastbank · 24 more sites')+
    link('dining','Restaurants & fast food')+link('groceries','Groceries & supermarkets')+firms+
-   '<p>Check payback before you build. Pay in full or finance with 20% down.</p>')+
+   '<p>Preview construction costs and daily earnings before you build.</p>')+
   section(1,link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music & venues'))+
   section(2,link('green-4','New public park')+link('green-5','New civic plaza')+link('nursery','Trees & plants')+
    (!town&&plantings?link('plantList','My plantings · '+plantings):''))+

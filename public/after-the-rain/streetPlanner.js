@@ -118,7 +118,7 @@ export function streetPlanner({state,id,name,plan,land,pos,commit,leave,focus}){
   btn('undo').disabled=!past.length&&!start;btn('redo').disabled=!future.length||!!start
   btn('apply').disabled=!!active||!count||!!start||price>state.cash
   btn('apply').textContent=price>state.cash?'Insufficient funds':count?'Build plan · $'+price+'k':'No changes'
-  $('#readout').textContent=count+' '+(count===1?'change':'changes')+' · $'+price+'k / $'+Math.floor(state.cash).toLocaleString()+'k available'
+  $('#readout').textContent=count+' '+(count===1?'change':'changes')+' · $'+price+'k / '+(state.cash===Infinity?'Unlimited':'$'+Math.floor(state.cash).toLocaleString()+'k available')
   paint()
  }
  function editSection(link){

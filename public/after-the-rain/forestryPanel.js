@@ -4,7 +4,7 @@ import {appearance,workPoint,workPath,labelOf,alignments,facilities,methods,isCu
 import {footprintSummary} from './forestPolicy.js'
 import {roads} from './highways.js'
 const num=n=>n.toLocaleString('en-US')
-const funds=n=>'$'+num(n)+'k'
+const funds=n=>n===Infinity?'Unlimited':'$'+num(n)+'k'
 const card=h=>'<div class="lwcard">'+h+'</div>'
 const note=text=>'<p class="lwguide"><b>Pip</b> &nbsp; '+text+'</p>'
 const row=(name,n)=>'<div class="lwrow"><span>'+name+'</span><b>'+n+'</b></div>'
