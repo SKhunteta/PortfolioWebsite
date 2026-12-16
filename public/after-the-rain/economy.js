@@ -256,8 +256,8 @@ export function suitability(m,u,f){
  if(u.highway&&visitorShops.has(f.k))add(min(18,u.highway),'Highway visitors')
  add(u.p.cover?4:0,'Sheltered frontage')
  add(policy[1]||publiclyRun.includes(u.layout)?9:0,'Lower rent')
- add(policy[2]||skilled(m,f)>1?7:0,'Skilled workers')
- add(m.housing.vacant>=4?5:f.jobs>30?-7:0,'Workforce housing')
+ add(policy[2]||(!m.leanSeason&&skilled(m,f)>1)?7:0,'Skilled workers')
+ add(!m.leanSeason&&m.housing.vacant>=4?5:f.jobs>30?-7:0,'Workforce housing')
  if(f.k<7||f.k>=24&&f.k<=30||[10,16,20].includes(f.k))add(min(22,round(u.homes/2)),'Nearby households')
  if([0,2,6,9,10,14,25,26,27,28,29,35].includes(f.k))add(round(m.visitors*.9),'Visitors')
  if([7,14,15,21,31,32].includes(f.k))add(policy[3]?16:-6,'Broadband')
@@ -443,16 +443,13 @@ function viable(m,u,k,owner,cuisine){
   return d<=f.radius&&!rivals.some(v=>distance(a,v.at)<=d)?a.count:0
  })
  // Include the new firm's own effect on rents and on the regional market.
- // A one-day cruise visit cannot sustain a year-round storefront.
- const market={...m,supply:m.leanSupply,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
+ // Check repeat leases without a cruise call, transient skills or vacant
+ // workforce housing. Trade school training still counts.
+ const market={...m,leanSeason:true,supply:m.leanSupply,counts:m.counts.slice(),cycle:lowSeason,visitors:m.regularVisitors,
   pressure:min(22,m.pressure+ceil(f.jobs*(f.pay>75?1.5:.65)/(9+m.housing.vacant)))}
  market.counts[k]++
  if(f.input)market.demand={...m.demand,[f.input]:(m.demand[f.input]||0)+3}
  if(f.output)market.supply={...market.supply,[f.output]:(market.supply[f.output]||0)+6*(m.connected?1:.2)}
- // Stress-test the lease without temporary bonuses from unfilled homes or
- // the current mix of applicants. A trade school still guarantees training.
- market.pool=[]
- market.housing={...m.housing,vacant:0}
  const {revenue,cost,tax}=accounts(market,{...u,customers,b:{k,owner,cuisine}})
  return revenue>cost+tax
 }
