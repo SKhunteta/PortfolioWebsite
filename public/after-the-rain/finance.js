@@ -1,7 +1,7 @@
 // City accounts are in thousands of dollars. Cash changes once per day,
 // apart from purchases, awards and individual events in the world.
 export const startingCash=2000
-export const newFinance=()=>({version:2,unlimited:false,credited:0})
+export const newFinance=(unlimited=true)=>({version:2,unlimited,credited:0})
 export function validateFinance(f){
  if(f==null)return
  if(f.version===1){
@@ -16,10 +16,9 @@ export function restoreFinance(s){
  // Retire legacy debt. Count any payment already received today once.
  if(f?.version!==2){
   s.finance={...newFinance(),credited:f?.advanced??0}
-  return true
  }
- if(f.unlimited&&s.cash!==Infinity)setUnlimited(s,true)
- return false
+ if(s.finance.unlimited&&s.cash!==Infinity)setUnlimited(s,true)
+ return f?.version!==2
 }
 // All existing purchase paths compare and debit the same balance. Infinity
 // keeps those operations free without bypassing non-financial restrictions.

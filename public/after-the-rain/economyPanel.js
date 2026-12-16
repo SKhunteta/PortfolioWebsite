@@ -51,8 +51,8 @@ export function localPanel(s,d,c,view,offer,kit){
  const here=['overview','opportunities','businesses','policies']
  let h='<small>'+placeName(d)+' &nbsp; / &nbsp; '+money(s.cash)+'</small>'
  if(sub==='menus'||sub==='dining')h+='<h2>'+(sub==='menus'?'Restaurant menus':'Restaurants & fast food')+'</h2>'
- else if(focused)h+='<h2>Recruit a business</h2>'
- else h+='<h2>Local economy</h2>'+
+ else if(focused)h+='<h2>Recruit a business · Beta</h2>'
+ else h+='<h2>Local economy · Beta</h2>'+
  '<div class="econTabs">'+here.map((id,i)=>btn('eco-'+id,['Overview','Opportunities','Businesses','Policies'][i],tab===id?'active':'')).join('')+'</div>'
  if(tab==='overview'){
   const pay=m.jobs?Math.round(m.busy.reduce((n,u)=>n+sectors[u.b.k].pay*u.b.jobs,0)/m.jobs):0

@@ -186,7 +186,7 @@ export function panel(s,{btn,row,money}){
  const med=quote(s,'med'),clinic=quote(s,'clinic'),mail=quote(s,'mail'),fish=quote(s,'fish')
  const cases=fish?.flights[0].cases
  let h='<small>'+names(s.north.at)+' · '+stampNorth(now)+'</small><h2>Air dispatch</h2>'+
-  row('Treasury',money(s.cash))+row('Air services · Net to date',(a.net<0?'−':'+')+money(Math.abs(a.net)))
+  row('City budget · Beta',money(s.cash))+row('Air services · Net to date',(a.net<0?'−':'+')+money(Math.abs(a.net)))
  if(a.flights.length){
   h+='<small>Manifest · Arrival times</small>'+a.flights.map(f=>row(services[f.key]+' · '+route(f),stampNorth(f.arrive))).join('')+
    link('wait','Wait for next arrival','primary')+'<p>Waiting advances the whole city clock. Flights also run while you are away.</p>'

@@ -517,7 +517,7 @@ for(const x of [68,86,120,138])for(const z of [-85,-65,-35,-15,15,35]){
  defaults.push([x,z,6,0])
 }
 const coords=defaults.map(([x,z],i)=>({x,z,angle:x==19||x==-46||x===68||x===120?-PI/2:PI/2,id:i,name:siteNames[i]}))
-const init=()=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i===11||i===14?6:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:startingCash,finance:newFinance(),fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
+const init=(unlimited=true)=>({lots:defaults.map(([x,z,style,h],i)=>({style,h:h||5,mat:style%4,w:17,d:x==19?17:14,set:0,bays:5,shop:i===11||i===14?6:i%6,roof:[1,3,6].includes(i),cover:[1,6].includes(i),trees:style==4?6:style==6?0:i%3,art:false,fountain:false,light:style!=6,protected:false,author:'City archives',value:0,age:0})),cash:startingCash,finance:newFinance(unlimited),fleet:2,tier:1,minute:1067,day:0,weather:0,speed:1,street:5,transit:0,log:[],awards:[],jobs:[],taste:{visits:{},photos:{},kept:{},built:[],accepted:0,edited:0,declined:0},seconds:0,gifts:[],lastPip:0,scandal:0})
 // Restore previous cities and imported journals without touching embedded photographs.
 const saveKey='atr.alderton.1',legacyCity='Meridian',legacyKey='atr.'+legacyCity.toLowerCase()+'.1'
 function parseCity(raw){
@@ -4230,7 +4230,10 @@ const briefs=[
  ['The view from the train','There is a certain hour when every window on the hill catches the last light. Take care of the whole street.','Reach 76 beauty, 73 walkability and 65 resident satisfaction.',750,()=>metrics.beauty>=76&&metrics.walk>=73&&metrics.joy>=65]]
 function award(){
  let a=briefs[state.awards.length];if(!a||!a[4]())return
- state.cash+=a[3];state.awards.push(a[0]);history(a[0]+' · Civic grant '+money(a[3]));note('Brief fulfilled · '+a[0]+'   +'+money(a[3]))
+ state.awards.push(a[0])
+ const text='Brief fulfilled · '+a[0]
+ if(state.finance.unlimited){history(text);note(text);return}
+ state.cash+=a[3];history(a[0]+' · Civic grant '+money(a[3]));note(text+'   +'+money(a[3]))
 }
 function price(){
  let p=draft,o=state.lots[selected]
@@ -4507,7 +4510,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  }
  const launch=advanceYard(state,a)
  if(launch){
-  const report='Bellhaven · '+launch.name+' complete · +'+money(launch.pay)
+  const report='Bellhaven · '+launch.name+' complete'+(state.finance.unlimited?'':' · +'+money(launch.pay))
   history(report);note(report);metrics=survey();save()
   if(panel==='yard'||panel==='hydro'||panel==='economy')show()
  }
@@ -4650,7 +4653,7 @@ function confirmImport(incoming,reset){
  $('#importDetail').textContent=saveStatus==='session'
   ?'This replaces the city in this tab only. Export it first to keep your progress.'
   :'Import replaces your city in this browser. Export a backup first to keep your progress.'
- if(reset)$('#importDetail').textContent+=' Your cash will carry over. Any old loans will be cleared.'
+ if(reset)$('#importDetail').textContent+=' Unlimited Budget will be on by default. Your cash will carry over and old loans will be cleared.'
  importDialog.returnValue='cancel'
  return new Promise(resolve=>{
   importDialog.onclose=()=>resolve(importDialog.returnValue==='replace')
@@ -4767,7 +4770,7 @@ if(!resumed){
  const starts=[0,2,3,4,5,6,7,...portsNorth.map(p=>p.id)]
  $('#letter .letterCopy').insertAdjacentHTML('afterbegin','<label class="startPick">Where would you like to start?<select id="startTown">'+starts.map(i=>'<option value="'+i+'">'+(i>=8?northName(i):stopName(i))+'</option>').join('')+'</select></label>'+btn('startPlace','Explore here','action'))
  const hint=`${icon('pip')}<span><b>Pip</b> “Got an idea? <u>Send feedback</u>.”</span>`
- $('#letter .letterCopy').insertAdjacentHTML('beforeend',btn('economy','City budget · $2M to start','startFinance'))
+ $('#letter .letterCopy').insertAdjacentHTML('beforeend',btn('economy','Unlimited Budget · Try Economy (Beta)','startFinance'))
  $('#letter').insertAdjacentHTML('beforeend',`<a class="pipFeedback" ${feedbackTarget} title="Send feedback (opens in a new tab)">${hint}</a>`)
 }
 let moneyLabel='',timeLabel='',lastNear='',muted=true,jobInfo='',lastSound=''
@@ -4826,7 +4829,7 @@ function status(){
  if($('#design').dataset.area!==String(town)){
  canvas.setAttribute('aria-label','Three-dimensional view of '+(dayTrips[town]||'Alderton Quay'));$('#design').dataset.area=town
  }
- if(moneyLabel!=txt+b){$('#balance').innerHTML=icon('treasury')+'<b>'+txt+'<em>Budget</em></b><span>'+icon('people')+b+'</span>';moneyLabel=txt+b}
+ if(moneyLabel!=txt+b){$('#balance').innerHTML=icon('treasury')+'<b>'+txt+'<em>'+(state.finance.unlimited?'Budget':'Budget · Beta')+'</em></b><span>'+icon('people')+b+'</span>';moneyLabel=txt+b}
  let hour=floor(state.minute/60),clock=String(hour).padStart(2,'0')+':'+String(floor(state.minute%60)).padStart(2,'0')
  // Update service labels without collapsing a shift list being read.
  if(panel==='commerce'&&timeLabel.slice(0,2)!==clock.slice(0,2)){
@@ -5601,7 +5604,7 @@ function hubPanel(){
  const bus=town<6?link('buses','Plan bus routes')+link('bikes','Bike lanes & bike share'):''
  const local=town?link('town','Explore '+place):''
  const notes=link('neighbors','Hear from neighbors')
- const firms=link('commerce','Businesses & storefronts')
+ const firms=link('commerce','Businesses & storefronts · Beta')
  if(panel==='fisheries')return fishery.panel(state,town,{btn,row,money})
  if(panel==='nature'||panel==='naturalist')return nature.panel(state,town,btn,pos,t,nearbyLife(),panel==='naturalist')
  if(panel==='foodGuide')return head('Food of the Sound')+foodGuide(state,town,btn,address)
@@ -5630,7 +5633,7 @@ function hubPanel(){
   town,sites:town?parcels:state.lots,selected,plantings:parcels.length,port:ports[town],
   btn,link,bus,firms,address,designName
  })
- if(panel==='manage')return head('Manage')+link('economy','City budget · Income & upkeep')+link('population','Population & migration')+link('fisheries','Fisheries · Fleet, quotas & markets')+(town<6?link('transport','Transportation & hearings'):'')+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
+ if(panel==='manage')return head('Manage')+link('economy','City budget · Economy (Beta)')+link('population','Population & migration')+link('fisheries','Fisheries · Fleet, quotas & markets')+(town<6?link('transport','Transportation & hearings'):'')+link('community-0','Schools & childcare')+link('community-1','Accessibility')+link('community-2','Local music')+paper+link('mail','Letters & commissions')+link('timeline','City timeline')+
   notes+link('housing','Housing & residents')+(town<6?link('cars','Cars & parking'):'')+firms+link('groceries','Grocery access')+bus+
   link('hydro','Stillwater hydropower')+link('yard','Bellhaven Shipyard')
  const people=voices(state,coords,town,address)
@@ -5772,7 +5775,7 @@ function show(){
  const b=metrics.budget
  const forecast=railForecast(state.region,state.cash,b.income-state.finance.credited)
  const open=el.querySelector('#budgetDetails')?.open
- html+=head('Alderton Sound','City budget')+cityBudget(state,b,forecast,btn,tutorial)
+ html+=head('Alderton Sound · Economy (Beta)','City budget')+cityBudget(state,b,forecast,btn,tutorial)
  if(!state.finance.unlimited)html+=earnings(state,town,briefs[state.awards.length],{money:roadMoney,btn})
  html+='<details id="budgetDetails"'+(open?' open':'')+'><summary>City details &amp; public works</summary>'+row('Alderton residents',metrics.population.toLocaleString())
  const works=[2,3,4,5].map(i=>railProgress(state.region,i)&&[i,railProgress(state.region,i)]).filter(Boolean)
@@ -5795,7 +5798,7 @@ function show(){
  html+='</details>'
  }else if(panel=='mail'){
  let a=briefs[state.awards.length]
- html+=head('Office of the First Minister',a?a[0]:'Open commission')+(a?'<p class="quote">'+a[1]+'</p><i>E. Vale</i><hr><p>'+a[2]+'</p>'+row('Municipal grant',money(a[3])):'<p>All five briefs are complete. You retain full authority over Alderton Quay.</p>')+btn('timeline','Yearly summaries','action')+'<hr><small>District record</small>'+state.log.map(l=>'<p>'+l.s+'<br><small>'+l.when+'</small></p>').join('')+(state.log.length?'':'<p>Your appointment began on 13 November 2042.</p>')
+ html+=head('Office of the First Minister',a?a[0]:'Open commission')+(a?'<p class="quote">'+a[1]+'</p><i>E. Vale</i><hr><p>'+a[2]+'</p>'+(state.finance.unlimited?'':row('Municipal grant',money(a[3]))):'<p>All five briefs are complete. You retain full authority over Alderton Quay.</p>')+btn('timeline','Yearly summaries','action')+'<hr><small>District record</small>'+state.log.map(l=>'<p>'+l.s+'<br><small>'+l.when+'</small></p>').join('')+(state.log.length?'':'<p>Your appointment began on 13 November 2042.</p>')
  }else if(panel==='pip'){
  html+=pipPanel()
  }else if(panel=='ride'){
@@ -5807,7 +5810,7 @@ function show(){
  (!tutorial&&!ride?btn('repairs','Storm repairs · Watch the machines','action'):'')+
  '<hr><small>Advance the calendar</small><div class="buttons">'+btn('advance-day','One day')+btn('advance-week','One week')+'</div>'+
  '<div class="buttons">'+btn('advance-season','Next season')+btn('advance-year','Skip a year')+'</div>'+
- '<p>Daily earnings settle at midnight. Advancing time works even when paused.</p><hr>'+
+ '<p>'+(state.finance.unlimited?'':'Daily earnings settle at midnight. ')+'Advancing time works even when paused.</p><hr>'+
  field('Weather',choose('weather',skies,state.weather))+field('Season',choose('soundSeason',seasons,state.sound?.view||0))+
  '<p>'+season(state).name+' · Preview a festival without advancing the date.</p>'+
  (tutorial?'':btn('cruiseDay',season(state).call?'Ship day · Open itinerary':'Preview cruise day · Last Ship Day','action'))+
@@ -7491,7 +7494,7 @@ function startLesson(){
  if(tutorial){closePanel();return lesson(tutorial.step)}
  dismiss();closePanel();save()
  tutorial={real:state,site:selected,where:pos.clone(),yaw,pitch,step:0}
- state=init();restoreCity(state);state.cash=3000;previous=null;streetWidth=5;selected=2
+ state=init(false);restoreCity(state);state.cash=3000;previous=null;streetWidth=5;selected=2
  metrics=survey();build();mode=0;walkAt(-6.38,10.4,.506,.087);lesson(0)
 }
 function endLesson(){
@@ -8667,7 +8670,7 @@ else if(town>=6){pos.set(-73,1.67,0);turnGoal=yaw=PI/2;pitch=lookGoal=.04}
 else if(town===5&&state.region.life[5].airport)airportVisit('entry')
 else if(town){pos.set(6.56,1.67,20);turnGoal=yaw=.67;pitch=lookGoal=.058}
 if(resumed)dismiss()
-if(budgetUpgraded)note('Budget updated. Your cash is unchanged and any old loans are cleared.')
+if(budgetUpgraded)note('Unlimited Budget is on. Your cash is saved and old loans are cleared.')
 if(saveStatus==='conflict'||recovery)note(saveMessages[saveStatus])
 else if(unreadableSave)note('Your saved city could not be read, so a new city was started.')
 // A page restored from the back-forward cache may have missed storage events.

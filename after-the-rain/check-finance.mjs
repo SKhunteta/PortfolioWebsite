@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import {loadGame,storage} from './headless-game.mjs'
-import {newFinance,restoreFinance,settleFinance,budgetSnapshot} from '../public/after-the-rain/finance.js'
+import {newFinance,restoreFinance,settleFinance,budgetSnapshot,setUnlimited} from '../public/after-the-rain/finance.js'
 
 const old={cash:740,finance:{version:1,advanced:6.75,through:3,loans:[{kind:'bond',principal:250000,paid:100,start:0}]}}
 assert.equal(restoreFinance(old),true)
-assert.equal(old.cash,740)
+assert.equal(old.cash,Infinity)
+assert.equal(budgetSnapshot(old).cash,740)
+setUnlimited(old,false)
 assert.equal(restoreFinance(old),false)
 settleFinance(old,{income:10})
 assert.equal(old.cash,743.25)
-assert.deepEqual(old.finance,newFinance())
+assert.deepEqual(old.finance,newFinance(false))
 settleFinance(old,{income:-750})
 assert.equal(old.cash,0)
 assert.throws(()=>restoreFinance({finance:{version:2,unlimited:'no',credited:0}}))
@@ -89,7 +91,8 @@ for(const oldCash of [0,6000]){
  legacy.lots[2].customName='City Lights'
  storage.set(g.saveKey,JSON.stringify(legacy))
  const upgraded=await loadGame(api+' // old '+oldCash)
- assert.equal(upgraded.state.cash,oldCash)
+ assert.equal(upgraded.state.cash,Infinity)
+ assert.equal(budgetSnapshot(upgraded.state).cash,oldCash)
  assert.equal(upgraded.state.lots[2].customName,'City Lights')
  assert.deepEqual(upgraded.parseCity(storage.get(g.saveKey)).finance,newFinance())
 }

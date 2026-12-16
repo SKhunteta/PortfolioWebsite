@@ -120,7 +120,7 @@ export function forestryPanel(s,initial,{btn,bar,people,staff,save,record,select
    row('Erosion',e.erosion+' / 100')+row('West Fork fry shelter','−'+e.fish+' points')+row('Tourism',(e.tourism<0?'+':'−')+Math.abs(e.tourism)+'%')+
    row('Slides · floods',t.slides+' · '+t.floods)+row('Maintenance',funds(e.upkeep)+' / day')+
    '<p>Storms can trigger cleanup costs. Erosion harms future salmon runs. Young forest recovers over decades. All figures are game estimates.</p></details>'+
-   '<p>Treasury '+funds(Math.floor(s.cash))+' · Return to town to advance time.</p>'
+   '<p>City budget · Beta · '+funds(Math.floor(s.cash))+' · Return to town to advance time.</p>'
   return h
  }
  function change(id,value){
