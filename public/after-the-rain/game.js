@@ -164,6 +164,7 @@ import {bikePlanner} from './bikePlanner.js'
 import {bikeKit,paintSegments,dockPose,riderAt,riderCount,docked,bikeAccess,upkeep as bikeUpkeep,network as bikeNetwork} from './bikes.js'
 import {coverage,routeName,busAt,curb,stopsOf,cost as busCost} from './bus.js'
 import {buildCatalog,designPicker} from './buildCatalog.js'
+import {buildingStarters,buildingSizes,quickDesign,starterControls} from './quickBuild.js'
 import {restore as restorePlots,designs,preset,limits,lotFrame,footprint,units,conflict,findSpace,protectedLand,costOf,detailUsage,detailLimit,overlap,townStats} from './plots.js'
 import {splitSleeve,keepsHood} from './hoodMotion.js'
 import {hoodProgress,residents,overhead,streetLife,childAt,hoodie,walkBody,usesUmbrella,cupMesh,dressWalker,errands,sidewalkBeat,sidewalkWalker,walkCycle,walkLegs} from './streetlife.js'
@@ -1501,10 +1502,12 @@ function plotStatus(){
 }
 function plotPanel(){
  const {p,index,list}=drawing,s=p.style,b=limits(s)
+ if(quickBuild&&!quickBuild.advanced&&!list)return quickBuildingPanel(p,true)
  const select=(id,label,items,k)=>field(label,choose('lot-'+id,items,k))
  const slider=(id,label,l,h)=>range('lot-'+id,label,l,h,p[id])
  const flag=(id,name)=>field(name,'<input id="lot-'+id+'" type="checkbox" '+(p[id]?'checked':'')+'>')
  let html='<small>'+(dayTrips[town]||'Alderton')+' &nbsp; / &nbsp; '+(list?'My projects':index<0?'New project':'Edit project '+(index+1))+'</small>'
+ if(quickBuild)html+=btn('buildingDetails','Back to simple builder','action')
  const usage=projectUsage()
  html+='<div id="detailUsage">'+capacityBar(usage)+'</div>'
  drawing.detail=usage.projected
@@ -5021,9 +5024,10 @@ function navigateDesign(next){
  dialog.onclick=e=>{if(e.target.dataset.choice)finish(e.target.dataset.choice)}
  dialog.showModal()
 }
-let yardPreview=''
+let yardPreview='',quickBuild=null
 function closePanel(done=false){
  yardPreview=''
+ quickBuild=null
  review=null
  if(hallDraft){hallDraft=null;build()}
  if(drawing){
@@ -5666,6 +5670,40 @@ const feedbackLinks=`<div class="feedback">
  <span>Opens a private form in a new tab. Screenshots and recordings are optional.</span>
 </div>`
 
+function freeBuildingSite(i){
+ const p=state.lots[i]
+ return p.style===6&&!lotUse(p)&&!coords[i].frontage&&!p.protected&&!occupiedGarden(i)&&
+  !exitAt(state.region,0,p,i)&&!state.jobs.some(j=>j.i===i)
+}
+function quickBuildingPanel(p,regional=false){
+ const homes=capacity(p,town),usage=regional?projectUsage():null
+ if(regional)drawing.detail=usage.projected
+ const summary=[homes?homeCount(homes):p.offices?'Office space':designName(p,regional),p.style<4?p.h+' upper floors':'',p.w+' × '+p.d+' m'].filter(Boolean).join(' · ')
+ return '<section class="quickBuilder"><small>'+(dayTrips[town]||'Alderton')+' · Build</small><h2>New building</h2>'+
+  starterControls(quickBuild,btn)+'<p class="quickSummary">'+summary+'</p>'+
+  (regional?'<p class="quickHint">Tap open land or drag the building to move it.</p><div class="buttons">'+
+   btn('lot-find','Find open space')+btn('lot-turn','Rotate 90°')+'</div>':
+   '<p class="quickHint">Preview at '+cityName(selected)+'.</p>'+btn('buildingSite','Try another free site','action'))+
+  btn('buildingDetails','Customize building…','action')+
+  '<details class="quickProjectDetails"><summary>Project details</summary><div id="projectFunding"></div>'+
+  (homes?row('Affordable share',shares[p.reserve||0]+'%'):'')+
+  (regional?'<div id="detailUsage">'+capacityBar(usage)+'</div>':'<div id="forecast"></div>')+'</details>'+
+  (regional?'<div class="commissionBar"><div id="siteReadout" role="status"></div>'+btn('lot-apply','Build','primary')+'</div>':buildControls())+'</section>'
+}
+function changeBuildingStarter(type,size){
+ if(!quickBuild||!buildingStarters[type]||!buildingSizes[size])return
+ const p=quickDesign(scheme(),type,size,town?28:siteDepth(selected))
+ if(drawing){
+  drawing.p=p;drawing.confirm=false
+  // A larger starter may no longer fit the current ground. Find nearby space
+  // before asking the player to resolve an avoidable collision.
+  if(lotConflict(p,drawing.index))drawing.p=freeSpot(p,drawing.index)||p
+  centerLot(true);makeSample()
+ }else{draft=p;preferred='Self';proposed=null;focusSite();build()}
+ Object.assign(quickBuild,{type,size,custom:false})
+ show()
+ quickBuild.baseline=structuredClone(scheme())
+}
 function buildControls(){
  return (!state.speed?btn('resumeDesk','Resume clock','action'):'')+
   '<div class="commissionBar"><div id="commissionIssue" role="status"></div>'+
@@ -5714,9 +5752,11 @@ function show(){
    '<div class="buttons">'+btn('yardCustomize','Customize')+btn('yardCancel','Cancel')+'</div>'+
    '<details><summary>Neighborhood impact</summary><div id="forecast"></div></details>'+buildControls()
  }
+ else if(panel==='design'&&quickBuild&&!quickBuild.advanced)html+=quickBuildingPanel(draft)
  else if(panel=='design'){
  let p=draft,busy=state.jobs.find(j=>j.i==selected)
  html+='<small>Architect’s desk &nbsp; / &nbsp; '+String(selected+1).padStart(2,'0')+'</small>'+choose('parcel',state.lots.map((_,i)=>cityName(i)),selected,'full')
+ if(quickBuild)html+=btn('buildingDetails','Back to simple builder','action')
  const editable=!busy&&!p.protected&&!exitAt(state.region,0,p,selected)
  const canSketch=editable&&(p.style<4||vacantSite(p)||facility(p,0))
  if(editable&&page===0)html+=field('Design',designPicker(p,false,styles,!!coords[selected].frontage))+(canSketch?sketchLink(p):'')
@@ -5948,6 +5988,11 @@ function focusSite(){
  aim.set(c.x,clamp(h*.37,2.2,22),siteZ(c,p));mode=1;azimuth=-c.angle+.32;tilt=selected>=24?1.02:h>24?.52:.4;radius=clamp(21+h*.67,25,84)
  // Frame Juniper Yard from the north, clear of the station canopy.
  if(lotUse(p)&&c.x===-26&&c.z===-85){azimuth=-c.angle-.51;tilt=.54;radius=23}
+ if(quickBuild&&!quickBuild.advanced&&innerWidth<=680&&innerHeight>innerWidth){
+  // Leave the whole starter above the phone's builder drawer.
+  radius=max(radius,(max(p.w,p.d)*1.1+h*.91)*max(2.28,.93*innerHeight/innerWidth))
+  aim.y=min(37,h*.44);tilt=.59
+ }
  updateNav()
 }
 // Frame the built-up core rather than the outermost developable parcels.
@@ -8018,8 +8063,19 @@ function action(id){
    return editor(i)
   }
   if(id==='railProjects')return openMap(town||2)
-  if(id==='newBuilding'||id==='green-4'||id==='green-5'){
-   const style=id==='newBuilding'?1:Number(id.at(-1))
+  if(id==='newBuilding'){
+   if(town)startLot(null,-1,false,quickDesign(preset(1)))
+   else{
+    const i=state.lots.findIndex((_,i)=>freeBuildingSite(i))
+    if(i<0)return note('No free sites. Choose an existing property under Edit existing to replace it.')
+    editor(i)
+   }
+   quickBuild={type:'apartments',size:1,advanced:false}
+   changeBuildingStarter('apartments',1)
+   return
+  }
+  if(id==='green-4'||id==='green-5'){
+   const style=Number(id.at(-1))
    if(town)return startLot(null,-1,false,preset(style))
    const i=state.lots.findIndex((p,j)=>p.style===6&&!lotUse(p)&&!coords[j].frontage&&!p.protected&&
     !occupiedGarden(j)&&!exitAt(state.region,0,p,j)&&!state.jobs.some(job=>job.i===j))
@@ -8027,6 +8083,24 @@ function action(id){
    editor(i)
    Object.assign(draft,{style,mat:1,trees:preset(style).trees,light:true,art:false,fountain:false})
    focusSite();build();show()
+   return
+  }
+ }
+ if(quickBuild&&(draft||drawing)&&!review){
+  if(id==='buildingDetails'){
+   quickBuild.advanced=!quickBuild.advanced
+   quickBuild.custom=!matchesSite(scheme(),quickBuild.baseline)
+   if(!quickBuild.advanced&&!town)focusSite()
+   show();$('#panel').scrollTop=0;return
+  }
+  if(id.startsWith('buildingType-'))return changeBuildingStarter(id.slice(13),quickBuild.size)
+  if(id.startsWith('buildingSize-'))return changeBuildingStarter(quickBuild.type,Number(id.slice(13)))
+  if(id==='buildingSite'&&!town){
+   const next=state.lots.findIndex((_,i)=>i>selected&&freeBuildingSite(i))
+   const i=next<0?state.lots.findIndex((_,i)=>freeBuildingSite(i)):next
+   if(i<0||i===selected)return note('This is the only free site.')
+   selected=i;draft.d=min(draft.d,siteDepth(i));focusSite();build();show()
+   quickBuild.baseline=structuredClone(draft)
    return
   }
  }
