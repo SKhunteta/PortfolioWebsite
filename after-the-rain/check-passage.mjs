@@ -52,6 +52,13 @@ for(const [i,[a,b,price]] of crossings.entries()){
   assert.equal(nextBoat(sea,i,to),Infinity)
  }
 }
+// The three northern ports can manage service but cannot board in Port Ellis.
+for(const current of [8,9,10]){
+ const chart=chartPanel({region:r,current,cash:0},5,6,1)
+ assert.match(chart,/data-map="north"/)
+ assert.match(chart,/data-map="retire"/)
+ assert.doesNotMatch(chart,/data-map="(sail|air|airHome|pier|wharf)"/)
+}
 s.levels.fill(0)
 for(const current of [6,7]){
  const chart=chartPanel({region:r,current,cash:0},current,5,1)
