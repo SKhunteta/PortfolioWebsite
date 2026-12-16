@@ -15,7 +15,7 @@ export function quickDesign(base,type='apartments',size=1,maxDepth=28){
  // City saves retain an unused positive height for detached houses; regional
  // saves retain zero. Keep both existing formats valid.
  const p={...base,style:starter.style,h:house&&base.r==null?1:h,
-  w:(house?[9,11,16]:[12,16,18])[size],d:Math.min(maxDepth,[10,13,14][size]),
+  w:(house?(base.r==null?[11,13,16]:[9,11,16]):[12,16,18])[size],d:Math.min(maxDepth,[10,13,14][size]),
   mat:house?1:starter.style,bays:5,shop:0,set:0,reserve:type==='apartments'||type==='tower'?2:0,
   trees:1,light:true,art:false,fountain:false,cover:!house,roof:false}
  for(const key of ['plan','business','tenants','vacancy','layout','offices','fuel','stack','deck',

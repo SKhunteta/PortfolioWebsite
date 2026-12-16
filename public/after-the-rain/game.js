@@ -1380,6 +1380,7 @@ function startLot(point=null,index=-1,list=false,design=lastDesign){
  if(roadTrip||changing)return
  const here=point||(mode===0?{x:pos.x+sin(yaw)*14,z:pos.z-cos(yaw)*14}:aim.clone())
  const prev=drawing
+ quickBuild=null
  if(prev){drawing=null;sample=null}
  else {closePanel();tour.stop();dismiss();note('')}
  let p=index<0?{...design,x:round(here.x*2)/2,z:round(here.z*2)/2}:{...parcels[index]}
@@ -1507,7 +1508,7 @@ function plotPanel(){
  const slider=(id,label,l,h)=>range('lot-'+id,label,l,h,p[id])
  const flag=(id,name)=>field(name,'<input id="lot-'+id+'" type="checkbox" '+(p[id]?'checked':'')+'>')
  let html='<small>'+(dayTrips[town]||'Alderton')+' &nbsp; / &nbsp; '+(list?'My projects':index<0?'New project':'Edit project '+(index+1))+'</small>'
- if(quickBuild)html+=btn('buildingDetails','Back to simple builder','action')
+ if(quickBuild&&(p.style<4||p.style===7))html+=btn('buildingDetails','Back to simple builder','action')
  const usage=projectUsage()
  html+='<div id="detailUsage">'+capacityBar(usage)+'</div>'
  drawing.detail=usage.projected
@@ -1591,6 +1592,7 @@ function plotInput(id,value){
  }
  if(id==='style'){
  if(value===designs.length)return
+ if(value>=4&&value!==7)quickBuild=null
  drawing.p={...preset(value),r:p.r,x:p.x,z:p.z}
  if(value===10)Object.assign(drawing.p,fresh())
  if(p.customName)drawing.p.customName=p.customName
@@ -1677,7 +1679,13 @@ function plotAction(id){
   const {x,z}=drawing.split?pair.retained:old
   Object.assign(p,{x,z});centerLot()
  }
- if(id==='turn'){drawing.split=false;p.r=(p.r+1)%4}
+ if(id==='turn'){
+  drawing.split=false;p.r=(p.r+1)%4
+  if(quickBuild&&!quickBuild.advanced&&lotConflict(p,index)){
+   const next=freeSpot(p,index)
+   if(next){drawing.p=next;centerLot()}
+  }
+ }
  if(id==='left'||id==='right')azimuth+=id==='left'?-.65:.65
  if(id==='angle'){tilt=tilt>.9?.54:1.27;show()}
  if(id==='copy')return startLot({x:p.x+footprint(p)[2]*2+1,z:p.z},-1,false,p)
@@ -5678,12 +5686,13 @@ function freeBuildingSite(i){
 function quickBuildingPanel(p,regional=false){
  const homes=capacity(p,town),usage=regional?projectUsage():null
  if(regional)drawing.detail=usage.projected
- const summary=[homes?homeCount(homes):p.offices?'Office space':designName(p,regional),p.style<4?p.h+' upper floors':'',p.w+' × '+p.d+' m'].filter(Boolean).join(' · ')
+ const summary=[homes?homeCount(homes):p.offices?'Office space':designName(p,regional),p.style<4?p.h+(p.h===1?' upper floor':' upper floors'):'',p.w+' × '+p.d+' m'].filter(Boolean).join(' · ')
  return '<section class="quickBuilder"><small>'+(dayTrips[town]||'Alderton')+' · Build</small><h2>New building</h2>'+
   starterControls(quickBuild,btn)+'<p class="quickSummary">'+summary+'</p>'+
   (regional?'<p class="quickHint">Tap open land or drag the building to move it.</p><div class="buttons">'+
    btn('lot-find','Find open space')+btn('lot-turn','Rotate 90°')+'</div>':
-   '<p class="quickHint">Preview at '+cityName(selected)+'.</p>'+btn('buildingSite','Try another free site','action'))+
+   '<p class="quickHint">Preview at '+cityName(selected)+'.</p>'+
+   (quickBuild.custom?'':btn('buildingSite','Try another free site','action')))+
   btn('buildingDetails','Customize building…','action')+
   '<details class="quickProjectDetails"><summary>Project details</summary><div id="projectFunding"></div>'+
   (homes?row('Affordable share',shares[p.reserve||0]+'%'):'')+
@@ -5756,7 +5765,7 @@ function show(){
  else if(panel=='design'){
  let p=draft,busy=state.jobs.find(j=>j.i==selected)
  html+='<small>Architect’s desk &nbsp; / &nbsp; '+String(selected+1).padStart(2,'0')+'</small>'+choose('parcel',state.lots.map((_,i)=>cityName(i)),selected,'full')
- if(quickBuild)html+=btn('buildingDetails','Back to simple builder','action')
+ if(quickBuild&&(p.style<4||p.style===7))html+=btn('buildingDetails','Back to simple builder','action')
  const editable=!busy&&!p.protected&&!exitAt(state.region,0,p,selected)
  const canSketch=editable&&(p.style<4||vacantSite(p)||facility(p,0))
  if(editable&&page===0)html+=field('Design',designPicker(p,false,styles,!!coords[selected].frontage))+(canSketch?sketchLink(p):'')
@@ -8070,6 +8079,7 @@ function action(id){
     if(i<0)return note('No free sites. Choose an existing property under Edit existing to replace it.')
     editor(i)
    }
+   if(town&&!drawing)return
    quickBuild={type:'apartments',size:1,advanced:false}
    changeBuildingStarter('apartments',1)
    return
@@ -8089,18 +8099,25 @@ function action(id){
  if(quickBuild&&(draft||drawing)&&!review){
   if(id==='buildingDetails'){
    quickBuild.advanced=!quickBuild.advanced
-   quickBuild.custom=!matchesSite(scheme(),quickBuild.baseline)
+   quickBuild.custom=!matchesSite(scheme(),quickBuild.baseline)||(!town&&preferred!=='Self')
    if(!quickBuild.advanced&&!town)focusSite()
    show();$('#panel').scrollTop=0;return
   }
   if(id.startsWith('buildingType-'))return changeBuildingStarter(id.slice(13),quickBuild.size)
   if(id.startsWith('buildingSize-'))return changeBuildingStarter(quickBuild.type,Number(id.slice(13)))
-  if(id==='buildingSite'&&!town){
+  if(id==='buildingSite'&&!town&&!quickBuild.custom){
    const next=state.lots.findIndex((_,i)=>i>selected&&freeBuildingSite(i))
    const i=next<0?state.lots.findIndex((_,i)=>freeBuildingSite(i)):next
    if(i<0||i===selected)return note('This is the only free site.')
-   selected=i;draft.d=min(draft.d,siteDepth(i));focusSite();build();show()
-   quickBuild.baseline=structuredClone(draft)
+   // Carry the player's name, never the previous property's identity or history.
+   const named=draft.customName!==state.lots[selected].customName,name=draft.customName
+   selected=i;curbDraft=state.frontWidths?.[i]??state.street
+   draft={...state.lots[i]}
+   if(named){
+    if(name)draft.customName=name
+    else delete draft.customName
+   }
+   changeBuildingStarter(quickBuild.type,quickBuild.size)
    return
   }
  }
@@ -8197,7 +8214,7 @@ function action(id){
  if(id.startsWith('visitGarage-'))return enterGarage(Number(id.slice(12)))
  if(id==='walkFlat')return enterFlat()
 
- if(id==='hAccept'){scheme().reserve=shares.indexOf(20);show();$('#panel').scrollTop=0;return}
+ if(id==='hAccept'){scheme().reserve=shares.indexOf(20);if(quickBuild)quickBuild.custom=!matchesSite(scheme(),quickBuild.baseline);show();$('#panel').scrollTop=0;return}
  if(id==='hRevise'){show();$('#panel').scrollTop=0;return}
  if(id==='hProceed'&&review){
   const command=JSON.parse(review).at(-1)
@@ -8368,7 +8385,7 @@ function action(id){
   syncSideFields(draft);refreshDesk();build();return
  }
  if(id=='submit')return submit()
- if(id=='demo'){delete draft.sideShift;delete draft.plan;delete draft.edge;delete draft.split;draft.set=0;Object.assign(draft,{style:6,trees:0,roof:false,art:false,fountain:false,cover:false,light:false});focusSite();build();show();return}
+ if(id=='demo'){quickBuild=null;delete draft.sideShift;delete draft.plan;delete draft.edge;delete draft.split;draft.set=0;Object.assign(draft,{style:6,trees:0,roof:false,art:false,fountain:false,cover:false,light:false});focusSite();build();show();return}
  if(id=='protect'){
  if(exitAt(state.region,0,state.lots[selected],selected))return note('Retire the highway before editing this site.')
  let o=state.lots[selected];o.protected=!o.protected;state.taste.kept[selected]=o.protected
@@ -8504,6 +8521,7 @@ document.addEventListener('input',e=>{
   if($('#d')){$('#d').value=draft.d;if($('#d').nextElementSibling)$('#d').nextElementSibling.textContent=draft.d}
  }
  if((id==='w'&&n>10)||(id==='style'&&n>=4))delete draft.split
+ if(id==='style'&&n>=4&&n!==7)quickBuild=null
  if(id==='style'&&n>=4){delete draft.sideShift;delete draft.edge;draft.set=0}
  if(id==='w'||id==='leftGap'||id==='rightGap'){
   const span=coords[selected].frontage||18

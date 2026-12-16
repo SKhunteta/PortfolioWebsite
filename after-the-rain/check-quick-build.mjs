@@ -8,7 +8,7 @@ const query=document.querySelector,panel=query('#panel')
 document.querySelector=k=>k==='#buildingName'?null:k==='#panel'?panel:query(k)
 panel.querySelector=()=>null
 const g=await loadGame(`
- export {state,action,draft,drawing,selected,quickBuild,closePanel,simulate,save,saveKey,parseCity,validCity,show,plotInput,issue}
+ export {state,action,draft,drawing,selected,quickBuild,closePanel,simulate,save,saveKey,parseCity,validCity,show,plotInput,issue,startLot,price,commissionIssue}
  export function visit(id){closePanel();town=id;build()}
 `,{playerDefaults:true})
 
@@ -21,6 +21,7 @@ for(const type of Object.keys(buildingStarters))for(const size of buildingSizes.
  assert.match(panel.innerHTML,/class="quickBuilder"/)
  assert.doesNotMatch(panel.innerHTML,/id="style"|id="designer"|Draw custom architecture/)
  g.action('buildingType-'+type);g.action('buildingSize-'+size)
+ if(type==='house')assert.ok(g.draft.w>=11)
  const first=g.selected
  g.action('buildingSite')
  assert.notEqual(g.selected,first)
@@ -43,6 +44,23 @@ for(const type of Object.keys(buildingStarters))for(const size of buildingSizes.
  assert.ok(g.validCity(g.parseCity(storage.get(g.saveKey))),type+' '+size+' saved')
 }
 
+// Site identity and unavailable sites must not leak through the preview.
+g.state.lots[2].customName='Original yard'
+g.action('buildMenu');g.action('newBuilding')
+assert.equal(g.draft.customName,'Original yard')
+g.action('buildingSite')
+assert.equal(g.draft.customName,g.state.lots[g.selected].customName)
+g.draft.customName='Player choice'
+g.action('buildingSite')
+assert.equal(g.draft.customName,'Player choice')
+g.state.speed=0
+assert.match(g.commissionIssue(g.price()),/paused/)
+g.action('submit')
+assert.equal(g.state.jobs.length,0)
+g.action('resumeDesk')
+g.closePanel()
+delete g.state.lots[2].customName
+
 // The full editor can alter a starter and return without silently replacing it.
 g.action('buildMenu');g.action('newBuilding');g.action('buildingDetails')
 g.draft.h=7;g.draft.customName='The test building'
@@ -51,6 +69,7 @@ assert.equal(g.draft.h,7)
 assert.equal(g.draft.customName,'The test building')
 assert.ok(g.quickBuild.custom)
 assert.match(panel.innerHTML,/Custom design/)
+assert.doesNotMatch(panel.innerHTML,/data-act="buildingSite"/)
 g.action('buildingSize-0')
 assert.equal(g.draft.customName,'The test building')
 assert.equal(g.quickBuild.custom,false)
@@ -77,4 +96,14 @@ assert.equal(g.state.region.plots[3].length,plots.length+1)
 assert.equal(g.quickBuild,null)
 assert.ok(g.save())
 assert.ok(g.validCity(g.parseCity(storage.get(g.saveKey))))
+g.action('buildMenu');g.action('newBuilding')
+g.startLot(null,0)
+assert.equal(g.quickBuild,null)
+assert.match(panel.innerHTML,/id="lot-style"/)
+g.closePanel()
+g.action('buildMenu');g.action('newBuilding');g.action('buildingDetails')
+g.plotInput('style',10)
+assert.equal(g.quickBuild,null)
+assert.match(panel.innerHTML,/id="bedReport"/)
+assert.doesNotMatch(panel.innerHTML,/Back to simple builder/)
 console.log('Quick building starters, real construction, customization, free sites, regional placement and reloadable saves passed')
