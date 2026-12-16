@@ -873,3 +873,10 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
  #panel .cityBudget .row{margin:0;padding:4px 0}
  #panel .cityBudget .row:last-child{padding-top:7px;margin-top:4px}
 }
+
+.walkKeys .row button{font-size:13px;min-height:36px;color:var(--gold)}
+.walkKeys .directions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.walkKeys .directions button{justify-content:space-between;min-width:0;min-height:44px;padding:6px 10px;border:var(--line);border-radius:4px}
+.walkKeys kbd{color:var(--gold);overflow-wrap:anywhere}
+.walkKeys [aria-pressed=true]{background:#e5c58b22;border-color:var(--gold)}
+.walkKeys [role=status]{margin-top:8px;font-size:13px;color:#c2ccd0}

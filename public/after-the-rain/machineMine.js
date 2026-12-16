@@ -1,4 +1,5 @@
-import {dragX,dragY} from './cameraDrag.js'
+import {walkCode,walkHint} from './walkControls.js'
+import {dragX,lookY} from './cameraDrag.js'
 // A room is ten metres wide. Both the walk mesh and the masonry use the same
 // connections, so the survey plan, open doorways and collisions stay in sync.
 const step = 14, radius = 5, halfGate = 1.85, eye = 1.62
@@ -312,7 +313,7 @@ export function enter(root,ctx){
  <button data-move="ArrowLeft" aria-label="Turn left">↶</button><button data-move="KeyW" aria-label="Walk forward">▲</button><button data-move="ArrowRight" aria-label="Turn right">↷</button>
  <button data-move="KeyA" aria-label="Step left">‹</button><button data-move="KeyS" aria-label="Walk back">▼</button><button data-move="KeyD" aria-label="Step right">›</button></div>
  <div class="mmInspect"><button data-act="read"></button></div>
- <div class="mmHelp">Drag to look · WASD to walk · E to inspect · M for survey</div>
+ <div class="mmHelp">Drag to look · ${walkHint()} to walk${walkCode("KeyE")==="KeyE"?" · E to inspect":""}${walkCode("KeyM")==="KeyM"?" · M for survey":""}</div>
  <section class="mmCard" hidden aria-label="Field notes"></section></div>`
  const mine=root.firstElementChild
  const get=q=>mine.querySelector(q)
@@ -386,7 +387,7 @@ export function enter(root,ctx){
  on(canvas,'pointermove',e=>{
   if(drag?.id!==e.pointerId)return
   p.angle+=dragX(drag.x-e.clientX)*.006
-  pitch=clamp(pitch+dragY(e.clientY-drag.y)*.004,-.48,.54)
+  pitch=clamp(pitch+lookY(e.clientY-drag.y,e.pointerType)*.004,-.48,.54)
   drag.x=e.clientX;drag.y=e.clientY;dirty=true
  })
  on(window,'blur',()=>{clear();flush()})
@@ -395,13 +396,15 @@ export function enter(root,ctx){
   e.stopPropagation()
   if(e.code==='Escape'){e.preventDefault();if(!e.repeat)action(card.hidden?'leave':'close');return}
   if(!card.hidden)return
-  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
-   e.preventDefault();keys.add(e.code)
+  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
+  const code=walkCode(e.code)
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(code)){
+   e.preventDefault();keys.add(code)
   }
-  if(!e.repeat&&e.code==='KeyM')plan()
-  if(!e.repeat&&e.code==='KeyE')action('read')
+  if(!e.repeat&&code==='KeyM')plan()
+  if(!e.repeat&&code==='KeyE')action('read')
  },true)
- on(window,'keyup',e=>{keys.delete(e.code);e.stopPropagation()},true)
+ on(window,'keyup',e=>{keys.delete(walkCode(e.code));e.stopPropagation()},true)
  function move(dt){
   const turn=keys.has('ArrowRight')-keys.has('ArrowLeft')
   const forward=(keys.has('KeyW')||keys.has('ArrowUp'))-(keys.has('KeyS')||keys.has('ArrowDown'))

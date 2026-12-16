@@ -3,7 +3,8 @@ import * as lanternScene from './lanternScene.js'
 import {open as openCollection} from './lanternView.js'
 import * as machine from './firstMachine.js'
 import {cameraToAtlas,planHeight,aerialAngles,wheelFactor,revealCamera} from './atlasZoom.js'
-import {dragX,dragY,dragOptions,setDragOption} from './cameraDrag.js'
+import {walkCode,walkHint,walkOptions,editWalkKey} from './walkControls.js'
+import {dragX,dragY,lookY,mouseOption,dragOptions,setDragOption} from './cameraDrag.js'
 import {obscuresDesign,outsideDesign} from './designView.js'
 import {worldToLocal as atlasLocal} from './atlasGeo.js'
 import {planEV,roadside,evPose,stationSeam} from './evRoute.js'
@@ -4823,7 +4824,7 @@ function status(){
  const cityViewLabel=mode?'Walk here':'City view'
  if(cityView.textContent!==cityViewLabel)cityView.textContent=cityViewLabel
  if($('#hint').dataset.town!==String(town)){
- $('#hint').dataset.town=town;$('#hint').innerHTML='WASD Walk &nbsp; / &nbsp; Drag Look<br>Scroll out · Tap land or streets to inspect'
+ $('#hint').dataset.town=town;$('#hint').innerHTML=walkHint()+' Walk &nbsp; / &nbsp; Drag Look<br>Scroll out · Tap land or streets to inspect'
  }
  let txt=money(state.cash),b=metrics.populations[town].toLocaleString()
  if($('#design').dataset.area!==String(town)){
@@ -5427,7 +5428,7 @@ function updateGarage(){
  $('#flat').innerHTML='<small>'+v.name+' · '+label+'</small><div>'+
   choose('garageLevel',levels.map(l=>l.label+' · '+l.first+'–'+(l.first+l.count-1)),level)+
   btn('garageEntry','Entry')+btn('flatPhoto','Photo')+(!v.panel?btn('flatDesign','Design'):'')+btn('flatBack',v.panel?'Back':'Back outside','primary')+
-  '</div><div id="bayInfo" role="status">'+(room.cars.length?'Tap a car for details · ':'')+'Clock paused</div><span>Walk with WASD or stick · Drag to look</span>'
+  '</div><div id="bayInfo" role="status">'+(room.cars.length?'Tap a car for details · ':'')+'Clock paused</div><span>Walk with '+walkHint()+' or stick · Drag to look</span>'
  $('#garageLevel').setAttribute('aria-label','Garage level and bay numbers')
  build();standInGarage()
 }
@@ -5486,7 +5487,7 @@ function updateFlat(){
  $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
  choose('floorLevel',levels.map(n=>'Floor '+n),levels.indexOf(level))+choose('facing',sides.map(direction),sides.indexOf(side))+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
- (room.cat?btn('playCat','Feather toy','primary'):'')+btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatLobby','Lobby notes')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct&&state.lantern.owned.length?btn('lantern','Souvenirs'):'')+(direct?btn('flatDesign','Design'):'')+practiceExit()+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
+ (room.cat?btn('playCat','Feather toy','primary'):'')+btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatLobby','Lobby notes')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct&&state.lantern.owned.length?btn('lantern','Souvenirs'):'')+(direct?btn('flatDesign','Design'):'')+practiceExit()+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with '+walkHint()+' or stick · Drag to look · Photo saves a picture · Clock paused</span>'
  build();standInFlat(false)
 }
 function standInFlat(window){
@@ -5618,7 +5619,7 @@ function hubPanel(){
   circuits[town].map(([title],i)=>link('loop-'+i,icon('walk')+title)).join('')+link('views','Back to views')
  if(panel==='views')return head('Camera')+
   btn('shareView',icon('camera')+'Share this view','action')+(hasPhoto()?btn('shareLast','Share last photo','action'):'')+
-  '<p>Share a photo to Threads, Bluesky, or X. Press F or hold in Photo mode to save a copy.</p>'+btn('plan','Pan across town','primary')+'<p>Drag to pan. Shift-drag or choose District orbit to rotate. Zoom out from orbit to pan again, then keep zooming for the world map.</p>'+dragOptions()+automatic+
+  '<p>Share a photo to Threads, Bluesky, or X. Press F or hold in Photo mode to save a copy.</p>'+btn('plan','Pan across town','primary')+'<p>Drag to pan. Shift-drag or choose District orbit to rotate. Zoom out from orbit to pan again, then keep zooming for the world map.</p>'+mouseOption()+dragOptions()+automatic+
   (automatic?'<p>Follow a walking loop or watch the camera drift between local scenes. '+(state.speed?'The city keeps running at '+state.speed+'×.':'The city clock stays paused.')+'</p><hr>':'')+['Walk','District orbit','Aerial plan','Cinema','Photo'].map((name,i)=>btn(navActs[i],icon(navActs[i])+name,mode===i?'primary':'action')).join('')
  if(panel==='explore')return head('Explore')+link('worldMap','World atlas · Towns & forest')+
   link('plan','City view · Inspect streets & land')+(tutorial?'':'<p>Tap a street, building or piece of land in City view to inspect it.</p>'+
@@ -5678,7 +5679,7 @@ function show(){
  let html=btn('close','×','dismiss','aria-label="Close panel"')
  const head=(a,b)=>'<small>'+a+'</small><h2>'+b+'</h2>'
  if(panel==='inspect')html+=propertyCard()
- else if(panel==='north')html+=northernPanel(state,town,northPage,northIndex,btn,row)+btn('mapsNorth','Illustrated maps','action')
+ else if(panel==='north')html+=(northPage==='settings'?walkOptions()+mouseOption():'')+northernPanel(state,town,northPage,northIndex,btn,row)+btn('mapsNorth','Illustrated maps','action')
  else if(panel==='pipWorks')html+=pipWorks.panel(state,town,pos,btn)
  else if(panel==='pipLives')html+=pipStreet.panel(state,town,pos,btn,row)
  else if(panel==='repairs')html+=repairPanel(state,town,streetWidth,btn)
@@ -5816,8 +5817,8 @@ function show(){
  (tutorial?'':btn('cruiseDay',season(state).call?'Ship day · Open itinerary':'Preview cruise day · Last Ship Day','action'))+
  btn('nextSeason','Preview next festival','action')+range('hour','Hour',0,23,floor(state.minute/60))+btn('dusk','Return to 17:47 · Rain','action')
  }else if(panel=='office'){
- html+=head('Chief Architect','After the Rain')+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
- '<p>Drag to look around. Walk with WASD or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select a site by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to pan in Plan or Build. Use Shift-drag or District orbit to rotate. Scroll or pinch to zoom. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. Tap Share photo or go to Views → Share last photo for Threads, Bluesky, and X. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+dragOptions()+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
+ html+=head('Chief Architect','Controls and saves')+walkOptions()+mouseOption()+'<hr>'+btn('lesson','Start practice walkthrough with Pip','action')+feedbackLinks+
+ '<p>Drag to look around. Walk with the keys above, arrows or the touch stick. Tap Pace to cycle through 1×, 2× and 4×. Hold either Shift key for 4×. Select a site by tapping a building or opening Build.</p><p>1 Walk · 2 District orbit · 3 Plan · 4 Cinema</p><p>Drag to pan in Plan or Build. Use Shift-drag or District orbit to rotate. Scroll or pinch to zoom. Q and E adjust altitude. Select Views → Walk to land near your view.</p><p>P hides the interface. Tap or press P to return. Press F or hold the photo view to save a photograph. Tap Share photo or go to Views → Share last photo for Threads, Bluesky, and X. M opens the train timetable. J opens your postcards.</p>'+postcardButton()+'<hr>'+dragOptions()+field('Resolution',choose('quality',['Automatic','Performance','Balanced','Fine','Ultra'],[0,410000,710000,1010000,1750000].indexOf(quality)))+row(gpu?'WebGL 2':'Software rendering','<span id="frameRate">'+fps+' fps</span>')+btn('station','Return to Alderton Quay','action')+btn('water','Visit the promenade','action')+btn('save','Save now','primary')+'<p id="storageNotice" role="status">'+saveMessages[saveStatus]+'</p>'+
  (recovery?btn('rawCity','Download unreadable save','action')+btn('resetSlot','Replace unreadable save','action'):'')+
  '<p>City files include your journal notes and saved photos. Importing replaces your city.</p><div class="buttons">'+btn('export','Export city')+btn('import','Import city')+'</div>'+btn('reloadCity','Reload saved city','action')+'<input hidden type="file" accept=".json" id="file">'
  }
@@ -5836,7 +5837,7 @@ function show(){
  if(town&&panel==='office'){
  for(let k of ['water','lesson'])el.querySelector('[data-act="'+k+'"]')?.remove()
  el.querySelector('[data-act="station"]').textContent='Travel to Alderton'
- el.querySelector('p').textContent='Drag to look and walk with WASD or the touch stick. Tap Pace for 1×, 2× or 4×. Hold Shift for 4×. Explore opens local projects and landmarks. Pip can arrange the ride home.'
+ el.querySelector('p').textContent='Drag to look and walk with the keys above, arrows or the touch stick. Tap Pace for 1×, 2× or 4×. Hold Shift for 4×. Explore opens local projects and landmarks. Pip can arrange the ride home.'
  }
  if(town&&panel==='economy')el.querySelector('[data-act="delegate"]')?.remove()
 }
@@ -6444,7 +6445,7 @@ canvas.onpointermove=e=>{
  let p=pointers.get(e.pointerId);if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.d+=abs(dx)+abs(dy)
  if(pointers.size==2){let [a,b]=[...pointers.values()],d=hypot(a.x-b.x,a.y-b.y);if(pinch)zoomCity(pinch/max(1,d),(a.x+b.x)/2,(a.y+b.y)/2);pinch=d;a.d=b.d=10;a.grab=b.grab=null;return}
- dx=dragX(dx);dy=dragY(dy)
+ dx=dragX(dx);dy=mode===0&&!escort?lookY(dy,e.pointerType):dragY(dy)
  if(escort){
   if(p.d>=7)orbitResident(dx*.005,dy*.005)
   return
@@ -6589,35 +6590,44 @@ function capture(source,forest=false){
  download(shot.img,shot.name)
  offerPhoto(shot,forest?forestWindow:document.body)
 }
+// A view change between keydown and keyup must release the original action.
+const heldCodes=new Map()
 onkeydown=e=>{
  if(leavingDraft)return
  if(document.getElementById('lantern')?.open||mapsOpen()||atlasWindow.open)return
+ if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
+ if(e.target?.closest?.('.walkKeys')&&e.code!=='Escape')return
+ const walking=!escort&&!ride&&!excursion&&(sightseeing||viewing||roadTrip?.walk||roadTrip?.coast||mode===0)
+ const code=(e.repeat?heldCodes.get(e.code):null)??(walking?walkCode(e.code):e.code)
+ if(!code)return
+ if(walking&&e.target?.matches?.('input,select,textarea,[contenteditable]')&&code!=='Escape'&&code!=='Enter')return
+ heldCodes.set(e.code,code)
+ if(walking&&code!==e.code)e.preventDefault?.()
  if(away()){
-  if(e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.code==='Escape')return photo?togglePhoto():closePanel()
-  if(e.code==='KeyF')return capture()
-  if(e.code==='KeyP')return togglePhoto()
-  if(e.code==='KeyM')return action('north-board')
-  keys[e.code]=true
+  if(code==='Escape')return photo?togglePhoto():closePanel()
+  if(code==='KeyF')return capture()
+  if(code==='KeyP')return togglePhoto()
+  if(code==='KeyM')return action('north-board')
+  keys[code]=true
   return
  }
- if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open)return
- if(e.code==='KeyR'&&!e.repeat&&!drawing&&!planning&&!regionWindow.open&&!forestWindow.open&&!e.target.matches('input,select,textarea'))return openBooks()
+ if(importDialog.open||bookDialog.open||calendarDialog.open||document.querySelector('#rainLens')?.open)return
+ if(code==='KeyR'&&!e.repeat&&!drawing&&!planning&&!regionWindow.open&&!forestWindow.open&&!e.target.matches('input,select,textarea'))return openBooks()
  if(sightseeing){
-  if(e.code==='KeyF')return capture()
-  if(e.code==='ShiftLeft'||e.code==='ShiftRight'){keys[e.code]=true;return}
-  if(e.code==='Tab'){revealControls();return}
-  if(e.target.matches('button')&&['Enter','Space'].includes(e.code))return
-  if(e.code==='Escape'||/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)){
+  if(code==='KeyF')return capture()
+  if(code==='ShiftLeft'||code==='ShiftRight'){keys[code]=true;return}
+  if(code==='Tab'){revealControls();return}
+  if(e.target.matches('button')&&['Enter','Space'].includes(code))return
+  if(code==='Escape'||/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(code)){
    stopSightseeing()
-   if(e.code==='Escape')return
+   if(code==='Escape')return
   }else return
  }
  if(escort){
-  const step={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.07],ArrowDown:[0,-.07]}[e.code]
+  const step={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.07],ArrowDown:[0,-.07]}[code]
   if(step){e.preventDefault();orbitResident(...step)}
-  if(e.code==='Escape')endEscort(false)
-  if(e.code==='KeyF')journalAction('snap')
+  if(code==='Escape')endEscort(false)
+  if(code==='KeyF')journalAction('snap')
   return
  }
  if(e.target.id==='buildingName'){
@@ -6630,51 +6640,55 @@ onkeydown=e=>{
   return
  }
  if(viewing){
-  if(e.code==='Escape')leaveFlat()
+  if(code==='Escape')leaveFlat()
   else if(e.target?.matches?.('select'))return
-  else if(e.code==='KeyF')capture()
-  else keys[e.code]=true
+  else if(code==='KeyF')capture()
+  else keys[code]=true
   return
  }
  if(regionWindow.open||planning)return
- if(excursion){if(e.code==='Escape')photo?togglePhoto():leaveOuting();if(e.code==='KeyP')togglePhoto();if(e.code==='KeyF')capture();return}
+ if(excursion){if(code==='Escape')photo?togglePhoto():leaveOuting();if(code==='KeyP')togglePhoto();if(code==='KeyF')capture();return}
  if(roadTrip){
-  if(panel==='coast'){if(e.code==='Escape')closePanel();return}
-  if(roadTrip.walk||roadTrip.coast)keys[e.code]=true
-  if((roadTrip.marine||roadTrip.scenery)&&e.code==='KeyP')togglePhoto()
-  if((roadTrip.marine||roadTrip.scenery)&&e.code==='KeyF')capture()
-  if(e.code==='Escape')photo?togglePhoto():action(roadTrip.boarding?'cancelCar':'skip')
+  if(panel==='coast'){if(code==='Escape')closePanel();return}
+  if(roadTrip.walk||roadTrip.coast)keys[code]=true
+  if((roadTrip.marine||roadTrip.scenery)&&code==='KeyP')togglePhoto()
+  if((roadTrip.marine||roadTrip.scenery)&&code==='KeyF')capture()
+  if(code==='Escape')photo?togglePhoto():action(roadTrip.boarding?'cancelCar':'skip')
   return
  }
  // Let a modal's own Escape handler close the overlay first.
- if(tutorial&&e.code==='Escape'){
+ if(tutorial&&code==='Escape'){
   if(!e.repeat&&!e.defaultPrevented&&!document.querySelector('dialog[open]')?.open)endLesson()
   return
  }
- if(tutorial&&['KeyP','KeyM'].includes(e.code))return
- if(e.code=='Escape'){if(photo)togglePhoto();else if(panel)navigateDesign(()=>closePanel());else setMode(0);return}
+ if(tutorial&&['KeyP','KeyM'].includes(code))return
+ if(code=='Escape'){if(photo)togglePhoto();else if(panel)navigateDesign(()=>closePanel());else setMode(0);return}
  if(e.target.matches('input,select,textarea'))return
  if(review)return
- if(drawing&&['KeyR','Enter','KeyB'].includes(e.code)){
- if(!e.repeat&&!drawing.list&&e.code==='KeyR')plotAction('turn')
- if(!e.repeat&&!drawing.list&&e.code==='Enter'&&!e.target.matches('button'))plotAction('apply')
+ if(drawing&&['KeyR','Enter','KeyB'].includes(code)){
+ if(!e.repeat&&!drawing.list&&code==='KeyR')plotAction('turn')
+ if(!e.repeat&&!drawing.list&&code==='Enter'&&!e.target.matches('button'))plotAction('apply')
  return
  }
- if(!panel&&!cycling&&fieldOnFoot()&&(e.code==='KeyC'||e.code==='KeyE')){
-  if(!e.repeat)action(e.code==='KeyC'?'crouch':'observe')
+ if(!panel&&!cycling&&fieldOnFoot()&&(code==='KeyC'||code==='KeyE')){
+  if(!e.repeat)action(code==='KeyC'?'crouch':'observe')
   return
  }
- keys[e.code]=true;if(e.repeat)return
- if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code))dismiss()
- if(/^Digit[1-4]$/.test(e.code))navigateDesign(()=>setMode(Number(e.key)-1))
- if(e.code=='KeyP')navigateDesign(()=>togglePhoto())
- if(e.code=='KeyF')capture()
- if(e.code=='KeyM')action(ride?'exit':'ride')
- if(e.code=='KeyB'&&!draft)editor(selected)
- if(e.code=='KeyJ')action('postcards')
- if(e.code==='KeyU'&&!drawing&&!draft)action('ps-all')
+ keys[code]=true;if(e.repeat)return
+ if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(code))dismiss()
+ if(/^Digit[1-4]$/.test(code))navigateDesign(()=>setMode(Number(e.key)-1))
+ if(code=='KeyP')navigateDesign(()=>togglePhoto())
+ if(code=='KeyF')capture()
+ if(code=='KeyM')action(ride?'exit':'ride')
+ if(code=='KeyB'&&!draft)editor(selected)
+ if(code=='KeyJ')action('postcards')
+ if(code==='KeyU'&&!drawing&&!draft)action('ps-all')
 }
-onkeyup=e=>{keys[e.code]=false};onblur=()=>{keys={};pointers.clear();stick.onpointercancel();save()}
+onkeyup=e=>{
+ if(heldCodes.has(e.code))keys[heldCodes.get(e.code)]=false
+ heldCodes.delete(e.code)
+}
+onblur=()=>{heldCodes.clear();keys={};pointers.clear();stick.onpointercancel();save()}
 onresize=resize
 function scenicView(){
  return {...context(),pos,landmarks:marks,photo,mode,project,W,H,note,react,garden:state.region.works[town]===1}
@@ -7145,7 +7159,7 @@ function timetable(){
  const slow=[town,travelTo].filter(i=>trafficRestricted(state.region,i))
  return '<small>Regional travel</small><h2>'+ (town?dayTrips[town]:'Alderton')+'</h2><label>Destination<select id="destination" aria-label="Destination">'+choices.map(i=>'<option value="'+i+'" '+(travelTo===i?'selected':'')+'>'+stopName(i)+'</option>').join('')+'</select></label><p>'+towns[travelTo][6]+'</p>'+
  btn('fastTravel','Fast travel to '+stopName(travelTo),'primary')+
- (coast.connects(town,travelTo)?'<hr><small>Coast Road · 3.07 km</small><p>Rural stretches have grass shoulders. Drive with WASD or the stick, or choose Cruise.</p>'+btn('coastDrive','Drive the whole road','action')+btn('coastWalk','Walk the whole road · 28 min','action')+btn('coast','Develop Coast Road','action'):'')+
+ (coast.connects(town,travelTo)?'<hr><small>Coast Road · 3.07 km</small><p>Rural stretches have grass shoulders. Drive with '+walkHint()+' or the stick, or choose Cruise.</p>'+btn('coastDrive','Drive the whole road','action')+btn('coastWalk','Walk the whole road · 28 min','action')+btn('coast','Develop Coast Road','action'):'')+
  (scenic?'<hr><small>Mill River · 2.4 km</small><p>Cross the rainforest and the Mill River valley. Tap for photo mode or choose Arrive now at any time.</p>':'')+
  (gap===undefined&&state.region.stations[travelTo]?.name?row('Arrive at',state.region.stations[travelTo].name):'')+
  (gap===undefined?btn('regionalRail',scenic?'Scenic train · '+(travelFactor(state,town,travelTo,true)===1?'1 min 30 s':round(90*travelFactor(state,town,travelTo,true))+' s'):'Board train to '+stopName(travelTo),'action'):
@@ -8344,7 +8358,15 @@ function action(id){
  }
  metrics=survey();award();if(panel)show();save()
 }
-document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)action(b.dataset.act)})
+document.addEventListener('click',e=>{
+ const key=e.target.closest('[data-walk-key],[data-reset-walk]')
+ if(key){
+  keys={};heldCodes.clear()
+  return editWalkKey(key,()=>{$('#hint').dataset.town=''})
+ }
+ const b=e.target.closest('[data-act]')
+ if(b)action(b.dataset.act)
+})
 let rebuildPending=false
 document.addEventListener('change',e=>{
  if(e.target.id==='leftGap'||e.target.id==='rightGap')delete e.target.dataset.opposite
@@ -8352,7 +8374,7 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  let a=e.target,id=a.id,n=+a.value
- if(id==='invertX'||id==='invertY'){
+ if(id==='invertX'||id==='invertY'||id==='invertMouseY'){
   if(!setDragOption(id,a.checked))note('Camera settings apply until you reload. Device storage unavailable.')
   return
  }

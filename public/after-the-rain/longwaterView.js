@@ -1,4 +1,5 @@
-import {dragX,dragY} from './cameraDrag.js'
+import {walkCode,walkHint} from './walkControls.js'
+import {dragX,lookY} from './cameraDrag.js'
 import {sharingPhoto} from './photoShare.js'
 import * as machine from './firstMachine.js'
 import {byId} from './chanceArchive.js'
@@ -460,10 +461,10 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   findTrace()
   if(!air&&range(pos)<25)say('The public tapes are under the eaves. Try Noon for the lunch shift or Dusk for the shuttle home.')
   else if(ruins&&air)say('Fly north along the freight road. Land to inspect the ruins.')
-  else if(ruins)say('Tap a doorway or press E to inspect. Open the 1901 journal with J for the Gazette, dogs, cemetery and bridge.')
+  else if(ruins)say('Tap a doorway'+(walkCode('KeyE')==='KeyE'?' or press E':'')+' to inspect. Open the 1901 journal'+(walkCode('KeyJ')==='KeyJ'?' with J':'')+' for the Gazette, dogs, cemetery and bridge.')
   else if(job?.w.retired!=null||job?.w.open&&job.w.points.length===1)say('Watch for returning seedlings. Open Sites in the atlas to replant or build here.')
   else if(job)say(job.w.open?'Follow the clearing to inspect this route. Tap Atlas to see its impact.':'Watch the crews here. Return to town to advance the construction clock.')
-  else say('Drag to look. Use the stick or WASD to move. Tap Pace or hold Shift for 4×. Water launches your kayak.')
+  else say('Drag to look. Use the stick or '+walkHint()+' to move. Tap Pace or hold Shift for 4×. Water launches your kayak.')
   if(!air)observe()
   if(ranger)say('Drag to look around. Walk to leave the patrol. I’ll save observations in Field notes.')
   canvas.tabIndex=0;canvas.focus()
@@ -685,15 +686,19 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   e.stopPropagation()
   if(!view||archive.open)return
   if(book.open)return
-  if(e.code==='KeyJ'&&!e.repeat&&inTown(pos.x,pos.z)&&!reading)return click('lc:route')
-  if(e.code==='KeyE'&&!e.repeat&&!relic.hidden)return relic.querySelector('button')?.click()
+  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.matches('input,select,textarea,[contenteditable]'))return
+  const code=walkCode(e.code)
+  if(!code)return
+  if(code!==e.code)e.preventDefault()
+  if(code==='KeyJ'&&!e.repeat&&inTown(pos.x,pos.z)&&!reading)return click('lc:route')
+  if(code==='KeyE'&&!e.repeat&&!relic.hidden)return relic.querySelector('button')?.click()
   if(reading)return
-  keys[e.code]=true
-  if(e.code.startsWith('Arrow'))e.preventDefault()
-  if(e.code==='KeyM')end()
-  if(e.code==='KeyF'&&!e.repeat)click('picture')
+  keys[code]=true
+  if(code.startsWith('Arrow'))e.preventDefault()
+  if(code==='KeyM')end()
+  if(code==='KeyF'&&!e.repeat)click('picture')
  }
- root.onkeyup=e=>{e.stopPropagation();keys[e.code]=false}
+ root.onkeyup=e=>{e.stopPropagation();keys[walkCode(e.code)]=false}
  // The first part of the gesture lifts the live terrain camera. The last
  // part passes the same coordinates to the national map, even over water.
  function zoomField(factor){
@@ -714,7 +719,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   touches.set(e.pointerId,e)
   if(before)return zoomField(before/spread())
   if(drag?.pointerId!==e.pointerId)return
-  const dx=dragX(e.clientX-drag.clientX),dy=dragY(e.clientY-drag.clientY)
+  const dx=dragX(e.clientX-drag.clientX),dy=lookY(e.clientY-drag.clientY,e.pointerType)
   drag=e
   if(following){
    angle-=dx*.005
