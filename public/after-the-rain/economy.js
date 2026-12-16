@@ -449,6 +449,10 @@ function viable(m,u,k,owner,cuisine){
  market.counts[k]++
  if(f.input)market.demand={...m.demand,[f.input]:(m.demand[f.input]||0)+3}
  if(f.output)market.supply={...market.supply,[f.output]:(market.supply[f.output]||0)+6*(m.connected?1:.2)}
+ // Stress-test the lease without temporary bonuses from unfilled homes or
+ // the current mix of applicants. A trade school still guarantees training.
+ market.pool=[]
+ market.housing={...m.housing,vacant:0}
  const {revenue,cost,tax}=accounts(market,{...u,customers,b:{k,owner,cuisine}})
  return revenue>cost+tax
 }

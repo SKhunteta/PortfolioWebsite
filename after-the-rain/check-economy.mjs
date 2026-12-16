@@ -200,6 +200,24 @@ advance(branch,23)
 assert.equal(branch.lots.flatMap(tenantList).length,1)
 advance(branch)
 assert(branch.lots.flatMap(tenantList).some(b=>b.branch))
+// Foxglove's vacant homes and current skilled residents can briefly
+// support a gallery. A standing training program makes the retry viable.
+const town=city()
+town.region.plots[3]=[{...store(0),cover:true,w:15,d:15},{...preset(1),h:6,w:15,d:12,x:65,z:16}]
+restore(town)
+town.region.plots[3][1].protected=true
+town.housing.areas[3].sites[1].leases.splice(-4)
+town.economy.wait[3].fill(999)
+town.economy.wait[3][3]=1
+const gallery=()=>tenantList(town.region.plots[3][0])
+advance(town)
+assert.equal(gallery().length,0,'A temporary hiring or housing bonus triggered a repeat lease')
+town.economy.policy[3][2]=true
+advance(town,4)
+assert.equal(gallery()[0].k,3)
+advance(town,20)
+assert.equal(gallery()[0].bad,0)
+
 // A November coho run supports the first lease in Foxglove. After the
 // June closure, another strong November alone cannot sustain a retry.
 const fishTown=city()
