@@ -131,7 +131,7 @@ export function market(r,homes,beauty,n){
  const mortgage=Math.round(value*.8*(.05/12)/(1-(1+.05/12)**(-360)))
  return {lease,value,mortgage}
 }
-export const dollars=n=>'$'+Math.round(n).toLocaleString('en-US')
+export const dollars=n=>n===Infinity?'Unlimited':'$'+Math.round(n).toLocaleString('en-US')
 export function housingRows(m,r){
  let a=m.housing,x=a.lease-r.past.at(-1)
  let series=[...r.past,a.lease],lo=Math.min(...series)-4,hi=Math.max(...series)+4

@@ -34,6 +34,10 @@ Object.assign(globalThis,{
 // Keep the public game free of test hooks. Resolve relative imports for the
 // in-memory module and expose the same functions the player uses.
 const source=(await read('game.js')).toString().replaceAll("from './","from '"+assets)
-export function loadGame(api){
+// Legacy fixtures exercise costs, grants and deficits. Start those new
+// cities in Economy mode without overriding a choice from saved storage.
+// Pass {playerDefaults:true} to test the actual first-run experience.
+export function loadGame(api,{playerDefaults=false}={}){
+ if(!playerDefaults)api='if(!resumed){setUnlimited(state,false);metrics=survey()}\n'+api
  return import('data:text/javascript;base64,'+Buffer.from(source+'\n'+api+'\n//# sourceURL=game.js').toString('base64'))
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {islandWater} from "../public/after-the-rain/islands.js"
 import {normalizeRegion} from '../public/after-the-rain/region.js'
-import {advanceYard,order,powerReport,restoreIndustry,yardPhase} from '../public/after-the-rain/industry.js'
+import {scheduleYard,advanceYard,order,powerReport,restoreIndustry,yardPhase} from '../public/after-the-rain/industry.js'
 import {industryPanel} from '../public/after-the-rain/industryPanel.js'
 import {industryMotion,movingKit,shipyard,powerhouse} from '../public/after-the-rain/industryScene.js'
 
@@ -48,6 +48,20 @@ assert.equal(resumed.region.industry.done,2)
 
 // Orders are per calendar day, independent of the displayed hour and speed.
 const panel=state=>industryPanel(state,0,'yard',{btn:id=>id,row:(k,v)=>k+' '+v,money:String})
+const auto=structuredClone(resumed)
+auto.day=1
+auto.cash=0
+assert.equal(scheduleYard(auto),true)
+assert.equal(auto.region.industry.job.type,1)
+assert.equal(scheduleYard(auto),false)
+normalizeRegion(auto)
+assert.equal(advanceYard(auto,64).pay,84)
+assert.equal(auto.cash,84)
+assert.ok(scheduleYard(auto))
+assert.equal(advanceYard(auto,36).pay,41)
+assert.equal(scheduleYard(auto),false)
+assert.equal(auto.cash,125)
+resumed.region.industry.automatic=false
 const paid=resumed.cash
 const loaded=JSON.parse(JSON.stringify(resumed))
 normalizeRegion(loaded)

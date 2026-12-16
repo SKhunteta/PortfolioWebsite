@@ -119,7 +119,7 @@ export function panel(s,town,{btn,row,money}){
  const choices=(k,values,suffix)=>'<div class="tabs">'+values.map(n=>link(k+'-'+n,n?n+suffix:'Close',n===f[k]?'active':'')).join('')+'</div>'
  const home=town===7?7:6
  return '<small>Sound fisheries · '+civicDate(s.day)+'</small><h2>The working tide</h2>'+
-  row('Landing & market fees',money(r.fees+a.fees)+' / day')+
+  row('Landing & market fees · Beta',money(r.fees+a.fees)+' / day')+
   '<div class="tabs fishTabs">'+['Fleet','Quotas','Markets','Log'].map((v,i)=>link('jump-'+i,v,'')).join('')+'</div>'+
   '<p>Borrow a rod or join a dawn run. Trips take you to the island and pause the city clock.</p>'+
   link('cast-'+home,'Fish from '+ports[home].name+' pier','primary')+
@@ -137,7 +137,7 @@ export function panel(s,town,{btn,row,money}){
   '<div class="distance"><div style="width:'+f.stock/100+'%"></div></div>'+
   row('Recovery per day',f.grass?'0.24 points':'0.12 points')+
   row('Harvest per day','−'+(r.cases[1]*.03).toFixed(2)+' points')+build('grass')+
-  '<hr><small id="fishSection2">Waterfront · '+money(s.cash)+' available</small>'+
+  '<hr><small id="fishSection2">Waterfront market · Beta · '+money(s.cash)+' available</small>'+
   '<p>Spruce Narrows · One raft produces 5 cases daily, 3 in summer. New beds mature in 30 days.</p>'+build('racks')+
   '<p>Markets take the first '+(f.market?10:4)+' cases per species. A smokehouse can preserve up to 24 surplus coho cases each day. Other landings supply processors and restaurants through the ferry network.</p>'+
   row('Fresh · Both piers',r.sales+' cases')+row('Bellhaven · Canned / smoked',r.canned+' / '+r.smoked)+row('Shellfish packed',r.packed+' cases')+

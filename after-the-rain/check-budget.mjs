@@ -29,21 +29,15 @@ state.longwater.projects.push({use:4})
 assert.equal(budget().forest,10)
 assert.equal(budget().sites,towerCost+2)
 
+const net=budget().receipts-budget().upkeep
+assert.ok(net>0)
+const initial=state.cash
 for(let n=0;n<3650;n++)state.cash+=budget().income
-const atLimit=budget()
-assert.equal(state.cash,atLimit.reserve)
-assert.ok(atLimit.reserve>first.reserve&&atLimit.reserve<=6000)
-assert.equal(atLimit.income,0)
-assert.ok(atLimit.rebate>0)
-state.cash+=500
-assert.equal(budget().income,0) // keep one-off grants, even above the limit
-state.cash-=700
-assert.ok(budget().income>0) // spending opens headroom again
-assert.ok(budget(-100).income<0)
+assert.equal(state.cash,initial+3650*net)
+assert.equal(budget().income,net)
 state.cash=20
-assert.equal(budget(-100).income,-20)
-assert.ok(budget(-100).shortfall>0)
+assert.ok(budget(-100).income < -20)
+assert.equal(budget(-100).shortfall,-budget(-100).income-20)
 state.cash=0
-assert.equal(budget(-100).income,0)
-assert.ok(budget().income>0)
-console.log('Daily upkeep, ferry accounting, reserve, resident rebates and deficit recovery passed')
+assert.equal(budget().income,net)
+console.log('Uncapped daily earnings, upkeep and shortfall passed')

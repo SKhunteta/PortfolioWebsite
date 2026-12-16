@@ -63,6 +63,10 @@ export function railProgress(r,i){
 
 // Preview the same line priority and affordability decisions without advancing work.
 export function railForecast(region,cash,income){
+ if(cash===Infinity){
+  const paid=region.railWork.reduce((n,work,i)=>n+(i>=2&&work!=null?dailyDraw(region,i):0),0)
+  return {net:income-paid,paid,held:region.railHold.map(()=>false)}
+ }
  const forecast={cash:cash+income,region:{...region,railHold:region.railHold.slice()}}
  payRailWorks(forecast)
  return {net:forecast.cash-cash,paid:cash+income-forecast.cash,held:forecast.region.railHold}

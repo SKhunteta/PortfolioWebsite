@@ -1,6 +1,8 @@
+import {budgetSnapshot} from './finance.js'
 // Store each set of journal fields once. Sparse pages (e.g. a single event)
 // share a header too. Keep the live state, exported JSON and JPEGs intact.
 export function encodeCity(city){
+ city=budgetSnapshot(city)
  const book=city.people
  if(book?.v!==1||!book.pages)return JSON.stringify(city)
  const groups=new Map()

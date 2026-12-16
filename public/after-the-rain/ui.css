@@ -699,17 +699,8 @@ body:has(#architect[open]) #hud{visibility:hidden}
 @media(max-width:590px){#balance em{font-size:10px}}
 
 /* Treasury and the two construction desks */
-#panel .projectWarning:not(:empty){margin:8px 0;color:var(--gold);font:13px/1.4 Arial,sans-serif}
 #panel .financeCard{background:#172f34;border:var(--line);border-radius:5px;padding:12px;margin:12px 0}
-#panel .financeCard p{font-size:13px;margin:8px 0;line-height:1.4}
-.financePair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:7px 0;color:#c2ccd0;font-size:12px}
-.financePair b{display:block;font:19px/1.4 Georgia;color:#fff4de;font-variant-numeric:tabular-nums}
 #panel .financeCard b{color:#ffedc9}
-#panel .financeCard .buttons button{margin:0;width:auto;padding:8px 6px;min-height:40px;font-size:13px}
-#panel .financeCard .financeRisk{color:#ffcfab;border-left:2px solid #ffab78;padding-left:8px}
-#panel .financeCard details{margin:3px 0 0;border-top:var(--line)}
-#panel .financeCard summary{padding:9px 0 2px;font-size:14px}
-.bondDesk{margin-top:12px}
 #letter .startFinance{display:block;font:13px/1.4 Arial,sans-serif;text-align:left;color:var(--gold);margin-top:8px}
 
 /* Keep the same direct link available when the HUD is hidden or still loading. */
@@ -870,4 +861,15 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
  #photoShare img{grid-column:1;grid-row:1/7;max-height:76dvh;margin:auto}
  #photoShare .photoCaption{margin:2px 0}
  #photoShare p{margin:6px 0}
+}
+
+#panel .cityBudget .row{font:14px/1.45 Arial,sans-serif;padding:5px 0;gap:8px}
+#panel .cityBudget .row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+#panel .cityBudget .row:last-child{border-top:var(--line);padding-top:10px;margin-top:5px;color:var(--gold)}
+#panel [data-act=unlimitedBudget][aria-checked=true]{background:#ffe3ad;color:#10252b}
+@media (orientation:portrait) and (max-width:780px){
+ #panel:has(.cityBudget){max-height:54dvh}
+ #panel .cityBudget{padding:8px 12px;margin:8px 0}
+ #panel .cityBudget .row{margin:0;padding:4px 0}
+ #panel .cityBudget .row:last-child{padding-top:7px;margin-top:4px}
 }

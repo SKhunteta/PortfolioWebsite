@@ -40,7 +40,7 @@ for(let day=1;day<=days;day++){
  assert.equal(s.day,day)
  assert.equal(s.minute,minute)
  assert.equal(s.housing.cycle,day,'Expected one budget per day')
- assert.ok(s.cash>=0&&s.cash<=8000,'Treasury out of bounds on day '+day+': $'+s.cash+'k')
+ assert.ok(Number.isFinite(s.cash)&&s.cash>=0,'Treasury out of bounds on day '+day+': $'+s.cash+'k')
  peak=Math.max(peak,s.cash)
  assert.ok(!("trust" in s))
  if(day===7305)assert.ok([...roster(s).values()].some(p=>p.status==='housed'&&p.part===3),'No third generation after 20 years')

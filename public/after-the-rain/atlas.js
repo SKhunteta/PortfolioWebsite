@@ -193,7 +193,7 @@ export function showAtlas(root,s,options,api){
   return html
  }
  function render(reset=false){
-  year.textContent=api.date+' · $'+Math.floor(s.cash).toLocaleString('en-US')+'k'
+  year.textContent=api.date+' · '+(s.cash===Infinity?'Unlimited':'$'+Math.floor(s.cash).toLocaleString('en-US')+'k')
   q('[data-atlas=layers]').textContent='Layers'+(enabled.size?' · '+enabled.size:'')
   for(const b of root.querySelectorAll('.atlasTabs button'))b.setAttribute('aria-pressed',b.dataset.atlas===mode)
   q('[data-atlas=projects]').textContent=planner?'Route':'Build'

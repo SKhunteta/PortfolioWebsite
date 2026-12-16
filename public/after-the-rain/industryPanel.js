@@ -12,13 +12,14 @@ export function industryPanel(state,town,tab,{row,btn,money}){
  if(yard){
   if(!s.yard)h+='<p>Extend the fishing pier with a marine lift and repair berth. Earn $5k plus $2k per active ferry route each period, before power.</p>'+buy('yard','primary')
   else{
-   h+='<p>One contract of each type arrives at midnight. Unclaimed jobs expire when the next day begins.</p>'
+   h+=btn('yardAuto','Automatic contracts · '+(s.automatic?'On':'Off'),'action','role="switch" aria-checked="'+s.automatic+'"')+
+    (s.automatic?'<p>The crew takes available work and pays you the profit at launch.</p>':'<p>Choose jobs yourself. New contracts arrive at midnight.</p>')
    if(s.job){
     const c=contracts[s.job.type],a=yardPhase(s.job)
     h+='<small>'+c.name+'</small>'+row('<span id="workPhase">'+a.label+'</span>','<span id="workTime">'+Math.ceil(s.job.left)+'</span> s')+
-     '<div class="distance"><div id="workFill" style="width:'+a.progress*100+'%"></div></div>'+row('On launch',money(c.pay))
+     '<div class="distance"><div id="workFill" style="width:'+a.progress*100+'%"></div></div>'+row('On launch',money(c.pay-(s.job.automatic?c.fee:0)))
     if(!state.speed)h+='<p>Resume the city clock to finish the refit.</p>'
-   }else{
+   }else if(!s.automatic){
     h+='<small>Open berth</small>'
     contracts.forEach((c,i)=>{
      if(i&&!s.shop)return
@@ -49,7 +50,7 @@ export function industryPanel(state,town,tab,{row,btn,money}){
  }
  if(s.plant&&s.yard&&!s.cable)h+=buy('cable')+'<p>Use spare mainland power at the shipyard instead of diesel.</p>'
  else if(s.cable)h+=row('Bellhaven cable','Connected')
- h+='<hr><small>Daily operating budget</small>'+row('Service fees',signed(p.maintenance))+row('Power savings less new loads',signed(p.savings))+row('Grid upkeep',signed(-p.upkeep))+row('Net effect',signed(p.net))
+ h+='<hr><small>Daily operating budget · Beta</small>'+row('Service fees',signed(p.maintenance))+row('Power savings less new loads',signed(p.savings))+row('Grid upkeep',signed(-p.upkeep))+row('Net effect',signed(p.net))
  h+=fishery(state,btn,row)
- return h+btn('economy','Municipal ledger','action')
+ return h+btn('economy','City budget · Economy (Beta)','action')
 }
