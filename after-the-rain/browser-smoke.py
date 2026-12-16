@@ -174,6 +174,28 @@ def test_game(browser, url):
         act(page, 'explore')
         page.locator('#panel .tile[data-act=jump-walk-market]').click()
         page.wait_for_function("document.querySelector('#place').textContent.includes('Salt Market')")
+        page.keyboard.press('/')
+        query = page.locator('#finder input')
+        query.fill('money')
+        assert page.locator('.findList b').first.inner_text() == 'Treasury'
+        query.press('Enter')
+        assert 'Treasury' in page.locator('#panel').inner_text()
+        act(page, 'close')
+        act(page, 'buildMenu')
+        page.locator('#toolFilter').fill('hydro')
+        act(page, 'findMore')
+        assert query.input_value() == 'hydro'
+        query.press('ArrowDown')
+        page.keyboard.press('Enter')
+        assert 'Stillwater Hydro' in page.locator('#panel').inner_text()
+        act(page, 'close')
+        page.keyboard.press('Control+k')
+        query.fill('zzzzzz')
+        assert page.locator('#finder [role=status]').inner_text().startswith('No matches')
+        query.press('Escape')
+        assert query.input_value() == ''
+        query.press('Escape')
+        assert page.locator('#finder').is_hidden()
         for menu, term, target in [('explore', 'Whale', 'humpbacks'),
                                    ('buildMenu', 'parking', 'parking'),
                                    ('manage', 'hydropower', 'hydro')]:
@@ -194,6 +216,31 @@ def test_game(browser, url):
         page.locator('#landTool').click()
         page.locator('#landTool').wait_for(state='hidden')
         print('Street signs, direct shortcuts, HUD search and city view round trip passed')
+
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 320, 'height': 568}) as context:
+        page = load(context)
+        act(page, 'startPlace')
+        def find(text):
+            page.locator('#findGame').tap()
+            page.locator('#finder input').fill(text)
+            page.locator('.findList button').first.tap()
+        find('Maya Chen')
+        assert 'Maya Chen' in page.locator('#panel h2').first.inner_text()
+        act(page, 'close')
+        find('two black cats')
+        page.locator('#bookReader').wait_for()
+        assert 'Pip and the Two Black Cats' in page.locator('#bookReader').inner_text()
+        page.keyboard.press('Escape')
+        find('Spruce Books')
+        page.wait_for_function("document.querySelector('#place').textContent.includes('Spruce Books')")
+        find('Mercy Harbor')
+        page.wait_for_function("document.querySelector('#hud').classList.contains('north')")
+        find('The Stacks')
+        page.wait_for_function("document.querySelector('#place').textContent.includes('The Stacks')")
+        find('Park')
+        page.locator('#style').wait_for()
+        assert page.locator('#style').input_value() == '4'
+        print('Search opened a resident, book, remote landmarks and park preview on mobile')
 
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 360, 'height': 740}) as context:
         page = load(context)

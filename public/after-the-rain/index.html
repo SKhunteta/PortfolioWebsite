@@ -27,7 +27,7 @@
 <div id="watchFade"></div>
 <section id="watchBar" hidden class="glass" aria-label="Viewing controls"><div><small id="watchKind"></small><span id="watchLabel"></span></div><button id="watchPace" data-act="walkPace" hidden>Pace 1×</button><button id="watchNext" data-act="watchNext" hidden>Next</button><button data-act="watchStop">Stop</button></section>
 <header><button class="practiceExit" data-act="endlesson" aria-keyshortcuts="Escape" title="Return to your city (Esc)">Exit practice</button><button id="signToggle" data-act="signToggle" aria-pressed="true" title="Show or hide landmark signs"><span id="place">Alderton Quay</span></button>
-<div id="status" class="glass"><button data-act="economy" id="balance"></button><button data-act="weather" id="clock"></button><button data-act="sound" id="sound" title="Sound"></button><button data-act="office" title="Controls and saves" aria-label="Controls and saves" id="settings"></button></div></header>
+<div id="status" class="glass"><button data-act="economy" id="balance"></button><button data-act="weather" id="clock"></button><button data-act="sound" id="sound" title="Sound"></button><button id="findGame" data-act="findGame" title="Search everywhere (/)" aria-label="Search everywhere" aria-keyshortcuts="/ Control+K Meta+K" aria-haspopup="dialog"></button><button data-act="office" title="Controls and saves" aria-label="Controls and saves" id="settings"></button></div></header>
 <div class="glass" id="letter"><button class="dismiss" data-act="dismiss" aria-label="Dismiss letter">×</button><div class="letterCopy"></div>
 <button class="action" data-act="lesson">Walk with Pip</button><button class="action" data-act="firstSite" title="Inspect Terminal Yard in Alderton">Inspect a site</button></div>
 <div id="message" role="status"></div>
@@ -40,6 +40,9 @@
 <button id="landTool" class="glass" hidden data-act="cityView">Walk here</button><nav class="glass" aria-label="Game tools"></nav>
 <section class="glass" id="flat"></section><section class="glass" id="guide" hidden></section><aside id="panel" class="glass"></aside>
 </div>
+<dialog id="finder" class="glass" aria-label="Search everywhere">
+<div class="findHead"><input type="search" aria-label="Search everywhere" placeholder="Tools, places, people, books…" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" autofocus><button class="findClose" aria-label="Close search">×</button></div>
+<div role="status"></div><div class="findList"></div></dialog>
 <dialog id="worldAtlas" aria-label="Alderton Sound and Longwater atlas"></dialog>
 <dialog id="mapViewer" aria-label="Illustrated maps"></dialog>
 <dialog id="bookReader" aria-label="Books of the Sound"></dialog>

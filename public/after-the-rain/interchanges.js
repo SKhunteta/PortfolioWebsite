@@ -1,3 +1,4 @@
+import {losesLandmark,recordLoss} from './civicImpact.js'
 import {roads,exitTypes,junction,junctions,orderHighway} from './highways.js'
 import {capacity,decide,handover,hearing} from './housing.js'
 import {preset} from './plots.js'
@@ -62,7 +63,7 @@ export function acquisitions(s,d,coords){
   const {signatures}=hearing(s,d,site,null)
   const buyout=45+homes*5,relocation=households*12+shops*25
   options.push({site,x,z,d,name:p.customName||name||'Plot '+(site+1),homes,households,shops,
-   buyout,relocation,signatures,trust:signatures?Math.min(12,2+Math.ceil(signatures/12)):0})
+   buyout,relocation,signatures,landmark:!d&&losesLandmark(p,null)&&!s.lostLandmarks?.includes(site)})
  })
  return options
 }
@@ -98,6 +99,7 @@ export function removalQuote(r,index){
 
 function replace(s,index,d,site,coords,lease,remove){
  const list=stock(s,d),old=list[site],name=old.customName||(d?'Plot '+(site+1):coords[site].name)
+ if(!remove&&!d&&losesLandmark(old,null))recordLoss(s,site)
  if(!remove)decide(s,d,site,null,name)
  const style=remove?4:6
  const p=d?{...preset(style),x:old.x,z:old.z,r:old.r,w:old.w,d:old.d}:

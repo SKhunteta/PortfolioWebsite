@@ -16,7 +16,9 @@ export function restoreCouncil(s){
  const old=s.roadCouncil
  s.roadCouncil=Array.from({length:6},(_,d)=>{
   const v=old?.[d],p=v?.pledge
-  const pledge=priorities[p?.kind]&&Number.isInteger(p.kind)&&Number.isInteger(p.due)&&p.due>s.day&&p.due<=s.day+45&&numbers(p.base)?{kind:p.kind,due:p.due,base:p.base}:null
+  const valid=p&&Number.isInteger(p.kind)&&priorities[p.kind]&&numbers(p.base)&&Number.isSafeInteger(p.due)&&p.due>=0
+  const pledge=valid&&p.due>s.day&&p.due<=s.day+45?{kind:p.kind,due:p.due,base:p.base}:
+   valid&&p.missed===true&&p.due<=s.day?{kind:p.kind,due:p.due,base:p.base,missed:true}:null
   return {share:numbers(v?.share)?v.share.map(clamp):null,pledge,
    cooldown:Number.isInteger(v?.cooldown)&&v.cooldown<=s.day+60?v.cooldown:0}
  })
@@ -74,19 +76,28 @@ export function councilDay(s,people,coords,plan,report){
   }
   if(!p)continue
   const complete=conditions(s,d,p.kind).some((n,i)=>n>=p.base[i]+(p.kind===0&&i===1?6:1))
-  if(!complete&&p.due>s.day)continue
+  if(!complete){
+   if(p.due>s.day||p.missed)continue
+   // Keep the original town and baseline until the requested service exists.
+   p.missed=true
+   report(d,priorities[p.kind].label,'missed')
+   continue
+  }
   v.pledge=null
   v.cooldown=s.day+60
-  report(d,priorities[p.kind].label,complete)
+  report(d,priorities[p.kind].label,p.missed?'late':'kept')
  }
 }
 export function councilPanel(s,d,{people,coords,plan,btn,row}){
  const v=s.roadCouncil[d],poll=pollTown(s,d,people,coords,plan),share=v.share||poll.share
  const p=v.pledge
  let html='<p>'+poll.total+' adult residents · Support shifts each week as travel costs, road access and neighborhood conditions change.</p>'
- if(p)html+='<article class="report"><small>Council promise · '+(p.due-s.day)+' days left</small><p>'+priorities[p.kind].ask+'</p></article>'
+ if(p?.missed){
+  const item=priorities[p.kind]
+  html+='<article class="report"><small>Open petition · '+item.label+'</small><p>Residents are still waiting. The next hearing opens 60 days after you deliver this promise.</p><p>'+item.ask+'</p>'+btn(item.action,item.link,'primary')+'</article>'
+ }else if(p)html+='<article class="report"><small>Council promise · '+(p.due-s.day)+' days left</small><p>'+priorities[p.kind].ask+'</p></article>'
  else if(v.cooldown>s.day)html+=row('Next hearing','In '+(v.cooldown-s.day)+' days')
- else html+='<p>Choose one optional promise. You have 45 days to deliver it. Following through earns 2 trust. Missing the deadline costs 2 trust.</p>'
+ else html+='<p>Choose one optional promise. You have 45 days to deliver it. If you miss the deadline, residents keep a petition open until you deliver. New promises here resume 60 days after delivery.</p>'
  for(const i of [0,1,2].sort((a,b)=>share[b]-share[a])){
   const item=priorities[i],who=poll.speakers[i]
   if(!who&&!share[i])continue

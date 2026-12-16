@@ -118,7 +118,7 @@ function news(m,id,msg){
 export function decide(s,id,i,p,label){
  const m=s.housing,d=m.areas[id],a=hearing(s,id,i,p)
  if(!a.signatures)return
- d.overruled++;s.trust=max(0,s.trust-min(12,2+ceil(a.signatures/12)))
+ d.overruled++
  news(m,id,label+' · '+a.signatures+' residents opposed the approved plan. “'+a.demand+'.”')
 }
 function displace(s,id,h){
@@ -204,7 +204,7 @@ export function renew(s,coords,base,label,migration){
    if(serviceAt(s,id,x,z)){
     if(r.signers){
      news(m,id,label(id,i)+' · '+r.signers+' signatures. Residents celebrated new service.')
-     d.wins++;s.trust=min(100,s.trust+2)
+     d.wins++
     }
     r.wait=r.signers=0
    }else if(reachable(id,x,z,s.region.grid)&&(r.signers||r.leases.length>=18&&d.sites.filter(v=>v.signers).length<2)){

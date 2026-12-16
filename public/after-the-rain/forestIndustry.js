@@ -5,7 +5,6 @@ import {surveyForest,region,inside,centre,checkSite} from './longwater.js'
 import {standReader} from './forestLife.js'
 import {point,dist,lerp,facilities,methods,isCut,pieces,workPath,boundsOK,nearest,footprint,lineLength,labelOf,workPoint} from './forestFootprint.js'
 import {roads,routeIndex} from './highways.js'
-import {changeTrust} from './trust.js'
 const {min,max,round,ceil,abs,floor,hypot}=Math
 const valid=p=>p&&inside(p.x,p.z)
 const integer=(v,limit=1e8)=>Number.isSafeInteger(v)&&v>=0&&v<=limit?v:0
@@ -215,7 +214,6 @@ export function startWork(s,w,company=0){
  s.cash-=w.cost
  const item={...w,company,link:w.link||'',open:false,settled:false}
  f.works.push(item)
- if(item.opposition>=40&&Number.isFinite(s.trust))changeTrust(s,-ceil(item.opposition/25))
  return ''
 }
 export function retireWork(s,w,regional=false){

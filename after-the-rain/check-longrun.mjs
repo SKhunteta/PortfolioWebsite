@@ -14,7 +14,6 @@ const years=Number(process.argv[2]??10)
 assert.ok(Number.isSafeInteger(years)&&years>=10,'Pass a whole number of years (at least 10)')
 const first=2042
 const days=(Date.UTC(first+years,10,13)-Date.UTC(first,10,13))/86400000
-s.trust=19
 game.history('The first council convened.')
 
 // Include four fairly large photo prints in every storage measurement.
@@ -43,9 +42,8 @@ for(let day=1;day<=days;day++){
  assert.equal(s.housing.cycle,day,'Expected one budget per day')
  assert.ok(s.cash>=0&&s.cash<=8000,'Treasury out of bounds on day '+day+': $'+s.cash+'k')
  peak=Math.max(peak,s.cash)
- assert.ok(s.trust>=0&&s.trust<=100)
+ assert.ok(!("trust" in s))
  if(day===7305)assert.ok([...roster(s).values()].some(p=>p.status==='housed'&&p.part===3),'No third generation after 20 years')
- if(day===365)assert.ok(s.trust>=60,'Trust did not recover within the first year')
  if(day===365||day===730){
   const retained=leaseIds().filter(id=>original.has(id)).length
   const minimum=day===365?.85:.75
@@ -74,7 +72,7 @@ for(let day=1;day<=days;day++){
   game.restoreCity(copy)
   assert.deepEqual(copy.timeline.years,s.timeline.years)
   assert.equal(copy.gifts.length,4)
-  assert.equal(copy.trust,s.trust)
+  assert.deepEqual(copy.lostLandmarks,s.lostLandmarks)
   assert.equal(copy.cash,s.cash)
  }
 }
@@ -83,7 +81,7 @@ assert.ok(peak>openingCash,'Treasury never earned a surplus')
 assert.ok(!s.log.some(item=>item.s.includes('first council')))
 assert.deepEqual(s.timeline.years.map(y=>y.year),Array.from({length:years},(_,i)=>first+i))
 assert.ok(s.timeline.years[0].moments.some(line=>line.includes('first council')))
-assert.ok(s.timeline.years.every(y=>y.population>0&&Number.isFinite(y.trust)))
+assert.ok(s.timeline.years.every(y=>y.population>0&&!("trust" in y)))
 assert.ok(s.timeline.years.slice(2).some(y=>y.arrivals&&y.newcomers.length),'Household turnover stopped')
 // Low space is visible before the first write fails. A failed save must
 // retain the last good copy and clear its warning after a successful retry.
@@ -101,4 +99,4 @@ storage.delete('other')
 assert.ok(game.save())
 assert.equal(game.saveStatus,'ok')
 assert.ok(storage.get(game.saveKey)!==saved)
-console.log(`${days} daily budgets · peak $${peak}k · trust 19 → ${s.trust} · ${s.timeline.years.length} years retained · ${largest} save characters with four prints · ${seen.size} openings, max ${Math.max(...openings.values())} per town/sector`)
+console.log(`${days} daily budgets · peak $${peak}k · ${s.timeline.years.length} years retained · ${largest} save characters with four prints · ${seen.size} openings, max ${Math.max(...openings.values())} per town/sector`)
