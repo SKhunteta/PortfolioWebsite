@@ -1,3 +1,4 @@
+import {dragX,dragY} from './cameraDrag.js'
 import {places,localToWorld,drawTerrain} from './atlasGeo.js'
 import {coastAddress,drawDetail,drawDetailLabels} from './atlasDetail.js'
 import {layers,drawLayers,inspectLand} from './atlasLayers.js'
@@ -158,7 +159,10 @@ export function showAtlas(root,s,options,api){
    const list=all.filter(p=>p.kind===kind)
    if(list.length)html+='<optgroup label="'+name+'">'+optionsFor(list)+'</optgroup>'
   }
-  return html+'</select>'
+  const find=html+'</select>'
+  if(selected?.kind!=='town')return find
+  return '<div class="atlasTravel">'+find+'<button type="button" class="primary" data-atlas="visit" aria-label="Go to '+escape(selected.name)+'">'+
+   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 21 3l-7 18-3-8z"/></svg>Go</button></div>'
  }
  function facts(p){
   const details=new Set([p.label,p.tip,p.detail])
@@ -180,7 +184,8 @@ export function showAtlas(root,s,options,api){
   const label=city?(town>=8?'Longwater':'Alderton Sound'):p.kind==='settlement'?'Settlement':height<0?'Open water':classes[zone]||'Shoreline'
   let html='<small>'+label+'</small><h2>'+escape(p.name||(city?all.find(a=>a.town===town).name:regions[region(p.x,p.z)][0]))+'</h2>'
   html+='<div class="atlasCoord">'+(p.x/1000).toFixed(2)+' E · '+(p.z/1000).toFixed(2)+' S'+(city?'':' · '+height+' m')+'</div>'
-  html+='<div class="atlasPair">'+button('visit',city?'Walk here':height<0?'Kayak here':'Explore in 3D','primary')+button('detail',city?'Street plan':'Zoom here')+'</div>'
+  if(p.kind==='town')html+=button('detail','Street plan')
+  else html+='<div class="atlasPair">'+button('visit',city?'Walk here':height<0?'Kayak here':'Explore in 3D','primary')+button('detail',city?'Street plan':'Zoom here')+'</div>'
   if(city&&town<8&&p.lot!=null)html+=button('inspect','Inspect property')
   if(city&&town>=2&&town<8&&!p.name)html+=button('preview','Preview a building here')
   if(city&&town<8)html+=button('local','Plan streets & rail')
@@ -204,7 +209,7 @@ export function showAtlas(root,s,options,api){
   else if(mode==='layers')panel.innerHTML='<small>Map layers</small>'+layers.map(l=>
    '<button data-layer="'+l.id+'" aria-pressed="'+enabled.has(l.id)+'" style="--swatch:'+l.color+'">'+l.name+'</button>'+
    (enabled.has(l.id)?'<p>'+escape(l.legend)+'</p>':'')).join('')+button('clear','Clear layers')
-  else panel.innerHTML=destinations()+alerts(s.longwater)+button('settle','Start a settlement')+info()+'<hr><small>Regional tools</small>'+
+  else panel.innerHTML=destinations()+info()+'<hr><small>Regional tools</small>'+alerts(s.longwater)+button('settle','Start a settlement')+
    button('regional','Manage the network')+
    '<p>Pan or pinch to explore. Zoom all the way in to enter a town or the wilderness. The clock pauses while the atlas is open.</p>'
   if(reset)panel.scrollTop=0
@@ -223,6 +228,14 @@ export function showAtlas(root,s,options,api){
    if(p.route&&hit&&!hit.route)continue
    const d=hypot(point.x-p.x,point.z-p.z)*v.scale
    if(d<(p.radius||14)&&d<dist){hit=p;dist=d}
+  }
+  // Give the labels a finger-sized target without stealing taps from a closer pin.
+  if(mode==='explore'&&(!hit||hit.route)){
+   let best=12
+   for(const m of markers){
+    const d=hypot(max(0,m.x-x,x-m.right),max(0,m.y-y,y-m.bottom))
+    if(d<best){best=d;hit=m.place}
+   }
   }
   if(!hit||hit.route){
    const index=coastAddress(point.x,point.z)
@@ -359,7 +372,7 @@ export function showAtlas(root,s,options,api){
  canvas.onpointermove=e=>{
   const p=pointers.get(e.pointerId)
   if(!p)return
-  const dx=e.offsetX-p.x,dy=e.offsetY-p.y
+  const dx=dragX(e.offsetX-p.x),dy=dragY(e.offsetY-p.y)
   p.d+=hypot(dx,dy)
   const other=[...pointers.values()].find(a=>a!==p)
   if(other){

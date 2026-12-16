@@ -38,6 +38,49 @@ def feedback(page, scope=''):
     }"""), scope or 'game'
 
 
+def test_school_design(page):
+    # Follow the proposal through the real desk, work order and enrollment panel.
+    # Inspecting just the selected option would miss a lost building use on reload.
+    act(page, 'firstSite')
+    page.select_option('#style', label='Elementary school')
+    act(page, 'sketch')
+    page.locator('[data-tool=finish]').tap()
+    bay = page.locator('[data-cell="14"]')
+    height = bay.inner_text()
+    material = 1 if "Steel" in bay.get_attribute('title') else 3
+    page.locator(f'[data-mat="{material}"]').tap()
+    bay.tap()
+    assert bay.inner_text() == height
+    act_use = page.locator('#architect [data-do=use]')
+    act_use.tap()
+    act(page, 'sketch')
+    assert page.locator('[data-tool=finish]').get_attribute('aria-pressed') == 'true'
+    assert bay.inner_text() == height
+    act_use.tap()
+    act(page, 'submit')
+    if page.locator('[data-act=hProceed]').is_visible():
+        act(page, 'hProceed')
+    page.wait_for_function("""() => {
+        const lot = JSON.parse(localStorage.getItem('atr.alderton.1'))?.lots[2]
+        return lot?.plan && lot.style === 11
+    }""")
+    school = saved(page)['lots'][2]
+    assert school['plan']['cells'][14][1] == material
+    act(page, 'views')
+    page.locator('#invertX').check()
+    assert not page.locator('#invertY').is_checked()
+    page.reload()
+    page.wait_for_selector('#loading.gone', state='attached')
+    act(page, 'views')
+    assert page.locator('#invertX').is_checked()
+    assert not page.locator('#invertY').is_checked()
+    act(page, 'manage')
+    act(page, 'community-0')
+    assert '/ 160' in page.locator('[data-act=community-visit2]').inner_text()
+    assert saved(page)['lots'][2]['plan'] == school['plan']
+    print('School recladding, 160 places, plan and independent drag preferences survived reload')
+
+
 def test_game(browser, url):
     errors = []
 
@@ -64,7 +107,36 @@ def test_game(browser, url):
         page.set_viewport_size({'width': 568, 'height': 320})
         page.locator('#letter [data-act=lesson]').tap()
         page.wait_for_selector('#guide:not([hidden])')
-        print('Welcome choices visible and practice accessible')
+        original = saved(page)
+        act(page, 'guidesite')
+        act(page, 'guidecedar')
+        leave = page.locator('header [data-act=endlesson]')
+        for w, h in [(320, 568), (390, 844), (568, 320), (844, 390)]:
+            page.set_viewport_size({'width': w, 'height': h})
+            page.locator('#guide').evaluate('el => el.scrollTop = el.scrollHeight')
+            page.wait_for_function('''() => {
+                const el = document.querySelector('header [data-act=endlesson]')
+                const r = el.getBoundingClientRect()
+                return r.height >= 44 && r.width >= 44 &&
+                    el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))
+            }''')
+        leave.tap()
+        assert page.locator('#guide').is_hidden()
+        assert leave.is_hidden()
+        assert saved(page)['lots'][2] == original['lots'][2]
+        act(page, 'office')
+        act(page, 'lesson')
+        act(page, 'guidesite')
+        act(page, 'guidecedar')
+        act(page, 'sketch')
+        page.locator('#architect .practiceExit').tap()
+        assert page.locator('#architect').count() == 0
+        assert page.locator('#guide').is_hidden()
+        act(page, 'office')
+        act(page, 'lesson')
+        page.keyboard.press('Escape')
+        assert page.locator('#guide').is_hidden()
+        print('Practice exit visible on phones, restored original city from design, sketch and Escape')
 
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 320, 'height': 568}) as context:
         page = load(context)
@@ -90,26 +162,38 @@ def test_game(browser, url):
     with browser.new_context(viewport={'width': 1280, 'height': 720}) as context:
         page = load(context)
         act(page, 'startPlace')
+        sign = page.locator('#signs [data-act=jump-walk-stacks]')
+        sign.wait_for()
+        act(page, 'signToggle')
+        sign.wait_for(state='hidden')
+        act(page, 'signToggle')
+        sign.click()
+        assert page.locator('#panel').is_hidden()
+        sign.wait_for(state='hidden')
+        page.wait_for_function("document.querySelector('#place').textContent.includes('The Stacks')")
+        act(page, 'explore')
+        page.locator('#panel .tile[data-act=jump-walk-market]').click()
+        page.wait_for_function("document.querySelector('#place').textContent.includes('Salt Market')")
         for menu, term, target in [('explore', 'Whale', 'humpbacks'),
                                    ('buildMenu', 'parking', 'parking'),
                                    ('manage', 'hydropower', 'hydro')]:
             act(page, menu)
             search = page.locator('#toolFilter')
-            section = page.locator(f'.tools details:has([data-act="{target}"])')
-            section.locator('summary').click()
+            section = page.locator(f'.tools section:has([data-act="{target}"])')
+            assert section.locator(f'[data-act="{target}"]').is_visible()
             search.fill('zzz')
             assert page.locator('.tools [role=status]').is_visible()
             search.fill(term)
             assert section.locator(f'[data-act="{target}"]').is_visible()
             search.press('Escape')
-            assert search.input_value() == '' and section.get_attribute('open') is not None
+            assert search.input_value() == '' and section.is_visible()
             search.press('Escape')
             assert page.locator('#panel').is_hidden()
         act(page, 'views')
         act(page, 'plan')
         page.locator('#landTool').click()
         page.locator('#landTool').wait_for(state='hidden')
-        print('HUD search, section restoration and city view round trip passed')
+        print('Street signs, direct shortcuts, HUD search and city view round trip passed')
 
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 360, 'height': 740}) as context:
         page = load(context)
@@ -571,6 +655,9 @@ def test_game(browser, url):
         assert not share.locator('.primary').is_visible()
         assert share.locator('img').get_attribute('src') == original
         print('Mobile file handoff, cancellation, unsupported devices and reopening the same frame passed')
+
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 390, 'height': 844}) as context:
+        test_school_design(load(context))
 
     assert not errors, errors
 

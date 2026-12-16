@@ -1,7 +1,13 @@
+import {dragX,dragY} from './cameraDrag.js'
 import {feedbackButton} from './feedback.js'
 import {N,finishes,glazing,makePlan,peak,dominant,turnPlan,validPlan,unsupported} from './architecture.js'
 
-const key='atr.sketchbook.1'
+const key='atr.sketchbook.1',toolKey='atr.architect.tool.1'
+let lastTool='build'
+try{
+ const stored=localStorage.getItem(toolKey)
+ if(['build','finish','lift','cut'].includes(stored))lastTool=stored
+}catch{}
 const colors=['#ac6249','#c89156','#a1a39a','#527791']
 function savedPlans(){
  try{
@@ -11,16 +17,17 @@ function savedPlans(){
 const options=list=>list.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')
 
 // Work on a private copy. Only "Use design" returns the new proposal to the desk.
-export function openDesk(p,{preview,finish,orbit,zoom,frame}){
+export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice}){
  const dialog=document.createElement('dialog')
  dialog.id='architect'
  dialog.setAttribute('aria-label','Draw architecture')
  dialog.innerHTML=`
  ${feedbackButton}
+ ${exitPractice?'<button class="practiceExit" data-do="exitPractice">Exit practice</button>':''}
  <div class="orbitPad"><span>Drag to orbit · Scroll to zoom</span></div>
  <section class="glass">
   <div class="sketchBody">
-   <small>Architect’s desk &nbsp; / &nbsp; Upper floors</small>
+   <small>Architect’s desk &nbsp; / &nbsp; ${civic?.name||'Upper floors'}</small>
    <h2>Draw architecture</h2>
    <div class="tools">
     <button data-tool="build">Build</button><button data-tool="finish">Reclad</button><button data-tool="lift">Lift</button><button data-tool="cut">Erase</button>
@@ -33,7 +40,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
    </div>
    <div class="paper">
     <div class="drawingGrid">${Array.from({length:N*N},(_,i)=>'<button data-cell="'+i+'"></button>').join('')}</div>
-    <small>Street &nbsp; / &nbsp; Storefront</small>
+    <small>Street &nbsp; / &nbsp; ${civic?'Main entrance':'Storefront'}</small>
    </div>
    <div class="tools">
     <button data-do="undo">Undo</button><button data-do="redo">Redo</button>
@@ -41,6 +48,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
    </div>
    <p class="how"></p>
    <div class="tools">
+    <button data-do="left">Orbit left</button><button data-do="right">Orbit right</button>
     <button data-do="frame">Recenter</button><button data-do="closer">Zoom +</button><button data-do="farther">Zoom −</button>
    </div>
    <details><summary>My blueprints</summary>
@@ -58,9 +66,10 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
  const $=s=>dialog.querySelector(s),all=s=>[...dialog.querySelectorAll(s)]
  const grid=$('.drawingGrid'),tiles=all('[data-cell]'),range=$('[type=range]'),windows=$('select'),color=$('[type=color]')
  const cmd=id=>$('[data-do="'+id+'"]'),pad=$('.orbitPad')
- let plan=structuredClone(p.plan||makePlan(p)),mat=p.mat,tool='build',stroke=null,pending=0
+ let plan=structuredClone(p.plan||makePlan(p,civic)),mat=p.mat,tool=civic&&lastTool==='lift'?'build':lastTool,stroke=null,pending=0
  let saved=savedPlans(),past=[],future=[]
- windows.value=p.style
+ windows.value=plan.cells.find(([n])=>n)[2]
+ if(civic)$('[data-tool="lift"]').remove()
  function list(){
   $('.saved').replaceChildren(...saved.map((s,i)=>new Option(s.name,i)))
   cmd('load').disabled=cmd('remove').disabled=!saved.length
@@ -99,11 +108,18 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
   $('.heightTitle').textContent=tool==='lift'?'Start floor':'Top floor'
   $('output').textContent=range.value
   $('.how').textContent={
-   build:'Drag to set the height, material and windows of each bay. Numbers show floors above the shop.',
+   build:civic?'Drag to set height and finish. Floor 1 stays open for services.':'Drag to set the height, material and windows of each bay. Numbers show floors above the shop.',
    lift:'Build a wing first. Lift its base to the start floor, keeping one end attached. Set 1 to lower it.',
    finish:'Drag across built bays to change their material and windows while keeping their height.',
-   cut:'Drag to remove upper floors. The shared shop stays in place below the terrace.'
+   cut:civic?'Drag to remove upper floors. Floor 1 and its services stay in place.':'Drag to remove upper floors. The shared shop stays in place below the terrace.'
   }[tool]
+ }
+ function selectTool(id){
+  if(lastTool!==id){
+   lastTool=id
+   try{localStorage.setItem(toolKey,id)}catch{}
+  }
+  tool=id;tools()
  }
  function remember(before){
   if(JSON.stringify(before)===JSON.stringify(plan))return
@@ -111,6 +127,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
   if(past.length>60)past.shift()
   future=[]
  }
+ const clearBay=([,m,g])=>civic?[1,m,g,0]:[0,0,0,0]
  function paint(i){
   const [n,m,g,base]=plan.cells[i]
   if(tool==='lift'){
@@ -118,7 +135,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
    return
   }
   if(tool==='finish'&&!n)return
-  plan.cells[i]=tool==='cut'?[0,0,0,0]:[tool==='finish'?n:+range.value,mat,+windows.value,tool==='finish'?base:0]
+  plan.cells[i]=tool==='cut'?clearBay(plan.cells[i]):[tool==='finish'?n:+range.value,mat,+windows.value,tool==='finish'?base:0]
  }
  function edit(fn){
   const before=structuredClone(plan)
@@ -151,7 +168,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);drag=e}
  pad.onpointermove=e=>{
   if(e.pointerId!==drag?.pointerId)return
-  orbit(e.clientX-drag.clientX,e.clientY-drag.clientY);drag=e
+  orbit(dragX(e.clientX-drag.clientX),dragY(e.clientY-drag.clientY));drag=e
  }
  pad.onlostpointercapture=()=>{drag=null}
  pad.onwheel=e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0013))}
@@ -182,17 +199,26 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame}){
   const d=b.dataset,id=d.do
   if(d.cell!==undefined){if(e.detail===0)edit(()=>paint(+d.cell));return}
   endStroke()
-  if(d.tool){tool=d.tool;tools()}
-  if(d.mat!==undefined){mat=+d.mat;if(tool==='cut')tool='finish';tools()}
+  if(d.tool)selectTool(d.tool)
+  if(d.mat!==undefined){mat=+d.mat;selectTool(tool==='cut'?'finish':tool)}
+  if(id==='exitPractice'){close(false);return exitPractice()}
   if(id==='cancel'||id==='use')return close(id==='use')
   if(id==='undo'&&past.length){future.push(plan);plan=past.pop();refresh()}
   if(id==='redo'&&future.length){past.push(plan);plan=future.pop();refresh()}
   if(id==='rotate')edit(()=>plan=turnPlan(plan))
   if(id==='fill')edit(()=>tiles.forEach((_,i)=>paint(i)))
-  if(id==='blank')edit(()=>plan.cells=tiles.map(()=>[0,0,0,0]))
+  if(id==='blank')edit(()=>plan.cells=plan.cells.map(clearBay))
   if(id==='frame')frame(proposal())
+  if(id==='left'||id==='right')orbit(id==='left'?-55:55,0)
   if(id==='closer'||id==='farther')zoom(id==='closer' ? .81 : 1.24)
-  if(id==='load')edit(()=>plan=structuredClone(saved[+$('.saved').value].plan))
+  if(id==='load'){
+   const blueprint=saved[+$('.saved').value]
+   if(civic&&!validPlan(blueprint.plan,blueprint.h,true)){
+    $('[role=status]').textContent='Civic buildings need a full first floor. Choose a plan without gaps or lifted bays.'
+    return
+   }
+   edit(()=>plan=structuredClone(blueprint.plan))
+  }
   if(id==='remove'){
    const i=+$('.saved').value
    if(!confirm('Remove “'+saved[i].name+'” from this device?'))return

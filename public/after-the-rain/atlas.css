@@ -36,6 +36,9 @@
 .atlasPanel label{display:block}
 .atlasPanel .primary{justify-content:center}
 #atlasFind{margin:0 0 20px}
+.atlasTravel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:14px}
+.atlasTravel #atlasFind,.atlasTravel button{min-width:0;margin:0;min-height:44px}
+.atlasTravel button{padding-inline:16px;gap:6px}
 .atlasPair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .atlasPair button{justify-content:center;text-align:center;margin:0}
 .atlasPanel button[data-layer]{justify-content:space-between}

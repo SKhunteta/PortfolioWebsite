@@ -1,3 +1,4 @@
+import {dragX,dragY} from './cameraDrag.js'
 import {sharingPhoto} from './photoShare.js'
 import * as machine from './firstMachine.js'
 import {byId} from './chanceArchive.js'
@@ -713,13 +714,15 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   touches.set(e.pointerId,e)
   if(before)return zoomField(before/spread())
   if(drag?.pointerId!==e.pointerId)return
+  const dx=dragX(e.clientX-drag.clientX),dy=dragY(e.clientY-drag.clientY)
+  drag=e
   if(following){
-   angle-=(e.clientX-drag.clientX)*.005
-   tilt=clamp(tilt-(e.clientY-drag.clientY)*.005,-1.3,1.25)
-   drag=e;return
+   angle-=dx*.005
+   tilt=clamp(tilt-dy*.005,-1.3,1.25)
+   return
   }
-  yaw+=(e.clientX-drag.clientX)*.005
-  pitch=clamp(pitch-(e.clientY-drag.clientY)*.005,-1.52,1.45);drag=e
+  yaw+=dx*.005
+  pitch=clamp(pitch-dy*.005,-1.52,1.45)
  }
  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   touches.delete(e.pointerId)

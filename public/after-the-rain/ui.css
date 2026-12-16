@@ -13,6 +13,21 @@ svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;strok
 header{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;align-items:center}
 #hud>header{gap:10px;padding-left:calc(54px + env(safe-area-inset-left));top:max(var(--pad),env(safe-area-inset-top));right:max(var(--pad),env(safe-area-inset-right))}
 #place{font:20px Georgia,serif;letter-spacing:.02em;text-shadow:0 1px 5px #05151c,0 0 12px #05151c}
+#signToggle{min-width:0;min-height:44px;gap:6px;border-radius:10px;text-align:left}
+#signToggle svg{color:var(--gold);filter:drop-shadow(0 1px 3px #08151b)}
+#signToggle[aria-pressed=false] svg{color:#cad4d4;opacity:.65}
+#signs{position:absolute;inset:0;pointer-events:none}
+#signs .sign{position:absolute;top:0;left:0;display:grid;grid-template-columns:26px minmax(0,1fr);
+ grid-template-rows:auto auto;gap:0 8px;width:max-content;max-width:162px;min-height:44px;
+ background:#0c1e25eb;border:1px solid #efd2a073;border-radius:11px;box-shadow:0 3px 14px #03141d40;
+ padding:6px 10px;font:600 13px/1.3 system-ui;text-align:left;justify-items:start}
+#signs .sign::after{content:"";position:absolute;bottom:-7px;left:calc(50% - 6px);border:6px solid transparent;border-bottom:0;border-top-color:var(--gold)}
+#signs svg{grid-row:1/3;justify-self:center;color:var(--gold);width:22px;height:22px}
+#signs span{max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#signs small{font-size:11px;font-variant-numeric:tabular-nums;letter-spacing:.04em;text-transform:none}
+#signs .sign:is(:hover,:focus-visible){background:#163a40;border-color:var(--gold)}
+@media(max-width:619px){#signs .sign{max-width:142px;font-size:12px;gap:0 4px;padding-inline:7px}}
+@media(max-width:410px){#signToggle{gap:3px}#signToggle svg{width:16px}}
 #hud:not(.voyaging) #sound,#hud.north #balance{display:none}
 #status{flex:none;white-space:nowrap}
 #status #settings,#status #sound{width:44px;padding:0}
@@ -60,6 +75,7 @@ h2{font:26px Georgia;margin:6px 0 16px}h3{font:20px Georgia;margin:17px 0 9px}p{
 select{background:#ffffff09;padding:7px;border:var(--line);border-radius:3px;max-width:64%}option{background:#19242b;color:white}
 select.full{width:100%;max-width:100%;margin:10px 0 4px;font:20px Georgia}
 input{accent-color:#e5c58b}input[type=range]{width:43%;margin-left:auto}input[type=checkbox]{width:17px;height:17px}output{min-width:24px;text-align:right}
+#panel .cameraDrag label{min-height:44px;margin:0;cursor:pointer}
 .buttons,.tabs{display:flex;gap:7px;margin:9px 0;flex-wrap:wrap}.buttons button,.tabs button,.primary,.action{font-size:14px;padding:9px 11px;border:var(--line);border-radius:3px;flex:1;white-space:nowrap}
 .tabs{gap:0;margin-bottom:15px}.tabs button{border:none;border-bottom:var(--line);border-radius:0;padding:8px 4px}.tabs .active{color:var(--gold);border-color:var(--gold)}
 .primary,.action{width:100%;margin-top:7px;padding:12px}.primary{background:#ebcd99;color:#1a2125;font-weight:600}
@@ -101,6 +117,26 @@ body ::selection{background:transparent}
 #guide small{display:flex;gap:9px;align-items:center}
 #guide p{font:17px/1.38 Georgia;margin:9px 0 3px}
 #guide .action{padding:9px}
+/* Keep the practice exit outside the scrollable guide, including on short phones. */
+#hud:has(#guide:not([hidden])) #signToggle,#hud:has(#guide[hidden]) header .practiceExit,.practiceExit[hidden]{display:none}
+.practiceExit,#architect .practiceExit,#flat .practiceExit{
+ min-height:44px;padding:0 12px;flex:none;white-space:nowrap;border:1px solid #efd2a080;
+ border-radius:5px;background:#14252df0;color:var(--gold);font:600 14px system-ui
+}
+.practiceExit:hover,.practiceExit:focus-visible{border-color:var(--gold)}
+#architect .practiceExit,#region .practiceExit{position:absolute;left:calc(var(--pad) + 52px);z-index:2}
+#architect .practiceExit{top:calc(var(--pad) + 42px)}
+#region .practiceExit{bottom:calc(var(--pad) + 32px)}
+@media(max-width:430px){
+ #hud:has(#guide:not([hidden])) #clock{display:none}
+}
+@media(max-width:365px){
+ #hud:has(#guide:not([hidden])) #sound{display:none}
+}
+@media(orientation:landscape) and (max-width:750px){
+ #hud:has(#guide:not([hidden])) #panel{width:52vw}
+ #region .practiceExit{bottom:calc(var(--pad) + 52px)}
+}
 #region{padding:0;border:0;background:#152229;color:#f7f2e9;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;margin:0}
 #region[open]{display:grid;grid-template-columns:1fr clamp(315px,28vw,390px)}
 .mapStage{position:relative;min-width:0;min-height:0}
@@ -161,6 +197,14 @@ html::selection,body::selection{background:transparent}
 #near .journey button{padding:8px 12px;margin-right:5px}
 #near .journey button:last-child{float:right;margin:0}
 #panel .action{white-space:normal}
+.buildShortcuts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.buildShortcuts button{border:var(--line);border-radius:4px;min-height:44px;background:#efd2a00c;color:var(--gold)}
+.buildShortcuts button:hover,.buildShortcuts button:focus-visible{background:#efd2a023}
+.buildShortcuts~section{border-top:var(--line);margin:14px 0}
+.buildShortcuts~section h3{scroll-margin-top:14px;color:var(--gold)}
+#panel .buildShortcuts~section button{white-space:normal;overflow-wrap:anywhere}
+#panel .buildShortcuts~section summary{padding:12px 0}
+#style optgroup,#lot-style optgroup{color:var(--gold);background:#19242b}
 #panel #destination{min-height:40px}
 /* Keep the platform prompt clear of the walking stick on narrow screens. */
 @media(max-width:590px){
@@ -354,6 +398,7 @@ body:has(#architect[open]) #hud{visibility:hidden}
 #architect input[type=text]{flex:3;padding:5px 9px;user-select:text;cursor:text}
 #architect .saved{flex:3}
 #architect [aria-pressed=true]{background:#efd2a01a;border-color:var(--gold);color:var(--gold)}
+#architect [data-tool][aria-pressed=true]{background:var(--gold);color:#14252d;font-weight:600}
 #architect .swatches button{gap:5px}
 #architect .swatches button:before{content:'';width:10px;height:10px;background:var(--chip);border-radius:2px}
 #architect label{display:flex;align-items:center;gap:12px;margin:5px 0}
@@ -708,7 +753,7 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 .startPick{display:block;color:var(--gold);font:21px/1.22 Georgia,serif;margin:0 0 6px}
 .startPick select,#mapGo{display:block;min-width:0;max-width:none;width:100%;min-height:44px;background:#22343b;border:var(--line);border-radius:4px;color:#fff;padding:6px 9px;font:16px system-ui}
 .startPick select{margin-top:10px}
-/* Keep primary tools visible. Secondary actions open by topic or search. */
+/* Common actions and local destinations are one tap away. */
 #toolFilter{display:block;width:100%;background:#ffffff0b;min-height:44px;border:var(--line);padding:8px 12px;
  font-size:16px;border-radius:7px;cursor:text;user-select:text;-webkit-user-select:text;color-scheme:dark}
 #toolFilter::placeholder{color:#bccbcf}
@@ -719,7 +764,16 @@ dialog .feedbackButton{font-size:0;gap:0;padding:0}
 .tools summary::after{content:"";width:7px;height:7px;margin-right:5px;border:solid var(--gold);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
 .tools details[open] summary::after{transform:rotate(45deg)}
 #panel .tools details[open] summary{color:var(--gold)}
+.tools .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.tools .tile{flex-direction:column;gap:5px;border:var(--line);background:#a9cfcc0b;
+ min-height:69px;padding:7px 3px;font:500 12px/1.2 system-ui;overflow-wrap:anywhere}
+.tools .tile svg{color:var(--gold);width:22px;height:22px}
+.tools .tile:hover,.tools .tile:focus-visible{border-color:var(--gold);background:#efd2a016}
+#panel .tools section h3{font:600 12px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:14px 0 6px}
+#panel .tools section>.action{margin:0;justify-content:flex-start;text-align:left;border:0;border-radius:0;border-bottom:var(--line);padding:9px 4px}
 .tools .quick,.tools details[open]{padding-bottom:8px}
+.tools.filtering :is(.buildShortcuts,p:not([role]),hr){display:none}
+.tools.filtering .tiles:not(:has(button:not([hidden]))){display:none}
 .tools button,.viewModes button{min-height:44px;border-radius:7px}
 #panel .tools details .action{justify-content:flex-start;text-align:left;margin:0;border:none;padding:8px 10px;color:#d4e4e5}
 .viewModes{display:grid;grid-template-columns:1fr 1fr;gap:6px}

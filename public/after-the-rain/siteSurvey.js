@@ -1,4 +1,5 @@
-import {streets,blocks,additions,same} from './streetGrid.js'
+import {streets,editableBlocks,additions,same} from './streetGrid.js'
+import {parcelDepth} from './quay.js'
 import {section,surfaces} from './streetSection.js'
 
 // Match the two independently drawn curbs at the tapped point, including
@@ -15,9 +16,9 @@ function curbWidths(s,coords,grid,x,z){
  return widths
 }
 export function streetAt(d,grid,x,z,s,coords){
- const editable=blocks(d).concat(additions(d,grid))
+ const editable=editableBlocks(d,grid)
  let nearest=null
- for(const link of editable.concat(streets(d))){
+ for(const link of editable.concat(streets(d),d?[]:additions(d,grid))){
   const [l,t,r,b]=link
   const gap=Math.hypot(Math.max(l-x,0,x-r),Math.max(t-z,0,z-b))
   const road=grid.find(a=>same(a,link))||[l,t,r,b,d>=6?'walk':'road']
@@ -25,11 +26,15 @@ export function streetAt(d,grid,x,z,s,coords){
   const widths=!d&&s&&l===r&&[0,51,103,155].includes(l)&&!road[5]&&road[4]==='road'
    ?curbWidths(s,coords,grid,l,z):null
   const limit=widths?widths[x<l?0:1]:road[5]?road[5][0]/2:road[4]==='walk'?2:5
-  if(gap<=limit)nearest={gap,link,road,widths,editable:editable.includes(link)&&d<6}
+  if(gap<=limit)nearest={gap,link,road,widths,island:d>=6,editable:editable.includes(link)&&d<6}
  }
  return nearest
 }
-export function streetReport({road,editable,widths},width,row,btn){
+// Match lots by legal boundaries, including setback space and subdivided lots.
+export function parcelAt(coords,x,z){
+ return coords.findIndex(c=>Math.abs(x-c.x)<=parcelDepth(c)/2&&Math.abs(z-c.z)<=(c.frontage||18)/2)
+}
+export function streetReport({road,editable,widths,island},width,row,btn){
  const [l,t,r,b,kind]=road
  const [,lane,walk,mat,trees]=section(road,12)
  return '<small>Street inspection</small><h2>'+(kind==='walk'?'Pedestrian path':'Street')+' · '+(r-l+b-t)+' m</h2>'+
@@ -37,7 +42,10 @@ export function streetReport({road,editable,widths},width,row,btn){
   row('Centre width',(widths?widths[0]+widths[1]:road[5]||kind==='walk'?lane:l===r?width*2:10)+' m')+
   (widths&&widths.some(w=>w!==width)?row('West / east of centre',widths.join(' m / ')+' m'):'')+
   (road[5]?row('Each sidewalk',walk+' m')+row('Tree cover',trees+' / 4'):'')+
-  (editable?btn('editStreet','Edit this block','primary'):'<p>This route stays open for regional access.</p>'+btn('grid','Open street planner','action'))
+  (editable?btn('editStreet','Edit this block','primary')+'<p>Adjust sidewalks, surface and trees, or make this block pedestrian only. Review the price before building.</p>':
+  island?'<p>The islands use public paths. Add a boardwalk or remove a path you built.</p>'+btn('grid','Paths & boardwalks','action'):
+  kind==='walk'?'<p>Use Passage to remove this shortcut or add another.</p>'+btn('grid','Open street planner','action'):
+  '<p>This route stays open for regional access. Choose a white dot in the planner to edit a local block.</p>'+btn('grid','Edit nearby streets','action'))
 }
 
 // Address IDs are stable even after subdivision. Only the curb on the

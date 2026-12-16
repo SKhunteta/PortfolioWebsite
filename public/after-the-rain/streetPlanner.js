@@ -3,7 +3,7 @@ import {paintPlan,drawPlan} from './cartography.js'
 import {valid,routeName} from './bus.js'
 import {laneValid,dockValid} from './bikes.js'
 import {section,maxRow,surfaces} from './streetSection.js'
-import {identical,additions,blocks,checkGrid,length,obstacles,passages,quote,same,streets,vertical} from './streetGrid.js'
+import {editableBlocks,identical,additions,blocks,checkGrid,length,obstacles,passages,quote,same,streets,vertical} from './streetGrid.js'
 
 const {min,max,round,hypot,abs}=Math
 const along=(n,a,b)=>min(b,max(a,n))
@@ -62,14 +62,14 @@ export function streetPlanner({state,id,name,plan,land,pos,commit,leave,focus}){
  const btn=a=>$('[data-do="'+a+'"]')
  const links=()=>additions(id,edits)
  const ways=()=>backbone.concat(links())
- const editable=()=>id?fixed.concat(links()):fixed
+ const editable=()=>editableBlocks(id,edits,fixed)
  const cost=()=>quote(original,edits)
  const changed=r=>!original.some(b=>identical(r,b))
  const blocked=rows=>checkGrid(id,rows,areas)||serviceConflict(region,id,rows)
  const xy=(x,z)=>[ox+x*k,oz+z*k]
  const world=e=>{const r=canvas.getBoundingClientRect();return [(e.clientX-r.left-ox)/k,(e.clientY-r.top-oz)/k]}
  const help={
-  design:'Tap a marked block. Adjust its cross-section, then add it to the plan.',
+  design:'Tap a white dot to edit a block. Routes without dots stay open for regional access.',
   cut:'Tap a dotted line to open or remove a pedestrian shortcut between buildings.',
   flip:'Tap a bright block to make it pedestrian only. Tap again to reopen it.',
   erase:'Tap a link you built to remove it. Remove dead ends first.',
@@ -103,8 +103,8 @@ export function streetPlanner({state,id,name,plan,land,pos,commit,leave,focus}){
   }
   if(active)line(active,'#ffab63',8)
   if(['flip','design','erase'].includes(mode))for(const r of mode==='erase'?links():editable()){
-   dot((r[0]+r[2])/2,(r[1]+r[3])/2,5,'#173841')
-   dot((r[0]+r[2])/2,(r[1]+r[3])/2,3,'#faf5e8')
+   dot((r[0]+r[2])/2,(r[1]+r[3])/2,7,'#173841')
+   dot((r[0]+r[2])/2,(r[1]+r[3])/2,4.5,'#faf5e8')
   }
   dot(pos.x,pos.z,6,'#2d577d');dot(pos.x,pos.z,4,'#8accff')
   if(start)dot(...start,7,'#80ffdc')
@@ -113,7 +113,7 @@ export function streetPlanner({state,id,name,plan,land,pos,commit,leave,focus}){
  function refresh(message=''){
   const {count,cost:price}=cost()
   for(const key in tools)btn(key).setAttribute('aria-pressed',key===mode)
-  $('#help').textContent=start?'Tap the end point. Links snap north–south or east–west.':help[mode]
+  $('#help').textContent=active?'Edit the highlighted block below. Choose Add to plan, then Build plan.':start?'Tap the end point. Links snap north–south or east–west.':help[mode]
   $('[role=status]').textContent=message
   btn('undo').disabled=!past.length&&!start;btn('redo').disabled=!future.length||!!start
   btn('apply').disabled=!!active||!count||!!start||price>state.cash

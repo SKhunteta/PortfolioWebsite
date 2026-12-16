@@ -1,6 +1,6 @@
 import {roster,personal,placeName,dayLabel,record} from './people.js'
 import {localById,cottageRelation} from './locals.js'
-import {siteFront} from './quay.js'
+import {siteFront,siteZ} from './quay.js'
 
 // Never reuse a dead resident's number for a new pairing. Keep the old door
 // coordinates, too. Addresses move and plots can disappear between visits.
@@ -29,7 +29,7 @@ function home(s,p,coords){
  const at=d?s.region.plots[d]?.[i]:coords?.[i],lot=d?at:s.lots[i]
  if(!at||!lot)return {d,x:d>=6?-38:6.5,z:12}
  const a=d?lot.r*Math.PI/2:at.angle,offset=(d?lot.d/2:siteFront(at,lot))+1.25
- return {d,x:at.x+Math.sin(a)*offset,z:at.z+Math.cos(a)*offset}
+ return {d,x:at.x+Math.sin(a)*offset,z:(d?at.z:siteZ(at,lot))+Math.cos(a)*offset}
 }
 function kin(s,id){
  const people=roster(s)

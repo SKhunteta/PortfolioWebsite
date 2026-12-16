@@ -1,3 +1,33 @@
+// Width is in whole metres. Gaps and offsets can be half metres so a
+// building with an odd width can still sit flush against either boundary.
+export function sideGaps(p,span){
+ const half=(span-p.w)/2,shift=p.sideShift||0
+ return [half+shift,half-shift]
+}
+export function validShift(p,span){
+ return p.sideShift===undefined||((p.style<4||p.style===7)&&!p.split&&
+  Number.isFinite(p.sideShift)&&Number.isInteger(2*p.sideShift)&&2*Math.abs(p.sideShift)+p.w<=span)
+}
+export function placeSide(p,span,edge,value,opposite){
+ const [left,right]=sideGaps(p,span),minWidth=p.style===7?11:8
+ let shift=0
+ if(edge==='w'){
+  p.w=Math.max(minWidth,Math.min(span,value))
+  const room=(span-p.w)/2
+  shift=!left&&right?-room:!right&&left?room:Math.max(-room,Math.min(room,p.sideShift||0))
+ }else if(edge==='leftGap'||edge==='rightGap'){
+  const start=edge==='leftGap',gap=Math.min(span-minWidth,Math.max(0,value))
+  // Hold the other wall in place unless the minimum width or a half-step
+  // requires it to move too.
+  const width=Math.round(span-gap-(opposite??(start?right:left)))
+  p.w=Math.min(Math.floor(span-gap),Math.max(minWidth,width))
+  shift=(start?1:-1)*(gap-(span-p.w)/2)
+ }else if(edge==='alignLeft')shift=(p.w-span)/2
+ else if(edge==='alignRight')shift=(span-p.w)/2
+ if(shift&&!p.split)p.sideShift=shift
+ else delete p.sideShift
+}
+
 // The original 18 m centreline and address ID remain the source of both plots.
 // Append the second address so saved people, jobs and vehicles keep their indices.
 export function validSplits(s,count){
@@ -10,7 +40,7 @@ export function validSplits(s,count){
   limits.set(r.i,r.w)
   limits.set(count+j,18-r.w)
  }
- const fits=(p,i)=>p&&(!limits.has(i)||p.w<=limits.get(i)&&(p.style<4||i>=count&&p.style===6&&!p.newWork))
+ const fits=(p,i)=>p&&validShift(p,limits.get(i)||18)&&(!limits.has(i)||p.w<=limits.get(i)&&(p.style<4||i>=count&&p.style===6&&!p.newWork))
  return s.lots.every(fits)&&Array.isArray(s.jobs)&&s.jobs.every(j=>j&&fits(j.p,j.i)&&
   (!j.p.split||!limits.has(j.i)&&j.p.style<4&&j.p.w<=10))
 }
