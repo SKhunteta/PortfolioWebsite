@@ -1,20 +1,30 @@
 import {diningDay,kitchenShift} from './dining.js'
 import {restaurants,restaurant,menuFor,service,regionalGroup} from './restaurants.js'
 import {markets,balance,policies,upkeep,packages,bids,choices,suitability,founders,accounts} from './economy.js'
-import {businessFor,sectors,layouts,publiclyRun,fitCost,spaces,upper,layoutOf} from './premises.js'
+import {businessFor,sectors,layouts,publiclyRun,fitCost,spaces,upper,layoutOf,frontage,adaptable} from './premises.js'
 import {placeName,roster,clock} from './people.js'
 import {commercePanel,trade} from './commerce.js'
 const fronts=['Coffee house','Bookshop','Restaurant','Gallery','Florist','Market','Bar']
 export function fittings(p,prefix,field,choose){
+ if(p.plan?.ground&&!frontage(p,0))return '<p>Paint shop bays on the ground floor to lease shops or offices. Parking also takes up ground-floor space.</p>'
  const units=spaces(p),layout=layoutOf(p),offices=upper(p),cost=fitCost(p)
  const areas=new Map()
  for(const {area} of units)areas.set(area,(areas.get(area)||0)+1)
  const sizes=Array.from(areas,([area,n])=>(n>1?n+' × ':'')+area+' m²').join(' / ')
- const floors=Array.from({length:p.h+1},(_,i)=>i?i===p.h?'All '+i:String(i):'None')
+ const layers=p.plan?.layers
+ // Option values are physical floor numbers. Skip specialist modules
+ // without renumbering the remaining choices.
+ const floors=['None']
+ for(let i=1;i<=p.h;i++){
+  if(layers&&!adaptable(layers[i-1]))continue
+  floors[i]=layers?'Through floor '+i:i===p.h?'All '+i:String(i)
+ }
+ const count=layers?layers.filter(adaptable).length:p.h
+ const officeCount=layers?layers.slice(0,offices).filter(adaptable).length:offices
  return field('Commercial use',choose(prefix+'layout',layouts,layout))+
  (layout?'<p>Changing use brings in a matching operator. Extra units remain available to lease.</p>':field('Storefront',choose(prefix+'shop',fronts,p.shop)))+
- (p.style<4?field('Office floors',choose(prefix+'offices',floors,offices))+
- '<p>'+offices+' of '+p.h+' upper floors for offices · '+(p.h-offices)+' for housing</p>':'')+
+ (p.style<4&&count?field('Office floors',choose(prefix+'offices',floors,offices))+
+ '<p>'+officeCount+' of '+count+(layers?' room or cottage':' upper')+' floors for offices · '+(count-officeCount)+' for housing</p>':'')+
  '<p>'+units.length+' commercial '+(units.length===1?'unit':'units')+' · '+sizes+
  (cost?' · $'+cost+'k fit-out':'')+'. Changing the ground-floor use replaces existing leases.</p>'
 }

@@ -12,12 +12,14 @@ export const coats=[
  [0xfff3d9,0xe0b577,0xf5debc,0xd38786,0x63bfd4,0xcf4469],
  [0x92553c,0xf7e9d4,0xffeacc,0xe59284,0x9fcf7c,0x43bfb7]
 ]
-export function catAt(address,floor,side,town=0){
+export function catAt(address,floor,side,town=0,frontOnly=false){
  const key=address.id??(round(address.x*10)*997+round(address.z*10)*31+town*7919)
  let n=Math.imul(key,0x9e3779b1)+Math.imul(floor-2,0x85ebca6b)
  n=Math.imul(n^(n>>>16),0x7feb352d)
  n^=n>>>15
- const corner=(side-((n>>>15)&3)+4)%4
+ // Compact cottages have just one glazed elevation. Move the same
+ // window-seat cat there so it is still reachable from the street.
+ const corner=frontOnly?side:(side-((n>>>15)&3)+4)%4
  if(corner===0||corner===2&&(n&4))return {perched:corner===0,coat:(n>>>(corner?5:3))%coats.length,phase:(n>>>9)%31}
 }
 
@@ -57,10 +59,18 @@ export function catKit({tri,ball,end}){
   oval(0,.176,.069,.145,.214,.117,bib)
   for(const s of [-1,1]){
    oval(.082*s,.078,-.042,.122,.149,.192,fur)
-   oval(.044*s,.101,.084,.072,.175,.078,fur)
-   oval(.047*s,.028,.11,.079,.056,.096,bib)
   }
   const sitting=finish()
+  oval(0,.094,0,.073,.172,.076,fur)
+  oval(0,.028,.024,.079,.056,.096,bib)
+  const paw=finish()
+  oval(0,0,0,.043,.026,.029,0xf38792)
+  const tongue=finish()
+  // Three feathers and a bell, hanging from a fine thread.
+  oval(0,.24,0,.004,.49,.004,0xffebcd)
+  oval(0,0,0,.04,.04,.04,0xffb32d)
+  for(let j=-1;j<=1;j++)oval(.024*j,-.047,0,.034,.115,.027,[0xff7e74,0xffe1aa,0x43dfd1][j+1],j*.56)
+  const toy=finish()
   oval(0,-.078,-.007,.158,.046,.149,collar)
   oval(0,-.105,.068,.039,.044,.019,0xffcb5e)
   oval(0,.021,0,.258,.222,.221,fur)
@@ -110,16 +120,22 @@ export function catKit({tri,ball,end}){
    }
    return finish()
   }
-  return {seatShadow,floorShadow,body,sitting,head,eyes,blink,leg,tail:tail(true),curl:tail(false)}
+  return {seatShadow,floorShadow,body,sitting,paw,tongue,toy,head,eyes,blink,leg,tail:tail(true),curl:tail(false)}
  })
 }
 
 export function showCat(room,kit,time,push,eye){
  const {cat,Z,world}=room
  if(!cat)return
- const {clock,stroke,held}=catMotion(cat,time)
+ const {clock,stroke,held,play,chase}=catMotion(cat,time)
  const t=clock+cat.phase,m=kit[cat.coat],parts=[]
  const nuzzle=stroke*sin(held*5.4)
+ const natural=(1-stroke)*(1-chase)
+ const groom=cat.perched?natural*max(0,min(1,(t%16-4)*2,(7.5-t%16)*2)):0
+ const knead=cat.perched?max(stroke,natural*max(0,min(1,t%16-9,14-t%16))):0
+ const sway=sin(play*4.5),swat=chase*abs(sway)**5
+ const pawSide=sway>0?1:-1
+ const lick=groom*(.5+.5*sin(t*10))
  let {u,v,y}=cat,angle=2.55,lift=0
  // Each pass has a gentle start and stop and a pause to look around.
  const pass=t%20,back=pass>=10,beat=pass%10
@@ -141,14 +157,20 @@ export function showCat(room,kit,time,push,eye){
  if(cat.perched){
   place(m.seatShadow,0,.001,0)
   place(m.sitting,0,0,0)
-  place(m.curl,0,.049,-.104,.32+.21*sin(t*1.8)+.42*nuzzle)
+  place(m.curl,0,.049,-.104,.32+.21*sin(t*1.8)+.42*nuzzle+.5*chase*sin(play*7))
+  for(const side of [-1,1]){
+   const press=knead*(.5+side*.5*sin(time*10)),bat=side===pawSide?swat:0
+   const wash=side===1?groom:0
+   place(m.paw,side*(.046+.054*bat),.04*press+.139*wash+.16*bat,.085+.04*press+.059*wash+.092*bat)
+  }
  }else{
   place(m.floorShadow,0,0,0)
   place(m.body,0,.211+lift,0)
   place(m.tail,0,.211+lift,-.15,.39*sin(t*1.94)+.5*nuzzle)
   for(const i of [-1,1])for(const j of [-1,1]){
    const gait=stride+(i*j<0?PI:0)
-   place(m.leg,i*.063,.046*max(0,sin(gait))*sin(PI*f)*(1-stroke),j*.127-.072*cos(gait)*sin(PI*f))
+   const bat=j>0&&i===pawSide?swat:0
+   place(m.leg,i*(.063+.045*bat),.046*max(0,sin(gait))*sin(PI*f)*(1-stroke)+.124*bat,j*.127-.072*cos(gait)*sin(PI*f)+.093*bat)
   }
  }
  // Glance toward a visitor who steps into view, without twisting backwards.
@@ -156,8 +178,18 @@ export function showCat(room,kit,time,push,eye){
  const bearing=Math.atan2(c*dx-s*dz,s*dx+c*dz)
  const attention=max(0,min(1,3-Math.hypot(dx,dz),2-abs(bearing)))
  const turn=(.48*sin(t*.83)+.21*sin(t*2.12))*(1-.85*attention)+attention*max(-.95,min(.95,bearing))
- for(const part of [m.head,stroke>.25||t%4.6<.17?m.blink:m.eyes])
-  place(part,.032*nuzzle,(cat.perched?.361:.325)+lift+.004*sin(t*2.5)+.034*stroke,
-   (cat.perched?.061:.19)+.02*stroke,turn*(1-.45*stroke)+.38*nuzzle)
+ const nose=cat.perched?.061:.19
+ if(chase>0){
+  // Keep the toy outside the pet hitbox. A paw can catch the tassel.
+  const i=.176*sway,j=nose+.209-.037*swat
+  push(m.toy,x+c*i+s*j,room.y+y+.33+.53*(1-chase)-.067*swat+.047*cos(play*9),z+c*j-s*i,a+sway)
+ }
+ const h=(cat.perched?.361:.325)+lift+.004*sin(t*2.5)+.034*stroke-.061*groom-.014*lick-.023*swat-.009*knead
+ const look=turn*(1-.45*stroke)*(1-groom)*(1-chase)+.38*nuzzle+.28*groom+.86*chase*sway
+ const slow=attention>.4&&t%11>7.9&&t%11<8.65
+ const lateral=.032*nuzzle+.02*groom
+ if(lick>.57)place(m.tongue,lateral+sin(look)*.116,h-.053,nose+cos(look)*.116,look)
+ for(const part of [m.head,stroke>.25||groom>.55||(!chase&&(slow||t%4.6<.17))?m.blink:m.eyes])
+  place(part,lateral,h,nose+.02*stroke+.02*swat,look)
  return parts
 }

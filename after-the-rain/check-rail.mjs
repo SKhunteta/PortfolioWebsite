@@ -175,7 +175,7 @@ const city=fresh(),r=city.region
 r.lines=[main,east]
 r.serviceTime=12
 const traffic=()=>{const a={life:{},minute:700,estates:0,dt:10,railPhase:railPhase(r,2)};quietTick(a);return a.life.traffic}
-const receipts=(x,id=2)=>trade([{style:8,shop:0,business:1,x,z:12}],[],id,[{x,z:12,count:36}],r)
+const receipts=(x,id=2)=>trade([{style:8,shop:0,business:1,w:10,d:12,x,z:12}],[],id,[{x,z:12,count:36}],r)
 const normalTraffic=traffic(),normalTrade=receipts(20)
 fundRail(city,2)
 assert.equal(disruption(r,2),0)
@@ -210,7 +210,7 @@ console.log('Rail disruption, bus timing and continuity, Willow Lane, local trad
 // Main Street kept open protects through traffic and reduces the loss; an open station brings more trade.
 {
  const city=fresh(),r=city.region
- const shop=(x,id=2)=>trade([{style:8,shop:0,business:1,x,z:12}],[],id,[{x,z:12,count:36}],r)
+ const shop=(x,id=2)=>trade([{style:8,shop:0,business:1,w:10,d:12,x,z:12}],[],id,[{x,z:12,count:36}],r)
  const base=shop(20)
  const bus={...main,start:0}
  r.lines=[bus]
