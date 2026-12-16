@@ -1,4 +1,3 @@
-import {showCat} from './cats.js'
 import {season} from './seasons.js'
 import {auroraStrength} from './aurora.js'
 
@@ -52,21 +51,7 @@ export function targets(ctx){
    else points.push({x,z,a,kind:'dog',label:'a dog',key:'dog'+dog++})
   }
  }
- // The station cat watches a visiting Pip with the same head and tail
- // gestures as a cat perched on an apartment sill.
- if(!d&&actors?.cats&&push&&abs(pos.z-8)<28){
-  const spot={kind:'cat',key:'cat',label:'the station cat',x:streetWidth+3.28,z:8}
-  if(gap(spot,pos)<28&&!ctx.blocked?.(spot.x,spot.z)){
-   let eye=pos,range=Math.min(2.6,gap(spot,pos))
-   for(const u of units){
-    const loc=here(u),r=gap(spot,loc)
-    if(r<range&&loc.y<2){eye=loc;range=r}
-   }
-   showCat({cat:{perched:true,coat:1,phase:5,y:0,u:0,v:0},y:.065,a:-PI/2-2.55,
-    world:()=>[spot.x,spot.z]},actors.cats,t,push,eye)
-   points.push(spot)
-  }
- }
+ // Pet cats live indoors; outdoor encounters come from the wildlife scene.
  const month=season(s).month
  if(actors?.pipWild&&push&&month>=5&&month<=9&&s.minute>=520&&s.minute<1120&&s.weather===2){
   const x=(d>=6?-38:d?6.6:streetWidth+2.1)+.85*sin(t*1.32)
@@ -81,7 +66,7 @@ export function targets(ctx){
  return points
 }
 
-const labels={musician:'Keeping time with a musician',cat:'Settling beside the station cat',dog:'Matching a dog’s stride',
+const labels={musician:'Keeping time with a musician',dog:'Matching a dog’s stride',
  raccoon:'Watching a raccoon forage',bird:'Echoing a crow',butterfly:'Following a butterfly'}
 function choose(ctx,u,w){
  const l=here(u)
@@ -172,9 +157,6 @@ export function surprise(ctx,u){
    radius=1.62
    angle+=.28*sin(elapsed*5.02)
    out.height=1.2+.18*cos(elapsed*10.04)
-  }else if(q.kind==='cat'){
-   angle+=.16*sin(elapsed*1.3)
-   out.height=.36+.32*Math.max(0,1-elapsed*.55)
   }else if(q.kind==='bird'){
    radius=1.28
    out.height=.7+.38*Math.max(0,sin(5*elapsed))

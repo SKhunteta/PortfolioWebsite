@@ -135,7 +135,7 @@ function guide(s,d,pos,btn){
   '<p>Watch the aerials tip in turn as two Pips chirp hello. Pips who meet again on another day can introduce their people.</p>'+
   '<p>Watch for the same two tiny lifts in a Pip’s hover, a postal walker’s shoulders and a ranger’s pack. Look for shark teeth on the orange construction drones.</p>'+
   '<p>Visit the Quay Pip Museum at noon for the crews’ break, Orchard Repairs for the flower planter, or Spruce Narrows for the island post.</p>'+
-  '<p>Look for the station cat on Alderton’s east sidewalk. Come back under clear winter skies to watch the lights.</p>'+
+  '<p>Look for indoor cats behind Alderton’s apartment windows. Come back under clear winter skies to watch the lights.</p>'+
   '<p>Flight, bad weather and older cells use more power. Pips find their own sockets. Add a Pip charging bench to a building with a 4 m setback.</p>'+
   '<p>After someone dies, look for their Pip with family, on public duties or back at a familiar address.</p></details>'+btn('pip','Back to Pip’s notebook','action')
 }

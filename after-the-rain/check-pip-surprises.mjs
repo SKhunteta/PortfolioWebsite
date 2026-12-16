@@ -12,10 +12,11 @@ const ctx={s,d:0,t:0,dt:.05,units:[],actors,push,pos:{x:8,z:9},blocked:()=>false
  moving:[[residents.crow,5,1,2,0],[residents.crow,8,6,12,0],
   [residents.dogs[0].body,7,.1,8,.5],[residents.raccoon.body,9,.04,11,.8]]}
 const points=targets(ctx)
-assert.deepEqual(points.map(p=>p.kind),['bird','dog','raccoon','cat','butterfly'])
+assert.deepEqual(points.map(p=>p.kind),['bird','dog','raccoon','butterfly'])
 assert.equal(points[1].x,7)
 assert.ok(draw.some(a=>actors.pipWild.wings.includes(a[0])))
-assert.ok(draw.some(a=>a[0]===actors.cats[1].head))
+assert.ok(!draw.some(a=>actors.cats.some(c=>Object.values(c).includes(a[0]))),
+ 'No pet cat meshes spawn in the outdoor encounter scene')
 assert.ok(draw.every(a=>a[0]&&a.slice(1).every(Number.isFinite)))
 ctx.s.weather=3
 assert.ok(!targets(ctx).some(p=>p.kind==='butterfly'))
@@ -57,4 +58,4 @@ for(let i=1;i<15;i++){
 }
 assert.ok(photos&&rain)
 assert.ok(draw.some(p=>p[0]===actors.pipWild.flash))
-console.log('Pip encounters passed · station cat, dogs, birds, raccoons, butterflies, portraits, light and rain')
+console.log('Pip encounters passed · indoor-only pets, dogs, birds, raccoons, butterflies, portraits, light and rain')

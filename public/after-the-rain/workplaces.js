@@ -1,11 +1,10 @@
 import {menuFor} from './restaurants.js'
 import {groundCount,upper,sectors,active,frontage,signs} from './premises.js'
-import {bookseller,bookRoom,spruce} from './bookshop.js'
+import {bookseller,bookRoom,bookWalls,spruce} from './bookshop.js'
 import {gardenAt,gardenSites} from './gardenSites.js'
 
 const {sin,cos,PI}=Math
 export const ellisOffice={x:-26,z:-40,w:7.6,d:7.6,angle:PI/2,sx:1,sz:1,y:.065,name:'Ellis Port Office'}
-export const shopDoors=[0,1,6,11]
 export const office=p=>p.style<4&&p.layout===4
 // The room follows the actual operator. A bakery shares the coffee facade,
 // and a vacant storefront can retain the previous tenant's shop number.
@@ -18,8 +17,25 @@ export function venueType(p,d){
  if(p.tenants?.some(b=>active(b)&&menuFor(b)))return 'restaurant'
  if(!signs(p).length)return p.shop===6?'bar':p.shop===0?'cafe':undefined
 }
-export const openShop=(p,i)=>p?.style<4&&(shopDoors.includes(i)||p.tenants?.[0]?.k===6||venueType(p,0))&&
- (!p.layout&&!p.vacancy&&!p.newWork||p.business||active(p.tenants?.[0]))
+// Access follows the ground-floor occupants at every address. Upstairs office
+// tenants do not open a vacant shop, and an occupied second bay stays usable.
+export const openShop=(p,_i,d=0)=>frontage(p,d)&&
+ (!signs(p).length||p.tenants?.slice(0,groundCount(p)).some(active))
+
+export function shopWalls(r){
+ const {w,d}=r
+ return bookWalls(r,[[0,-1,w*.3,.62],[0,.6-d/2,w/2,.55]])
+}
+
+export function shopEntry(p,coord){
+ const r=bookRoom(p,coord)
+ if(p.plan?.ground){
+  const g=p.plan.ground,i=g.findIndex((c,j)=>c===2&&g[j+6]!==2)
+  if(i<0)return
+  return {...point(r,(i%6-2.5)*r.w/6,(Math.floor(i/6)-2)*r.d/6-.55/r.sz),angle:-r.angle}
+ }
+ return {...point(r,0,r.d/2-1.1/r.sz),angle:-r.angle}
+}
 // Reuse vacant Eastbank addresses once. Never reclaim a player's garden,
 // protected site, pending job or completed project on load or after demolition.
 export function seedOffices(s,coords){
