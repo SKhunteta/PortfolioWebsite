@@ -1,3 +1,4 @@
+import {dragX,dragY} from './cameraDrag.js'
 import {station} from './listening.js'
 import {lastChance,traces,inTown,spruceSpan,districts,mileposts} from './lastChance.js'
 import {portsNorth} from './northernRoutes.js'
@@ -178,7 +179,7 @@ export function atlas(canvas,f,select){
    if(spread)magnify(n/spread,(u.x+v.x)/2,(u.y+v.y)/2)
    spread=n;return
   }
-  if(p.t>4){x-=dx/scale;z-=dy/scale;draw()}
+  if(p.t>4){x-=dragX(dx)/scale;z-=dragY(dy)/scale;draw()}
  }
  canvas.onpointercancel=e=>fingers.delete(e.pointerId)
  canvas.onpointerup=e=>{

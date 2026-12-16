@@ -7,7 +7,7 @@ import {railColor} from './rail.js'
 import {tenantFirm} from './commerce.js'
 // Draw the same static scenes in plan, without switching districts, advancing
 // simulation time, or allocating any meshes in the game's WASM heap.
-import {quay,cityStops,cityTrack,siteX,cityLimits} from './quay.js'
+import {quay,cityStops,cityTrack,siteX,siteZ,cityLimits} from './quay.js'
 import {sceneSeed,settlementScene,industrySites} from './district.js'
 import {valleyStop} from './valley.js'
 import {airportMarks,terminalScene} from './airport.js'
@@ -122,7 +122,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
  const parcels=(id?plots:coords).map((site,i)=>{
   const p=id?site:state.jobs.find(j=>j.i===i&&j.p.style<4)?.p||state.lots[i]
   const store=foodType(p,id),park=p.style===4,house=p.style===7
-  let [x,z,w,d]=id?footprint(p):[store?site.x:siteX(site,p),site.z,p.d/2,p.w/2]
+  let [x,z,w,d]=id?footprint(p):[store?site.x:siteX(site,p),house?site.z:siteZ(site,p),p.d/2,p.w/2]
   if(!id&&p.style>=4&&!store){w=8;d=8.9}
   const use=lotUse(p)
   const building=p.style<4||house||store||id&&p.style===8||use===4
@@ -144,7 +144,7 @@ export function districtPlan(id,state,coords,context,projectName=(p,i)=>p.custom
    const f=lotFrame(p),a=p.r*Math.PI/2,offset=-f.center*f.scaleZ
    parcel.structure={x:x+sin(a)*offset,z:z+cos(a)*offset,angle:a,
     w:(house?9.32:f.width)*f.scaleX,d:(house?8.49*14/16:f.depth)*f.scaleZ}
-  }else if(house)parcel.structure={x,z,w:8.49*p.d/16,d:9.32*p.w/16}
+  }else if(house)parcel.structure={x,z:siteZ(site,p),w:8.49*p.d/16,d:9.32*p.w/16}
   if(house)houses.push(parcel.structure)
   return parcel
  })

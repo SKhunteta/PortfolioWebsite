@@ -39,6 +39,9 @@ export function additions(id,edits=[]){
  const fixed=blocks(id)
  return edits.filter(r=>!fixed.some(b=>same(b,r)))
 }
+// The 3D picker and the street planner must agree on the editable links.
+// Alderton passages can be removed with the Passage tool, never widened.
+export const editableBlocks=(d,grid,fixed=blocks(d))=>fixed.concat(d?additions(d,grid):[])
 const orient=r=>vertical(r)?[r[1],r[0],r[3],r[2]]:r.slice(0,4)
 const parallel=(a,b)=>vertical(a)===vertical(b)&&orient(a)[1]===orient(b)[1]
 export function networkRoads(id,edits=[]){

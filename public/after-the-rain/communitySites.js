@@ -9,6 +9,13 @@ export const facilities=[
  {name:'Independent record shop',cost:55,color:0x31565e}
 ]
 export const facility=(p,d)=>facilities[p?.style-(d?17:10)]
+// Civic plans count the service floor, unlike the towers above a shared shop.
+export const civicFloors=f=>f===facilities[2]||f===facilities[4]?2:1
+export function civicPrice(p,f){
+ if(!p.plan)return f.cost
+ const extra=p.plan.cells.reduce((sum,[n])=>sum+n,0)/p.plan.cells.length-civicFloors(f)
+ return f.cost+Math.round(Math.max(0,extra)*13*9*.082)
+}
 export const improvements=[
  ['Curb ramps at crossings',36],['Repair uneven sidewalks',44],['Level paths around steep grades',62],
  ['Step-free entrances & lifts',95],['Low-floor transit & boarding ramps',72]

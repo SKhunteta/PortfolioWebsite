@@ -5,16 +5,19 @@ import {roofIndex,roofDetail} from './rooftops.js'
 export const N=6
 export const finishes=['Brick','Cedar','Stone','Steel']
 export const glazing=['Punched','Fins','Ribbon','Curtain wall']
-export const makePlan=p=>({
+export const makePlan=(p,civic)=>civic?{
+ cells:Array.from({length:N*N},()=>[p.h,p.mat,0,0]),
+ trim:'#'+civic.color.toString(16).padStart(6,'0')
+}:{
  cells:Array.from({length:N*N},()=>[p.h,p.mat,p.style,0]),
  trim:['#604336','#9d5735','#e3cc9f','#283b49'][p.style]
-})
+}
 export const peak=plan=>Math.max(...plan.cells.map(c=>c[0]))
-export function validPlan(plan,h){
+export function validPlan(plan,h,civic=false){
  return !!plan&&typeof plan.trim==='string'&&/^#[a-f0-9]{6}$/i.test(plan.trim)&&
   Array.isArray(plan.cells)&&plan.cells.length===N*N&&plan.cells.every(c=>
    Array.isArray(c)&&c.length===4&&c.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=[24,3,3,23][i])&&
-   (c[3]===0||c[3]<c[0]))&&peak(plan)>0&&peak(plan)===h&&!unsupported(plan).size
+   (c[3]===0||c[3]<c[0])&&(!civic||c[0]>0&&!c[3]))&&peak(plan)>0&&peak(plan)===h&&!unsupported(plan).size
 }
 export function floorArea(p,skipFirst=false){
  const levels=p.plan?p.plan.cells.reduce((sum,[h,,,base])=>sum+Math.max(0,h-Math.max(+skipFirst,base)),0)/(N*N):p.h-skipFirst
@@ -69,11 +72,11 @@ export function corner(plan,floor,side){
 
 // Build only exposed faces. Repeated glazing uses a tiled atlas for curtain
 // walls. Coordinates are local to the existing shop, including rural scaling.
-export function sculpt(p,{wall,box,flat,turn,tree,materials,win}){
+export function sculpt(p,{wall,box,flat,turn,tree,materials,win,civic=false}){
  const {w,d,plan:{cells,trim}}=p,dx=w/N,dz=d/N,accent=parseInt(trim.slice(1),16)
  const paint=[0xf8d9c7,0xffedce,0xd1d2cf,0x526d7e],ink=0x223037
- const level=h=>4.2+3.18*h
- box(0,4.08,0,w+.14,.24,d+.14,accent)
+ const level=h=>civic?.075+3.5*h:4.2+3.18*h
+ if(!civic)box(0,4.08,0,w+.14,.24,d+.14,accent)
  let gardens=0
  cells.forEach(([h,,,base],i)=>{
   const x=((i%N)+.5-N/2)*dx,z=(Math.floor(i/N)+.5-N/2)*dz,y=level(h)
@@ -115,6 +118,9 @@ export function sculpt(p,{wall,box,flat,turn,tree,materials,win}){
     const y=level(top),bottom=level(low),H=y-bottom
     const center=(y+bottom)/2
     wall(u,center,v,width,H,paint[m],0,materials[m],width/4,H/4)
+    // The two central bays front the permanent civic entrance.
+    const entry=civic&&k===0&&Math.abs(u)<dx&&low===0
+    if(entry)box(u,1.77,v+.03,width,3.48,.08,paint[m],0,materials[m])
     if(g===3){
      wall(u,center,v+.018,width-.09,H,0xffffff,2,win[1],.124,(top-low)/8,(i%8)/8,k/8)
      box(u-width/2+.046,center,v+.06,.09,H,.14,accent)
@@ -122,6 +128,7 @@ export function sculpt(p,{wall,box,flat,turn,tree,materials,win}){
      for(const side of [-1,1])box(u+side*width*.43,center,v+.15,.11,H,.38,accent)
     }
     for(let j=low;j<top;j++){
+     if(entry&&j===0)continue
      const base=level(j),wide=width*[.63,.76,.97,1][g],tall=[2.19,2.66,1.75,3.18][g]
      if(g!==3){
       wall(u,base+1.63,v+.019,Math.min(width,wide+.12),tall+.15,ink)

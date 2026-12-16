@@ -10,6 +10,15 @@ export const parcelDepth=site=>site.x===19?17:14
 export const siteFront=(site,p)=>(p.style<4?parcelDepth(site):p.d)/2-(p.set||0)
 export const siteX=(site,p)=>site.x+Math.sin(site.angle)*(siteFront(site,p)-p.d/2)
 
+// Sideways distance is positive to the right when facing the building.
+// Parcel centres, road edits and assessments stay fixed. A split reserves
+// the north end until applySplits moves the address itself at handover.
+export function siteZ(site,p){
+ if(p.split&&p.style<4&&!site.frontage&&p.w<=10)return site.z-(18-p.w)/2
+ return p.sideShift?site.z-Math.sin(site.angle)*p.sideShift:site.z
+}
+export const drivewayX=p=>p.sideShift>0?-6.32:6.32
+
 // The street view and the cartographic pass supply different drawing primitives.
 export function quay({box,flat,wall,quad,ball,pole,facade,sign,tree,lamp,bench,
  wood,concrete,paving,asphalt,white,steel,warm,black,gold,win,end,rand,pick,reset,block}){

@@ -1,6 +1,6 @@
 import {active,frontage,groundCount,signs} from './premises.js'
 import {lotFrame} from './plots.js'
-import {siteX} from './quay.js'
+import {siteX,siteZ} from './quay.js'
 import {walkLegs,walkBody,hoodProgress} from './streetlife.js'
 
 const {PI,sin,cos,hypot,atan2,min}=Math
@@ -17,7 +17,7 @@ export function bookseller(p,town){
 
 // Bake the same origin and scale as the facade. Only quarter turns are legal.
 export function bookRoom(p,coord){
- if(coord)return {x:siteX(coord,p),z:coord.z,angle:coord.angle,w:p.w,d:p.d,sx:1,sz:1,y:.065}
+ if(coord)return {x:siteX(coord,p),z:siteZ(coord,p),angle:coord.angle,w:p.w,d:p.d,sx:1,sz:1,y:.065}
  const {width:w,depth:d,center,scaleX:sx,scaleZ:sz}=lotFrame(p),angle=p.r*PI/2
  return {x:p.x-center*sz*sin(angle),z:p.z-center*sz*cos(angle),angle,w,d,sx,sz,y:.139}
 }

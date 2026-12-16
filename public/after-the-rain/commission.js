@@ -29,8 +29,8 @@ export function restoreCommissions(s){
 
 // A name, lease, age or an unused slider from a previous style is not a redesign.
 export function matchesSite(p,site){
- if(p.split||p.edge!==site.edge||p.style!==site.style)return false
- if(p.style>=8)return true // fixed grocery formats
+ if((p.sideShift||0)!==(site.sideShift||0)||p.split||p.edge!==site.edge||p.style!==site.style)return false
+ if(p.style>=8)return JSON.stringify(p.plan)===JSON.stringify(site.plan)
  const keys=['trees','art','fountain','light']
  if(p.style<4)keys.push('garage','stalls','layout','offices','reserve','w','h','d','bays','mat','set','roof','roofUse','cover','overArcade')
  if(p.style<4&&!p.layout)keys.push('shop')
