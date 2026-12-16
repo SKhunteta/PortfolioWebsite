@@ -642,6 +642,9 @@ function restoreCity(s,addresses=coords){
 }
 restoreCity(state)
 const away=()=>state.north.at!==5||!!state.north.trip
+// Northern ports share Port Ellis as a rendering anchor. Only the actual
+// location can offer local boarding, airport access or a player marker.
+const currentTown=()=>away()?state.north.at:town
 let skipping=false
 function save(){
  if(tutorial||skipping)return true
@@ -2300,9 +2303,10 @@ function northNavigation(){
  $('#hint').innerHTML=n.trip?'Longwater · '+(atSea(n)?'Walk the decks':'Regional flight'):'Drag to look · Explore for local walks'
  canvas.setAttribute('aria-label',northLocation())
 }
+const northVessel=r=>spruceRoute(r)?'M/V Kittiwake':'M/V Fireweed'
 function northLocation(){
- const n=state.north
- return n.trip?(spruceRoute(routesNorth[n.trip.id])?'M/V Kittiwake':atSea(n)?'M/V Fireweed':'Flight')+' → '+northName(routesNorth[n.trip.id].to):northName(n.at)
+ const n=state.north,r=routesNorth[n.trip?.id]
+ return r?(r.sea?northVessel(r):'Flight')+' → '+northName(r.to):northName(n.at)
 }
 function northReset(){
  closePanel();tour.stop();keys={};pointers.clear();stick.onpointercancel()
@@ -2346,9 +2350,10 @@ function northArrive(){
  if(p)northGo(n.visit)
  else if(r.sea)visitDock()
  else airportVisit(r.from===8?'gate3':'gate4')
- history('Arrived in '+northName(n.at)+(r.sea?' aboard M/V Fireweed':' by air')+'.','detail')
+ const destination=northName(r.to)
+ history('Arrived in '+destination+(r.sea?' aboard '+northVessel(r):' by air')+'.','detail')
  const earned=r.sea?0:awardFlight(state,r,j.depart)
- note('Welcome to '+northName(n.at)+(j.cargo?' · Three extra days of groceries delivered.':flightCredit(earned)))
+ note('Welcome to '+destination+(j.cargo?' · Three extra days of groceries delivered.':flightCredit(earned)))
  save()
 }
 function northCamera(){
@@ -2570,7 +2575,7 @@ function flightStatus(s){
  return service(s)+' · '+Math.ceil(cycle(boarding-s,period))+' s'
 }
 function airportVisit(key){
- if(town!==5||!places[key])return
+ if(currentTown()!==5||!places[key])return
  tour.stop();dismiss();following=false;mode=0;keys={};stick.onpointercancel()
  walkAt(...places[key])
  if(key==='deck'){
@@ -2718,7 +2723,7 @@ function visitDock(air=false){
  walkAt(x+4,z,PI/2,.04)
 }
 function marineAction({op,from,to}){
- if(tutorial||town!==from||!ports[town])return
+ if(tutorial||currentTown()!==from||!ports[from])return
  if(op==='spruceBoat'&&town===7)return northShow('board')
  if(op==='wharf')return beginHall()
  if(op==='pier')return visitDock()
@@ -2727,7 +2732,7 @@ function marineAction({op,from,to}){
 function startSailing(to,air){
  onRoof=false
  const i=match(town,to),s=state.region.sea
- if(roadTrip||tutorial||i==null||(!air&&!s.levels[i]))return
+ if(away()||roadTrip||tutorial||i==null||(!air&&!s.levels[i]))return
  if(air&&!(town===5&&to>=6||to===5&&town>=6))return
  tour.stop();closePanel();dismiss();keys={};velocity.set(0,0,0)
  mode=0;following=ride=leaving=false;platform=0;landing=null;undoLot=null
@@ -2867,7 +2872,7 @@ function planner(id=town,petition=null){
  if(tutorial)return note('Finish practice to open the bus map.')
  if(ride)exitTrain()
  tour.stop();dismiss();closePanel();keys={};stick.onpointercancel();planning=true
- dispatch({state,id,data:demand(state,coords,id,petition),petition,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===town,plan:planFor(id),
+ dispatch({state,id,data:demand(state,coords,id,petition),petition,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===currentTown(),plan:planFor(id),
   leave(){planning=false;last=performance.now()},
   board:line=>startOuting('bus',line),
   commit(old,next){
@@ -2907,7 +2912,7 @@ function bikes(id=town){
  if(tutorial)return note('Finish practice to plan bike lanes.')
  if(ride)exitTrain()
  tour.stop();dismiss();closePanel();keys={};stick.onpointercancel();planning=true
- bikePlanner({state,id,homes:demand(state,coords,id,null).homes,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===town,plan:planFor(id),
+ bikePlanner({state,id,homes:demand(state,coords,id,null).homes,name:id?dayTrips[id]:'Alderton',pos:[pos.x,pos.z],here:id===currentTown(),plan:planFor(id),
   leave(){planning=false;last=performance.now()},
   commit({old,lane,add,drop,cost=0}){
    if(!spend(cost))return false
@@ -3062,9 +3067,13 @@ function leaveOuting(){
  if(e.kind==='airliner'){
   if(photo)togglePhoto()
   const l=state.region.life[5]
-  l.airOffset=-busClock();l.flights=(l.flights||0)+1
-  const points=e.clock>=period?awardFlight(state,{from:5,to:5},e.depart):0
-  airportVisit('stand');save();note('EA 21 · Welcome back to Port Ellis.'+flightCredit(points));return
+  l.airOffset=-busClock()
+  const completed=e.clock>=period
+  if(completed)l.flights=(l.flights||0)+1
+  const points=completed?awardFlight(state,{from:5,to:5},e.depart):0
+  airportVisit('stand');save()
+  note(completed?'EA 21 · Welcome back to Port Ellis.'+flightCredit(points):'EA 21 · Returned to gate.')
+  return
  }
  if(e.line){
   const b=localBus(e.line),q=curb(e.line,b.stop,streetWidth)
@@ -3275,9 +3284,9 @@ function journalAction(key){
   if(key==='skip'){
    if(!escort.current)return
    const next=escort.current.next
-   if(!next){state.minute=escort.current.start+.01;return}
+   if(!next){setClockMinute(escort.current.start+.01);return}
    // Like the clock panel, inspect another time without accelerating budgets.
-   state.minute=next.t+.01
+   setClockMinute(next.t+.01)
    return
   }
   if(key==='back'||key==='stop')return endEscort(key==='back')
@@ -3319,7 +3328,7 @@ function journalAction(key){
    if(index>=0)book.photos.splice(index,1)
   }
   if((key==='follow'||key.startsWith('time'))&&p.status==='housed'){
-   if(key.startsWith('time'))state.minute=+key.slice(4)+.01
+   if(key.startsWith('time'))setClockMinute(+key.slice(4)+.01)
    tour.stop();closePanel();keys={};velocity.set(0,0,0)
    escort={id:p.id,town,mode,platform,onRoof,where:pos.clone(),yaw,pitch}
    mode=0;platform=0;onRoof=false;landing=null
@@ -4364,6 +4373,17 @@ function finishJob(j){
  if(tutorial){walkAt(8.96,17.25,1.365,.13);lesson(alderFunded()?6:5)}
  if(panel)show()
 }
+function updateDispatch(){
+ const report=airEconomy.advance(state)
+ if(report){history(report,'detail');note(report)}
+}
+// Clock shortcuts skip the regular simulation tick, even while paused.
+// Process scheduled arrivals without triggering any city income advances.
+function setClockMinute(minute){
+ const prior=state.minute
+ state.minute=minute
+ if(!tutorial&&minute>prior)updateDispatch()
+}
 function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  if(!tutorial&&!document.hidden)state.guide.elapsed+=dt
  // Keep transport at walking scale even during accelerated city growth.
@@ -4373,10 +4393,7 @@ function simulate(dt,a=dt*state.speed,target=state.minute+a*minutesPerSecond){
  const priorMinute=state.minute
  state.seconds+=a;state.minute=target
  if(floor(priorMinute/30)!==floor(target/30))northFreight(state,priorMinute)
- if(!tutorial&&floor(priorMinute)!==floor(target)){
-  const report=airEconomy.advance(state)
-  if(report){history(report,'detail');note(report)}
- }
+ if(!tutorial&&floor(priorMinute)!==floor(target))updateDispatch()
  if(!skipping&&target<1440&&floor(priorMinute)!==floor(target)){
   // Keep controls in the DOM while players scroll, tap, or edit a rate.
   if(panel==='cars'&&town<6){
@@ -5492,7 +5509,7 @@ function communityAction(key){
  const v=localDay(state,town,coords),gig=key==='gig'
  const spot=gig?v.venue:[...v.campuses,...v.rooms,...v.stages,...v.stores].find(b=>b.i===Number(key.slice(5)))
  if(!spot||gig&&!v.live)return
- if(gig)state.minute=1260
+ if(gig)setClockMinute(1260)
  const angle=spot.angle??0,r=gig?(spot.indoor?4.2:5.5):8
  walkAt(spot.x+sin(angle)*r,spot.z+cos(angle)*r,-angle,gig?.06:-.12)
 }
@@ -6379,13 +6396,13 @@ function landNearAim(){
    if(!blocked(u,v))return walkAt(u,v,-angle,.12)
   }
  }
- explorePlace(away()?state.north.at:town)
+ explorePlace(currentTown())
  note('No public path nearby · Arrived at the town entrance')
 }
 function atlasCamera(id,x,z){
  if(!Number.isInteger(id)||id<0||id>10||!Number.isFinite(x)||!Number.isFinite(z))return
  if(ride||roadTrip||excursion||escort||tutorial||changing||viewing||state.north.trip||cycling||drawing||draft||hallDraft||sightseeing||following)return note('Finish the current activity first.')
- const here=away()?state.north.at:town,same=here===(id===1?0:id)
+ const here=currentTown(),same=here===(id===1?0:id)
  const previous=same&&mode===2&&aerialStart
  if(!same)explorePlace(id)
  const point=atlasLocal(id,x,z)
@@ -6429,7 +6446,7 @@ function zoomCity(scale,cx=innerWidth/2,cy=innerHeight/2){
   azimuth=angles.azimuth;tilt=angles.tilt
   if(next>planHeight&&scale>1){
    radius=planHeight;pointers.clear();pinch=0
-   return openAtlas(cameraToAtlas(away()?state.north.at:town,aim,innerHeight,innerWidth,next))
+   return openAtlas(cameraToAtlas(currentTown(),aim,innerHeight,innerWidth,next))
   }
  }
  radius=clamp(next,7,planHeight)
@@ -7106,7 +7123,7 @@ function townAction(id){
  const i=+id.at(-1),weekday=state.day%7
  const days=i===3?(8-weekday)%7:i===1&&weekday>=2&&weekday<=3?4-weekday:0
  if(days)advanceDays(days)
- state.minute=[321,485,739,1050,1080,1310][i]
+ setClockMinute([321,485,739,1050,1080,1310][i])
  if(i===2)state.weather=2
  refreshTown();note(['Dawn','School run','Lunch','Friday evening','Evening play','Last ferry'][i]);return
  }
@@ -7294,7 +7311,7 @@ function openAtlas(options={}){
  if(dirtyDesign())return navigateDesign(()=>openAtlas(options))
  closePanel();dismiss();keys={};pointers.clear();velocity.set(0,0,0);stick.onpointercancel()
  showAtlas(atlasWindow,state,options,{
-  coords,planFor,metrics,date:dateStr(),town:away()?state.north.at:town,pos:mode===2?aim:pos,
+  coords,planFor,metrics,date:dateStr(),town:currentTown(),pos:mode===2?aim:pos,
   commit(message){
    refresh(state);history(message,'project');metrics=survey()
    return save()?'':saveMessages[saveStatus]
@@ -7330,8 +7347,9 @@ function openAtlas(options={}){
 const regionWindow=$('#region')
 function openMap(target,marine=false,highways=false,survey=null,view='local'){
  closePanel();dismiss();keys={};velocity.set(0,0,0);stick.onpointercancel()
- if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:town,pos,planFor,previewStation,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district,backToMap)=>{
+ if(!atlas)atlas=createMap(regionWindow,()=>({state,coords,region:state.region,cash:state.cash,year:new Date(Date.UTC(2042,10,13+state.day)).getUTCFullYear(),metrics,current:currentTown(),pos,planFor,previewStation,tutorial:!!tutorial,seconds:state.seconds,speed:state.speed}),regionChange,(i,district,backToMap)=>{
  last=performance.now()
+ if(i===-8)return northShow('board')
  if(i===-7)return openAtlas({focus:district})
  if(i===-6)return explorePlace(district)
  if(i===-5)return forestVisit(district,backToMap)
@@ -7750,7 +7768,7 @@ function action(id){
   if(panel==='field'){show();$('#panel').scrollTop=0;return}
  }
  if(id==='seeHockey'&&!town&&!tutorial){
-  state.minute=1067
+  setClockMinute(1067)
   metrics=survey()
   walkAt(14,1.9,1.46,-.12)
   return pipSays('The net key goes back to Hollis at nine.')
@@ -7758,7 +7776,7 @@ function action(id){
  if(['watchCall','shoreWalk','shipReturn'].includes(id)&&!tutorial&&season(state).call){
   const [,start,end]=calls.find(row=>row[0]===town)
   const inland=town>=2&&town<=4,walk=id==='shoreWalk',back=id==='shipReturn'
-  state.minute=town===7?(start+end)/2:walk?(start+end)/2:back?end-9:start+9
+  setClockMinute(town===7?(start+end)/2:walk?(start+end)/2:back?end-9:start+9)
   coachOffset=(back?28:17)-t
   metrics=survey()
   tour.stop();following=false
@@ -8103,7 +8121,7 @@ function action(id){
  if(id.startsWith('advance-'))return planAdvance(id.slice(8))
  if(id==='nextSeason')return setSeason((state.sound?.view||0)%6+1)
  if(id==='aurora'){
-  state.minute=1380;state.weather=2;rainLife.trackWeather(state);metrics=survey()
+  setClockMinute(1380);state.weather=2;rainLife.trackWeather(state);metrics=survey()
   if(ride){closePanel();turnGoal=-1.15;lookGoal=.28}
   else{
    const {x,z}=lookouts[town]
@@ -8112,7 +8130,7 @@ function action(id){
   }
   return
  }
- if(id=='dusk'){state.minute=1067;state.weather=0;rainLife.trackWeather(state);if(mode===1)districtOrbit();metrics=survey();show();return}
+ if(id=='dusk'){setClockMinute(1067);state.weather=0;rainLife.trackWeather(state);if(mode===1)districtOrbit();metrics=survey();show();return}
  if(id.startsWith('pipsite'))return editor(+id.slice(7),true)
  if(id=='previous'&&tutorial)return note('Exit practice to see your city history.')
  if(id=='previous'){let o=previous;editor(o.i);if(!draft.protected)draft={...o.p,protected:false,customName:draft.customName};focusSite();build();show();return}
@@ -8254,7 +8272,7 @@ document.addEventListener('input',e=>{
  if(id=='designer'){preferred=['Self','Studio','Artist','Pip','Robotics'][n];show();return}
  if(id==='soundSeason')return setSeason(n)
  if(id=='weather'){state.weather=n;rainLife.trackWeather(state);metrics=survey();save();return}
- if(id=='hour'){state.minute=n*60;metrics=survey();return}
+ if(id=='hour'){setClockMinute(n*60);metrics=survey();return}
  if(id=='speed'){state.speed=[0,1,5,60][n];save();return}
  if(id=='file')return
  if(!draft)return

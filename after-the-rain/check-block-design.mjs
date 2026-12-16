@@ -69,9 +69,9 @@ const g=await loadGame(`
   canvas.onpointerup({pointerId:1})
   return [Math.round(before.distanceTo(aim)),a===azimuth]
  }
- export function visit(){
+ export function visit(depth=15){
   town=3
-  state.region.plots[3]=[{...preset(1),x:125,z:12,w:18,r:1}]
+  state.region.plots[3]=[{...preset(1),x:125,z:12,w:18,d:depth,r:1}]
   build();startLot(null,0)
  }
 `)
@@ -170,4 +170,20 @@ assert.equal(g.drawing.p.z,7.5)
 g.plotAction('apply')
 assert.equal(s.region.plots[3].length,2)
 assert.deepEqual(restore(s.region.plots[3]).map(p=>p.w),[9,9])
+// The adjoining street shop inherits the full depth of the original building.
+g.visit(28)
+g.plotInput('w',9)
+g.plotAction('split')
+g.plotAction('apply')
+if(g.review)g.action('hProceed')
+assert.equal(g.drawing.p.d,28)
+const beforeShop=s.cash
+g.plotAction('apply')
+assert(s.cash<beforeShop)
+assert.equal(s.region.plots[3].length,2)
+assert(g.save())
+const afterShop=await loadGame('export {state,resumed} // deep split reload')
+assert(afterShop.resumed)
+assert.equal(afterShop.state.cash,s.cash)
+assert.deepEqual(afterShop.state.region.plots[3].map(p=>[p.style,p.w,p.d]),[[1,9,28],[8,9,28]])
 console.log('Block sections, adjustable parking, setbacks, conversions, subdivided addresses and reload passed')

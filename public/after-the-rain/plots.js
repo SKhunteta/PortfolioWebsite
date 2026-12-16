@@ -18,7 +18,9 @@ export function preset(style=7){
  return {style,w,d,h,reserve:0,x:0,z:0,r:0,mat:style<4?style:1,shop:0,trees:style===4?5:style===5?2:0,roof:false,cover:false,light:style<=5||style===8||style>=15,art:false,fountain:false}
 }
 export function limits(s){
- return s===15?[10,16,10,16]:s===16?[17,30,14,26]:s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7||s===8?[7,20,8,22]:[5,32,5,32]
+ // A street shop on a split parcel inherits up to 28 m of building depth.
+ if(s===8)return [7,20,8,28]
+ return s===15?[10,16,10,16]:s===16?[17,30,14,26]:s>=10?null:s===9?[1,8,2,60]:s<4?[9,26,10,28]:s===7?[7,20,8,22]:[5,32,5,32]
 }
 // Fit the city facade kit inside a free-placement parcel.
 export function lotFrame(p){
