@@ -5,9 +5,10 @@ import {paintVillage} from './atlasSettlementScene.js'
 import {nearbyVillage,villageSolid,projectIncome} from './atlasSettlementModel.js'
 import {transitionScale,planHeight,wheelFactor,revealCamera} from './atlasZoom.js'
 import {rangers,patrol,nearbyRanger,cameraFor,rangerPanel,observeDuty,paintPatrol} from './forestRangers.js'
+import {sketchBunker} from './chanceBunker.js'
 import {sketchSpan} from './spruceSpan.js'
 import {journal,localChoices} from './chanceJournal.js'
-import {at,chain,district,insideLot,deckHeight,spruceSpan,mileposts,districts} from './lastChance.js'
+import {at,bunker,bunkerDepth,onStairs,chain,district,insideLot,deckHeight,spruceSpan,mileposts,districts} from './lastChance.js'
 import {station,range,receiver,solid} from './listening.js'
 import {feedbackButton} from './feedback.js'
 import {townAnimals,animalParts,species,inFocus} from './lastChanceWildlife.js'
@@ -41,7 +42,8 @@ function fallback(canvas,f,season){
  return {dispose(){},draw(p,yaw,pitch,flight,time,weather,hour,aurora,ranger,lift=0,animals=[]){
   const village=nearbyVillage(f,p.x,p.z)
   const pad=village?height(village.x,village.z):null
-  const y=deckHeight(p.x,p.z)??roads.sample(p.x,p.z)??pad??height(p.x,p.z),camera=max(y,0)+lift+(flight?1500:2)
+  const room=flight?null:insideLot(p)
+  const y=deckHeight(p.x,p.z)??roads.sample(p.x,p.z)??pad??height(p.x,p.z),camera=max(y,0)+lift+(flight?1500:room===bunker?1.74:2)
   g.fillStyle='#b6d2d9';g.fillRect(0,0,480,280)
   const horizon=140+max(-.42,pitch)*290
   if(aurora){
@@ -82,13 +84,18 @@ function fallback(canvas,f,season){
    }
   }
   if(!flight)sketchSpan(g,p,yaw,camera,horizon,season===3)
-  const room=insideLot(p)
   for(const q of points){
-   if(q.side&&room===q)continue
-   const u=q.x-p.x,v=q.z-p.z,d=u*sin(yaw)-v*cos(yaw)
+   if(q.side&&room===q&&q!==bunker)continue
+   const locker=q===bunker&&room===bunker&&distance(p,byId.crawler)<2.3
+   const offset=q===bunker?(room===bunker?-3.7:12):0
+   const u=(locker?byId.crawler.x:q.x+offset)-p.x,v=(locker?byId.crawler.z:q.z)-p.z,d=u*sin(yaw)-v*cos(yaw)
    if(q.village)continue
    if(d<=(q.kind ? .6 : 1)||d>600)continue
    const left=240+310*(u*cos(yaw)+v*sin(yaw))/d,b=horizon+(camera-height(q.x,q.z))*310/d
+   if(q===bunker){
+    sketchBunker(g,left,b+(room===bunker?bunkerDepth*310/d:0),310/d,locker?'locker':room===bunker,season===3)
+    continue
+   }
    if(q===station){
     g.save();g.translate(left,b);g.scale(310/d,310/d)
     g.fillStyle='#8e513b';g.fillRect(-4,-3,8,3)
@@ -382,7 +389,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   lift=targetLift=0
   flight=!flight;pitch=flight?-.55:0
   stationLanding()
-  if(!flight){safeLanding(pos);observe()}
+  if(!flight){safeLanding(pos,true);observe()}
   findTrace()
   controls()
  }
@@ -535,7 +542,7 @@ export function openForest(root,s,town,mode,{save,close,record,snap,guide,people
   if(here&&insideLot(pos)&&!flight)stopRain();else rain(time);if(now>timer)tip.hidden=true
   const ruins=inTown(x,z)
   const village=nearbyVillage(f,pos.x,pos.z)
-  const name=ruins?(insideLot(pos)?.sign||(Math.abs(chain(pos)-510)<19?'Two Baskets Bridge':district(chain(pos)))):village?village.name+' · '+village.village.population+' residents':range(pos)<40?'Listening station':regions[region(x,z)][0],c=zone[key(x,z)]
+  const name=ruins?(insideLot(pos)?.sign||(onStairs(pos)?'Bunker 06 · Stairwell':Math.abs(chain(pos)-510)<19?'Two Baskets Bridge':district(chain(pos)))):village?village.name+' · '+village.village.population+' residents':range(pos)<40?'Listening station':regions[region(x,z)][0],c=zone[key(x,z)]
   const place=focus?species[focus][0]+(f.sightings.includes(focus)?' ✓':' …'):y<0?'Open water':classes[c]||'Coast'
   const text='<small>'+seasons[season]+' · '+(flight?'Flight':y<0?'Kayak':'On foot')+' · '+((round(yaw*180/PI)%360+360)%360)+'°</small><h3>'+name+'</h3><div>'+place+' · '+round(max(0,y))+' m · '+(travel>=1000?(travel/1000).toFixed(1)+' km':round(travel)+' m')+' travelled</div>'
   const a=!ruins&&!flight&&!village&&readStand(pos)

@@ -1,6 +1,6 @@
 // A local, opt-in mix. Stop the whole graph when the outing ends.
 export function chanceSound(){
- let ctx,master,bed,next=0,noise
+ let ctx,master,bed,next=0,noise,tapeEnd=0
  function enable(){
   if(ctx){stop();return}
   const Context=window.AudioContext||window.webkitAudioContext
@@ -15,7 +15,7 @@ export function chanceSound(){
   bed=ctx.createGain();bed.gain.value=0;cut.frequency.value=2800
   src.buffer=noise;src.loop=true;src.connect(cut).connect(bed).connect(master);src.start()
  }
- function stop(){if(ctx)ctx.close().catch(()=>{});ctx=null;next=0}
+ function stop(){if(ctx)ctx.close().catch(()=>{});ctx=null;next=0;tapeEnd=0}
  function note(f,d=.4,vol=.15,delay=0,to=f,type='sine'){
   if(!ctx)return
   const at=ctx.currentTime+delay,n=ctx.createGain(),src=f?ctx.createOscillator():ctx.createBufferSource()
@@ -29,6 +29,20 @@ export function chanceSound(){
   for(const k of [1,2.012,3.01,4.196,5.44])note(f*k,(bell?5:2.25)/Math.sqrt(k),.33/k**1.3)
  }
  function click(){for(const d of [0,.09,.39,.68,.77]){note(980,.048,.23,d,248,'triangle');note(0,.039,.09,d)}}
+ function tape(){
+  if(!ctx||ctx.currentTime<tapeEnd)return
+  tapeEnd=ctx.currentTime+4.8
+  for(const d of [0,1.6,3.2])note(0,2.8,.048,d)
+  for(const d of [.2,.76,1.32,1.88]){
+   note(98,.28,.21,d,49,'triangle')
+   note(0,.29,.19,d+.04)
+  }
+  for(const d of [2.44,2.72,3,3.84,4.12]){
+   const duration=d===3?.78:.24
+   note(620,duration,.24,d,606)
+   note(1240,duration,.049,d,1212)
+  }
+ }
  function field(m,weather,indoors,animals){
   if(!ctx)return
   bed.gain.setTargetAtTime((weather===3?.18:weather===0?.091:.023)*(indoors?.33:1),ctx.currentTime,.25)
@@ -47,5 +61,5 @@ export function chanceSound(){
    for(let i=0;i<18;i++)note(670+Math.random()*780,.12,.03,i*.089,540)
   }else note(347,1.75,.054,0,234,'triangle')
  }
- return {enable,stop,play,click,field,get on(){return !!ctx}}
+ return {enable,stop,play,click,tape,field,get on(){return !!ctx}}
 }

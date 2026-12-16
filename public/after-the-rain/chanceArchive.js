@@ -1,6 +1,6 @@
 // All edition and object identifiers are stable save keys. Only identifiers,
 // never markup or the text of the archive, are read from a player's save.
-import {at,buildings,plotAt,mileposts,lots} from './lastChance.js'
+import {at,bunker,buildings,plotAt,mileposts,lots} from './lastChance.js'
 
 export const timeline=[
  ['Before the rush','Families of the Reed Water community maintain fish camps and a portage between the two creeks. Descendants still return for the salmon count.'],
@@ -15,6 +15,8 @@ export const timeline=[
  [1910,'Bell Creek changes course through the hotel. The old channel never fills again.'],
  [1912,'The last commercial steamer takes the school piano south.'],
  [1938,'Ada Bell, the last permanent resident, dies in her cottage.'],
+ [1958,'An army weather detachment excavates Bunker 06 beneath the ridge above Two Baskets Bridge. Crews rotate in from Widow’s Inlet.'],
+ [1969,'The last two observers carry the weather station down the freight road in pieces. The concrete shell stays on the ridge.'],
  [1974,'The Longwater Historical Society installs the brass plaques.'],
  ['Today','Population 0. The river remains a working fishing ground. Visitors use the storm register at the gate.']
 ]
@@ -86,6 +88,8 @@ const objects=[
  ['tram',383,'Tram ticket','End of the electric line','Hotel to No. 2, via the school, five cents. The punched date is 2 December 1903. The clipping in the museum gives the wrong year.'],
  ['discovery',528,'Claim book','Above the forks · 1897','Tom Bell recorded three bottles of gravel from this bend. His sketch calls the reach Two Baskets, the name the Reed Water fishers gave him. He marked their landing with an X.'],
  ['ridge',584,'Instrument log','Ridge observation station','1911. Thermograph wick dry. Snow gauge split at the seam. The last observer stopped the clock and stacked twelve copper rain cups upside down on the sill.'],
+ ['bunker',598,'Military bunker','Bunker 06 · Last watch','14 November 1969. Snow at the pass. We took the aerial down at noon. At four the cups in the old observatory started ringing again. Holt carried the recorder across the road in his coat. You can hear him counting the steps back. Halfway through, he stops. Something keeps counting.'],
+ ['crawler',598,'Service tag','Locker three','Rime recorder No. 3 · 1966. Brush ice from the gauge at dawn. Return to the brass contacts under the lower bunk. In pencil, below the printed instructions, “Holt has turned the contacts round twice now. It still parks facing his pillow.”'],
  ['river',-18712,'River history','Two Baskets and the Carry','Reed Water families call the landing Two Baskets, for the paired fish weirs, and the passage uphill the Carry. We renew the willow ribs together every spring. The freight road cut across our portage. Our crews still count the first run here each year. — Reed Water river council, 2042'],
  ['span',510,'Bridge','Two Baskets Bridge','The river council and the Historical Society rebuilt the foot crossing together in 1974. From the crown you can see the two willow weirs that gave this bend its name.'],
  ['bridge',451,'Railway','Broken trestle','The approach rails end in midair. The flood took out the central span. Follow the intact path on the west side up to the discovery bar.'],
@@ -98,7 +102,8 @@ const objects=[
 export const records=[...objects.map(([id,m,kind,name,text])=>{
  // Town Hall and the Benevolent Hall face lots at the same chainage.
  const lot=id==='census'?lots.lotE109:id==='hall'?lots.lotW235:plotAt(m)
- return {id,m,kind,name,text,lot:lot?.id,...at(m,lot?lot.side*13.5:kind==='1974 plaque'?3:0)}
+ if(id==='crawler')return {id,m,kind,name,text,lot:bunker.id,x:bunker.x-.4,z:bunker.z-4.5}
+ return {id,m,kind,name,text,lot:lot?.id,...(lot?{x:lot.x+lot.side*2.5,z:lot.z}:at(m,kind==='1974 plaque'?3:0))}
 }),...graves]
 // A drawer or an exposed foundation at every remaining address.
 const townFinds={

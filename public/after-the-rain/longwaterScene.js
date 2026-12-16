@@ -5,7 +5,7 @@ import {rangerScene} from './rangerScene.js'
 import {station,range} from './listening.js'
 import {listeningScene} from './listeningScene.js'
 import {animalParts} from './lastChanceWildlife.js'
-import {inTown,lastChance,deckHeight,grade} from './lastChance.js'
+import {inTown,lastChance,deckHeight,grade,stairCut,bunker} from './lastChance.js'
 import {drawLastChance} from './lastChanceScene.js'
 import {auroraGLSL} from './aurora.js'
 import {forestScenery} from './forestScenery.js'
@@ -149,7 +149,9 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[],
    const a=!onTrail&&!ice&&(!winter||works.at(u,v))&&(size<=512||works.at(u,v))&&y>3&&stand(u,v,r,y)
    tint.set(a?a.floor:col).multiplyScalar((.57+hash(u,v)*.53)*(a?.closed?.54:1))
    colors.push(tint.r,tint.g,tint.b);vert.push(u,y,v);uv.push((u-x)/8,(v-z)/8)
-   if(i&&j)indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
+   // Omit only the two quads above the stairwell. The intact terrain
+   // over the room is its roof. Coarser flight tiles keep the surface.
+   if(i&&j&&!(step===4&&stairCut(u-2,v-2)))indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
   }
   // Edge skirts hide differences in resolution at terrain tile seams.
   for(let j=0;j<=n;j++)for(const [i,d] of [[j,1],[n*(n+1)+j,1],[j*(n+1),n+1],[j*(n+1)+n,n+1]]){
@@ -168,7 +170,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[],
    for(let i=x;i<x+size;i+=spacing)for(let j=z;j<z+size;j+=spacing){
     const u=i+1+hash(i,j)*(spacing-2),v=j+1+hash(i,j,5)*(spacing-2)
     const y=groundAt(u,v),r=region(u,v),q=hash(i,j,17)
-    if(y<1||onRoad(u,v)||turnout(u,v)||inTown(u,v)&&abs(u-lastChance.x)<(v<8950&&v>8880||v>27872||v<8735&&v>8650?32:17)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||abs(u-bunker.x)<7&&abs(v-bunker.z)<8||inTown(u,v)&&abs(u-lastChance.x)<(v<8950&&v>8880||v>27872||v<8735&&v>8650?32:17)||marks.some(p=>onCircuit(p,u,v)||hypot(u-p.x,v-p.z)<(p===station?26:p.use!=null?32:p.r===6||p.r===2||p.r===5?29:16)||p.r===0&&abs(u-p.x-3*sin((v-p.z)*.052))<2.2&&abs(v-p.z)<60))continue
     const a=stand(u,v,r,y)
     const tall=y<1070&&q>(a?1-a.density:r===5?.77:r===7?.36:.09)
     if(a&&size===128&&hash(i,j,74)<a.logs){
@@ -225,7 +227,7 @@ export function createView(canvas,state,season,berry=()=>null,low=false,cars=[],
    const gap=software?8:4
    for(let i=x;i<x+size;i+=gap)for(let j=z;j<z+size;j+=gap){
     const u=i+hash(i,j,49)*3,v=j+hash(i,j,44)*3,y=groundAt(u,v)
-    if(y<1||onRoad(u,v)||turnout(u,v)||inTown(u,v)&&abs(u-lastChance.x)<16||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
+    if(y<1||onRoad(u,v)||turnout(u,v)||abs(u-bunker.x)<7&&abs(v-bunker.z)<8||inTown(u,v)&&abs(u-lastChance.x)<16||y>1020||hash(i,j,29)<.26||marks.some(p=>onCircuit(p,u,v)|| (p===station?hypot(p.x-u,p.z-v)<21:p.use!=null?hypot(p.x-u,p.z-v)<28:abs(u-p.x-3*sin((v-p.z)*.052))<1.7)))continue
     const groundCover=stand(u,v,region(u,v),y)
     if(groundCover&&hash(i,j,26)>groundCover.browse)continue
     const s=.34+hash(i,j,90)*.77

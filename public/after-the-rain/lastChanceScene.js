@@ -1,7 +1,8 @@
+import {drawBunker} from './chanceBunker.js'
 import {span} from './spruceSpan.js'
 import {furnish,landscape} from './chanceScenery.js'
 import * as T from './three.js'
-import {lastChance,buildings,inTown} from './lastChance.js'
+import {lastChance,buildings,bunker,inTown} from './lastChance.js'
 import {hash} from './longwater.js'
 
 const {PI,abs}=Math
@@ -16,13 +17,13 @@ export function drawLastChance({group,put,cube,stone,cone,winter,height},x,z,siz
  const near=size<=256
  const snow=winter?0xe4edee:0x475344
  const box=(u,h,v,w,d,l,color,rx=0,ry=0,rz=0)=>put(cube,color,u,Y+h,v,w,d,l,rx,ry,rz)
- function paint(label,u,h,v,w,d,yaw=0){
+ function paint(label,u,h,v,w,d,yaw=0,stencil=false){
   if(!near||!label)return
   const c=document.createElement('canvas');c.width=768;c.height=128
   const g=c.getContext('2d')
-  g.fillStyle='#473e32';g.fillRect(0,0,768,128)
+  g.fillStyle=stencil?'#333e35':'#473e32';g.fillRect(0,0,768,128)
   g.fillStyle=g.strokeStyle='#e2c38c';g.lineWidth=4;g.strokeRect(7,7,754,114)
-  g.textAlign='center';g.font='bold 81px Georgia,serif';g.fillText(label,384,92,710)
+  g.textAlign='center';g.font=stencil?'bold 95px monospace':'bold 81px Georgia,serif';g.fillText(label,384,92,710)
   for(let j=0;j<1700;j++){
    g.fillStyle=j%2?'#221b1455':'#d9bc8540'
    g.fillRect(hash(j,2)*768,hash(j,5)*128,hash(j,7)*35,hash(j,6)*3)
@@ -80,6 +81,7 @@ export function drawLastChance({group,put,cube,stone,cone,winter,height},x,z,siz
   const {x:u,z:v,w,side:s,floors,sign,color}=b
   if(!owns(u,v))continue
   Y=height(u,v)
+  if(b===bunker){drawBunker({b,box,rock,paint,winter,near});continue}
   const face=u-s*4,H=floors*3.44
   box(u,.08,v,8,.35,w,winter&&!floors?snow:dark)
   if(winter&&(!floors||b.m===-68||b.m===321))for(let j=0;j<9;j++)rock(u+s*2,.29,v-w*.32+j*w*.08,1.2,.41,.85,snow)
