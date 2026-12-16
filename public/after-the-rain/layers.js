@@ -109,7 +109,7 @@ export function floatingCells(plan,p={w:17,d:14}){
   const base=j*bays,prior=plan.layers[j-1]
   // Untransformed cells align exactly. With offsets or turns the fit
   // scale also depends on the occupied footprint of each floor.
-  const aligned=!j||(!l.angle&&!prior.angle&&!l.x&&!prior.x&&!l.z&&!prior.z&&
+  const aligned=!j||((l.size??1)===(prior.size??1)&&!l.angle&&!prior.angle&&!l.x&&!prior.x&&!l.z&&!prior.z&&
    (l.kind==='rooms'?l.shape:'square')===(prior.kind==='rooms'?prior.shape:'square'))
   const current=aligned?null:footprint(p,l)
   if(!aligned&&!below)below=footprint(p,prior)
@@ -140,12 +140,13 @@ export function floatingCells(plan,p={w:17,d:14}){
  return floating
 }
 const between=(n,min,max)=>Number.isFinite(n)&&min<=n&&n<=max
-const layerKeys=Object.keys(newLayer())
+const layerKeys=[...Object.keys(newLayer()),'size']
 const planKeys=['layers','trim','cells','ground','link']
 function validLayer(l){
  if(!l||!Array.isArray(l.cells)||l.cells.length!==bays||!l.cells.some(Boolean)||
    !layerKinds.includes(l.kind)||!layerShapes.includes(l.shape)||
-   !between(l.x,-6,6)||!between(l.z,-6,6)||!between(l.angle,-360,360)||!between(l.slope,0,3))return false
+   !between(l.x,-6,6)||!between(l.z,-6,6)||!between(l.angle,-360,360)||!between(l.slope,0,3)||
+   ('size' in l&&!between(l.size,.5,1)))return false
  for(const code of l.cells)if(!Number.isInteger(code)||code<0||code>16)return false
  return Object.keys(l).every(key=>layerKeys.includes(key))
 }

@@ -1,9 +1,11 @@
+import {mountHandles} from './floorHandles.js'
 import {dragX,dragY} from './cameraDrag.js'
 import {feedbackButton} from './feedback.js'
 import {N,finishes,glazing,makePlan,peak,dominant,turnPlan,validPlan,unsupported} from './architecture.js'
 
 import {toLayers,newLayer,syncLayers,cutRange,cellCode,material,glass,layerCounts,floatingCells} from './layers.js'
 import {kinds,blueprints,blueprint,blueprintNotes} from './layerModules.js'
+import {drawStarter} from './starterModels.js'
 import {layerFrame,shapes} from './layerTransform.js'
 import {modulePlots} from './modulePlots.js'
 import {mountGround} from './layerGround.js'
@@ -32,12 +34,12 @@ function sliders(p){
   const limit=Math.round(n*100)/100
   return [id,label,-limit,limit,.05]
  }
- return [['angle','Rotation',-360,360,1],shift('x','Sideways',x),shift('z','Streetward',z),['slope','Roof rise',0,3,.25]]
+ return [shift('x','Sideways',x),shift('z','Streetward',z),['slope','Roof rise',0,3,.25]]
 }
 const options=list=>list.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')
 
 // Work on a private copy. Only "Use design" returns the new proposal to the desk.
-export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,siteContext}){
+export function openDesk(p,{preview,finish,projectFloor,orbit,zoom,frame,civic,exitPractice,siteContext}){
  const dialog=document.createElement('dialog')
  dialog.id='architect'
  dialog.setAttribute('aria-label','Draw architecture')
@@ -50,7 +52,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
    <small>Architect’s desk &nbsp; / &nbsp; ${civic?.name||'Upper floors'}</small>
    <h2>Draw architecture</h2>
    <div class="tools layerIntro" hidden>
-    <button data-do="layers">Edit floor by floor</button><button data-do="ideas">Starter designs</button>
+    <button data-do="ideas">Starter designs</button><button data-do="layers">Edit floor by floor</button>
    </div>
    <div class="layerTabs" role="group" aria-label="Layer tools" hidden>
     <button data-tab="draw">Draw</button><button data-tab="form">Shape</button>
@@ -74,36 +76,50 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
    <label class="legacyHeight"><span class="heightTitle">Floors</span><input type="range" min="1" max="24" value="${Math.min(24,p.h+2)}"><output></output></label>
    <label class="cutThrough" hidden>Erase through<select aria-label="Erase through floor"></select></label>
    <div class="swatches">${finishes.map((m,i)=>'<button style="--chip:'+colors[i]+'" data-mat="'+i+'">'+m+'</button>').join('')}</div>
-   <div class="details">
-    <select class="windows" aria-label="Windows">${options(glazing)}</select>
-    <label>Trim <input type="color" aria-label="Trim color"></label>
-   </div>
    <div class="paper">
     <div class="drawingGrid">${Array.from({length:N*N},(_,i)=>'<button data-cell="'+i+'"></button>').join('')}</div>
     <small class="gridCaption">Street &nbsp; / &nbsp; ${civic?'Main entrance':'Storefront'}</small>
    </div>
    <p class="how"></p>
+   <details class="finishOptions">
+    <summary>Windows &amp; trim</summary>
+    <div class="details">
+     <select class="windows" aria-label="Windows">${options(glazing)}</select>
+     <label>Trim <input type="color" aria-label="Trim color"></label>
+    </div>
+   </details>
    </div>
    <div class="layerInputs floorForm" hidden>
+    <p class="handleHelp">Drag the handles on the building to move, turn or resize this floor.</p>
     <label>Module<select data-field="kind">${namedOptions(kinds)}</select></label>
     <label class="footprint">Footprint<select data-field="shape">${namedOptions(shapes)}</select></label>
-    ${sliders(p).map(([id,title,min,max,step])=>'<label class="adjust-'+id+'">'+title+'<input type="range" data-adjust="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output></output></label>').join('')}
-    <div class="tools layerTools">
-     <button data-do="centerFloor">Reset position</button>
-     <button data-do="repeatTurn">Twist stack</button>
+    <div class="turnField">
+     <label for="floorAngle">Rotation</label>
+     <button data-do="backDegree" aria-label="Rotate back five degrees">−5°</button>
+     <input id="floorAngle" data-adjust="angle" type="number" min="-360" max="360" step="1" aria-label="Rotation in degrees" aria-describedby="twistHint">
+     <button data-do="nextDegree" aria-label="Rotate forward five degrees">+5°</button>
     </div>
-    <p>Twist stack uses this floor’s rotation as the step between floors, starting with floor 1 at 0°.</p>
-    <p class="slopeHelp"></p>
+    <div class="tools layerTools">
+     <button data-do="centerFloor" title="Reset position, size and rotation">Reset transform</button>
+     <button data-do="repeatTurn" aria-describedby="twistHint">Twist stack</button>
+    </div>
+    <p id="twistHint"></p>
+    <details class="precision">
+     <summary>Position &amp; roof</summary>
+     ${sliders(p).map(([id,title,min,max,step])=>'<label class="adjust-'+id+'">'+title+'<input type="range" data-adjust="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output></output></label>').join('')}
+     <p class="slopeHelp"></p>
+    </details>
    </div>
    <div class="streetPage" hidden>
     <div class="floorLinks"></div><div class="layerGround"></div>
    </div>
    <div class="ideasPage" hidden>
-    <p>Choose a starting point for this site. Undo restores your previous design.</p>
-    <div class="layerIdeas">${Object.entries(blueprints).map(([id,label])=>'<button data-preset="'+id+'"><b>'+label+'</b><span>'+blueprintNotes[id]+'</span></button>').join('')}</div>
+    <p>Pick a design to edit. Undo restores your last plan.</p>
+    <div class="layerIdeas">${Object.entries(blueprints).map(([id,label])=>
+     '<button data-preset="'+id+'" title="'+blueprintNotes[id]+'"><canvas aria-hidden="true"></canvas><b>'+label+'</b></button>'
+    ).join('')}</div>
    </div>
-   <div class="tools">
-    <button data-do="undo">Undo</button><button data-do="redo">Redo</button>
+   <div class="tools gridActions">
     <button data-do="rotate">Rotate</button><button data-do="fill">Fill</button><button data-do="blank">Clear</button>
    </div>
 
@@ -119,7 +135,11 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
    </details>
   </div>
   <footer><div class="live" aria-live="polite"></div>
-   <div class="tools"><button data-do="cancel">Cancel</button><button data-do="use">Use design</button></div>
+   <div class="tools">
+    <button data-do="undo" title="Undo" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M4 11h10q7 0 7 8"/></svg></button>
+    <button data-do="redo" title="Redo" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m5-6H10q-7 0-7 8"/></svg></button>
+    <button data-do="cancel">Cancel</button><button data-do="use">Use design</button>
+   </div>
   </footer>
  </section>`
  document.body.append(dialog)
@@ -128,10 +148,25 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
  const cmd=id=>$('[data-do="'+id+'"]'),pad=$('.orbitPad')
  let plan=structuredClone(p.plan||makePlan(p,civic)),mat=p.mat,tool=civic&&lastTool==='lift'?'build':lastTool,stroke=null,pending=0
  let saved=savedPlans(),past=[],future=[]
+ // Build thumbnails only when the gallery is requested. One model per
+ // animation frame keeps the editor responsive on slower phones.
+ let galleryFrame=0,drawn=0
+ function paintGallery(){
+  galleryFrame=0
+  if(tab!=='ideas')return
+  const buttons=all('[data-preset]'),button=buttons[drawn]
+  if(!button)return
+  drawStarter(button.querySelector('canvas'),button.dataset.preset,p)
+  if(++drawn<buttons.length)galleryFrame=requestAnimationFrame(paintGallery)
+ }
  const floorSelect=$('[data-floor]'),cutSelect=$('.cutThrough select')
  let level=1,tab='draw',through=1,issue='',adjusting=null
  const active=()=>plan.layers?.[level-1]
  const canLayer=!!siteContext&&!civic
+ const handles=canLayer&&projectFloor?mountHandles(dialog,pad,p,projectFloor,{
+  begin(){endAdjustment();return snapshot()},
+  refresh,commit(before){remember(before);refresh()}
+ }):null
  const refreshGround=canLayer?mountGround($('.layerGround'),()=>plan,edit):null
  windows.value=plan.cells.find(([n])=>n)?.[2]??0
  if(civic)$('[data-tool="lift"]').remove()
@@ -160,12 +195,14 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   $('.floorForm').hidden=!form
   $('.streetPage').hidden=tab!=='street'
   $('.ideasPage').hidden=tab!=='ideas'
+  if(tab==='ideas'&&!galleryFrame&&drawn<Object.keys(blueprints).length)galleryFrame=requestAnimationFrame(paintGallery)
+  $('.gridActions').hidden=!paint
   $('.drawingPage').hidden=!paint
   $('.legacyHeight').hidden=layered
   if(!civic)$('[data-tool="lift"]').hidden=layered
-  for(const id of ['fill','rotate','blank'])cmd(id).hidden=!paint
   if(!layered){
    cmd('ideas').textContent=tab==='ideas'?'Back to grid':'Starter designs'
+   cmd('ideas').setAttribute('aria-expanded',tab==='ideas')
    $('.gridCaption').textContent='Street / '+(civic?'Main entrance':'Storefront')
    return
   }
@@ -179,19 +216,30 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   cmd('down').disabled=level===1
   cmd('up').disabled=level===n
   cmd('addFloor').disabled=cmd('copyFloor').disabled=n>=24
-  cmd('deleteFloor').disabled=cmd('repeatTurn').disabled=n===1
+  cmd('deleteFloor').disabled=n===1
   $('.gridCaption').textContent='Street · Floor '+level+' of '+n+' · '+kinds[active().kind]
   if(form){
    const l=active()
    for(const b of all('[data-field]'))b.value=l[b.dataset.field]
    for(const b of all('[data-adjust]')){
     const id=b.dataset.adjust
-    b.value=l[id]
-    $('.adjust-'+id+' output').textContent=b.value+(id==='angle'?'°':' m')
+    if(b!==document.activeElement||id!=='angle')b.value=l[id]
+    if(id!=='angle')$('.adjust-'+id+' output').textContent=b.value+' m'
    }
+   const step=plan.layers[1]?.angle
+   const twisted=step&&plan.layers.every((floor,i)=>floor.angle===(i*step)%360)
+   cmd('backDegree').disabled=l.angle<=-360
+   cmd('nextDegree').disabled=l.angle>=360
+   cmd('repeatTurn').disabled=n===1||!(l.angle%360)||!!twisted
+   $('#twistHint').textContent=n===1?'Duplicate this floor to start a twist.':
+    twisted?'Twisted '+step+'° per floor. Change the rotation to try a new step.':
+    l.angle%360?'Start at 0° and turn each floor by '+l.angle+'°. The top reaches '+((n-1)*l.angle%360)+'°.':
+    'Set a rotation first. Try +5° to start a gentle twist.'
    $('.footprint').hidden=l.kind!=='rooms'
-   $('.adjust-slope').hidden=l.kind==='rooms'?level!==n:!['cottages','greenhouse','canopy'].includes(l.kind)
-   $('.slopeHelp').textContent=l.kind==='rooms'?'Roof rise tilts the top floor’s roof. The footprint scales to stay within the lot.':'Use Draw to set the occupied bays of this module.'
+   const slope=l.kind==='rooms'?level===n:['cottages','greenhouse','canopy'].includes(l.kind)
+   $('.adjust-slope').hidden=!slope
+   $('.precision summary').textContent=slope?'Position & roof':'Position'
+   $('.slopeHelp').textContent='The floor shrinks to stay inside the lot.'
   }
   if(tab==='street'){
    linkEditor($('.floorLinks'),siteContext,proposal(),link=>edit(()=>{
@@ -207,6 +255,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   level=Math.min(plan.layers?.length||1,level)
   if(active()&&tool==='lift')tool='build'
   updatePage();tools()
+  handles?.(tab==='form'?active():null,level)
   const h=peak(plan),layer=active(),floating=layer?floatingCells(plan,p):unsupported(plan)
   const missing=layer?layerCounts(plan).indexOf(0):-1
   const first=layer&&floating.size?1+Math.floor(floating.values().next().value/(N*N)):0
@@ -246,7 +295,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   $('.heightTitle').textContent=tool==='lift'?'Start floor':'Top floor'
   $('.legacyHeight output').textContent=range.value
   $('.cutThrough').hidden=!active()||tool!=='cut'
-  $('.swatches').hidden=$('.details').hidden=!!active()&&tool==='cut'
+  $('.swatches').hidden=$('.finishOptions').hidden=tool==='cut'||tool==='lift'
   cmd('fill').textContent=tool==='cut'?'Erase all':tool==='lift'?'Lift all':tool==='finish'?'Reclad all':'Fill'
   if(active()){
    $('.how').textContent=tool==='cut'?'Erase a bay on this floor or through a range. Stripes show the occupied grid below.':
@@ -358,13 +407,21 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
  pad.onlostpointercapture=()=>{drag=null}
  pad.onwheel=e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0013))}
  function close(use){
-  cancelAnimationFrame(pending)
+  handles?.(null)
+  cancelAnimationFrame(pending);cancelAnimationFrame(galleryFrame)
   dialog.close();dialog.remove()
   finish(use?proposal():null)
  }
  dialog.oncancel=e=>{e.preventDefault();close(false)}
  dialog.onkeydown=e=>e.stopPropagation()
- dialog.onpointerup=dialog.onpointercancel=dialog.onfocusout=()=>{
+ dialog.onpointerup=dialog.onpointercancel=()=>{
+  if(adjusting){endAdjustment();refresh()}
+ }
+ dialog.onfocusout=e=>{
+  if(e.target.dataset.adjust==='angle'&&active()){
+   e.target.value=active().angle
+   if(!adjusting)updatePage()
+  }
   if(adjusting){endAdjustment();refresh()}
  }
  dialog.oninput=e=>{
@@ -372,6 +429,12 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   const b=e.target
   if(b===range)tools()
   if(b===color||b.dataset.adjust){
+   if(b.dataset.adjust==='angle'){
+    if(b.value===''||!Number.isInteger(+b.value)||Math.abs(+b.value)>360){
+     $('#twistHint').textContent='Enter whole degrees between −360° and 360°.'
+     return
+    }
+   }
    adjusting??=snapshot()
    if(b===color)plan.trim=color.value
    else active()[b.dataset.adjust]=+b.value
@@ -436,8 +499,15 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
     plan.layers.splice(level-1,1)
     through=level=Math.min(level,plan.layers.length)
    })
-   if(id==='centerFloor')edit(()=>Object.assign(active(),{x:0,z:0,angle:0}))
-   if(id==='repeatTurn')edit(()=>{
+   if(id==='centerFloor')edit(()=>{
+    Object.assign(active(),{x:0,z:0,angle:0})
+    delete active().size
+   })
+   if(id==='nextDegree'||id==='backDegree')edit(()=>{
+    const l=active()
+    l.angle=Math.max(-360,Math.min(360,l.angle+(id==='nextDegree'?5:-5)))
+   })
+   if(id==='repeatTurn'&&!cmd('repeatTurn').disabled)edit(()=>{
     const angle=active().angle
     plan.layers.forEach((l,i)=>l.angle=(i*angle)%360)
    })

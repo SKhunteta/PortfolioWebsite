@@ -40,6 +40,8 @@ export function layerFrame(p,l){
   if(abs(pz)>1e-8)scale=min(scale,(d-Math.sign(pz)*z)/abs(pz))
  }
  if(scale>1-1e-8)scale=1
+ // Resize inside the fitted envelope so no drag can cross the parcel boundary.
+ scale*=l.size??1
  return {x,z,a:angle,angle,scale,w:p.w*scale,d:p.d*scale,
   point:(u,v)=>[x+u*c+v*s,z+v*c-u*s]}
 }

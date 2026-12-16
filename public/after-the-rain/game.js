@@ -4,6 +4,7 @@ import {open as openCollection} from './lanternView.js'
 import * as machine from './firstMachine.js'
 import {cameraToAtlas,planHeight,aerialAngles,wheelFactor,revealCamera} from './atlasZoom.js'
 import {dragX,dragY,dragOptions,setDragOption} from './cameraDrag.js'
+import {obscuresDesign,outsideDesign} from './designView.js'
 import {worldToLocal as atlasLocal} from './atlasGeo.js'
 import {planEV,roadside,evPose,stationSeam} from './evRoute.js'
 import {roadTraffic,driving as drivingTrip,crossesDrive} from './roadTraffic.js'
@@ -423,6 +424,7 @@ function prepare(item,stat){
  x0=min(x0,a[i]);x1=max(x1,a[i]);y0=min(y0,a[i+1]);y1=max(y1,a[i+1]);z0=min(z0,a[i+2]);z1=max(z1,a[i+2])
  }
  item.cx=stat?(x0+x1)/2:0;item.cy=stat?(y0+y1)/2:0;item.cz=stat?(z0+z1)/2:0
+ if(stat){item.hx=(x1-x0)/2;item.hy=(y1-y0)/2;item.hz=(z1-z0)/2}
  item.rad=hypot(max(x1-item.cx,item.cx-x0),max(y1-item.cy,item.cy-y0),max(z1-item.cz,item.cz-z0))
  if(item.stream||!stat||item.n<60||ptr+item.n*80>mem.byteLength)return
  let n=r.simplify(item.p,item.n,ptr,.17)
@@ -2195,6 +2197,18 @@ function rebuildChunk(key,hash,make){
  }
 }
 let visibleWorld=[],reflectedWorld=[],visibleActors=[],reflectedActors=[]
+function designTarget(){
+ if(!sketching&&(mode!==1||panel!=='design'))return
+ const p=drawing?.p||draft
+ if(!p||!(p.style<4||p.plan))return
+ const h=p.style<4?4.2+p.h*3.18:p.h*3.5+.4
+ if(drawing){
+  const [x,z,w,d]=footprint(p)
+  return {x,z,w,d,h}
+ }
+ const c=coords[selected]
+ return {x:siteX(c,p),z:siteZ(c,p),w:p.d/2,d:p.w/2,h}
+}
 const mirrorHeight=()=>away()?(atSea(state.north)?-5:-.7):(excursion?.kind==='humpbacks'||excursion?.kind==='fishing')?excursion.frame.water:0
 function selectVisible(quick){
  const reflection=2*mirrorHeight()
@@ -2207,8 +2221,10 @@ function selectVisible(quick){
  }
  const j=roadTrip?.scenery?roadTrip:null
  const scene=j?(pos.z>760?j.scenery:world.concat(j.scenery)):world
+ const target=designTarget()
  for(let o of scene){
  if(j&&o.approach)continue
+ if(target&&(o.tower||o.plot!=null||o.site!=null&&(drawing||o.site!==selected))&&obscuresDesign(pos,target,o))continue
  if(o.tidal&&gpu){visibleActors.push([o,0,tideOffset(state,town),0,0]);continue}
  let x=o.cx,y=o.cy,z=o.cz,rad=o.rad
  if(town&&!j&&Math.abs(z-pos.z)>(following||excursion?.kind==='airliner'?530:175)+rad)continue
@@ -4363,6 +4379,8 @@ function refreshDesk(){
  const funding=projectQuote(state,quote.cost,financed&&!tutorial)
  button.textContent='Commission · '+roadMoney(funding.now)+(funding.loan?' now':'')+' / '+quote.seconds+' s'+(quote.discount?' · local timber saves '+money(quote.discount):'')
  $('#commissionIssue').textContent=reason
+ // Keep a valid quote within reach without covering an unchanged city's controls.
+ button.hidden=reason.startsWith('Same design')
  const list=state.lots.map((v,i)=>i===selected?draft:v)
  const next=survey(list,streetWidth)
  $('#forecast').innerHTML=forecast(next)
@@ -5034,7 +5052,7 @@ function editor(i,assist=false){
  dismiss();review=null;selected=i;draft={...cityProject(i)};proposed=null;preferred='Self';page=0
  state.taste.visits[i]=(state.taste.visits[i]||0)+1
  curbDraft=state.frontWidths?.[i]??state.street
- panel='design';orbitDrag=false;focusSite();show()
+ panel='design';orbitDrag=false;focusSite();show();$('#panel').scrollTop=0
  if(assist&&!draft.protected&&!state.jobs.find(j=>j.i==i))propose('Pip')
 }
 // Leasing and public review. No preview mutates an occupied address.
@@ -5183,13 +5201,18 @@ function sketch(){
  function frame(q){
   const c=drawing?q:coords[selected],a=drawing?q.r*PI/2:c.angle
   const height=4.2+q.h*3.18
-  aim.set(c.x,Math.min(37,height*.44),drawing?c.z:siteZ(c,q))
+  aim.set(drawing?c.x:siteX(c,q),Math.min(37,height*.44),drawing?c.z:siteZ(c,q))
   tilt=.59;azimuth=-a+.63
   radius=sketchRadius(q)
  }
  let lastHeight=p.h
  openDesk(p,{
   siteContext:town||drawing||civic?null:{state,index:selected,coords,lots:state.lots,street:streetWidth},
+  projectFloor(x,y,z){
+   const c=coords[selected],a=c.angle
+   const [u,v,depth]=project(siteX(c,p)+x*cos(a)+z*sin(a),y,siteZ(c,p)+z*cos(a)-x*sin(a))
+   return [u*innerWidth/W,v*innerHeight/H,depth]
+  },
   civic,frame,orbit:(dx,dy)=>{azimuth+=dx*.008;tilt=clamp(tilt+dy*.006,.07,1.51)},
   exitPractice:tutorial?endLesson:null,
   zoom:k=>radius=clamp(radius*k,8,230),
@@ -5682,8 +5705,12 @@ function show(){
  else if(panel==='postcards')html+=postcardPanel()
  else if(panel=='design'){
  let p=draft,busy=state.jobs.find(j=>j.i==selected)
- html+='<small>Architect’s desk &nbsp; / &nbsp; '+String(selected+1).padStart(2,'0')+'</small>'+choose('parcel',state.lots.map((_,i)=>cityName(i)),selected,'full')+nameField(siteNames[selected],true)+
-   '<div class="buttons">'+btn('panDrag',orbitDrag?'Drag to orbit · Switch to pan':'Drag to pan · Switch to orbit')+btn('recenter','Recenter')+'</div><div class="buttons">'+btn('spinLeft','↶ Orbit left')+btn('spinRight','Orbit right ↷')+'</div>'
+ html+='<small>Architect’s desk &nbsp; / &nbsp; '+String(selected+1).padStart(2,'0')+'</small>'+choose('parcel',state.lots.map((_,i)=>cityName(i)),selected,'full')
+ const editable=!busy&&!p.protected&&!exitAt(state.region,0,p,selected)
+ const canSketch=editable&&(p.style<4||vacantSite(p)||facility(p,0))
+ if(editable&&page===0)html+=field('Design',designPicker(p,false,styles,!!coords[selected].frontage))+(canSketch?sketchLink(p):'')
+ html+='<details class="siteTools"'+(el.querySelector('.siteTools')?.open?' open':'')+'><summary>Name &amp; camera</summary>'+nameField(siteNames[selected],true)+
+   '<div class="buttons">'+btn('panDrag',orbitDrag?'Drag to orbit · Switch to pan':'Drag to pan · Switch to orbit')+btn('recenter','Recenter')+'</div><div class="buttons">'+btn('spinLeft','↶ Orbit left')+btn('spinRight','Orbit right ↷')+'</div></details>'
  html+=pipMemory.site(state,selected)
  if(!busy)html+='<div id="garageAccess">'+garageLink(p)+'</div>'
  if(busy)html+='<p>Construction underway. The site will reopen shortly.</p>'+btn('economy','View works','action')
@@ -5697,7 +5724,7 @@ function show(){
  if(tenantFirm(state.lots[selected],0))html+='<p>'+tenantFirm(state.lots[selected],0).name+' leases this storefront. Changing its use ends the lease.</p>'
  html+='<div class="tabs">'+['Building','Grounds','Studio'].map((s,i)=>btn('page'+i,s,page==i?'active':'')).join('')+'</div>'
  if(!tutorial)html+='<div id="projectFunding"></div>'
- if(page===0)html+=field('Design',designPicker(p,false,styles,!!coords[selected].frontage))+sketchLink(p)
+ if(page===0&&!canSketch)html+=sketchLink(p)
  if(page===0&&foodType(p,0))html+=foodSummary(p)+'<div class="buttons">'+btn('protect','Preserve original')+btn('demo','Demolish')+'</div>'
  else if(page===0){
   const maxDepth=siteDepth(selected)
@@ -5730,8 +5757,9 @@ function show(){
  else if(original.style<4||original.style===7)html+='<p>Relocation needs an available surface lot at least '+original.d+' m deep. No matching site is free.</p>'
  }
  html+='<hr><div id="forecast"></div><p>Pip, your design assistant, can replace this preview with a new idea. Nothing is built until you choose Commission.</p><div class="buttons">'+btn('suggest','Preview Pip’s design')+btn('resetDraft','Revert preview')+'</div>'+
-  '<div class="projectWarning" id="paybackWarning"></div><div id="commissionIssue" role="status"></div>'+(!state.speed?btn('resumeDesk','Resume clock','action'):'')+
-  btn('submit','Commission','primary','disabled aria-describedby="commissionIssue"')
+  '<div class="projectWarning" id="paybackWarning"></div>'+(!state.speed?btn('resumeDesk','Resume clock','action'):'')+
+  '<div class="commissionBar"><div id="commissionIssue" role="status"></div>'+
+  btn('submit','Commission','primary','disabled aria-describedby="commissionIssue paybackWarning"')+'</div>'
  }
  }else if(panel=='economy'){
  metrics=survey() // A grant or commission can change the headroom before the next settlement.
@@ -6164,6 +6192,10 @@ function camera(dt){
  const portrait=innerWidth<=680&&innerHeight>innerWidth
  const down=portrait?(sketching ? .304 : (panel==='design'||hallDraft) ? .35 : 0):0
  yaw+=angleDelta(azimuth+offset,yaw)*ease;pitch+=(-tilt-down-pitch)*ease
+ if(sketching){
+  const target=designTarget()
+  if(target)outsideDesign(pos,target,aim,yaw-offset,tilt)
+ }
  turnGoal=yaw;lookGoal=pitch
  }
 }

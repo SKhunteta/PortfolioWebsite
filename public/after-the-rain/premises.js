@@ -38,7 +38,9 @@ export function spaces(p){
    const fraction=p.plan?p.plan.cells.filter(([h,,,b])=>h>=level&&b<level).length/36:1
    area=p.w*(p.d-(p.r!=null?p.set||0:0))*fraction
   }
-  if(Math.round(area)>0)units.push({j:count+level-1,layout:4,area:Math.round(area),label:'Office floor '+level})
+  // Classic and layered grids multiply fractional bay areas in a different order.
+  const metres=Math.round(area+1e-9)
+  if(metres>0)units.push({j:count+level-1,layout:4,area:metres,label:'Office floor '+level})
  }
  return units
 }

@@ -12,7 +12,24 @@ const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1e9
 const leaseDays=365
 export const rentCapPercent=5,stressDays=90
 export const shares=[0,10,20,30,50,75,100]
-export const capacity=(p,id)=>!p?0:id?units(p):p.style===7?1:p.plan?.layers?Math.round(residentialArea(p,upper(p))/56):p.style<4&&upper(p)<p.h?max(1,round((floorArea(p,true)-officeArea(p))/56)):0
+// Keep the original storefront's first-floor allowance when changing desks.
+// Hand-painted streets have their own ground layout. Only their actual
+// residential modules above it can house people.
+const originalFront=p=>!p.plan.ground||p.plan.ground.every(cell=>cell===2)
+const existingUnits=new WeakMap()
+// Summing a series of fractional bays can fall a few ulps below half a unit.
+const homesForArea=area=>round(area/56+1e-9)
+export function capacity(p,id){
+ if(!p)return 0
+ if(id)return units(p)
+ if(p.style===7)return 1
+ const top=upper(p)
+ if(!(p.style<4&&top<p.h))return 0
+ if(!p.plan?.layers)return max(1,homesForArea(floorArea(p,true)-officeArea(p)))
+ if(!originalFront(p))return homesForArea(residentialArea(p,top))
+ if(!p.plan.layers.some((l,i)=>i>=top&&(l.kind==='rooms'||l.kind==='cottages')&&l.cells.some(Boolean)))return 0
+ return max(1,existingUnits.get(p)||0,homesForArea(residentialArea(p,1)-officeArea(p)))
+}
 export const protectedCount=(p,id)=>ceil(capacity(p,id)*(shares[p?.reserve]||0)/100)
 export const grant=(p,old,id)=>max(0,protectedCount(p,id)-protectedCount(old,id))*6
 const district=()=>({sites:[],displaced:0,returned:0,left:0,arrivals:0,wins:0,overruled:0,trend:[]})
@@ -57,10 +74,17 @@ export function initHousing(s,coords,lease){
   }
   stock(s,id).forEach((p,i)=>{
    if(!valid(p.reserve)||p.reserve>=shares.length)p.reserve=0
-   const n=capacity(p,id),r=register(),old=prev?.sites?.[i]
+   const r=register(),old=prev?.sites?.[i]
+   let n=capacity(p,id)
    d.sites.push(r)
    if(!n)return
    if(Array.isArray(old?.leases)&&valid(old.ask)&&old.leases.every(okTenant)){
+    // Older layered saves counted the first floor as housing. Honor occupied
+    // homes until redevelopment, without transferring them to new drafts.
+    if(!id&&p.plan?.layers&&originalFront(p)&&old.leases.length>n){
+     n=max(n,min(old.leases.length,round(residentialArea(p,upper(p))/56)))
+     existingUnits.set(p,n)
+    }
     r.leases=old.leases.slice(0,n)
     assignUnits(r,n)
     if(valid(old.addressId))r.addressId=old.addressId

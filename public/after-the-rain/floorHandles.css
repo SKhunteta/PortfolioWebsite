@@ -1,0 +1,22 @@
+#panel .siteTools summary{font-size:14px;color:#bed4db;cursor:pointer;padding:12px 0}
+#panel .siteTools .buttons button{white-space:normal}
+#panel .sketchLink{white-space:normal;background:#244541;color:#b4f2d8;border-color:#6ab69b88;font-weight:600}
+#panel .sketchLink:hover{background:#305a53}
+#panel:has(.commissionBar){scroll-padding-bottom:96px;padding-bottom:0}
+#panel .commissionBar{margin-top:10px;background:#14252d;padding:10px 0}
+#panel .commissionBar:has(button:not([hidden])){position:sticky;bottom:0;border-top:1px solid #90b2bf55;box-shadow:0 -8px 10px -8px #051015;z-index:2}
+#panel .commissionBar .primary{display:block;min-height:44px;margin:0;font-variant-numeric:tabular-nums}
+#panel .commissionBar .primary[hidden]{display:none}
+#panel .commissionBar .primary:disabled{opacity:.55}
+#panel .commissionBar #commissionIssue:not(:empty){margin:0 0 8px;line-height:1.35}
+@media(max-height:520px){
+ #panel .commissionBar:has(button:disabled){position:static}
+}
+#architect .floorHandles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#architect .floorHandles>svg{display:block;width:100%;height:100%;stroke:#acf8d8;stroke-width:2;filter:drop-shadow(0 1px 2px #04212d)}
+#architect .grips{position:absolute;top:0;left:0;width:192px;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;gap:2px;border:1px solid #9ae4cb9c;background:#0c242af5;border-radius:10px;box-shadow:0 4px 18px #0005}
+#architect .grips button{border:none;flex-direction:column;height:46px;gap:2px;font:600 12px system-ui;cursor:ew-resize;touch-action:none;color:#b5f5e0}
+#architect .grips button[data-grip=move]{cursor:move}
+#architect .grips button:hover,#architect .grips button.grabbing{background:#a3e6d0;color:#102027}
+#architect .gripReadout{grid-column:1/-1;text-align:center;font-size:12px;color:#fff1d0;font-variant-numeric:tabular-nums}
+#architect .grips svg{width:18px;height:18px;stroke-width:1.8;stroke-linecap:round}

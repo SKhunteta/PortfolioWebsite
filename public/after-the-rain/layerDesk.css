@@ -2,7 +2,11 @@
 #architect [hidden]{display:none!important}
 #architect .layerIntro{background:#203c43;padding:5px;border-radius:5px;margin:8px 0}
 #architect .layerIntro button{color:#bce9dc;border-color:#79b9ad70}
-#architect .layerIntro [data-do=layers]{flex:1.55}
+#architect .layerIntro [data-do=ideas]{background:#97d9c5;color:#10242a;font-weight:600}
+#architect .layerIntro [data-do=ideas]:after{content:"\203a";font-size:19px;line-height:1}
+#architect .layerIntro [data-do=layers]{flex:1.14}
+#architect .layerIntro [aria-expanded=true]:after{order:-1;transform:rotate(180deg)}
+#architect .layerIntro [data-do=ideas]:hover{background:#bbf3df}
 #architect .layerTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px}
 #architect .layerTabs [aria-pressed=true]{color:#10242a;background:#97d9c5;border-color:#97d9c5;font-weight:600}
 #architect .floorNav{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px}
@@ -13,10 +17,28 @@
 #architect .layerInputs input[type=range]{min-height:34px;touch-action:pan-y}
 #architect .layerInputs select{width:62%;flex:none;text-overflow:ellipsis}
 #architect .floorNav+div button{font-size:12px}
-#architect .layerIdeas{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#architect .layerIdeas button{display:block;text-align:left;padding:10px;background:#1c333c}
-#architect .layerIdeas b{display:block;color:#bce9dc}
-#architect .layerIdeas span{display:block;margin-top:3px;font-size:12px;color:#c3d5da;line-height:1.4}
+#architect .layerIdeas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#architect .layerIdeas button{display:block;overflow:hidden;text-align:center;background:#1c333c;border-radius:6px}
+#architect .layerIdeas button:is(:hover,:focus-visible){background:#284843;border-color:#97d9c5}
+#architect .layerIdeas canvas{
+ display:block;width:100%;aspect-ratio:15/11;height:auto;
+ background:radial-gradient(ellipse 40% 9% at 52% 89%,#4378765c,transparent),
+ linear-gradient(165deg,#e1ede1,#9ac2bf)
+}
+#architect .layerIdeas b{display:block;padding:7px 2px;font-size:13px;font-weight:600;color:#daf1e7}
+#architect .turnField{display:grid;grid-template-columns:minmax(0,1fr) 48px 76px 48px;gap:5px;align-items:center}
+#architect .turnField :is(input,button){color:#aff0da;background:#1f353e;border:var(--line);border-radius:4px;min-height:38px}
+#architect .turnField input{min-width:0;width:100%;font-size:16px;color:white;text-align:center;cursor:text;user-select:text}
+#architect .turnField button:hover{background:#315156}
+#architect .turnField label{margin:0}
+#architect .handleHelp{color:#b8e9dc}
+#architect #twistHint{min-height:2.9em}
+#architect .finishOptions,#architect .precision{border-block:var(--line)}
+#architect :is(.finishOptions,.precision) summary{padding-block:9px}
+#architect footer .tools{margin-bottom:0}
+#architect footer{flex-shrink:0}
+#architect footer :is([data-do=undo],[data-do=redo]){flex:0 0 42px;color:#aff0da;background:#1d373f}
+#architect footer [data-do=use]{flex:1.55}
 #architect .drawingGrid button.below{background:repeating-linear-gradient(135deg,#92c7c359 0 1px,transparent 1px 6px)}
 #architect .drawingGrid button:focus-visible{outline:2px solid white;outline-offset:-3px}
 #architect .problem{color:#ffd6ac}
@@ -27,11 +49,17 @@
  #architect .layerTabs{margin:0 0 5px}
  #architect .layerInputs select,#architect .floorNav select{font-size:16px}
  #architect .sketchBody:has(.layerTabs:not([hidden])){padding-inline:12px}
- #architect .layerIdeas button{padding:9px}
+ #architect .layerIdeas{gap:7px}
+ #architect .layerIntro button,#architect .layerTabs button{min-height:38px}
+ #architect .layerIdeas b{font-size:12px}
+ #architect .layerInputs label{min-width:0}
+ #architect .layerTools button{min-height:40px}
 }
 @media(max-width:370px),(max-height:540px) and (max-width:760px){
  #architect .layerTabs button,#architect .layerIntro button,#architect .tools button{font-size:12px}
  #architect .floorNav{grid-template-columns:34px minmax(0,1fr) 34px}
+ #architect .turnField{grid-template-columns:minmax(0,1fr) 42px 68px 42px}
+ #architect .layerIntro [data-do=ideas]:after{content:none}
 }
 /* Leave a touch target for scrolling alongside both paint grids. Swiping
    inside a grid intentionally paints even when the drawer is short. */
@@ -53,7 +81,7 @@
  #architect .paper{margin-inline:16px}
  #architect .drawingPage{display:flex;flex-direction:column}
  #architect .drawingPage>.paper{order:1}
- #architect .drawingPage>.details{order:2}
+ #architect .drawingPage>.finishOptions{order:4}
  #architect .drawingPage>.how{order:3}
  #architect section:has(.layerIntro:not([hidden]),.layerTabs:not([hidden])){max-height:59dvh}
  #architect .drawingGrid button{min-height:clamp(28px,3.6dvh,37px)}

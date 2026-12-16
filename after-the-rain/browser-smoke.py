@@ -78,6 +78,50 @@ def test_school_design(page):
     print('School recladding, 160 places, plan and independent drag preferences survived reload')
 
 
+def test_floor_editor(page):
+    def hittable(selector):
+        page.wait_for_function("""q => {
+            const e = document.querySelector(q)
+            if(!e) return false
+            const r=e.getBoundingClientRect()
+            return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }""", arg=selector)
+
+    act(page, 'buildMenu')
+    act(page, 'design')
+    hittable('[data-act=sketch]')
+    act(page, 'sketch')
+    page.wait_for_function("""()=>document.querySelector('#architect .live').textContent.includes('15 homes')""")
+    page.locator('[data-do=ideas]').tap()
+    assert page.locator('[data-preset] canvas').count() == 8
+    page.locator('[data-do=ideas]').tap()
+    page.locator('[data-do=layers]').tap()
+    page.locator('[data-tab=form]').tap()
+    hittable('[data-grip=turn]')
+    assert '15 homes' in page.locator('#architect .live').inner_text()
+    assert page.locator('[data-do=repeatTurn]').is_disabled()
+    grip = page.locator('[data-grip=turn]').bounding_box()
+    x, y = grip['x'] + grip['width']/2, grip['y'] + grip['height']/2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 38, y, steps=3)
+    page.mouse.up()
+    assert page.locator('#floorAngle').input_value() == '19'
+    page.locator('[data-do=undo]').tap()
+    assert page.locator('#floorAngle').input_value() == '0'
+    page.locator('[data-do=redo]').tap()
+    assert page.locator('#floorAngle').input_value() == '19'
+    page.locator('[data-do=use]').tap()
+    for w, h in [(320, 568), (844, 390), (390, 844)]:
+        page.set_viewport_size({'width': w, 'height': h})
+        hittable('[data-act=submit]')
+    act(page, 'submit')
+    act(page, 'hAccept')
+    hittable('[data-act=submit]')
+    assert page.locator('#panel').evaluate('e=>e.scrollTop') == 0
+    print('Floor gestures, touch undo, visible commission and revised quote passed')
+
+
 def test_game(browser, url):
     errors = []
 
@@ -599,6 +643,9 @@ def test_game(browser, url):
 
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 390, 'height': 844}) as context:
         test_school_design(load(context))
+
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 390, 'height': 844}) as context:
+        test_floor_editor(load(context))
 
     assert not errors, errors
 
