@@ -32,6 +32,19 @@ nav button:nth-child(5){margin-left:8px}nav button:nth-child(5):after{content:""
 #message{top:calc(var(--pad) + 65px);bottom:auto;font-size:14px;z-index:3;max-width:min(440px,80vw)}
 #panel{position:absolute;top:calc(var(--pad) + 66px);right:var(--pad);width:min(366px,94vw);max-height:calc(100% - var(--pad)*2 - 155px);overflow:auto;overscroll-behavior:contain;padding:23px;scrollbar-width:thin;scrollbar-color:#7e8685 transparent}
 #panel:empty{display:none}#panel:not(:empty){animation:enter .23s ease-out}
+.buildingStarters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.buildingStarter{min-width:0;min-height:72px;flex-direction:column;align-items:flex-start;gap:3px;padding:10px;border:var(--line);border-radius:4px;text-align:left}
+.buildingStarter b{font-size:16px;font-weight:600}
+.buildingStarter span{font-size:12px;color:#c2ccd0;line-height:1.3}
+.buildingSizes{display:flex;gap:6px}
+.buildingSizes button{flex:1;min-width:0;min-height:44px;padding:8px 4px;border:var(--line);border-radius:4px;font-size:13px}
+.quickBuilder [aria-pressed=true]{border-color:var(--gold);background:#efd2a01a;color:var(--gold)}
+#panel .quickBuilder .quickSummary{margin:12px 0 5px;color:#f4f1e9;font-variant-numeric:tabular-nums}
+#panel .quickBuilder .quickHint{font-size:13px;margin:5px 0 10px}
+#panel .quickBuilder .action,#panel .quickBuilder .buttons button{min-height:44px;white-space:normal}
+#panel .quickBuilder .quickProjectDetails{margin-top:8px}
+#panel .quickBuilder .quickProjectDetails summary{min-height:44px;display:flex;align-items:center}
+#panel .quickBuilder .commissionBar .primary{width:100%}
 @keyframes enter{from{opacity:0;translate:10px 0}}
 h2{font:26px Georgia;margin:6px 0 16px}h3{font:20px Georgia;margin:17px 0 9px}p{margin:10px 0 14px}hr{border:0;border-top:var(--line);margin:16px 0}
 #panel p,.note{color:#c2ccd0;font-size:14px}#panel p.quote{font:17px/1.45 Georgia;color:#f9f1e3}
