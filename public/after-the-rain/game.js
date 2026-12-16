@@ -67,7 +67,7 @@ import {glacierGround} from './glacierLife.js'
 import {servicePost} from './serviceShifts.js'
 import {circuits,walkingLoop,reel,frameShot} from './sightseeing.js'
 import {walkPace,cycleWalkPace,walkSpeed} from './walking.js'
-import {seedOffices,office,officeWalls,venueType,shopDoors,openShop,ellisOffice,point} from './workplaces.js'
+import {seedOffices,office,officeWalls,venueType,openShop,shopWalls,shopEntry,ellisOffice,point} from './workplaces.js'
 import {officeRoom} from './officeScene.js'
 import {drinks,meals,tableX,tableZ,venueActors,venueMusic,conversation,patron,pair} from './venue.js'
 import {workerKit,working} from './workerScene.js'
@@ -101,7 +101,7 @@ import {railPhase,railProgress,railForecast,streetWorks,disruption,workZone,traf
 import {recommend,restoreGuide,record,voices,newspaper,residentName} from './discovery.js'
 import {localPanel,fittings} from './economyPanel.js'
 import {openingTenant,fitFront,initEconomy,settle,refresh,decide as economicDecision,balance as localBalance} from './economy.js'
-import {upper,frontage,storefront,fitCost,signs as shopSigns,reconcile,tenantList,sectors} from './premises.js'
+import {upper,frontage,storefront,fitCost,signs as shopSigns,reconcile,tenantList,sectors,groundCount} from './premises.js'
 import {trade,invite,tenantFirm,firms} from './commerce.js'
 import {demand} from './demand.js'
 import * as river from './millRiver.js'
@@ -502,7 +502,6 @@ function bench(x,z){
  for(let j=0;j<3;j++)box(x,.65+j*.122,z,2,.1,.06,0xa66439)
 }
 let venueRooms=[],bookRooms=[],shoreWalks=null,coachOffset=0
-const walkInSites=shopDoors
 const siteNames=['Alder & Ash','Rainier Books','Terminal Yard','The Laurels','Northlight','Morrow House','Salt Market','Cooper Works','Tide Steps','Sound House','Ferry Green','Aster Court','Cypress Row','Dune Studios','West Arcade','Larch Lane','Orchard Hall','Foundry Court','Mariner House','Juniper Yard','Kite House','Kingfisher Row','Montane','Old Exchange']
 const shops=['A L D E R   &   A S H','R A I N I E R    B O O K S','M O R R O W     •     D E L I','P O R T     G A L L E R Y','G R E E N H O U S E','S A L T     M A R K E T','T H E    R A I N    C H E C K']
 const styles=['Brick lofts','Cedar frame','Stone terraces','Glass tower','Public park','Civic plaza','Surface lot','Single-family home',...formats.map(f=>f.name),...facilities.map(f=>f.name)],mats=['Kiln brick','Red cedar','Limestone','Blue steel']
@@ -836,18 +835,17 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
   const mesh=end();mesh.site=i;lots.push(mesh)
   return
  }
- let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coord,{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=walkInSites.includes(i)||!local&&p.tenants?.[0]?.k===6
+ let {x,z,angle:a}=local?{x:0,z:0,angle:0}:coord,{w,d,h,style,mat,bays,shop}=p,ht=h*3.18+4.2,front=d/2,side=sin(a),cx=local?0:siteX(coords[i],p),high=style<4,enter=openShop(p,i,local?town:0)
  if(!local&&style<4)z=siteZ(coord,p)
  if(p.layout)shop=storefront(p)
- const labels=shopSigns(p),seller=bookseller(p,local?town:0),operator=p.tenants?.[0]
- const desk=!local&&office(p),floors=!local&&!p.plan?upper(p):0
+ const labels=shopSigns(p),seller=bookseller(p,local?town:0),operator=p.tenants?.slice(0,groundCount(p)).find(b=>b&&!b.opening)
+ const desk=office(p),floors=!p.plan?upper(p):0
  const venue=venueType(p,local?town:0)
  if(desk)enter=true
  else if(venue){enter=true;shop=venue==='bar'||venue==='taproom'?6:0}
  else if(seller){shop=1;enter=true}
  else{
   if(operator)shop=sectors[operator.k].shop
-  if(shop===1||labels.length&&(!operator||operator.opening))enter=false
  }
  seed=53+i*997
  // Local parcel coordinates keep the frontage aligned on either side of the street.
@@ -991,10 +989,10 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
    if(!b)for(let t=first;t<data.length/20;t++)details.leases.set(t,j)
    if(!b||b.opening){
     // A vacant neighbour's shutter must not cover the shared entrance.
-    const half=span*.43,gap=seller||venue?W/6:0
+    const half=span*.43,gap=enter?W/6:0
     const left=gap&&x>=0?max(x-half,gap):x-half,right=gap&&x<=0?min(x+half,-gap):x+half
     if(right>left)for(let n=0;n<6;n++)box((left+right)/2,1.03+n*.29,F+.2,right-left,.26,.05,0x687574)
-   }else if(sectors[b.k].mw&&(!seller||abs(x+span*.32)>W/6+.5)){
+   }else if(sectors[b.k].mw&&abs(x+span*.32)>W/6+.5){
     for(let n=0;n<2;n++)box(x+span*.32,.31+n*.61,F+.58,.9,.6,.82,0xaa7952,0,wood)
    }
   })
@@ -1003,7 +1001,7 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
  for(let j=-4;j<=4;j++){
  let u=j*W/9
  // Three open bays give even the smallest scaled shop a usable doorway.
- if((seller||desk||venue)&&abs(j)<=1)continue
+ if(enter&&abs(j)<=1)continue
  for(let l of [-1,1])box(u+l*W/18,1.64,F+.07,.085,3.28,.17,black)
  box(u,2.72,F+.09,W/9,.088,.18,black)
  if(j||!enter){
@@ -1060,16 +1058,8 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
  if(p.plan?.ground){
   // All Alderton lots face east or west, so local width and depth swap.
   for(const [u,v,hw,hd] of groundWalls(p))walls.push([cx+side*v,z-side*u,hd,hw,4.2])
- }else if(desk)walls.push(...officeWalls(bookRoom(p,coord)))
- else if(high&&!seller&&!venue){
- let edge=cx+side*front
- if(enter){
- // Keep the wall thickness inside the facade so it cannot close a narrow alley.
- walls.push([cx-side*(front-.4),z,.4,w/2],[cx,z-w/2+.38,front,.38],[cx,z+w/2-.38,front,.38])
- for(let b of [-1,1])walls.push([edge,z+b*(w/4+w/36),.22,w/4-w/36])
- walls.push([cx-side,z,.6,w*.29])
- }else walls.push([cx,z,front,w/2])
- }
+ }else if(high&&!enter)walls.push([cx,z,front,w/2])
+
  const o=end();Object.assign(o,details,{site:i});lots.push(o)
 }
 // Two luminous inlays follow the visor's curvature. Only the eye shape changes.
@@ -1293,9 +1283,11 @@ function lotGeometry(p,preview=false,details=facadeDetails()){
  if(high&&!preview&&p.cover&&p.arcade)for(const u of arcadePosts(width)){
   walls.push(bounds(u*scaleX,(depth/2+3.38-center)*scaleZ,.3*scaleX,.28*scaleZ))
  }
+ if(high&&!preview&&p.plan?.ground)for(const [u,v,w,d] of groundWalls({...p,w:width,d:depth}))
+  walls.push(bounds(u*scaleX,(v-center)*scaleZ,w*scaleX,d*scaleZ,4.2))
  if(lotUse(p))solid=bounds(0,-3*scaleZ,8*scaleX,2.6*scaleZ)
  if(s===7)solid=bounds(0,0,4.64*scaleX,3.84*scaleZ)
- if(high&&!bookseller(p,town)&&!venueType(p,town))solid=bounds(0,-center*scaleZ,width*.5*scaleX,depth*.5*scaleZ)
+ if(high&&!p.plan?.ground&&!office(p)&&!openShop(p,0,town))solid=bounds(0,-center*scaleZ,width*.5*scaleX,depth*.5*scaleZ)
  }else if(s===9){
  flat(0,.103,0,p.w,p.d,0xbeb7ab,5,paving,p.w*.45,p.d*.55)
  for(const k of [-1,1])box(k*(p.w*.5-.055),.084,0,.11,.06,p.d,0xaca497)
@@ -1771,7 +1763,11 @@ function addPublicRoom(p,id,coord,opensAt=0){
   venueRooms.push({room,id,bar:venue==='bar'||venue==='taproom',taproom:venue==='taproom',cafe:venue==='cafe',menus:menusAt(p)})
   return
  }
- if(!bookseller(p,town))return
+ if(office(p)){walls.push(...officeWalls(bookRoom(p,coord)));return}
+ if(!bookseller(p,town)){
+  if(openShop(p,id,town))walls.push(...shopWalls(bookRoom(p,coord)))
+  return
+ }
  const room=bookRoom(p,coord)
  walls.push(...bookWalls(room))
  bookRooms.push({room,id,opensAt,menus:menusAt(p)})
@@ -1886,14 +1882,15 @@ function indoorProgress(x,z,y){
  if(town===5&&inBookRoom(ellisOffice,p))return depth(ellisOffice)
  for(const {room} of venueRooms)if(inBookRoom(room,p))return depth(room)
  for(const {room} of bookRooms)if(inBookRoom(room,p))return depth(room)
- if(!town)for(const [i,q] of state.lots.entries()){
+ for(const [i,q] of (town?parcels:state.lots).entries()){
   if(q.plan?.ground){
-   const c=coords[i],sign=sin(c.angle),u=-sign*(z-siteZ(c,q)),v=sign*(x-siteX(c,q))
+   const r=bookRoom(q,town?undefined:coords[i]),dx=x-r.x,dz=z-r.z
+   const u=(dx*cos(r.angle)-dz*sin(r.angle))/r.sx*q.w/r.w,v=(dx*sin(r.angle)+dz*cos(r.angle))/r.sz*q.d/r.d
    if(abs(u)<=q.w/2&&abs(v)<=q.d/2&&groundSheltered(q,u,v))return 1
    continue
   }
-  if(!office(q)&&!(walkInSites.includes(i)&&q.style<4)&&q.tenants?.[0]?.k!==6)continue
-  const r=bookRoom(q,coords[i])
+  if(!office(q)&&!openShop(q,i,town)||closedForWork(i))continue
+  const r=bookRoom(q,town?undefined:coords[i])
   if(inBookRoom(r,p))return depth(r)
  }
  return 0
@@ -3520,7 +3517,7 @@ function workplaceGlass(push){
   if(p.style>=4||closedForWork(i))return
   const r=bookRoom(p,coords[i])
   if(office(p)||bookseller(p,0)||venueType(p,0))panes(r,'wide')
-  else if(openShop(p,i))panes(r,'shop')
+  else if(openShop(p,i))panes(r,'wide')
   if(!p.plan)for(let level=1;level<=upper(p);level++)panes(r,'floor',level)
  })
 }
@@ -5452,6 +5449,12 @@ function enterFlat(hit=null){
  startInterior({p,level:max(upper(p)+1,Math.ceil(p.h/2)),side:0,index:currentSite(),...hit})
  updateFlat()
 }
+function enterStorefront(index){
+ const p=(town?parcels:state.lots)[index]
+ if(!openShop(p,index,town)||closedForWork(index))return note('This storefront is not open.')
+ const entry=shopEntry(p,town?undefined:coords[index])
+ if(entry)walkAt(entry.x,entry.z,entry.angle,.04)
+}
 function visitLobby(){
  const v=viewing
  v.stopPurr?.();v.stopPurr=null;v.catParts=null;v.lobby=true
@@ -6293,7 +6296,8 @@ function propertyCard(){
   (seats?row('Places',seats):'')+
   (!town&&!garden&&(p.style<4||p.style===7)?row('Left / right setback',sideGaps(p,coords[index].frontage||18).join(' m / ')+' m'):'')+
   (lot&&!garden?'<hr>'+assessment(model,lot.x,lot.z):'')+
-  btn('editProperty','Edit this property','primary')+btn('walkProperty','Walk to the entrance','action')+
+  (!garden&&openShop(p,index,town)&&!closedForWork(index)?btn('enterStorefront','Enter storefront','primary'):'')+
+  btn('editProperty','Edit this property','action')+btn('walkProperty','Walk to the entrance','action')+
   btn('values','Land values','action')+btn('grid',town>=6?'Paths & boardwalks':'Edit street sections','action')
 }
 function inspect(x,y,touch=false){
@@ -7617,6 +7621,7 @@ function action(id){
   if(id==='walkPoint'&&point&&!blocked(point.x,point.z))return walkAt(point.x,point.z)
   if(id.startsWith('nearSite-')&&point&&!town&&coords[+id.slice(9)])return surveySite({index:+id.slice(9)})
   if(id==='editProperty')return town||garden?startLot(null,index):editor(index)
+  if(id==='enterStorefront'&&!garden)return enterStorefront(index)
   if(id==='walkProperty'){
    if(town||garden)return visitLot(parcels[index])
    const c=coords[index]
