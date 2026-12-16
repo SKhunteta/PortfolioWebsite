@@ -8,7 +8,7 @@ import {restore as fishery} from '../public/after-the-rain/fisheries.js'
 import {encodeCity} from '../public/after-the-rain/save.js'
 
 function city(props={}){
- const s={location:5,cash:2000,trust:71,minute:1067.4,day:0,...props}
+ const s={location:5,cash:2000,minute:1067.4,day:0,...props}
  restoreNorth(s);restore(s);fishery(s)
  return s
 }
@@ -49,7 +49,8 @@ assert.equal(s.north.towns[8].volunteers,3)
 assert.equal(setTime(first),undefined)
 setTime(1439)
 assert.equal(a.completed.fish,1)
-assert.equal(s.trust,72)
+assert.equal(a.completed.med,1)
+assert.ok(!('trust' in s))
 assert.equal(a.nights,0)
 setTime(1440)
 assert.equal(a.nights,9)

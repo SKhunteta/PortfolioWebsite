@@ -72,7 +72,6 @@ console.log('Opened on days',opened,'with pauses',held,'and five years of statio
 // With two extra trains, Port Ellis passes 250 and 500 riders on opening day.
 s.cash=10000
 s.transit=2
-s.trust=50
 s.lastPip=s.seconds+10000
 game.regionChange('rail',5)
 for(let i=1;i<=3;i++){
@@ -86,7 +85,7 @@ assert.equal(r.life[5].ridersBest,500)
 game.advanceDays(1)
 const records=()=>s.timeline.years.concat(s.timeline.current).flatMap(y=>y.ridership).filter(t=>t.includes('Port Ellis'))
 assert.equal(records().length,2)
-for(const n of [250,500])assert.ok(records().some(t=>t.includes(n+' daily riders · +1 trust')))
+for(const n of [250,500])assert.ok(records().some(t=>t.includes(n+' daily riders')))
 assert.ok(game.save())
 const saved=game.parseCity(storage.get(game.saveKey))
 game.restoreCity(saved)

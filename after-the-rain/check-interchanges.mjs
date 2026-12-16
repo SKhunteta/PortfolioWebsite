@@ -30,11 +30,11 @@ s.lots[first.site].protected=false
 s.cash=q.cost-1
 assert.ok(request(input).error)
 s.cash=q.cost
-const displaced=s.housing.areas[0].displaced,trust=s.trust
+const displaced=s.housing.areas[0].displaced,overruled=s.housing.areas[0].overruled
 assert.ok(request(input).changedLand)
 syncPeople(s,coords)
 assert.equal(s.cash,0)
-assert.ok(s.trust<trust)
+assert.equal(s.housing.areas[0].overruled,overruled+1)
 assert.equal(s.housing.areas[0].displaced,displaced+first.households)
 assert.equal(s.housing.areas[0].sites[first.site].leases.length,0)
 assert.equal(s.housing.queue.filter(h=>h.from===0).length,first.households)

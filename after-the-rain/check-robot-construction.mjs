@@ -8,7 +8,6 @@ const api=`
  export function team(name){preferred=name;page=2;show()}
 `
 const g=await loadGame(api),s=g.state
-const initial=s.trust
 s.cash=9000
 // Compare quotes on the same parcel before sending the work to a crew.
 g.editor(2)
@@ -28,7 +27,7 @@ g.simulate(bureau.seconds)
 assert.equal(g.available(),s.fleet)
 assert.equal(s.lots[2].author,'Robotics bureau')
 assert.equal(s.lots[2].value,5)
-assert.equal(s.trust,initial)
+assert.ok(!('trust' in s))
 for(const name of ['Pip','Self','Studio','Artist']){
  g.editor(2)
  g.draft.light=!g.draft.light
@@ -38,7 +37,7 @@ for(const name of ['Pip','Self','Studio','Artist']){
  g.simulate(q.seconds)
  assert.equal(s.lots[2].original,name)
  assert.equal(s.lots[2].value,5)
- assert.equal(s.trust,initial)
+ assert.ok(!('trust' in s))
 }
 s.fleet=3
 s.tier=3
@@ -59,7 +58,7 @@ Object.assign(s.previous.p,{author:'Unsigned',original:'Robotics',value:-8,risk:
 const site=s.jobs[0].i
 assert.ok(g.save()&&storage.has(g.saveKey))
 const restored=await loadGame(api+' // reload'),city=restored.state
-assert.equal(city.trust,s.trust)
+assert.deepEqual(city.lostLandmarks,s.lostLandmarks)
 assert.equal(city.lots[0].value,11)
 assert.equal(city.lots[1].value,11)
 assert.equal(city.previous.p.value,5)

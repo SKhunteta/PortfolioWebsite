@@ -4,7 +4,6 @@ import {northName,nowNorth,stampNorth,nextNorth,routesNorth,portsNorth} from './
 import {nextOutside,outsideBoard} from './outsidePorts.js'
 import {report} from './fisheries.js'
 import {airportHotels} from './airportHotels.js'
-import {changeTrust} from './trust.js'
 
 const {min,max,floor,ceil}=Math
 const day=1440
@@ -82,8 +81,7 @@ function settle(s,f){
   return 'Kingsound · '+cases+' seafood cases unloaded · +$'+fee+'k'
  }
  if(key==='med'){
-  const gain=changeTrust(s,1)
-  return names(id)+' · Patient transferred to Port Ellis'+(gain?' · +1 trust':'')
+  return names(id)+' · Patient transferred to Port Ellis'
  }
  if(key==='clinic'){
   p.volunteers+=3
@@ -192,7 +190,7 @@ export function panel(s,{btn,row,money}){
    link('wait','Wait for next arrival','primary')+'<p>Waiting advances the whole city clock. Flights also run while you are away.</p>'
  }
  h+='<hr><small>Health service · Weekly requests</small>'
- if(med)h+=card('Medical evacuation',names(med.flights[0].id)+' clinic needs a transfer to Port Ellis. The air ambulance can leave in 20 minutes. Arrival '+arrival(med)+' · +1 trust.',
+ if(med)h+=card('Medical evacuation',names(med.flights[0].id)+' clinic needs a transfer to Port Ellis. The air ambulance can leave in 20 minutes. Arrival '+arrival(med)+'.',
   link('med','Send the air ambulance · $6k'))
  if(clinic)h+=card('Visiting specialist',['An eye surgeon','A pediatrician','A dentist'][clinic.flights[0].id-8]+' can reach '+names(clinic.flights[0].id)+' by '+arrival(clinic)+'. The clinic earns three volunteer shifts toward the next population count.',
   link('clinic','Book the visit · $4k'))

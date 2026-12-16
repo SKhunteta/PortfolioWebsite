@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {loadGame,storage} from './headless-game.mjs'
 import {travelPlan} from '../public/after-the-rain/travelChoices.js'
 import {traffic} from '../public/after-the-rain/vehicles.js'
-import {promiseTransport,restoreCouncil} from '../public/after-the-rain/roadCouncil.js'
+import {promiseTransport,restoreCouncil,councilDay} from '../public/after-the-rain/roadCouncil.js'
 
 const query=document.querySelector,panel=query('#panel')
 document.querySelector=k=>k==='#panel'?panel:k==='#buildingName'?null:query(k)
@@ -48,7 +48,7 @@ assert.equal(copy.roadCouncil[2].pledge,null)
 assert.match(game.regionChange('fundHighway',1),/520k/)
 game.advanceDays(1)
 assert.equal(s.roadCouncil[0].pledge,null)
-assert.match(JSON.stringify(s.log),/promise kept · \+2 trust/)
+assert.match(JSON.stringify(s.log),/promise kept/)
 assert.equal(promiseTransport(s,0,0),false)
 game.action('roadEnvironment')
 const upkeep=game.survey().budget.roadCare
@@ -62,6 +62,26 @@ game.advanceDays(43)
 assert.equal(s.roadCouncil[2].pledge.due,45)
 assert.ok(Math.abs(s.roadCouncil[0].share.reduce((a,b)=>a+b)-100)<.001)
 game.advanceDays(1)
-assert.equal(s.roadCouncil[2].pledge,null)
-assert.match(JSON.stringify(s.log),/promise missed · −2 trust/)
+assert.equal(s.roadCouncil[2].pledge.missed,true)
+assert.match(JSON.stringify(s.log),/promise missed · Residents petitioned/)
+assert.equal(promiseTransport(s,2,0),false)
+assert.equal(promiseTransport(s,3,0),true)
+assert.ok(game.save())
+const late=game.parseCity(storage.get(game.saveKey))
+game.restoreCity(late)
+assert.deepEqual(late.roadCouncil[2],s.roadCouncil[2])
+const events=[]
+const tick=()=>councilDay(late,new Map(),[],null,(...args)=>events.push(args))
+late.day++
+late.region.lines.push({id:3})
+tick()
+assert.deepEqual(events,[])
+assert.ok(late.roadCouncil[2].pledge.missed)
+late.region.lines.push({id:2})
+tick()
+assert.equal(late.roadCouncil[2].pledge,null)
+assert.equal(late.roadCouncil[2].cooldown,late.day+60)
+assert.deepEqual(events,[[2,'Access without a car','late']])
+tick()
+assert.equal(events.length,1)
 console.log('Travel dashboard, street cars, visitor parking, council deadlines, sound barriers and saves passed')

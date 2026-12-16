@@ -6,10 +6,10 @@ export function commissionRecord(design,team){
 }
 
 // Older saves bundled attribution with a project score and a possible exposure.
-// Keep the earned day-five bonus. The shared city trust and disruption totals
-// also include unrelated events, so leave those and the journal intact.
+// Keep the earned day-five bonus. Leave unrelated disruptions and the journal intact.
 export function restoreCommissions(s){
  for(const p of [...s.lots,...s.jobs.map(j=>j.p),s.previous?.p,...s.taste.built]){
+  if(p)delete p.recognized
   if(p?.risk===undefined)continue
   // Delegated projects inherited the old site's original designer.
   const delegated=p.author==='Autonomous works'&&p.risk===0&&(p.value===2||p.value===8)

@@ -362,9 +362,8 @@ export function decide(s,c,d,action){
   }
   s.cash-=cost
   open(s,unit,k,{opening:f.jobs>25?3:2,holiday:n===1?8:0,local:n===2,homes:n===3,green:n===4,small:n===5})
-  const vote=pressure>=5?-4:n===3||n===2||n===4?2:0
-  s.trust=max(0,min(100,s.trust+vote))
-  if(vote)news(s,d,vote<0?'Renters protested the deal with '+f.name+'. Trust fell by four.':'Residents backed the terms for '+f.name+'. Trust rose by two.')
+  if(pressure>=5)news(s,d,'Renters protested the deal with '+f.name+' over rising housing costs.')
+  else if([2,3,4].includes(n))news(s,d,'Residents backed the terms for '+f.name+'.')
  }else return
  refresh(s)
  return f.type+' approved in '+placeName(d)+'.'

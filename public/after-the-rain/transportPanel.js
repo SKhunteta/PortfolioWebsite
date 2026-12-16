@@ -27,7 +27,7 @@ export function transportPanel(s,d,key,helpers){
  let html=top+'<small>Today’s plans · '+total+' residents</small>'+share+
  row('Road conditions',weather.label)+row('Cars out · parked','<span id="transportFleet">'+fleet.active.length+' · '+fleet.parked.length+'</span>')+
  row('Borrowing a household car',stats.shared)+row('Average parking search',service.visits?(service.search/service.visits).toFixed(1)+' min':'—')+
- btn('hearing',next?'Council promise · '+(next.due-s.day)+' days left':'Hear from residents','primary')+
+ btn('hearing',next?.missed?'Open petition · Promise overdue':next?'Council promise · '+(next.due-s.day)+' days left':'Hear from residents','primary')+
  '<div class="buttons">'+btn('cars','Vehicle register')+btn('parking','Parking policy')+'</div>'+
  btn('access','Growth & access to jobs','action')+btn('roadEnvironment','Air, noise & weather','action')+
  '<div class="buttons">'+btn('highways','Highways & exits')+btn('fuel','Charging & gas')+'</div>'+

@@ -41,7 +41,7 @@ export const layers=[
  ['energy','Energy','Yellow power lines and chargers · orange imports and fuel',lemon],
  ['economy','Economy','Violet rings show jobs. Zoom in for active employers.',lilac],
  ['accessibility','Accessibility','Grocery coverage by address · green served · orange gaps. Select a parcel for distances.',mint],
- ['trust','Public opinion','Regional trust · local council polls and promises · project opposition',rose],
+ ['opinion','Public opinion','Local polls, promises, petitions and project opposition',rose],
  ['development','Development','Gold settlement land · orange construction · green open infill',amber]
 ].map(([id,name,legend,color])=>({id,name,legend,color}))
 
@@ -181,12 +181,15 @@ function community(ctx,p,n,fish,power){
    add(works||progress?rose:amber,list.length+' managed parcels'+(d?'':' · '+infill+' infill sites · '+(works||0)+' works')+
     (progress?' · Rail '+progress.percent+'%':''))
   }
-  if(on('trust')){
+  if(on('opinion')){
    const vote=s.roadCouncil?.[d],share=vote?.share,pledge=vote?.pledge
    const priorities=['Road access','Quieter streets','Car-free access']
    const lead=share?share.indexOf(max(...share)):-1
-   add(pledge?amber:s.trust<50?rose:mint,'Regional trust '+s.trust+'/100'+(share&&share[lead]>0?' · '+priorities[lead]+' '+round(share[lead])+'%':'')+
-    (pledge?' · '+priorities[pledge.kind]+' promised in '+(pledge.due-s.day)+' days':''))
+   const petitions=s.housing?.areas?.[d]?.sites?.filter(site=>site.signers).length||0
+   const notes=petitions?[petitions+' transit petition'+(petitions===1?'':'s')]:[]
+   if(share&&share[lead]>0)notes.push(priorities[lead]+' '+round(share[lead])+'%')
+   if(pledge)notes.push(priorities[pledge.kind]+(pledge.missed?' · Overdue promise, petition open':' due in '+(pledge.due-s.day)+' days'))
+   add(pledge?.missed?rose:pledge||petitions?amber:mint,notes.join(' · ')||'No open transit petitions')
   }
   let food
   if(on('accessibility')&&hasCoords&&s.housing?.areas[d]){
@@ -342,14 +345,14 @@ function forestWorks(ctx){
  const {s,on,v,dot,pick}=ctx,f=s.longwater
  for(const [work,w] of (f?.works||[]).entries()){
   const cut=isCut(w),removed=w.retired!=null,power=w.type==='power',rail=w.type==='single'||w.type==='double'
-  const show=on('forestry')&&(cut||removed||w.trees)||on('conservation')&&w.old||on('trust')&&w.opposition||
+  const show=on('forestry')&&(cut||removed||w.trees)||on('conservation')&&w.old||on('opinion')&&w.opposition||
    !removed&&(on('development')||(power?on('energy'):!cut&&w.type!=='estate'&&on('transport')))
   if(!show)continue
   const name=labelOf(w),status=removed?'Retired':w.open?cut?'Harvested':'Open':'Under construction'
   const path=workPath(w)
   const detail=[status,cut?null:(lineLength(path)/1000).toFixed(2)+' km',(w.area/10000).toFixed(2)+' ha',
    fmt(w.trees)+' trees · '+fmt(w.old)+' old growth',w.planted!=null?'Replanted':null,'Opposition '+w.opposition+'%'].filter(Boolean).join(' · ')
-  const color=on('trust')&&w.opposition>=40?rose:w.planted!=null?mint:removed?'#c4b5aa':cut?rose:!w.open?amber:power?lemon:rail?mint:'#f2dbac'
+  const color=on('opinion')&&w.opposition>=40?rose:w.planted!=null?mint:removed?'#c4b5aa':cut?rose:!w.open?amber:power?lemon:rail?mint:'#f2dbac'
   if(cut){
    const p=w.points[0],size=min(32,max(4,v.scale*32))
    if(!ctx.visible(p,size))continue

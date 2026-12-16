@@ -2,7 +2,6 @@ import {centre,surveyForest,forestLot,checkSite,commission,uses,inside} from './
 import {dist,pieces,nearest} from './forestFootprint.js'
 import {network,accessLimit,opened,community,modes} from './settlementLinks.js'
 import {linkPanel} from './settlementPanel.js'
-import {changeTrust} from './trust.js'
 import {charter,civicCost,projectIncome,supply} from './atlasSettlementModel.js'
 export {settlementBuildings} from './atlasSettlementModel.js'
 
@@ -75,8 +74,7 @@ export function advanceSettlements(s,report=()=>{}){
    v.isolated=Math.min(365,(v.isolated||0)+1)
    if(v.isolated===1)report(p.name+' · Supply line lost. Open Map to reconnect.','project')
    if(v.isolated===5&&v.population){
-    changeTrust(s,-2)
-    report(p.name+' · Residents protest food shortages. Trust −2.','project')
+    report(p.name+' · Residents protest food shortages. Restore the supply line to bring families back.','project')
    }
    // Two days of reserves, then outmigration. Even large towns empty by day 30.
    if(v.isolated>2)v.population-=Math.ceil(v.population/Math.max(1,31-v.isolated))

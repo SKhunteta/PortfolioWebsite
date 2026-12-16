@@ -10,7 +10,7 @@ import {places} from '../public/after-the-rain/atlasGeo.js'
 
 const {land,zone,sites,gates}=surveyForest()
 const fresh=()=>{
- const state={day:0,cash:2000,weather:0,trust:90,region:{rail:[],highways:[]}}
+ const state={day:0,cash:2000,weather:0,region:{rail:[],highways:[]}}
  restoreForest(state)
  return state
 }
@@ -66,7 +66,7 @@ assert.match(settlementPanel(s,site),/Groceries \+30%/)
 advanceSettlements(s)
 assert.equal(v.population,11)
 tick(14)
-assert.equal(s.trust,88)
+assert.ok(!('trust' in s))
 assert.ok(events.some(t=>t.includes("protest")))
 assert.equal(v.population,0)
 assert.equal(income(f),0)
