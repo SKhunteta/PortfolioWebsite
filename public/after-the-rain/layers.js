@@ -150,13 +150,18 @@ function validLayer(l){
  return Object.keys(l).every(key=>layerKeys.includes(key))
 }
 export function validLayers(plan,h,p){
+ // A portable sketch may omit its original site. When a site is supplied,
+ // validate it even on the fast path for unrotated, aligned floors.
+ if(p!==undefined&&(!Number.isFinite(p?.w)||p.w<=0||!Number.isFinite(p?.d)||p.d<=0))return false
  if(!plan||!Array.isArray(plan.cells)||plan.cells.length!==bays||!Object.keys(plan).every(key=>planKeys.includes(key)))return false
  if(!Array.isArray(plan.layers)||plan.layers.length<1||plan.layers.length>24||plan.layers.length!==h)return false
  for(const l of plan.layers)if(!validLayer(l))return false
  if(plan.ground!==undefined&&!validGround(plan.ground))return false
- if(plan.link!==undefined&&!validLink(plan.link))return false
+ // A rebuilt neighbor may close a route, but its own landing must exist.
+ if(plan.link!==undefined&&(!validLink(plan.link)||plan.link.level>h))return false
  const projected=projectLayers(plan.layers)
- return projected.every((cell,i)=>cell.every((v,k)=>v===plan.cells[i]?.[k]))&&!floatingCells(plan,p).size
+ return projected.every((cell,i)=>Array.isArray(plan.cells[i])&&plan.cells[i].length===4&&
+  cell.every((v,k)=>v===plan.cells[i][k]))&&!floatingCells(plan,p).size
 }
 
 function turnGrid(values){
@@ -166,6 +171,7 @@ export function turnLayers(plan){
  const layers=plan.layers.map(l=>({...l,cells:turnGrid(l.cells),x:-l.z||0,z:l.x}))
  const next={...plan,layers}
  if(plan.ground)next.ground=turnGrid(plan.ground)
+ if(plan.link)next.link={...plan.link}
  return syncLayers(next)
 }
 

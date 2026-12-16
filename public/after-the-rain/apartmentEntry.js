@@ -4,7 +4,7 @@ import {upper} from './premises.js'
 import {lotFrame} from './plots.js'
 import {N,adjacent} from './architecture.js'
 import {layerFrame,layerBay,moduleBounds} from './layerTransform.js'
-import {modulePlots} from './modulePlots.js'
+import {moduleBlocks} from './modulePlots.js'
 
 const {cos,sin,PI,abs,round,max,min,floor}=Math
 
@@ -40,6 +40,7 @@ export function residentialLevels(p){
 // window. On a curved wall, adjacent windows have different view directions.
 function layerBays(p,l,side){
  const frame=layerFrame(p,l),entries=[]
+ let frontOnly=false
  const add=(pane,corner)=>{
   const a=frame.a+side*PI/2,x=pane.x-frame.x,z=pane.z-frame.z
   entries.push({pane,corner,u:cos(a)*x-sin(a)*z,v:sin(a)*x+cos(a)*z})
@@ -50,23 +51,25 @@ function layerBays(p,l,side){
    add(layerBay(p,l,i,side,frame),!l.cells[adjacent(i,(side+1)%4)])
   }
  }else if(l.kind==='cottages'){
-  const blocks=modulePlots(l)
-  const sharedWalk=blocks.some(b=>b.nz>1)
-  for(const {u,v,nx,nz} of blocks){
-   const w=nx*(frame.w/N),d=nz*(frame.d/N)
-   const detail=blocks.length<=8&&w>=.75&&d>=.85
-   if(detail&&sharedWalk&&nz===1)continue
+  const blocks=moduleBlocks(l,frame)
+  frontOnly=blocks.every(b=>b.walk||!b.detail)
+  for(const {u,v,nx,nz,w,d,detail,walk} of blocks){
+   if(walk||!detail&&side!==0)continue
    const {front,back,face,width}=moduleBounds(w,d,true)
    const [dx,dz,length]=detail?[
     [width*.123,face,width*.56],[width/2+.018,(front+back)/2,(front-back)*.86],
     [0,back-.02,width*.76],[-width/2-.018,(front+back)/2,(front-back)*.86]
    ][side]:[0,d*.405,w*.74]
    const [x,z]=frame.point((u+nx/2-3)*frame.w/N+dx,(v+nz/2-3)*frame.d/N+dz)
-   add({x,z,a:frame.a+(detail?side*PI/2:0),width:length},true)
+   add({x,z,a:frame.a+side*PI/2,width:length},detail)
   }
  }
  entries.sort((a,b)=>a.u-b.u||b.v-a.v)
- if(entries.length)entries[max(0,entries.length-2)].cat=true
+ if(entries.length){
+  const seat=entries[max(0,entries.length-2)]
+  seat.cat=true
+  if(frontOnly)seat.frontOnly=true
+ }
  return entries
 }
 
@@ -139,6 +142,10 @@ export function pickFacade(ray,world,mem,panes,leaves,plots,coords){
    if(index!=null&&!glass){
     if(mesh.seats?.some(s=>abs(point.y-s.y-.835)<1.17&&Math.hypot(point.x-s.x,point.z-s.z)<.06))continue
     const building=plots[index]
+    // A cottage has a narrow vertical strip over the middle of its
+    // front window. Keep the glass selectable on either side and on it.
+    const layer=building?.plan?.layers?.[floor((point.y-4.2)/3.18)]
+    if(layer?.kind==='cottages'&&abs(a.y-c.y)>1&&Math.hypot(a.x-b.x,a.z-b.z)<.065)continue
     if(building?.style===3&&!building.plan&&point.y>4.28&&point.y<4.2+3.18*building.h&&
       abs(a.y-c.y)>3&&Math.hypot(a.x-b.x,a.z-b.z)<.3)continue
    }

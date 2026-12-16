@@ -12,12 +12,14 @@ export const coats=[
  [0xfff3d9,0xe0b577,0xf5debc,0xd38786,0x63bfd4,0xcf4469],
  [0x92553c,0xf7e9d4,0xffeacc,0xe59284,0x9fcf7c,0x43bfb7]
 ]
-export function catAt(address,floor,side,town=0){
+export function catAt(address,floor,side,town=0,frontOnly=false){
  const key=address.id??(round(address.x*10)*997+round(address.z*10)*31+town*7919)
  let n=Math.imul(key,0x9e3779b1)+Math.imul(floor-2,0x85ebca6b)
  n=Math.imul(n^(n>>>16),0x7feb352d)
  n^=n>>>15
- const corner=(side-((n>>>15)&3)+4)%4
+ // Compact cottages have just one glazed elevation. Move the same
+ // window-seat cat there so it is still reachable from the street.
+ const corner=frontOnly?side:(side-((n>>>15)&3)+4)%4
  if(corner===0||corner===2&&(n&4))return {perched:corner===0,coat:(n>>>(corner?5:3))%coats.length,phase:(n>>>9)%31}
 }
 

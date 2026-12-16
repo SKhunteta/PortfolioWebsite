@@ -100,7 +100,7 @@ import {railPhase,railProgress,railForecast,streetWorks,disruption,workZone,traf
 import {recommend,restoreGuide,record,voices,newspaper,residentName} from './discovery.js'
 import {localPanel,fittings} from './economyPanel.js'
 import {openingTenant,fitFront,initEconomy,settle,refresh,decide as economicDecision,balance as localBalance} from './economy.js'
-import {upper,storefront,fitCost,signs as shopSigns,reconcile,tenantList,sectors} from './premises.js'
+import {upper,frontage,storefront,fitCost,signs as shopSigns,reconcile,tenantList,sectors} from './premises.js'
 import {trade,invite,tenantFirm,firms} from './commerce.js'
 import {demand} from './demand.js'
 import * as river from './millRiver.js'
@@ -116,7 +116,7 @@ import {activity,milestones as residentMilestones} from './routines.js'
 import {peoplePanel,badge,impact} from './peoplePanel.js'
 import {walkGrid,pose} from './residentPaths.js'
 import {drawLayers} from './layerGeometry.js'
-import {drawGround,groundWalls,groundSheltered} from './layerGround.js'
+import {drawGround,drawGroundGarage,groundWalls,groundSheltered} from './layerGround.js'
 import {layerArea} from './layerTransform.js'
 import * as bridges from './buildingLinks.js'
 import {sculpt,validPlan,floorArea,N} from './architecture.js'
@@ -920,7 +920,7 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
    if(!p.tenants?.[j])for(let n=first;n<data.length/20;n++)details.leases.set(n,j)
   }})
   if(p.edge!=null)edgeScene(p,front,w,p.set,{flat,box,tree,bench,paving})
-  if(p.garage||p.extraBays)garageDoor(p,w,front,{box,sign})
+  if(p.garage||p.extraBays)drawGroundGarage(p,{box,sign})
  }else{
  for(let level=1;level<=floors;level++)officeRoom(w,d,{box,flat,wood},level)
  if(desk)officeRoom(w,d,{box,flat,wood})
@@ -1009,15 +1009,6 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
  }
  if(p.edge!=null)edgeScene(p,F,W,local?p.edgeDepth:p.set,{flat,box,tree,bench,paving})
  if(p.garage||p.extraBays)garageDoor(p,W,F,{box,sign})
- if(p.cover&&p.arcade){
-  arcade(W,F,trim,{box,quad})
-  if(p.overArcade&&h&&!p.plan?.layers)arcadeFloors(p,W,F,trim,{box,wall,win})
-  if(!local)for(const u of arcadePosts(W))walls.push([cx+side*(F+3.38),z-side*u,.28,.3])
- }else if(p.cover){
- box(0,3.24,F+1.83,w+.4,.175,3.68,trim)
- for(let j=-1;j<=1;j++)pole(j*(w*.47),1.6,F+3.42,.12,3.2,steel)
- for(let j=0;j<18;j++)box((j-8.5)*w/18,3.1,F+1.8,.05,.14,3.6,black)
- }
  if(enter&&!desk&&(seller||!labels.length||operator&&!operator.opening)){
  if(!venue){table(-w*.3,F+1.47);if(!garage(p).spaces&&!p.extraBays)table(w*.31,F+1.47)}
  box(-2,.6,F+1.22,.86,1.2,.11,0x775338)
@@ -1027,6 +1018,16 @@ function site(i,p,local=false,details=facadeDetails(),sx=1,coord=coords[i]){
  for(let j=-3;j<=3;j++){let u=j*W/8;box(u,3.22,F+.37,.5,.06,.2,warm,1)}
  }
  }
+ }
+ rot=a
+ if(p.cover&&p.arcade){
+  arcade(w,front,trim,{box,quad})
+  if(p.overArcade&&h&&!p.plan?.layers)arcadeFloors(p,w,front,trim,{box,wall,win})
+  if(!local)for(const u of arcadePosts(w))walls.push([cx+side*(front+3.38),z-side*u,.28,.3])
+ }else if(p.cover){
+ box(0,3.24,front+1.83,w+.4,.175,3.68,trim)
+ for(let j=-1;j<=1;j++)pole(j*(w*.47),1.6,front+3.42,.12,3.2,steel)
+ for(let j=0;j<18;j++)box((j-8.5)*w/18,3.1,front+1.8,.05,.14,3.6,black)
  }
  }
  rot=a
@@ -4150,7 +4151,7 @@ function projectSurvey(state,list,roadWidth,plan,residentsByTown){
  const shop=high?storefront(p):null
  culture+=29+(shop===3?26:0)+p.art*36+p.protected*26+p.fountain*9+park*16+min(p.age*.12,18)
  charm+=25+mix*3+(p.style<2?13:0)+(shop===6?10:0)+(p.protected?24:0)+p.value+min(p.age*.24,11)+park*13
- publicSpace+=park?1:0;commerce+=high?(p.cover?1.28:1)+p.light*.16+(shop===6?.2:0):park?.68:0
+ publicSpace+=park?1:0;commerce+=frontage(p,0)?(p.cover?1.28:1)+p.light*.16+(shop===6?.2:0):park?.68:0
  })
  let avg=n=>clamp(round(n/rated),0,100)
  const fleet=fleetStats(state.region),net=network(state.region),driving=carShare(state,net,roadWidth,list)
@@ -5147,6 +5148,10 @@ function sketchLink(p){
  }
  return btn('sketch',p.plan?'Edit architecture · '+p.h+(p.h===1?' floor':' floors'):'Draw custom architecture'+(!town&&!facility(p,0)?' · Floors & skywalks':''),'action sketchLink')
 }
+function supportsRoof(p){
+ const top=p.plan?.layers?.at(-1)
+ return !top||top.kind==='rooms'&&!top.slope
+}
 function sketch(){
  const original=scheme()
  if(!original||original.protected||review||sketching)return
@@ -5158,6 +5163,13 @@ function sketch(){
   {...original,style:1,mat:1,h:4,light:true}
  sketching=true;keys={};stick.onpointercancel()
  function replace(q){
+  if(q!==original&&!drawing&&!civic){
+   if(q.plan?.layers){
+    delete q.overArcade
+    if(!supportsRoof(q))setRoof(q,0)
+   }
+   reconcile(q,state.lots[selected],0)
+  }
   if(q.offices)q.offices=upper(q)
   if(drawing){drawing.p=q;makeSample()}
   else{draft=q;build()}
@@ -5207,7 +5219,7 @@ const housingFields=p=>'<div id="housingFields">'+homeControls(p)+'</div>'
 const commercialFields=(p,prefix='')=>'<div id="commercialFields">'+fittings(p,prefix,field,choose)+'</div>'
 const roofField=(p,prefix='')=>field('Rooftop',choose(prefix+'roof',roofOptions,roofIndex(p)))
 const walkField=(p,prefix='')=>field('Covered walk',choose(prefix+'cover',
- ['None','Canopy','Columned arcade',...(p.style<4?['Upper floors over arcade']:[])],p.cover?p.arcade?p.overArcade?3:2:1:0))
+ ['None','Canopy','Columned arcade',...(p.style<4&&!p.plan?.layers?['Upper floors over arcade']:[])],p.cover?p.arcade?p.overArcade&&!p.plan?.layers?3:2:1:0))
 function setWalk(p,value){
  p.cover=value>0
  if(value===3)p.overArcade=true
@@ -5431,12 +5443,15 @@ function visitLobby(){
 }
 function updateFlat(){
  viewing.lobby=false
- const v=viewing,{p,side}=v
+ const v=viewing,{p}=v
  const levels=residentialLevels(p)
  if(!levels.includes(v.level))v.level=levels.find(n=>n>=v.level)??levels.at(-1)
  const level=v.level
  v.stopPurr?.();v.stopPurr=null;v.catParts=null
  const site=town?null:coords[v.index],direct=v.bay!=null
+ const sides=v.sides=[0,1,2,3].filter(k=>!p.plan?.layers||apartmentBays(p,site,level,k).length)
+ if(!sides.includes(v.side))v.side=sides[0]??0
+ const side=v.side
  const units=direct?apartmentBays(p,site,level,side):[]
  if(direct)v.bay=max(0,min(v.bay,units.length-1))
  const home=homeAt(state,town,v.index,p,site,level,side,v.bay)
@@ -5445,7 +5460,7 @@ function updateFlat(){
  const room=v.room=apartment(p,site,level,side,town,units[v.bay],home)
  const direction=k=>p.plan?.layers?['Front','Right','Rear','Left'][k]:['South','East','North','West'][(round(room.a*2/PI)+4-side+k)%4]
  $('#flat').innerHTML='<small>'+ (p.customName||(v.index<0?dayTrips[town]:address(town,v.index)))+' &nbsp; / &nbsp; '+(direct?'':'Preview · ')+nameHTML(home.label)+(room.cat?' · Tap the cat to pet it':'')+'</small><div>'+
- choose('floorLevel',levels.map(n=>'Floor '+n),levels.indexOf(level))+choose('facing',[0,1,2,3].map(direction),side)+
+ choose('floorLevel',levels.map(n=>'Floor '+n),levels.indexOf(level))+choose('facing',sides.map(direction),sides.indexOf(side))+
  (direct?choose('unitBay',units.map((_,i)=>'Bay '+(i+1)),v.bay):'')+
  (room.cat?btn('playCat','Feather toy','primary'):'')+btn('flatWindow','Window')+btn('flatDoor','Entry')+btn('flatLobby','Lobby notes')+btn('flatKitchen','Kitchen')+btn('flatPhoto','Photo')+btn('books','Read')+(direct&&state.lantern.owned.length?btn('lantern','Souvenirs'):'')+(direct?btn('flatDesign','Design'):'')+practiceExit()+btn('flatBack',direct?'Back outside':'Back to design','primary')+'</div><small id="kitchenLabel"></small><span>Walk with WASD or stick · Drag to look · F to photograph · Clock paused</span>'
  build();standInFlat(false)
@@ -5692,7 +5707,7 @@ function show(){
    html+=commercialFields(p)
    html+=range('w','Width · m',8,coords[selected].frontage||18)+sideFields(p)+range('d','Depth · m',10,maxDepth)+frontageFields(p)+
     '<p>Depth moves the back wall. Setback moves the whole building away from the street.</p>'+
-    range('bays',p.plan?'Shop side bays':'Window bays',3,9)+roofField(p)+walkField(p)
+    (p.plan?.ground?'':range('bays',p.plan?'Shop side bays':'Window bays',3,9))+(supportsRoof(p)?roofField(p):'')+walkField(p)
   }else if(p.style===7)html+=range('w','Lot frontage · m',11,18)+sideFields(p)+range('d','Lot depth · m',10,maxDepth)+'<p>One detached home with a covered porch and driveway.</p>'
   else if(p.style===6&&!tutorial&&!coords[selected].frontage)html+=useOptions(p,'parkingUse',field,choose)
   else if(facility(p,0))html+='<p>'+facility(p,0).name+' · '+(facility(p,0).seats?facility(p,0).seats+' places':'Local music')+'</p>'
@@ -5831,7 +5846,7 @@ function postcardTick(){
  if(t-cardCheck>1){
   cardCheck=t
   const inland=roadTrip&&!roadTrip.marine&&!roadTrip.boarding
-  celebrate(discover(state,{town,platform,ride:ride||!!(inland&&roadTrip.train),mode,photo,z:pos.z,onStreet:!mode&&!ride&&!roadTrip&&!excursion&&!viewing&&!platform&&!landing&&!onRoof&&!following,x:roadTrip?.river||excursion?.kind==='humpbacks'?undefined:pos.x,viewing:!!viewing,
+  celebrate(discover(state,{town,platform:platform>=1000?0:platform,ride:ride||!!(inland&&roadTrip.train),mode,photo,z:pos.z,onStreet:!mode&&!ride&&!roadTrip&&!excursion&&!viewing&&!platform&&!landing&&!onRoof&&!following,x:roadTrip?.river||excursion?.kind==='humpbacks'?undefined:pos.x,viewing:!!viewing,
    car:!!(inland&&!roadTrip.coast&&!roadTrip.walk&&!roadTrip.train),sailing:!!roadTrip?.marine,
    crossing:roadTrip?.scenery&&!roadTrip.coast&&river.onBridge(roadTrip.s),
    airport:town===5&&!roadTrip&&!excursion&&!!airportZone(pos.x,pos.z,onRoof),minute:state.minute,weather:state.weather}))
@@ -6629,12 +6644,12 @@ function stopName(i){return ports[i]?.name||towns[i][0]}
 // same base addresses. Keep one packed copy outside the working heap,
 // and retain the corresponding GPU entries until arrival or a rebuild.
 function stationSnapshot(){
- return {town,world,walls,bookRooms,venueRooms,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr,
+ return {town,world,walls,bookRooms,venueRooms,skyways,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr,
   bytes:new Uint8Array(mem,base,ptr-base).slice()}
 }
 function restoreStation(station){
  footways=null;neighbors=[];shoreWalks=null
- ;({town,world,walls,bookRooms,venueRooms,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr}=station)
+ ;({town,world,walls,bookRooms,venueRooms,skyways,lights,lots,marks,parcels,land,sample,sampleBase,dirty,seed,ptr}=station)
  new Uint8Array(mem,base,station.bytes.length).set(station.bytes)
 }
 function prepareStation(j){
@@ -7102,7 +7117,7 @@ function timetable(){
  (scenic?btn('trail','Walk the whole route · 22 min','action'):'')+
  (ports[town]?btn('passage','Inside Passage · Ferries','action'):'')+btn('buses','Draw bus routes','action')+btn('bikes','Bike lanes & bike share','action')+
  '<p>Drag to look around on board. Pip can arrange a car even without rail service.</p>'+
- (town?(state.region.rail[town]?btn(platform?'down':'townlift',platform?'Lift to street':'Explore the platform','action'):''):'<hr><small>Sound Line  /  Local</small><p>North Basin &nbsp; — &nbsp; Alderton Quay · Every '+[52,38,32][state.transit]+' s</p>'+btn('board','Ride to the next stop','action')+btn(platform?'down':'lift',platform?'Lift to street':'Explore the platform','action'))
+ (town?(state.region.rail[town]?btn(platform?'down':'townlift',platform?'Lift to street':'Explore the platform','action'):''):platform>=1000?'<hr><small>Skywalk</small>'+bridges.prompt(skyways,pos,platform,btn,''):'<hr><small>Sound Line  /  Local</small><p>North Basin &nbsp; — &nbsp; Alderton Quay · Every '+[52,38,32][state.transit]+' s</p>'+btn('board','Ride to the next stop','action')+btn(platform?'down':'lift',platform?'Lift to street':'Explore the platform','action'))
 }
 const localActions={
  dry:['Cover the market walk',115],direct:['Divert foot traffic',0],early:['Move first train to 04:45',0],sunseat:['Add benches in sunlight',16],
@@ -7537,6 +7552,7 @@ function natureAction(id){
 function action(id){
  if(leavingDraft)return
  if(id==='down'&&platform>=1000)id='sky-leave'
+ if(platform>=1000&&(id==='lift'||id==='board'))return note('Take the skywalk lift first.')
  if(id.startsWith('sky-')&&!town&&!ride&&!viewing&&!roadTrip&&!excursion){
   const a=bridges.travel(id,skyways,pos,platform)
   if(!a)return note('Skywalk closed')
@@ -8207,7 +8223,15 @@ function action(id){
  if(id=='dusk'){state.minute=1067;state.weather=0;rainLife.trackWeather(state);if(mode===1)districtOrbit();metrics=survey();show();return}
  if(id.startsWith('pipsite'))return editor(+id.slice(7),true)
  if(id=='previous'&&tutorial)return note('Exit practice to see your city history.')
- if(id=='previous'){let o=previous;editor(o.i);if(!draft.protected)draft={...o.p,protected:false,customName:draft.customName};focusSite();build();show();return}
+ if(id=='previous'){
+  const o=previous
+  editor(o.i)
+  if(!draft.protected){
+   draft={...o.p,protected:false,customName:draft.customName}
+   reconcile(draft,state.lots[o.i],0)
+  }
+  focusSite();build();show();return
+ }
  if(id.startsWith('page')){page=+id.slice(4);show();return}
  if(id=='suggest'||id=='proposal')return propose(id=='suggest'?'Pip':preferred)
  if(id=='resetDraft')return editor(selected)
@@ -8324,7 +8348,7 @@ document.addEventListener('input',e=>{
    return
   }
   if(id==='floorLevel')viewing.level=residentialLevels(viewing.p)[n]
-  else if(id==='facing')viewing.side=n
+  else if(id==='facing')viewing.side=viewing.sides[n]
   else if(id==='unitBay')viewing.bay=n
   else return
   return updateFlat()

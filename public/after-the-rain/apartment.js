@@ -12,7 +12,8 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
  const layered=!!p.plan?.layers
  // The room is a furnished cutaway. Anchor its window on the selected pane
  // rather than the projection of the tallest bay in the column.
- if(layered&&!unit)unit=apartmentBays(p,site,floor,side).at(-1)
+ // The preview and its household record must refer to the same bay.
+ if(layered&&!unit)unit=apartmentBays(p,site,floor,side).find(b=>b.cat)
  let {w,d,a,x,z}=envelope(p,site,layered?0:side)
  if(unit?.pane){
   const pane=unit.pane
@@ -29,7 +30,7 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
  const y=4.2+(site?0:.074)+3.18*(floor-1)
  const blocks=[]
  const sill=p.style===3?.12:.46
- const cat=(!unit||unit.cat)&&catAt(site||p,floor,side,town)
+ const cat=(!unit||unit.cat)&&catAt(site||p,floor,side,town,unit?.frontOnly)
  if(cat){
   // Smaller flats lack a clear lane between the furniture. Give those
   // cats the window seat too, clear of the curtain and the Window shortcut.

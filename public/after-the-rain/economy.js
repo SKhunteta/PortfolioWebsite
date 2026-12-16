@@ -4,7 +4,7 @@ import {roadExposure,footfallLoss} from './roadEnvironment.js'
 import {exitsFor} from './highways.js'
 import {canReachJob} from './sprawl.js'
 import {dailyCall} from './seasons.js'
-import {businessFor,powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList} from './premises.js'
+import {businessFor,powerFor,sectors,sectorFor,firms,spaces,readSpace,frontage,groundCount,publiclyRun,active,tenantList,validGrant} from './premises.js'
 import {foodReport} from './groceries.js'
 import {totals} from './housing.js'
 import {roster,record,placeName} from './people.js'
@@ -53,7 +53,7 @@ export function initEconomy(s){
   const copy={...p}
   for(const key of ['tenants','layout','offices','vacancy'])delete p[key]
   readSpace(copy,p,d)
-  if(tenantList(p).length||p.layout||!firms[p.business-1]||!frontage(p,d)||firms[p.business-1].shop!==p.shop)delete p.business
+  if(p.tenants?.[0]||!validGrant(p,d))delete p.business
   for(const b of tenantList(p)){
    if(ids.has(b.uid))b.uid=++e.serial
    ids.add(b.uid);e.serial=max(e.serial,b.uid)
@@ -485,8 +485,8 @@ export function settle(s,c,tradeDay=s.day){
  // Adopt the original six one-off grants without charging an existing lease twice.
  for(const d of districts)for(const p of stock(s,d)){
   if(p.vacancy>1){p.vacancy--;if(p.vacancy===1)changed.add(d)}
-  if(p.business&&frontage(p,d)&&firms[p.business-1]?.shop===p.shop){
-   open(s,{p,j:0,d},sectorFor(p.business-1),{opening:0})
+  if(p.business){
+   if(validGrant(p,d))open(s,{p,j:0,d},sectorFor(p.business-1),{opening:0})
    delete p.business;changed.add(d)
   }
  }

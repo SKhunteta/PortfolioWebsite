@@ -1,5 +1,5 @@
 import {moduleBounds} from './layerTransform.js'
-import {modulePlots} from './modulePlots.js'
+import {moduleBlocks} from './modulePlots.js'
 import {cellCode,material,glass,newLayer,syncLayers} from './layers.js'
 import {groundPreset} from './layerGround.js'
 
@@ -126,36 +126,39 @@ const glassTints=[0xd2997e,0xb7c68c,0xc7dfe7,0x74b6b5]
 export function drawModule(p,layer,k,y,height,j){
  const {turn,box,wall,quad,tri,tree,wood,win}=k
  const {kind,slope}=layer,dx=p.w/6,dz=p.d/6
- const blocks=modulePlots(layer),detail=blocks.length<=8
- const hasPorch=kind==='cottages'&&blocks.some(b=>b.nz>1)
+ const blocks=moduleBlocks(layer,p)
  const above=j+1<p.plan.layers.length
  const trim=parseInt(p.plan.trim.slice(1),16)
  const rail=(x,z,w)=>{
   box(x,y+1.12,z,w,.065,.06,ink)
   for(let a of [-1,1])box(x+a*(w/2-.06),y+.65,z,.056,.96,.06,ink)
-  if(detail&&w>3)for(let a=1;a<ceil(w/1.6);a++)box(x+w*(a/ceil(w/1.6)-.5),y+.65,z,.045,.96,.045,ink)
+  if(w>3)for(let a=1;a<ceil(w/1.6);a++)box(x+w*(a/ceil(w/1.6)-.5),y+.65,z,.045,.96,.045,ink)
  }
- for(const {u,v,nx,nz,code} of blocks){
-  const w=nx*dx,d=nz*dz,W=w/2,D=d/2
+ for(const {u,v,nx,nz,code,w,d,detail,walk} of blocks){
+  const W=w/2,D=d/2
   const m=material(code),color=finishes[m]
   const x=(u+nx/2-3)*dx,z=(v+nz/2-3)*dz
   turn(x,z,0,()=>{
    if(kind==='canopy'){
-    wave(k,w,d,x,z,p.w,p.d,y,height,slope,color,detail)
+    wave(k,w,d,x,z,p.w,p.d,y,height,slope,color,blocks.length<=8,above)
     return
    }
    box(0,y+.10,0,w,.20,d,kind==='bridge'?bridges[m]:kind==='deck'?decks[m]:oak,0,wood)
    if(detail&&w>1&&d>1)box(0,y+.115,D-.02,w,.06,.04,gold,1)
-   if(!detail||w<.75||d<.85){
+   if(!detail){
     // A checkerboard of isolated cells should not multiply trim and
     // lantern meshes by the building height.
-    if(kind!=='deck'){
-     box(0,y+height/2,0,w*.87,height-.45,d*.8,color)
+    if(kind!=='deck'&&!walk){
+     const top=above?height:height-.225
+     box(0,y+(top+.2)/2,0,w*.87,top-.2,d*.8,color)
      wall(0,y+height/2,d*.405,w*.74,height*.55,0xffffff,2,win[glass(code)%2],.124,.124,u/8,v/8)
+    }else if(above){
+     const size=min(.15,w*.22,d*.22)
+     for(const a of [-1,1])box(a*w*.33,y+height/2,-d*.33,size,height,size,ink)
     }
     return
    }
-   if(kind==='deck'||hasPorch&&nz===1){
+   if(kind==='deck'||walk){
     if(v+nz===6||!layer.cells[(v+nz)*6+u])rail(0,D-.055,w)
     if(above)for(const a of [-1,1])for(const b of [-1,1])
      box(a*(W-.15),y+height/2,b*(D-.15),.16,height,.16,ink)
@@ -172,16 +175,16 @@ export function drawModule(p,layer,k,y,height,j){
    }
    const crossing=kind==='bridge',house=kind==='cottages',plants=kind==='greenhouse'
    const {front,back,face,width}=moduleBounds(w,d,house)
-   const peak=height-.06,h=house||plants?peak-.54-.19*slope:peak-.15
+   const peak=height-.06,h=house||plants?peak-.54-.19*slope:above&&!crossing?height:peak-.15
    const facade=plants&&m===3?0x285860:crossing&&m===1?ink:color
    box(0,y+.10+h/2,(front+back)/2,width,h-.20,front-back,facade,0,plants||crossing?0:wood)
    const pane=(x,wid,top,bottom,depth=face)=>{
     wall(x,y+(top+bottom)/2,depth,wid,top-bottom,0xffffff,2,win[glass(code)%2],.124,.124,(j+u)%8/8,(j+v)%8/8)
    }
+   if(above&&(house||plants))for(const a of [-1,1])for(const b of [-1,1]){
+    box(a*(W-.15),y+height/2,b*(D-.15),.15,height,.15,ink)
+   }
    if(house){
-    if(above)for(const a of [-1,1])for(const b of [-1,1]){
-     box(a*(W-.15),y+height/2,b*(D-.15),.15,height,.15,ink)
-    }
     pane(width*.123,width*.56,h-.18,.76)
     box(-width*.31,y+h/2+.16,face,width*.19,h-.31,.05,ink)
     box(-width*.32,y+h-.055,face+.06,.22,.09,.12,gold,1)
@@ -192,7 +195,7 @@ export function drawModule(p,layer,k,y,height,j){
     for(let n=0;n<panes;n++)pane(width*((n+.5)/panes-.5),width/panes-.105,h-.24,.46)
     if(crossing){
      box(0,y+.2,D-.05,w,.095,.08,gold,1)
-     box(0,y+height-.12,0,w,.22,d,bridges[m])
+     box(0,y+height-.12,0,w,.24,d,bridges[m])
     }else if(kind==='shops'){
      const c=[0xbc593c,0x38716a,0xe09c39][(u+j)%3]
      box(0,y+h-.36,face+.055,width,.17,min(.38,d*.31),c)
@@ -225,7 +228,7 @@ export function drawModule(p,layer,k,y,height,j){
 
 // Sample the same wave across the entire lot. A hole in the roof does not
 // restart the curve at the cut. Adjacent patches agree along their edges.
-function wave({box,quad},w,d,x,z,W,D,y,h,slope,color,detail){
+function wave({box,quad},w,d,x,z,W,D,y,h,slope,color,detail,above){
  const nx=Math.round(w/W*6)*(detail?5:1),nz=Math.round(d/D*6)*(detail?2:1)
  const crest=(u,v)=>y+h-.06-slope*.425*(1-sin(PI*(2.5*(x+u)/W+.6*(z+v)/D)))
  const pt=(u,v,dip=0)=>[u,crest(u,v)-dip,v]
@@ -239,12 +242,13 @@ function wave({box,quad},w,d,x,z,W,D,y,h,slope,color,detail){
   for(let end of [-d/2,d/2])quad(pt(l,end),pt(r,end),pt(r,end,.35),pt(l,end,.35),ivory)
   if(detail&&a%3===1&&w>1&&d>1){
    const v=d*.34,t=crest(l,v),drop=min(.78,t-y-.21)
+   const bulb=min(.18,w-2*Math.abs(l))
    box(l,t-drop/2,v,.04,drop,.04,ink)
-   box(l,t-drop-.04,v,.18,.29,.18,gold,1)
+   box(l,t-drop-.04,v,bulb,.29,bulb,gold,1)
   }
  }
  for(let a of [-.42,.42])for(let b of [-.39,.39]){
-  const u=w*a,v=d*b,H=crest(u,v)-y
+  const u=w*a,v=d*b,H=above?h:crest(u,v)-y
   box(u,y+H/2,v,min(.15,w*.16),H,min(.15,d*.22),oak)
  }
 }

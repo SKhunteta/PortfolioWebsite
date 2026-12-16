@@ -1,6 +1,7 @@
 import {modulePlots} from './modulePlots.js'
-import {layerFrame,pointInLayer} from './layerTransform.js'
+import {layerFrame,layerPolygon,pointInLayer} from './layerTransform.js'
 import {nameText} from './stationDesign.js'
+import {garage,doorSpan} from './garages.js'
 
 // Local +Z faces the street, just like an upper layer. No ground field means
 // the original full-width shop, complete with its regular interior and staff.
@@ -33,10 +34,14 @@ export function groundArea(p){
  const g=p.plan?.ground
  return g?p.w*p.d*g.filter(c=>c===2).length/36:p.w*p.d
 }
+function groundCell(p,x,z){
+ if(!p.plan?.ground||Math.abs(x)>=p.w/2||Math.abs(z)>=p.d/2)return
+ const cell=t=>Math.min(5,Math.floor((t+.5)*6))
+ return p.plan.ground[cell(z/p.d)*6+cell(x/p.w)]
+}
 export function groundSheltered(p,x,z){
- const g=p.plan?.ground
- if(!g||Math.abs(x)>=p.w/2||Math.abs(z)>=p.d/2)return false
- const code=g[Math.floor((z/p.d+.5)*6)*6+Math.floor((x/p.w+.5)*6)]
+ const code=groundCell(p,x,z)
+ if(code===undefined)return false
  // Open paving and planters can still sit in the rain shadow of an upper floor.
  return (code>=1&&code<=4)||!!p.plan.layers?.some(l=>pointInLayer(l,p,x,z))
 }
@@ -71,13 +76,34 @@ function ground(p,k,block){
  // posts to the ground in that same (possibly rotated) frame. For a
  // free-standing slab above an open plaza, use setback corner piers.
  const first=p.plan.layers?.[0],wave=first?.kind==='canopy'
- if(first&&(wave||g.every(code=>code===0||code===5))){
+ if(first){
   const f=layerFrame(p,first)
+  const lerp=(a,b,t)=>a+(b-a)*t
   for(const {u,v,nx,nz} of modulePlots(first)){
+   const piers=[]
+   let supported=false
    for(const sx of [-1,1])for(const sz of [-1,1]){
-    const [x,z]=f.point((u+nx/2-3+sx*.42*nx)*f.w/6,(v+nz/2-3+sz*.39*nz)*f.d/6)
-    if(k)k.box(x,2.1,z,.15,4.2,.15,cedar,0,k.wood)
-    solid(x,z,.15,.15)
+    // Follow the actual corner bay of a curved or chamfered slab. Plain
+    // rectangular coordinates leave piers standing outside the perimeter.
+    const col=u+(sx>0?nx-1:0),row=v+(sz>0?nz-1:0)
+    const [a,b,c,d]=layerPolygon(p,first,row*6+col,f)
+    const tx=.5+sx*(.5-.08*nx),tz=.5+sz*(.5-.11*nz)
+    const [x,z]=[0,1].map(i=>lerp(lerp(a[i],b[i],tx),lerp(d[i],c[i],tx),tz))
+    const size=Math.min(.15,f.w*nx*.16/6,f.d*nz*.22/6,p.w-2*Math.abs(x),p.d-2*Math.abs(z))
+    if(size<=0)continue
+    // The covered bays have a ceiling of their own. A canopy post should
+    // meet that ceiling, never descend through a shop or a walking route.
+    const code=groundCell(p,x,z)
+    if(code>=1&&code<=4){
+     supported=true
+     if(k)k.box(x,4.185,z,size,.03,size,cedar,0,k.wood)
+    }else piers.push([x,z,size])
+   }
+   // Support each isolated wing independently. A shop at the other end
+   // of the lot should not make this wing's supports disappear.
+   if(wave||!supported)for(const [x,z,size] of piers){
+    if(k)k.box(x,2.1,z,size,4.2,size,cedar,0,k.wood)
+    solid(x,z,size,size)
    }
   }
  }
@@ -92,7 +118,8 @@ function ground(p,k,block){
    if(k){
     k.box(x,.36,z,a,.57,b,cedar,0,k.wood)
     k.box(x,.66,z,a-.12,.14,b-.12,0x465e40)
-    k.tree(x,z,2.6+i%4*.16,i%3,.74)
+    // Billboard leaves extend as far as 41% of the tree height either way.
+    k.tree(x,z,Math.min(2.6+i%4*.16,Math.min(w,d)/(i%3?.82:.48)),i%3,.74)
    }
    continue
   }
@@ -120,7 +147,7 @@ function ground(p,k,block){
    }
    for(const side of [-1,1]){
     if(side<0?!start:!end)continue
-    const X=x+side*(w/2-.067)
+    const X=x+side*(w/2-.0675)
     solid(X,z,.135,d)
     if(k)k.box(X,2,z,.135,4,d,cedar,0,k.wood)
    }
@@ -131,16 +158,16 @@ function ground(p,k,block){
     const W=w*span,X=x+(span-1)*w/2
     const paintId=(col+row+bay)%4
     if(k){
-     k.box(X,3.48,front-.18,W,.72,.35,paint[paintId])
+     k.box(X,3.48,front-.19,W,.72,.35,paint[paintId])
      const count=Math.max(1,Math.ceil((labels.length-bay)/runs)),width=W/count
      for(let n=0;n<count;n++){
       const j=(bay+n*runs)%Math.max(1,labels.length)
       const tenant=p.tenants?.[j],text=labels[j]||tenant?.name||custom||k.shopName||'MARKET'
       const draw=labels[j]&&!tenant&&k.signLease?k.signLease.bind(k,j):k.sign
-      draw(X+width*(n+.5-count/2),3.49,front+.004,Math.min(8,width*.93),Math.min(.62,width*.19),text.toUpperCase(),signs[paintId],'#fff3ce',true)
+      draw(X+width*(n+.5-count/2),3.49,front-.004,Math.min(8,width*.93),Math.min(.62,width*.19),text.toUpperCase(),signs[paintId],'#fff3ce',true)
      }
      bay++
-     for(let l=0;l<span*4;l++)k.box(X+((l+.5)/(span*4)-.5)*W,3.06,front-.23,W/(span*4),.14,.56,l%2?0xffecc5:paint[paintId])
+     for(let l=0;l<span*4;l++)k.box(X+((l+.5)/(span*4)-.5)*W,3.06,front-.28,W/(span*4),.14,.56,l%2?0xffecc5:paint[paintId])
      k.box(X,2.95,front-.29,W*.86,.045,.09,k.warm,1)
     }
    }
@@ -157,21 +184,35 @@ function ground(p,k,block){
   }
   // Door posts are at the sides. Even an 8 m-wide infill lot admits
   // the walking capsule through the middle of an individual gateway.
-  if(col===0||g[i-1]!==4)column(x-w/2+.15,front-.18)
-  if(col===5||g[i+1]!==4)column(x+w/2-.15,front-.18)
+  if(col===0||g[i-1]!==4)column(x-w/2+.16,front-.18)
+  if(col===5||g[i+1]!==4)column(x+w/2-.16,front-.18)
   if(k){
-   k.box(x,3.49,front-.18,w,.64,.35,ink)
+   k.box(x,3.49,front-.19,w,.64,.35,ink)
    k.box(x,3.14,front-.18,w,.055,.36,k.warm,1)
    k.flat(x,.084,front-.19,w-.5,.24,brass,1)
    if(col===0||g[i-1]!==4){
     let n=1
     while(col+n<6&&g[i+n]===4)n++
-    k.sign(x+(n-1)*w/2,3.48,front+.006,Math.min(8,n*w-.24),Math.min(.52,n*w*.2),custom||'ENTRY','#193c3c','#ffde9f',true)
+    k.sign(x+(n-1)*w/2,3.48,front-.004,Math.min(8,n*w-.24),Math.min(.52,n*w*.2),custom||'ENTRY','#193c3c','#ffde9f',true)
    }
   }
  }
 }
 export function drawGround(p,kit){ground(p,kit)}
+// Share the garage tap target with the standard storefront. Use an open
+// driveway so a painted gate in the right-hand bays stays walkable.
+export function drawGroundGarage(p,{box,sign}){
+ const spaces=garage(p).spaces+(p.extraBays||0)
+ if(!spaces)return
+ const span=doorSpan(p,p.w),x=p.w/2-span/2-.16,front=p.d/2
+ const lift=p.garage===2||p.extraBays>0
+ const trim=lift?0x33536b:0x285f58
+ box(x,.087,front+1.18,span,.07,2.36,0x828988)
+ for(const side of [-1,1])box(x+side*(span/2-.09),.127,front+1.18,.08,.01,2.36,0xffde9f)
+ box(x,2.7,front+.35,span,.54,.52,trim)
+ box(x,2.41,front+.55,span-.1,.04,.1,0xffdf9b,1)
+ sign(x,2.7,front+.62,span-.18,.44,'P '+spaces+(lift?' / LIFT':' / GROUND'),lift?'#284862':'#20554a')
+}
 export function groundWalls(p){
  const walls=[]
  ground(p,null,b=>walls.push(b))

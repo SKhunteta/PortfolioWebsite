@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {blueprint,blueprints,blueprintNotes,kinds} from '../public/after-the-rain/layerModules.js'
-import {modulePlots} from '../public/after-the-rain/modulePlots.js'
+import {blueprint,blueprints,blueprintNotes,kinds,drawModule} from '../public/after-the-rain/layerModules.js'
+import {moduleBlocks,modulePlots} from '../public/after-the-rain/modulePlots.js'
 import {drawLayers} from '../public/after-the-rain/layerGeometry.js'
 import {layerKinds,newLayer,syncLayers} from '../public/after-the-rain/layers.js'
 import {validPlan,turnPlan} from '../public/after-the-rain/architecture.js'
@@ -11,7 +11,7 @@ assert.throws(()=>blueprint('__proto__'),RangeError)
 
 // Track local frames the same way the facade renderer does. Verify that
 // rotations, projection onto narrow parcels and cutouts work together.
-function checkMeshes(p){
+function checkMeshes(p,windows=[]){
  let origin=[0,0],a=0,count=0
  const palette=new Set()
  const point=(x,z)=>[origin[0]+x*Math.cos(a)+z*Math.sin(a),origin[1]+z*Math.cos(a)-x*Math.sin(a)]
@@ -29,7 +29,11 @@ function checkMeshes(p){
    origin=point(x,z);a+=angle;draw()
    origin=before;a=old
   },
-  tree(x,z,h,t,y){vertex([x,y,z]);assert.ok(h>0&&t>=0&&t<3)},
+  tree(x,z,h,t,y){
+   assert.ok(h>0&&t>=0&&t<3)
+   const radius=h*(t?.41:.24)
+   for(let j=0;j<8;j++)vertex([x+Math.cos(j*Math.PI/4)*radius,y,z+Math.sin(j*Math.PI/4)*radius])
+  },
   quad(...args){args.slice(0,4).forEach(vertex);palette.add(args[4])},
   tri(...args){args.slice(0,3).forEach(vertex)},
   box(x,y,z,w,h,d,color){
@@ -38,6 +42,7 @@ function checkMeshes(p){
    for(const sign of [-1,1])for(const end of [-1,1])vertex([x+sign*w/2,y-h/2,z+end*d/2])
   },
   wall(x,y,z,w,h){
+   windows.push(point(x,z))
    assert.ok(w>0&&h>0)
    for(const sign of [-1,1])vertex([x+sign*w/2,y-h/2,z])
   }
@@ -66,10 +71,36 @@ assert.equal(village.layers.filter(l=>l.kind==='cottages').length,5)
 assert.equal(village.layers.filter(l=>l.kind==='cottages').flatMap(modulePlots).filter(b=>b.nz>1).length,10)
 assert.equal(blueprint('gardens').layers.filter(l=>l.kind==='bridge').length,3)
 assert.equal(blueprint('market').layers[0].kind,'canopy')
+const lanterns=blueprint('market')
+Object.assign(lanterns.layers[0],{angle:180,x:6,z:6})
+checkMeshes({w:8,d:14,plan:lanterns})
+
+// Fragmenting a row of cottages selects a cheaper model. That must not
+// turn the shared walks into extra houses or selectable apartment windows.
+const cottages={...newLayer(),kind:'cottages'}
+cottages.cells=cottages.cells.map((_,i)=>i===0||(i+Math.floor(i/6))%2?1:0)
+const fragmented={w:8,d:10,plan:syncLayers({ground:Array(36).fill(0),layers:[cottages],trim:'#597f7f'})}
+const plots=moduleBlocks(cottages,fragmented),windows=[]
+assert.ok(plots.length>8&&plots.some(b=>b.walk)&&plots.some(b=>!b.walk))
+checkMeshes(fragmented,windows)
+assert.equal(windows.length,plots.filter(b=>!b.walk).length)
 
 // A crooked cut, a dotted pattern, a single small corner module and a
 // full floor must keep identical occupied bays when decomposed into runs.
 for(const kind of layerKinds.slice(1)){
+ // A roof can still have another slab above it. Its posts must reach
+ // that slab even at the trough of the wave or on a very small plot.
+ for(const size of [2,12]){
+  const layer={...newLayer(1),kind,slope:3}
+  let top=0
+  const kit={
+   turn(x,z,a,draw){draw()},box(x,y,z,w,h){top=Math.max(top,y+h/2)},
+   wall(){},tree(){},quad(){},tri(){},win:[1,2]
+  }
+  const plan={layers:[layer,newLayer(1)],trim:'#597f7f'}
+  drawModule({w:size,d:size,plan},layer,kit,4.2,3.18,0)
+  assert.ok(Math.abs(top-7.38)<1e-7,kind+' leaves its upper slab unsupported')
+ }
  const palettes=[1,5,9,13].map(code=>{
   const plan=syncLayers({ground:Array(36).fill(0),layers:[{...newLayer(code),kind}],trim:'#597f7f'})
   return JSON.stringify(checkMeshes({w:14,d:14,plan}))

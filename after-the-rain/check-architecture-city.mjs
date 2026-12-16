@@ -3,8 +3,15 @@ import {loadGame} from './headless-game.mjs'
 import {blueprint,blueprints} from '../public/after-the-rain/layerModules.js'
 import {capacity} from '../public/after-the-rain/housing.js'
 
+const query=document.querySelector
+document.querySelector=k=>k==='#buildingName'?null:query(k)
 const game=await loadGame(`
  export {state,validCity,restoreCity,skyways}
+ export function previewFormer(p){
+  previous={i:2,p}
+  action('previous')
+  return draft
+ }
  export function quote(plan){
   selected=2
   draft={...state.lots[2],style:1,shop:0,mat:1,h:plan.layers.length,plan}
@@ -39,4 +46,12 @@ assert.equal(game.skyways.length,1)
 const bad=save()
 bad.lots[2].plan.layers[0].angle=null
 assert.ok(!game.validCity(bad))
+// Previewing an old design must not bring back a tenant who has moved out.
+const old={...game.state.lots[2],shop:1,tenants:[{k:1,name:'Former bookseller',uid:9001}]}
+const current=structuredClone(game.state.lots[2])
+const preview=game.previewFormer(old)
+assert.equal(preview.tenants,undefined)
+assert.equal(preview.vacancy,1)
+assert.equal(old.tenants[0].uid,9001)
+assert.deepEqual(game.state.lots[2],current)
 console.log('Editable designs quote, commission, complete and reload with a working station connection')

@@ -33,6 +33,21 @@
  #architect .layerTabs button,#architect .layerIntro button,#architect .tools button{font-size:12px}
  #architect .floorNav{grid-template-columns:34px minmax(0,1fr) 34px}
 }
+/* Leave a touch target for scrolling alongside both paint grids. Swiping
+   inside a grid intentionally paints even when the drawer is short. */
+@media(pointer:coarse) and (max-width:680px),(pointer:coarse) and (max-height:540px){
+ #architect .paper{position:relative;padding-right:28px}
+ #architect .paper::after{
+  content:"";position:absolute;right:12px;top:calc(50% - 22px);
+  width:4px;height:44px;background:#bed6d55e;border-radius:3px;pointer-events:none
+ }
+}
+@media(max-height:420px) and (orientation:landscape){
+ #architect .sketchBody>small,#architect h2{display:none}
+ #architect .drawingGrid button{min-height:clamp(24px,8dvh,34px)}
+ #architect .paper{padding-top:4px}
+ #architect .tools,#architect .swatches,#architect .details,#architect label{margin-block:4px}
+}
 @media(max-width:680px) and (orientation:portrait){
  /* Keep a scroll gutter outside the drawing area, which captures paint strokes. */
  #architect .paper{margin-inline:16px}

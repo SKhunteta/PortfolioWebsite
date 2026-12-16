@@ -123,6 +123,7 @@ for(const floor of residentialLevels(village))for(let side=0;side<4;side++){
  for(const i of bays.keys())assert.ok(unitNumber(village,site,0,floor,side,i)<capacity(village,0))
 }
 const mixed=build(closed,...['deck','greenhouse','shops','bridge','canopy'].map(kind=>({...closed,kind})),closed)
+mixed.plan.ground.fill(2,0,6)
 mixed.offices=1
 assert.deepEqual(residentialLevels(mixed),[7])
 for(let i=1;i<7;i++)assert.deepEqual(apartmentBays(mixed,site,i,0),[])

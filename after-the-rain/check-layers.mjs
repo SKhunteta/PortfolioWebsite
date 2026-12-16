@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import {makePlan,validPlan,peak,dominant,unsupported,turnPlan,corner,floorArea,residentialArea} from '../public/after-the-rain/architecture.js'
-import {newLayer,toLayers,syncLayers,cellCode,material,glass,cutRange,floatingCells,layerCounts,floorCells,occupiedFloorArea} from '../public/after-the-rain/layers.js'
+import {newLayer,toLayers,syncLayers,cellCode,material,glass,cutRange,floatingCells,layerCounts,floorCells,occupiedFloorArea,validLayers} from '../public/after-the-rain/layers.js'
 import {blueprint,blueprints} from '../public/after-the-rain/layerModules.js'
+import {drawLayers} from '../public/after-the-rain/layerGeometry.js'
+import {layerPolygon} from '../public/after-the-rain/layerTransform.js'
 
 const p={style:2,mat:2,w:18,d:12,h:8}
 for(let m=0;m<4;m++)for(let g=0;g<4;g++){
@@ -71,9 +73,30 @@ second.x=-2.99
 assert.ok(valid())
 two.ground=Array.from({length:36},(_,i)=>i%6)
 two.layers[1].z=.5
+two.link={target:1,level:2,style:1}
 let rotated=two
 for(let turn=0;turn<4;turn++)rotated=turnPlan(rotated)
 assert.deepEqual(rotated,two)
+rotated.link.style=0
+assert.equal(two.link.style,1)
+assert.ok(validPlan(two,2,false,p))
+assert.ok(!validPlan({...two,link:{...two.link,level:3}},2,false,p))
+
+// A quarter turn of a non-square parcel preserves the occupied corners
+// when the parcel dimensions turn with it, including on fitted floors.
+for(const shape of ['square','curve','diagonal']){
+ const l={...newLayer(1),angle:31,x:2,z:-1,shape}
+ l.cells[3]=l.cells[17]=l.cells[24]=0
+ const turned=turnPlan(syncLayers({layers:[l],trim:'#112233'})).layers[0]
+ for(let i=0;i<36;i++){
+  const index=i%6*6+5-Math.floor(i/6)
+  const poly=layerPolygon({w:p.d,d:p.w},turned,index)
+  layerPolygon(p,l,i).forEach(([x,z],j)=>{
+   const [u,v]=poly[(j+1)%4]
+   assert.ok(Math.hypot(u+z,v-x)<1e-6)
+  })
+ }
+}
 
 // Stale projections, malformed layers, sparse arrays and out-of-range
 // transforms are rejected without invoking any building meshes.
@@ -89,6 +112,35 @@ for(const bad of [{slope:4},{angle:-361},{x:NaN},{z:6.01},{shape:'__proto__'},{k
 }
 for(const bad of [{other:[]},{cells:classic.cells},{ground:null},{ground:Array(36).fill(6)},{link:null},{link:{}}]){
  assert.equal(validPlan({...plan,...bad},8),false)
+}
+for(const site of [null,{}, {w:0,d:12},{w:8,d:NaN},{w:-8,d:10},{w:8,d:'10'}]){
+ assert.equal(validPlan(plan,8,false,site),false)
+ assert.equal(validPlan(blueprint('twist'),13,false,site),false)
+}
+for(const bad of [{...plan.cells[0]},[...plan.cells[0],0]]){
+ assert.equal(validLayers({...plan,cells:[bad,...plan.cells.slice(1)]},8,p),false)
+}
+
+// The renderer draws four double-sided foliage planes, wider for deciduous
+// trees. Check the canopy tips, not just the trunk or planter center.
+for(const shape of ['square','curve','diagonal'])for(const angle of [0,31]){
+ const w=8,d=10,l={...newLayer(1),shape,angle}
+ const lot={w,d,roof:true,plan:syncLayers({layers:[l],trim:'#112233'})}
+ let origin,count=0
+ drawLayers(lot,{
+  materials:[],win:[],box(){},quad(){},
+  turn(x,z,a,draw){origin={x,z,a};draw()},
+  tree(x,z,h,type){
+   count++
+   const r=h*(type?.41:.24)
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4-origin.a
+    assert.ok(Math.abs(origin.x+r*Math.cos(a))<=w/2+1e-6)
+    assert.ok(Math.abs(origin.z+r*Math.sin(a))<=d/2+1e-6)
+   }
+  }
+ })
+ assert.ok(count)
 }
 for(const key of Object.keys(blueprints)){
  for(const [w,d] of [[8,17],[18,10],[17,14]]){

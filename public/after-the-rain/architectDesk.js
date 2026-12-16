@@ -4,7 +4,7 @@ import {N,finishes,glazing,makePlan,peak,dominant,turnPlan,validPlan,unsupported
 
 import {toLayers,newLayer,syncLayers,cutRange,cellCode,material,glass,layerCounts,floatingCells} from './layers.js'
 import {kinds,blueprints,blueprint,blueprintNotes} from './layerModules.js'
-import {shapes} from './layerTransform.js'
+import {layerFrame,shapes} from './layerTransform.js'
 import {modulePlots} from './modulePlots.js'
 import {mountGround} from './layerGround.js'
 import {linkEditor,linkIssue} from './buildingLinks.js'
@@ -25,7 +25,15 @@ function savedPlans(){
  }catch{return []}
 }
 const namedOptions=map=>Object.entries(map).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')
-const sliders=[['angle','Rotation',-360,360,1],['x','Sideways',-6,6,.1],['z','Streetward',-6,6,.1],['slope','Roof rise',0,3,.25]]
+function sliders(p){
+ // Match the renderer's lot margins, including plans brought to narrower sites.
+ const {x,z}=layerFrame(p,{x:6,z:6,angle:0,cells:[]})
+ const shift=(id,label,n)=>{
+  const limit=Math.round(n*100)/100
+  return [id,label,-limit,limit,.05]
+ }
+ return [['angle','Rotation',-360,360,1],shift('x','Sideways',x),shift('z','Streetward',z),['slope','Roof rise',0,3,.25]]
+}
 const options=list=>list.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')
 
 // Work on a private copy. Only "Use design" returns the new proposal to the desk.
@@ -79,7 +87,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
    <div class="layerInputs floorForm" hidden>
     <label>Module<select data-field="kind">${namedOptions(kinds)}</select></label>
     <label class="footprint">Footprint<select data-field="shape">${namedOptions(shapes)}</select></label>
-    ${sliders.map(([id,title,min,max,step])=>'<label class="adjust-'+id+'">'+title+'<input type="range" data-adjust="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output></output></label>').join('')}
+    ${sliders(p).map(([id,title,min,max,step])=>'<label class="adjust-'+id+'">'+title+'<input type="range" data-adjust="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output></output></label>').join('')}
     <div class="tools layerTools">
      <button data-do="centerFloor">Reset position</button>
      <button data-do="repeatTurn">Twist stack</button>
@@ -179,7 +187,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
    for(const b of all('[data-adjust]')){
     const id=b.dataset.adjust
     b.value=l[id]
-    $('.adjust-'+id+' output').textContent=l[id]+(id==='angle'?'°':' m')
+    $('.adjust-'+id+' output').textContent=b.value+(id==='angle'?'°':' m')
    }
    $('.footprint').hidden=l.kind!=='rooms'
    $('.adjust-slope').hidden=l.kind==='rooms'?level!==n:!['cottages','greenhouse','canopy'].includes(l.kind)
@@ -220,7 +228,9 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
    !h?'Draw at least one bay above the shop.':
    first?'Floor '+first+' needs support. Connect red bays to a supported wing.':
    floating.size?'Connect red bays to a wing on the same floor.':
-   layer&&!validPlan(plan,h,false,p)?'Check floor dimensions and connections.':''
+   layer&&!validPlan({...plan,link:undefined},h,false,p)?'Check floor dimensions and connections.':''
+  // The sketchbook omits skywalks. A deleted landing blocks construction
+  // but needn't prevent saving the remaining floors for a different site.
   cmd('save').disabled=!!issue
   if(!issue&&plan.link)issue=linkIssue(siteContext,proposal())
   cmd('use').disabled=!!issue
@@ -237,6 +247,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   $('.legacyHeight output').textContent=range.value
   $('.cutThrough').hidden=!active()||tool!=='cut'
   $('.swatches').hidden=$('.details').hidden=!!active()&&tool==='cut'
+  cmd('fill').textContent=tool==='cut'?'Erase all':tool==='lift'?'Lift all':tool==='finish'?'Reclad all':'Fill'
   if(active()){
    $('.how').textContent=tool==='cut'?'Erase a bay on this floor or through a range. Stripes show the occupied grid below.':
     tool==='finish'?(active().kind==='rooms'?'Paint built bays with the selected finish.':'Tap any bay to reclad its whole module.'):'Drag to add bays to this floor. Stripes show the occupied grid below.'
@@ -250,6 +261,10 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   }[tool]
  }
  function selectTool(id){
+  if(id!==tool&&id==='cut'){
+   through=level
+   cutSelect.value=level-1
+  }
   if(lastTool!==id){
    lastTool=id
    try{localStorage.setItem(toolKey,id)}catch{}
@@ -299,9 +314,17 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   plan.cells[i]=tool==='cut'?clearBay(plan.cells[i]):[tool==='finish'?n:+range.value,mat,+windows.value,tool==='finish'?base:0]
  }
  function edit(fn){
+  endAdjustment()
   const before=snapshot()
   fn()
   remember(before);refresh()
+ }
+ // Returning a slider to its initial value can suppress the change event.
+ // End the transaction before another control can inherit its undo snapshot.
+ function endAdjustment(){
+  if(!adjusting)return
+  remember(adjusting)
+  adjusting=null
  }
  function endStroke(){
   if(!stroke)return
@@ -310,6 +333,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
  grid.onpointerdown=e=>{
   const b=e.target.closest('[data-cell]')
   if(!b||stroke||e.button!==0)return
+  endAdjustment()
   grid.setPointerCapture(e.pointerId)
   stroke={before:snapshot(),id:e.pointerId,last:+b.dataset.cell}
   paint(stroke.last);refresh()
@@ -340,6 +364,9 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
  }
  dialog.oncancel=e=>{e.preventDefault();close(false)}
  dialog.onkeydown=e=>e.stopPropagation()
+ dialog.onpointerup=dialog.onpointercancel=dialog.onfocusout=()=>{
+  if(adjusting){endAdjustment();refresh()}
+ }
  dialog.oninput=e=>{
   e.stopPropagation()
   const b=e.target
@@ -355,8 +382,7 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   e.stopPropagation()
   const b=e.target
   if(b===color||b.dataset.adjust){
-   if(adjusting)remember(adjusting)
-   adjusting=null;refresh()
+   endAdjustment();refresh()
   }
   if(b===floorSelect)selectFloor(+b.value+1)
   if(b===cutSelect)through=+b.value+1
@@ -368,8 +394,8 @@ export function openDesk(p,{preview,finish,orbit,zoom,frame,civic,exitPractice,s
   if(!b)return
   const d=b.dataset,id=d.do
   if(d.cell!==undefined){if(e.detail===0)edit(()=>paint(+d.cell));return}
-  endStroke()
-  if(d.tool){through=level;selectTool(d.tool)}
+  endStroke();endAdjustment()
+  if(d.tool)selectTool(d.tool)
   if(d.mat!==undefined){mat=+d.mat;selectTool(tool==='cut'?'finish':tool)}
   if(id==='exitPractice'){close(false);return exitPractice()}
   if(id==='cancel'||id==='use'&&!issue)return close(id==='use')

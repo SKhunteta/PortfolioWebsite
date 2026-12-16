@@ -48,7 +48,10 @@ function rooms(p,l,j,f,y,kit){
       if(roof>1)roofDetail(roof,0,top+.01,0,w,d,box)
       else{
        box(0,top+.21,0,w,.42,d,0xab7854)
-       tree(0,0,min(2.6+i%3*.4,2*w,2*d),i%3,top+.42)
+       // tree() fans the canopy out by .24 or .41 times the height
+       // on each side. Keep its widest pair of leaves over the planter.
+       const type=i%3,span=type?.82:.48
+       tree(0,0,min(2.6+type*.4,min(w,d)/span),type,top+.42)
       }
      })
      gardens++

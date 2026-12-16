@@ -17,3 +17,14 @@ export function modulePlots(layer){
  }
  return plots
 }
+
+// Window selection and the renderer must agree on the compact front-only
+// model as well as the shared walks between groups of cottages.
+export function moduleBlocks(layer,frame){
+ const plots=modulePlots(layer)
+ const shared=layer.kind==='cottages'&&plots.some(b=>b.nz>1)
+ return plots.map(b=>{
+  const w=b.nx*(frame.w/6),d=b.nz*(frame.d/6)
+  return {...b,w,d,detail:plots.length<=8&&w>=.75&&d>=.85,walk:shared&&b.nz===1}
+ })
+}
