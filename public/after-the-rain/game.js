@@ -3742,6 +3742,79 @@ function groceryActors(push){
   person(13,u,back+1.89,moving?(q<2*span?PI/2:-PI/2):PI,moving)
  })
 }
+// Pick a bearing once per outing. Looking around should let you find Pip
+// where you left them. Keep the full orbit inside the 3.8 m tap range.
+let pipFlight
+function floatPip(dt,aside=false){
+ const journal=panel==='pip'||panel==='people'||panel==='naturalist'
+ const called=journal||t<emotionEnd||tutorial
+ const close=called||aside||platform||onRoof
+ const standBack=aside&&!called
+ const side=min(.44,W/H*.301)
+ const reset=!pipFlight||t-pipFlight.t>.5||t<pipFlight.t||
+  hypot(pos.x-pipFlight.x,pos.z-pipFlight.z)>4||abs(pos.y-pipFlight.y)>3
+ if(reset)pipFlight={x:pos.x,z:pos.z,leg:0,sign:1,next:t+3.6,angle:yaw+side,r:2.16}
+ const p=pipFlight
+ if(close){
+  p.angle=yaw+(standBack?PI/2:journal?-side:side)
+  p.r=standBack?1.2:journal?1.81:2.16
+  p.out=false
+  p.next=t+2.6
+ }else if(t>=p.next){
+  const i=++p.leg*4
+  p.out=!p.out
+  if(p.out){
+   p.sign=angleDelta(p.angle,yaw)<0?-1:1
+   p.angle=yaw+p.sign*(1.32+randStable(i+1)*1.07)
+   p.r=2.45+randStable(i+2)*.9
+   p.next=t+4.2+randStable(i+3)*3.1
+  }else{
+   if(randStable(i)<.4)p.sign=-p.sign
+   p.angle=yaw+p.sign*side
+   p.r=1.9+randStable(i+2)*.42
+   p.next=t+3.1+randStable(i+3)*2
+  }
+ }
+ // Arc around the player on reversals. Limit lag at higher speeds so
+ // Pip can keep up even on a bike.
+ const stepX=pos.x-p.x,stepZ=pos.z-p.z
+ const lag=min(1,dt/max(.0001,hypot(stepX,stepZ)))
+ const dx=pipPos.x-p.x-stepX*lag,dz=pipPos.z-p.z-stepZ*lag
+ const a=Math.atan2(dx,-dz),r=hypot(dx,dz)
+ const k=1-Math.exp(-dt*(close?7:2.6))
+ const limit=dt*(close?4.8:1.45)
+ const drift=p.out?.066*sin(t*.94):0
+ const turn=clamp(angleDelta(p.angle+drift,a)*k,-limit,limit)
+ const angle=reset?p.angle:a+turn
+ const range=reset?p.r:clamp(r+(p.r-r)*k,1.2,3.4)
+ const lift=expression()==='pleased'?.022*sin(t*6):0
+ let y=pos.y-.27+.054*sin(t*2.59)+lift+(close&&!standBack?sin(pitch)*p.r:0)
+ y=max(y,platform?8.47:.68+(away()?floorNorth(state.north,pos.x,pos.z):shoreFloor(state,town,pos.x,pos.z)??0))
+ if(!away()&&town===5&&inHotel(5,pos.x,pos.z))y=max(1.3,y)
+ pipPos.y=reset?y:pipPos.y+(y-pipPos.y)*k
+ let x=pos.x+sin(angle)*range,z=pos.z-cos(angle)*range
+ if(!platform&&!onRoof&&blocked(x,z,walls,pipPos.y-.25)){
+  // Hold by the obstacle, then try the other side. On arrival or if the
+  // player has walked on, shorten the offset to the nearest clear spot.
+  if(p.out){p.out=false;p.angle=yaw-p.sign*side;p.r=2;p.next=t+3}
+  const distance=hypot(pipPos.x-pos.x,pipPos.z-pos.z)
+  if(!reset&&!called&&distance>=1.2&&distance<=3.4&&!blocked(pipPos.x,pipPos.z,walls,pipPos.y-.25)){
+   x=pipPos.x;z=pipPos.z
+  }else{
+   // In a narrow passage, prefer a free side to hovering in the camera.
+   const bearing=called?p.angle:angle
+   let found=false
+   for(const offset of [0,PI/2,-PI/2,PI,PI/4,-PI/4,3*PI/4,-3*PI/4]){
+    x=pos.x+sin(bearing+offset)*1.2;z=pos.z-cos(bearing+offset)*1.2
+    if(!blocked(x,z,walls,pipPos.y-.25)){found=true;break}
+   }
+   if(!found){pipFlight=null;pipPos.copy(pos);pipPos.y+=6;return false}
+  }
+ }
+ pipPos.x=x;pipPos.z=z
+ p.x=pos.x;p.z=pos.z;p.y=pos.y;p.t=t
+ return true
+}
 function moveActors(dt){
  moving=[]
  pipStreet.begin(state,town)
@@ -3757,12 +3830,13 @@ function moveActors(dt){
   }
   actorsNorth({pos,push,t,actors,blocked,minute:state.minute,day:state.day,weather:state.weather,wet},state)
   if(!mode&&!state.north.trip&&!photo){
-   const b=yaw+.51+.08*sin(t*.8)
-   const x=pos.x+sin(b)*2.2,z=pos.z-cos(b)*2.2
    if(watch){
     const [u,v,a]=watch
     drawPip(push,u,1.54+.12*sin(t*2.4),v+cos(a)*.6,a+PI,true,true)
-   }else if(!blocked(x,z))drawPip(push,x,pos.y-.29+.07*sin(t*2.4),z,b+PI,true)
+   }else if(floatPip(dt)){
+    const {x,y,z}=pipPos
+    drawPip(push,x,y,z,Math.atan2(pos.x-x,pos.z-z),true)
+   }
   }
   return
  }
@@ -3861,27 +3935,16 @@ function moveActors(dt){
  }
  journeyActors(push)
  if(!viewing&&!roadTrip&&!drawing)nature.draw(natureModels,{s:state,d:town,pos,t,push,actors,mode,neighbors,excursion,people,crouched,jayCall})
- let journal=panel=='pip'||panel==='people'||panel==='naturalist'
- let b=yaw+(journal?-1:1)*(min(.44,W/H*.301)+.058*sin(t*.69))
- let cheer=expression()=='pleased'
- let dist=(journal?1.81:2.16)+.11*cos(t)+(journal?0:max(0,sin(t*.255))**6*.8)
- let lift=cheer?.022*sin(t*6):0
- let target=pos.clone().add(new V(sin(b)*dist,-.27+.054*sin(t*2.59)+sin(pitch)*dist+lift,-cos(b)*dist))
- target.y=max(target.y,platform?8.47:.68+(shoreFloor(state,town,pos.x,pos.z)??0))
- // Keep the companion out of the lens at close quarters.
- const concert=state.minute>=1260&&state.minute<1320&&!roadTrip&&!viewing&&localDay(state,town,coords)
- const listening=concert?.live&&hypot(pos.x-concert.venue.x,pos.z-concert.venue.z)<10
- if(!mode&&!ride&&!viewing&&(pipStreet.observing()||pipWorks.near(town,pos)||listening||crouched||repairs.some(j=>j.time>=0&&hypot(j.x-pos.x,j.z-pos.z)<4)||rainLife.focus(state,town,pos,t))){
-  target.x=pos.x+cos(yaw)*1.2
-  target.z=pos.z+sin(yaw)*1.2
- }
- if(town===5&&inHotel(5,pos.x,pos.z))target.y=max(1.3,target.y)
- if(t<.2||pipPos.distanceTo(target)>4)pipPos.copy(target)
- pipPos.lerp(target,1-Math.exp(-dt*(journal?6:4.6)))
  if(!escort&&!viewing&&mode==0&&!ride&&!photo&&!landing&&!roadTrip&&!excursion){
-  const focus=encounters.watchFocus(state,town,pos,t)
-  const facing=Math.atan2((focus||pos).x-pipPos.x,(focus||pos).z-pipPos.z)
-  drawPip(push,pipPos.x,pipPos.y,pipPos.z,facing,true)
+  const concert=state.minute>=1260&&state.minute<1320&&localDay(state,town,coords)
+  const listening=concert?.live&&hypot(pos.x-concert.venue.x,pos.z-concert.venue.z)<10
+  const aside=pipStreet.observing()||pipWorks.near(town,pos)||listening||crouched||
+   repairs.some(j=>j.time>=0&&hypot(j.x-pos.x,j.z-pos.z)<4)||rainLife.focus(state,town,pos,t)
+  if(floatPip(dt,aside)){
+   const focus=encounters.watchFocus(state,town,pos,t)||pos
+   const facing=Math.atan2(focus.x-pipPos.x,focus.z-pipPos.z)
+   drawPip(push,pipPos.x,pipPos.y,pipPos.z,facing,true)
+  }
   if(state.firstMachine?.enabled&&machine.met(state.firstMachine))machine.draw(actors.wider,state,town,pos,t,push)
   if(state.longwater?.chance?.dog==='home'&&!platform){
    const a=yaw-min(.51,W/H*.38)
@@ -5766,7 +5829,7 @@ function walkAt(x,z,dir=yaw,slope=.04){
  landing={start:descent,end:pos.clone(),startTime:t,head:yaw,tilt:pitch,angle:dir,pitch:slope}
  pos.copy(descent)
  }else{yaw=turnGoal=dir;pitch=lookGoal=slope}
- pipPos.copy(pos);pipPos.y+=6;velocity.set(0,0,0)
+ pipFlight=null;pipPos.copy(pos);pipPos.y+=6;velocity.set(0,0,0)
 }
 function focusSite(){
  landing=null;platform=0
