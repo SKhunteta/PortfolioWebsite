@@ -3,6 +3,8 @@ import {Vector3,Sphere} from './three.js'
 import {upper} from './premises.js'
 import {lotFrame} from './plots.js'
 import {N,adjacent} from './architecture.js'
+import {layerFrame,layerBay,moduleBounds} from './layerTransform.js'
+import {modulePlots} from './modulePlots.js'
 
 const {cos,sin,PI,abs,round,max,min,floor}=Math
 
@@ -25,9 +27,76 @@ export function envelope(p,site,side){
  return {a,x,z,w,d,bays:side%2?max(3,bays-1):bays}
 }
 
+export function residentialLevels(p){
+ const levels=[]
+ for(let i=upper(p);i<p.h;i++){
+  const l=p.plan?.layers?.[i]
+  if(!l||l.kind==='rooms'||l.kind==='cottages')levels.push(i+1)
+ }
+ return levels
+}
+
+// Preserve the actual center line and outward normal of every selectable
+// window. On a curved wall, adjacent windows have different view directions.
+function layerBays(p,l,side){
+ const frame=layerFrame(p,l),entries=[]
+ const add=(pane,corner)=>{
+  const a=frame.a+side*PI/2,x=pane.x-frame.x,z=pane.z-frame.z
+  entries.push({pane,corner,u:cos(a)*x-sin(a)*z,v:sin(a)*x+cos(a)*z})
+ }
+ if(l.kind==='rooms'){
+  for(let i=0;i<N*N;i++){
+   if(!l.cells[i]||l.cells[adjacent(i,side)])continue
+   add(layerBay(p,l,i,side,frame),!l.cells[adjacent(i,(side+1)%4)])
+  }
+ }else if(l.kind==='cottages'){
+  const blocks=modulePlots(l)
+  const sharedWalk=blocks.some(b=>b.nz>1)
+  for(const {u,v,nx,nz} of blocks){
+   const w=nx*(frame.w/N),d=nz*(frame.d/N)
+   const detail=blocks.length<=8&&w>=.75&&d>=.85
+   if(detail&&sharedWalk&&nz===1)continue
+   const {front,back,face,width}=moduleBounds(w,d,true)
+   const [dx,dz,length]=detail?[
+    [width*.123,face,width*.56],[width/2+.018,(front+back)/2,(front-back)*.86],
+    [0,back-.02,width*.76],[-width/2-.018,(front+back)/2,(front-back)*.86]
+   ][side]:[0,d*.405,w*.74]
+   const [x,z]=frame.point((u+nx/2-3)*frame.w/N+dx,(v+nz/2-3)*frame.d/N+dz)
+   add({x,z,a:frame.a+(detail?side*PI/2:0),width:length},true)
+  }
+ }
+ entries.sort((a,b)=>a.u-b.u||b.v-a.v)
+ if(entries.length)entries[max(0,entries.length-2)].cat=true
+ return entries
+}
+
+function pickLayerWindow(p,site,level,index,point,angle){
+ const {x,z,a}=envelope(p,site,0)
+ const u=cos(a)*(point.x-x)-sin(a)*(point.z-z)
+ const v=sin(a)*(point.x-x)+cos(a)*(point.z-z)
+ let best=Infinity,hit=null
+ for(let side=0;side<4;side++){
+  for(const [bay,{pane}] of apartmentBays(p,site,level,side).entries()){
+   const dx=u-pane.x,dz=v-pane.z
+   const across=max(0,abs(dx*cos(pane.a)-dz*sin(pane.a))-pane.width/2)
+   const depth=dx*sin(pane.a)+dz*cos(pane.a)
+   const score=across**2+depth**2+2*(1-cos(a+pane.a-angle))
+   if(score<best){
+    best=score
+    hit={index,p,level,side,bay}
+   }
+  }
+ }
+ return hit
+}
+
 // Each exposed window bay identifies a viewpoint, not a new housing lease.
 // A custom floor may have two different depths in the same column.
 export function apartmentBays(p,site,level,side){
+ if(p.plan?.layers){
+  const l=p.plan.layers[level-1]
+  return l&&level>upper(p)?layerBays(p,l,side):[]
+ }
  const {w,d,bays}=envelope(p,site,side)
  if(!p.plan)return Array.from({length:bays},(_,i)=>({
   u:w*((i+.5)/bays-.5),v:d/2,corner:i===bays-1,cat:i===bays-2
@@ -86,6 +155,10 @@ export function pickFacade(ray,world,mem,panes,leaves,plots,coords){
    // The first edge of either wall triangle runs along the facade.
    let angle=Math.atan2(a.z-b.z,b.x-a.x)
    if(sin(angle)*ray.direction.x+cos(angle)*ray.direction.z>0)angle+=PI
+   if(p.plan?.layers){
+    hit=pickLayerWindow(p,site,level,index,point,angle)
+    continue
+   }
    const side=(round((angle-(site?site.angle:p.r*PI/2))*2/PI)+8)%4
    const {x,z,a:rotation}=envelope(p,site,side)
    const u=cos(rotation)*(point.x-x)-sin(rotation)*(point.z-z)

@@ -2,17 +2,29 @@ import {display} from './lanternScene.js'
 import {packagedFood,regionalFood} from './regionalFood.js'
 import {paletteFor,furnish} from './furnish.js'
 import {styleFor} from './home.js'
-import {envelope} from './apartmentEntry.js'
+import {envelope,apartmentBays} from './apartmentEntry.js'
 import {catAt} from './cats.js'
 import {corner} from './architecture.js'
 // Position the furnished room at the selected frontage in site-local metres.
 // Design previews default to the corner. Windows look onto the live scene.
 const {min,max,sin,cos}=Math
 export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor*7+side)){
- let {w,d,a,x,z}=envelope(p,site,side)
+ const layered=!!p.plan?.layers
+ // The room is a furnished cutaway. Anchor its window on the selected pane
+ // rather than the projection of the tallest bay in the column.
+ if(layered&&!unit)unit=apartmentBays(p,site,floor,side).at(-1)
+ let {w,d,a,x,z}=envelope(p,site,layered?0:side)
+ if(unit?.pane){
+  const pane=unit.pane
+  x+=cos(a)*pane.x+sin(a)*pane.z
+  z+=cos(a)*pane.z-sin(a)*pane.x
+  a+=pane.a
+  if(side%2)[w,d]=[d,w]
+ }
  const X=min(4,w/2),Z=min(4.3,d/2),c=cos(a),s=sin(a)
- const [right,front]=p.plan?corner(p.plan,floor,side):[1,1]
- const u=unit?unit.u*(1-2*X/w):w*(right-.5)-X,v=unit?unit.v-Z:d*(front-.5)-Z
+ const [right,front]=p.plan&&!layered?corner(p.plan,floor,side):[1,1]
+ const u=unit?.pane?0:unit?unit.u*(1-2*X/w):w*(right-.5)-X
+ const v=unit?.pane?-Z:unit?unit.v-Z:d*(front-.5)-Z
  x+=c*u+s*v;z+=c*v-s*u
  const y=4.2+(site?0:.074)+3.18*(floor-1)
  const blocks=[]
@@ -40,7 +52,7 @@ export function apartment(p,site,floor,side,town=0,unit=null,home=styleFor(floor
  if(unit){
   let best=Infinity
   for(let i=0;i<2*bays;i++){
-   const target=X*((i+.5)/bays-1),gap=Math.abs(target-(unit.u-u))
+   const target=X*((i+.5)/bays-1),gap=Math.abs(target-(unit.pane?0:unit.u-u))
    if(target<-X+.94||target>X-1.16||cat?.perched&&Math.abs(target-cat.u)<.7)continue
    if(gap<best){windowU=target;best=gap}
   }

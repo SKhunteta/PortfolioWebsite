@@ -100,7 +100,7 @@ export function restore(list){
   if(q.style===16&&p.costco===true)q.costco=true
   if(typeof p.customName==='string'&&p.customName)q.customName=p.customName
   if(p.plan!==undefined){
-   if(p.style>=4&&!civic||!validPlan(p.plan,p.h,civic))continue
+   if(p.plan?.layers||p.style>=4&&!civic||!validPlan(p.plan,p.h,civic))continue
    q.plan=p.plan
   }
   if((q.style<4||q.style===8)&&Number.isInteger(p.edge)&&Number.isInteger(p.set)&&p.set>=minimumDepth[p.edge]&&p.set<=min(6,p.d-7)){

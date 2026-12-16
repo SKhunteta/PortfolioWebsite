@@ -1,0 +1,52 @@
+/* Independent floors share the architect's orbit area and action bar. */
+#architect [hidden]{display:none!important}
+#architect .layerIntro{background:#203c43;padding:5px;border-radius:5px;margin:8px 0}
+#architect .layerIntro button{color:#bce9dc;border-color:#79b9ad70}
+#architect .layerIntro [data-do=layers]{flex:1.55}
+#architect .layerTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px}
+#architect .layerTabs [aria-pressed=true]{color:#10242a;background:#97d9c5;border-color:#97d9c5;font-weight:600}
+#architect .floorNav{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px}
+#architect .floorNav select{max-width:100%;width:100%;text-align:center;background:#294047}
+#architect .floorNav button{font-size:18px}
+#architect .layerInputs label{font-size:13px;min-height:38px}
+#architect .layerInputs output{min-width:47px}
+#architect .layerInputs input[type=range]{min-height:34px;touch-action:pan-y}
+#architect .layerInputs select{width:62%;flex:none;text-overflow:ellipsis}
+#architect .floorNav+div button{font-size:12px}
+#architect .layerIdeas{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#architect .layerIdeas button{display:block;text-align:left;padding:10px;background:#1c333c}
+#architect .layerIdeas b{display:block;color:#bce9dc}
+#architect .layerIdeas span{display:block;margin-top:3px;font-size:12px;color:#c3d5da;line-height:1.4}
+#architect .drawingGrid button.below{background:repeating-linear-gradient(135deg,#92c7c359 0 1px,transparent 1px 6px)}
+#architect .drawingGrid button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#architect .problem{color:#ffd6ac}
+#architect .floorInfo{font-size:12px;margin:5px 0;color:#b4cec9}
+#architect .layerTools button{min-height:38px}
+#architect [data-do=deleteFloor]{color:#ffbea2}
+@media(max-width:680px) and (orientation:portrait){
+ #architect .layerTabs{margin:0 0 5px}
+ #architect .layerInputs select,#architect .floorNav select{font-size:16px}
+ #architect .sketchBody:has(.layerTabs:not([hidden])){padding-inline:12px}
+ #architect .layerIdeas button{padding:9px}
+}
+@media(max-width:370px),(max-height:540px) and (max-width:760px){
+ #architect .layerTabs button,#architect .layerIntro button,#architect .tools button{font-size:12px}
+ #architect .floorNav{grid-template-columns:34px minmax(0,1fr) 34px}
+}
+@media(max-width:680px) and (orientation:portrait){
+ /* Keep a scroll gutter outside the drawing area, which captures paint strokes. */
+ #architect .paper{margin-inline:16px}
+ #architect .drawingPage{display:flex;flex-direction:column}
+ #architect .drawingPage>.paper{order:1}
+ #architect .drawingPage>.details{order:2}
+ #architect .drawingPage>.how{order:3}
+ #architect section:has(.layerIntro:not([hidden]),.layerTabs:not([hidden])){max-height:59dvh}
+ #architect .drawingGrid button{min-height:clamp(28px,3.6dvh,37px)}
+}
+body:has(#architect[open]) #giveFeedback{visibility:hidden}
+/* Isolate the scrolling tools from the WebGL surface. On a small portrait
+   viewport, an uncontained scroll layer can paint above the drawer. */
+@media(max-width:680px) and (orientation:portrait){
+ #architect section,#architect .sketchBody{contain:paint;isolation:isolate;transform:translateZ(0)}
+ #architect section{overflow:clip}
+}

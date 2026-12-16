@@ -1,10 +1,12 @@
+import {groundArea} from './layerGround.js'
+import {occupiedFloorArea} from './layers.js'
 import {parkingArea} from './garages.js'
 import {menuFor,restaurants} from './restaurants.js'
 // Indices are persistent save IDs. Layout zero also accepts the original grants.
 export const layouts=['Flexible shop','Two retail units','Commercial kitchen','Public market · 4 stalls','Offices','Business incubator · 3 desks','Medical suite','Workshop','Warehouse','Hotel','Manufacturing','Food hall · 3 kitchens']
 export const fitting=[0,24,32,95,38,78,56,48,42,90,112,86]
 export const publiclyRun=[3,5,11]
-export const frontage=(p,d)=>!!p&&(p.style<4||d>0&&p.style===8)
+export const frontage=(p,d)=>!!p&&(p.style<4||d>0&&p.style===8)&&(!p.plan?.ground||groundArea(p)>0)
 export const layoutOf=p=>Number.isInteger(p.layout)&&layouts[p.layout]?p.layout:0
 // h counts storeys above the separate ground floor. Every one can be leased.
 export const upper=p=>p.style<4&&Number.isInteger(p.offices)&&p.offices>0?Math.min(p.offices,p.h,24):0
@@ -14,6 +16,10 @@ export const storefront=p=>layoutOf(p)?(active(p.tenants?.[0])?sectors[p.tenants
 export const groundCount=p=>({1:2,3:4,5:3,11:3})[layoutOf(p)]||1
 export const spaces=p=>Array.from({length:groundCount(p)+upper(p)},(_,j)=>{
  const ground=j<groundCount(p),level=j-groundCount(p)+1
+ if(p.plan?.layers){
+  const area=ground?(groundArea(p)-parkingArea(p))/groundCount(p):occupiedFloorArea(p,level)
+  return {j,layout:ground?layoutOf(p):4,area:Math.max(0,Math.round(area)),label:ground?'Street '+(j+1):'Office floor '+level}
+ }
  const fraction=ground?1/groundCount(p):p.plan?p.plan.cells.filter(([h,,,b])=>h>=level&&b<level).length/36:1
  return {j,layout:ground?layoutOf(p):4,area:Math.max(0,Math.round((p.w*(p.d-(p.r!=null?p.set||0:0))-(ground?parkingArea(p):0))*fraction)),label:ground?'Street '+(j+1):'Office floor '+level}
 }).filter(u=>u.area)
@@ -130,6 +136,7 @@ export function reconcile(p,old,d){
 export const active=b=>b&&!b.opening
 export const tenantList=p=>(p?.tenants||[]).filter(Boolean)
 export function signs(p){
+ if(p.plan?.ground&&!groundArea(p))return []
  const count=groundCount(p)
  if(!p.tenants&&!p.layout&&!p.vacancy&&(!p.newWork||p.business))return []
  return spaces(p).filter(u=>u.j<count).map(({j})=>{

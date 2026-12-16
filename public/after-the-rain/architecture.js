@@ -1,3 +1,5 @@
+import {validLayers,turnLayers,floatingCells,material,occupiedFloorArea} from './layers.js'
+export {occupiedFloorArea} from './layers.js'
 import {roofIndex,roofDetail} from './rooftops.js'
 // A row runs left to right when viewed from the street. Row zero is the back.
 // Each bay holds [top floor, cladding, window treatment, skipped floors]. The ground-floor
@@ -12,14 +14,32 @@ export const makePlan=(p,civic)=>civic?{
  cells:Array.from({length:N*N},()=>[p.h,p.mat,p.style,0]),
  trim:['#604336','#9d5735','#e3cc9f','#283b49'][p.style]
 }
-export const peak=plan=>Math.max(...plan.cells.map(c=>c[0]))
-export function validPlan(plan,h,civic=false){
+export const peak=plan=>plan.layers?plan.layers.length:Math.max(...plan.cells.map(c=>c[0]))
+export function validPlan(plan,h,civic=false,p){
  return !!plan&&typeof plan.trim==='string'&&/^#[a-f0-9]{6}$/i.test(plan.trim)&&
-  Array.isArray(plan.cells)&&plan.cells.length===N*N&&plan.cells.every(c=>
-   Array.isArray(c)&&c.length===4&&c.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=[24,3,3,23][i])&&
-   (c[3]===0||c[3]<c[0])&&(!civic||c[0]>0&&!c[3]))&&peak(plan)>0&&peak(plan)===h&&!unsupported(plan).size
+  Array.isArray(plan.cells)&&plan.cells.length===N*N&&Array.from(plan.cells).every(c=>
+   Array.isArray(c)&&c.length===4&&Array.from(c).every((v,i)=>Number.isInteger(v)&&v>=0&&v<=[24,3,3,23][i])&&
+   (c[3]===0||c[3]<c[0])&&(!civic||c[0]>0&&!c[3]))&&
+  (plan.layers===undefined?
+   plan.link===undefined&&plan.ground===undefined&&peak(plan)>0&&peak(plan)===h&&!unsupported(plan).size:
+   !civic&&validLayers(plan,h,p))
+}
+// Only enclosed living floors count toward housing, excluding any
+// already assigned as offices. The historic capacity formula is unchanged.
+export function residentialArea(p,skip=0){
+ let area=0
+ for(let index=skip;index<p.plan.layers.length;index++){
+  const {kind}=p.plan.layers[index]
+  if(kind==='rooms'||kind==='cottages')area+=occupiedFloorArea(p,index+1)
+ }
+ return area
 }
 export function floorArea(p,skipFirst=false){
+ if(p.plan?.layers){
+  let area=0
+  for(let level=1+Number(skipFirst);level<=p.plan.layers.length;level++)area+=occupiedFloorArea(p,level)
+  return area
+ }
  const levels=p.plan?p.plan.cells.reduce((sum,[h,,,base])=>sum+Math.max(0,h-Math.max(+skipFirst,base)),0)/(N*N):p.h-skipFirst
  const over=p.cover&&p.arcade&&p.overArcade?(p.plan?p.plan.cells.slice(-N).reduce((sum,[h,,,base])=>sum+Math.max(0,h-Math.max(+skipFirst,base)),0)/N:levels):0
  return p.w*((p.d-(p.r!=null?p.set||0:0))*levels+3.5*over)
@@ -27,10 +47,13 @@ export function floorArea(p,skipFirst=false){
 // Use the most common occupied finish for the podium and neighborhood survey.
 export function dominant(plan){
  const counts=[0,0,0,0]
- for(const [h,m,,base] of plan.cells)counts[m]+=h-base
+ if(plan.layers){
+  for(const l of plan.layers)for(const code of l.cells)if(code)counts[material(code)]++
+ }else for(const [h,m,,base] of plan.cells)counts[m]+=h-base
  return counts.indexOf(Math.max(...counts))
 }
 export function turnPlan(plan){
+ if(plan.layers)return turnLayers(plan)
  return {...plan,cells:plan.cells.map((_,i)=>plan.cells[(N-1-i%N)*N+Math.floor(i/N)])}
 }
 const steps=[N,1,-N,-1]
@@ -40,7 +63,9 @@ export function adjacent(i,k){
 }
 // A lifted wing needs a continuous path through shared floors to the podium.
 // This is a design constraint, not a structural load simulation.
-export function unsupported({cells}){
+export function unsupported(plan,p){
+ if(plan.layers)return new Set(Array.from(floatingCells(plan,p),i=>i%(N*N)))
+ const {cells}=plan
  const floating=new Set(),queue=[]
  cells.forEach(([h,,,base],i)=>{
   if(base)floating.add(i)
@@ -62,7 +87,7 @@ export function unsupported({cells}){
 export function corner(plan,floor,side){
  let best=-Infinity,point
  plan.cells.forEach(([h,,,base],i)=>{
-  if(h<floor||base>=floor)return
+  if(plan.layers?!plan.layers[floor-1]?.cells[i]:h<floor||base>=floor)return
   let x=i%N,z=Math.floor(i/N)
   for(let j=0;j<side;j++)[x,z]=[N-1-z,x]
   if(x+z>best){best=x+z;point=[(x+1)/N,(z+1)/N]}

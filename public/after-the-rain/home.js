@@ -1,12 +1,12 @@
 import {capacity} from './housing.js'
-import {upper} from './premises.js'
 import {pid,roster} from './people.js'
-import {apartmentBays} from './apartmentEntry.js'
+import {apartmentBays,residentialLevels} from './apartmentEntry.js'
 
 // The simulation counts homes by floor area. Multiple exterior bays can
 // look into the same home. Spread each floor's slots around the perimeter.
 export function unitNumber(p,site,town,level,side,bay){
- const n=capacity(p,town),levels=p.h-upper(p),f=level-1-upper(p)
+ const n=capacity(p,town),residential=residentialLevels(p)
+ const levels=Math.max(1,residential.length),f=Math.max(0,residential.indexOf(level))
  const first=Math.floor(n*f/levels)
  const count=Math.max(1,Math.floor(n*(f+1)/levels)-first)
  const bays=apartmentBays(p,site,level,side)
