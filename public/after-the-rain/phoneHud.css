@@ -1,0 +1,11 @@
+/* Leave the stick, nearby actions, notices and the way to stand up visible.
+   Keyboard focus and any new pointer immediately restore the whole interface. */
+#hud.phoneIdle > :is(header,nav,#signs,#design,#landTool,#walkSpeed,#crouch[aria-pressed=false]){
+ opacity:0;
+ pointer-events:none;
+ transition:opacity .4s ease;
+}
+#hud.phoneIdle > :is(header,nav,#signs) *{pointer-events:none}
+@media(prefers-reduced-motion:reduce){
+ #hud.phoneIdle > :is(header,nav,#signs,#design,#landTool,#walkSpeed,#crouch[aria-pressed=false]){transition:none}
+}

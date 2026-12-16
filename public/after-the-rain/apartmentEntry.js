@@ -122,9 +122,9 @@ export function apartmentBays(p,site,level,side){
 
 // Read the closest painted surface on tap. Use the full mesh even if a
 // simplified version was drawn, so roofs and setbacks still occlude glazing.
-export function pickFacade(ray,world,mem,panes,leaves,plots,coords){
+export function pickFacade(ray,world,mem,panes,leaves,plots,coords,tolerance=0){
  const a=new Vector3(),b=new Vector3(),c=new Vector3(),point=new Vector3(),sphere=new Sphere()
- let depth=Infinity,hit=null
+ let depth=Infinity,hit=null,surface
  for(const mesh of world){
   sphere.center.set(mesh.cx,mesh.cy,mesh.cz);sphere.radius=mesh.rad
   if(!ray.intersectsSphere(sphere)||ray.origin.distanceTo(sphere.center)-mesh.rad>depth)continue
@@ -150,6 +150,7 @@ export function pickFacade(ray,world,mem,panes,leaves,plots,coords){
       abs(a.y-c.y)>3&&Math.hypot(a.x-b.x,a.z-b.z)<.3)continue
    }
    depth=distance
+   surface=mesh
    hit=null
    if(index==null||mesh.construction&&mesh.count!==mesh.n)continue
    const lease=mesh.leases?.get(j/20)
@@ -178,5 +179,28 @@ export function pickFacade(ray,world,mem,panes,leaves,plots,coords){
    }
   }
  }
- return hit
+ if(hit||!tolerance||!surface||depth>55)return hit
+ // A fingertip can land on the trim. Only consider edges of panes and
+ // signs on this same building, preserving the wider wall for editing.
+ const index=coords?surface.site:surface.plot
+ if(index==null||surface.construction&&surface.count!==surface.n)return null
+ const data=new Float32Array(mem,surface.p,20*(surface.count??surface.n))
+ let best=tolerance*tolerance,target=null
+ const edge=(u,v)=>{
+  const gap=ray.distanceSqToSegment(u,v,undefined,point)
+  const distance=ray.origin.distanceToSquared(point)
+  if(distance<.005||gap>=best*distance)return
+  best=gap/distance
+  // Step just inside the triangle so a shared edge cannot select the wall.
+  target=point.clone().multiplyScalar(.997).addScaledVector(a,.001).addScaledVector(b,.001).addScaledVector(c,.001)
+ }
+ for(let j=0;j<data.length;j+=20){
+  if(!surface.leases?.has(j/20)&&!(data[j+18]===2&&panes.includes(data[j+19])))continue
+  a.fromArray(data,j);b.fromArray(data,j+5);c.fromArray(data,j+10)
+  edge(a,b);edge(b,c);edge(c,a)
+ }
+ if(!target)return null
+ // One exact check against the full scene keeps obstructions authoritative.
+ const nearby=pickFacade(ray.clone().lookAt(target),world,mem,panes,leaves,plots,coords)
+ return nearby?.index===index?nearby:null
 }

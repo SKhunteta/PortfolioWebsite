@@ -320,7 +320,7 @@ export function openDesk(p,{preview,finish,projectFloor,orbit,zoom,frame,civic,e
   }
   tool=id;tools()
  }
- const snapshot=()=>({plan:structuredClone(plan),level})
+ const snapshot=()=>({plan:structuredClone(plan),level,through,tool})
  function remember(before){
   if(JSON.stringify(before.plan)===JSON.stringify(plan))return
   past.push(before)
@@ -332,7 +332,9 @@ export function openDesk(p,{preview,finish,projectFloor,orbit,zoom,frame,civic,e
   to.push(snapshot())
   const prior=from.pop()
   plan=prior.plan
-  through=level=prior.level
+  level=prior.level
+  through=prior.through
+  tool=prior.tool
   refresh()
  }
  function selectFloor(n){

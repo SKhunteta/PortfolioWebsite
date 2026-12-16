@@ -19,26 +19,31 @@
 <meta name="twitter:image" content="https://builtbyshrey.com/after-the-rain/pip-at-the-quay.jpg">
 <meta name="twitter:image:alt" content="Pip hovers beside a ferry on Alderton Sound under green and violet northern lights.">
 <link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="longwater.css"><link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="rainLife.css">
-<link rel="stylesheet" href="bookReader.css"><link rel="stylesheet" href="mapViewer.css"><link rel="stylesheet" href="airline.css"><link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="firstMachine.css"><link rel="stylesheet" href="machineContact.css"><link rel="stylesheet" href="machineMine.css"><link rel="stylesheet" href="lantern.css"><link rel="stylesheet" href="layerDesk.css"><link rel="stylesheet" href="floorHandles.css"></head><body>
+<link rel="stylesheet" href="bookReader.css"><link rel="stylesheet" href="mapViewer.css"><link rel="stylesheet" href="airline.css"><link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="firstMachine.css"><link rel="stylesheet" href="machineContact.css"><link rel="stylesheet" href="machineMine.css"><link rel="stylesheet" href="lantern.css"><link rel="stylesheet" href="layerDesk.css"><link rel="stylesheet" href="floorHandles.css"><link rel="stylesheet" href="phoneLayout.css"><link rel="stylesheet" href="contextActions.css"><link rel="stylesheet" href="phoneSheets.css">
+<link rel="stylesheet" href="phoneHud.css"><link rel="stylesheet" href="phonePhoto.css"></head><body>
 <!-- This link also works before the game starts or if a module fails to load. -->
 <a id="giveFeedback" class="feedbackButton" href="https://after-the-rain-feedback.coatedcycle1.chatgpt.site/" target="_blank" rel="noopener noreferrer" title="Send feedback (opens in a new tab)" aria-label="Send feedback (opens in a new tab)">Feedback</a>
 <canvas id="game" aria-label="Three-dimensional view of Alderton Quay"></canvas>
 <div id="hud">
 <div id="watchFade"></div>
 <section id="watchBar" hidden class="glass" aria-label="Viewing controls"><div><small id="watchKind"></small><span id="watchLabel"></span></div><button id="watchPace" data-act="walkPace" hidden>Pace 1×</button><button id="watchNext" data-act="watchNext" hidden>Next</button><button data-act="watchStop">Stop</button></section>
-<header><button class="practiceExit" data-act="endlesson" aria-keyshortcuts="Escape" title="Return to your city (Esc)">Exit practice</button><button id="brand" data-act="office" title="Office and controls"><svg viewBox="0 0 40 42"><path d="M3 35V22a17 17 0 0 1 34 0v13M9 35V22a11 11 0 0 1 22 0v13M15 35V22a5 5 0 0 1 10 0v13M0 35h40M3 40h34"/></svg><span>AFTER THE RAIN<small id="place">ALDERTON QUAY</small></span></button>
-<div id="status" class="glass"><button data-act="economy" id="balance"></button><button data-act="weather" id="clock"></button><button data-act="sound" id="sound" title="Sound"></button><button data-act="office" title="Controls and saves" aria-label="Controls and saves" id="settings"></button></div></header>
-<div class="glass" id="letter"><button class="dismiss" data-act="dismiss" aria-label="Dismiss letter">×</button><div class="letterCopy"><p>Scroll out or pinch for a city view. Keep zooming out to reach the atlas. Open Map to explore, plan routes or start a settlement.</p></div><button class="primary" data-act="firstSite">Inspect Terminal Yard</button><button class="action" data-act="lesson">Take a practice walk with Pip</button></div>
+<header><button class="practiceExit" data-act="endlesson" aria-keyshortcuts="Escape" title="Return to your city (Esc)">Exit practice</button><button id="signToggle" data-act="signToggle" aria-pressed="true" title="Show or hide landmark signs"><span id="place">Alderton Quay</span></button>
+<div id="status" class="glass"><button data-act="economy" id="balance"></button><button data-act="weather" id="clock"></button><button data-act="sound" id="sound" title="Sound"></button><button id="findGame" data-act="findGame" title="Search everywhere (/)" aria-label="Search everywhere" aria-keyshortcuts="/ Control+K Meta+K" aria-haspopup="dialog"></button><button data-act="office" title="Controls and saves" aria-label="Controls and saves" id="settings"></button></div></header>
+<div class="glass" id="letter"><button class="dismiss" data-act="dismiss" aria-label="Dismiss letter">×</button><div class="letterCopy"></div>
+<button class="action" data-act="lesson">Walk with Pip</button><button class="action" data-act="firstSite" title="Inspect Terminal Yard in Alderton">Inspect a site</button></div>
 <div id="message" role="status"></div>
-<div id="hint">WASD &nbsp; Walk &nbsp; / &nbsp; Drag &nbsp; Look<br>Tap an apartment window to enter · Tap a wall to design</div>
 <button id="walkSpeed" class="glass" hidden data-act="walkPace" title="Change walking pace · Hold Shift for 4×">Pace 1×</button>
 <button id="crouch" class="glass" hidden data-act="crouch" aria-pressed="false" title="Crouch or stand · C">Crouch</button>
 <button id="observe" class="glass" hidden data-act="observe" title="Inspect a find · E">Look closer</button>
 <div id="stick"><div></div></div>
+<div id="signs" role="group" aria-label="Jump to a landmark" hidden></div>
 <div id="near"></div>
-<button id="landTool" class="glass" hidden data-act="cityView">City view</button><nav class="glass"></nav><button id="design" data-act="views" title="Camera views"></button>
-<section class="glass" id="flat"></section><section class="glass" id="guide" hidden></section><section class="glass" id="tip" hidden aria-live="polite" aria-label="Hint from Pip"></section><aside id="panel" class="glass"></aside>
+<button id="landTool" class="glass" hidden data-act="cityView">Walk here</button><nav class="glass" aria-label="Game tools"></nav>
+<section class="glass" id="flat"></section><section class="glass" id="guide" hidden></section><aside id="panel" class="glass"></aside>
 </div>
+<dialog id="finder" class="glass" aria-label="Search everywhere">
+<div class="findHead"><input type="search" aria-label="Search everywhere" placeholder="Tools, places, people, books…" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" autofocus><button class="findClose" aria-label="Close search">×</button></div>
+<div role="status"></div><div class="findList"></div></dialog>
 <dialog id="worldAtlas" aria-label="Alderton Sound and Longwater atlas"></dialog>
 <dialog id="mapViewer" aria-label="Illustrated maps"></dialog>
 <dialog id="bookReader" aria-label="Books of the Sound"></dialog>

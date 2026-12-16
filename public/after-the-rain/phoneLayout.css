@@ -1,0 +1,90 @@
+/* Keep the scene edge-to-edge. Inset its controls separately so touch
+   coordinates still line up with the canvas and the floating stick. */
+@media (pointer:coarse), (any-pointer:coarse) and (max-width:1024px){
+ .glass{backdrop-filter:none}
+ body{
+  --safe-top:max(var(--pad),env(safe-area-inset-top));
+  --safe-bottom:max(var(--pad),env(safe-area-inset-bottom));
+  --safe-left:max(var(--pad),env(safe-area-inset-left));
+  --safe-right:max(var(--pad),env(safe-area-inset-right));
+ }
+ /* Shared touch floor also applies to compact map, book and design styles. */
+ :is(#hud,dialog) :is(button,select,summary,textarea,input:not([type=checkbox])),
+ #panel #destination,#panel:has(#soundSeason) select,#panel button.ritem,
+ .placing #panel :is(.buttons button, label select),#architect .drawingGrid button,
+ #architect footer button,#dispatch .buttons button,#longwater button,#bookReader select{
+  min-width:44px;min-height:44px;
+ }
+ #hud nav button{min-height:57px}
+ #hud #status button{min-width:44px}
+ #hud #watchBar button{min-height:48px}
+ label:has(input[type=checkbox]){min-height:44px;cursor:pointer}
+ #hud>header{top:var(--safe-top);left:var(--safe-left);right:var(--safe-right)}
+ #brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #status{flex-shrink:0}
+ #hud nav{bottom:var(--safe-bottom)}
+ #landTool{top:calc(var(--safe-top) + 62px);right:var(--safe-right)}
+ #letter,#guide,#message{top:calc(var(--safe-top) + 54px)}
+ #letter:not(.hide)~:is(#stick,#walkSpeed,#near,#landTool){visibility:hidden}
+ #letter .letterCopy small{padding-right:22px}
+ #letter{left:var(--safe-left);max-width:calc(100% - var(--safe-left) - var(--safe-right))}
+ #flat{top:var(--safe-top);max-width:calc(100% - var(--safe-left) - var(--safe-right))}
+ #near{bottom:calc(var(--safe-bottom) + 80px)}
+ #hud.riding #near{bottom:var(--safe-bottom);max-width:calc(100% - var(--safe-left) - var(--safe-right))}
+ #hud.hiking #stick{left:var(--safe-left);bottom:var(--safe-bottom)}
+ #stick{left:max(30px,env(safe-area-inset-left))}
+ #panel :is(.buttons,.tabs) button,#regionInfo .tabs button{white-space:normal;overflow-wrap:anywhere}
+ #panel :is(input[type=text],input[type=search],textarea){font-size:16px}
+ #region,#dispatch,#longwater{
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ }
+ #regionInfo .layers{flex-wrap:wrap}
+ #regionInfo .layers button{flex:auto}
+ #region .zoomLine{bottom:6px;right:8px}
+ #region .scaleBar{max-width:calc(100% - 162px);font-size:11px}
+ #region .mapHeading{right:var(--pad)}
+ #region .mapKey{top:34px;font-size:10px}
+ #region .mapHeading h2{max-width:calc(100% - 82px);font-size:19px}
+ #architect .tools,#architect .swatches{flex-wrap:wrap}
+ #architect :is(input[type=text],input[type=range],button,select){min-width:44px;min-height:44px}
+ #architect .drawingGrid{grid-template-columns:repeat(6,minmax(44px,1fr))}
+ #architect .paper{overflow-x:auto}
+ @media(max-width:780px){
+ }
+ @media(max-width:365px){
+  body{--pad:9px}
+  #brand span{font-size:11px;letter-spacing:.03em}
+  #status button{padding-inline:4px}
+  #hud nav{padding-inline:1px}
+  #architect .sketchBody{padding-inline:10px}
+ }
+ @media(orientation:portrait){
+  #panel{bottom:calc(var(--safe-bottom) + 69px)}
+  #panel:has(.hearingActions){max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 130px)}
+  #letter{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 136px)}
+  #hud:has(#guide:not([hidden])) #panel{bottom:calc(var(--safe-bottom) + 64px)}
+ }
+ @media(orientation:landscape){
+  #panel{right:var(--safe-right);top:calc(var(--safe-top) + 52px);
+   max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 120px)}
+  #guide{left:var(--safe-left)}
+  #observe{right:var(--safe-right)}
+  #walkSpeed{left:max(22px,env(safe-area-inset-left))}
+  #crouch{left:max(34px,env(safe-area-inset-left))}
+  #architect[open]{padding-left:var(--safe-left);padding-right:var(--safe-right);padding-bottom:var(--safe-bottom)}
+  @media(max-height:600px){
+   #crouch{left:calc(max(22px,env(safe-area-inset-left)) + 94px)}
+   #letter{top:calc(var(--safe-top) + 52px)}
+   #letter .letterCopy small{padding-right:0}
+   #regionInfo{padding:14px}
+   #region[open]{grid-template-columns:1fr min(50%,315px)}
+   #dispatch header,#dispatch footer{padding:6px 12px}
+   #dispatch h2{font-size:20px}
+   #architect section{width:min(374px, max(306px,48vw))}
+  }
+  @media(max-height:540px){
+   #panel:has(.hearingActions){max-height:calc(100dvh - var(--safe-bottom) - 78px)}
+   .placing #panel{bottom:var(--safe-bottom)}
+  }
+ }
+}

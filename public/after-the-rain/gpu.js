@@ -80,6 +80,7 @@ in vec3 tint;
 flat in ivec2 kind;
 uniform highp usampler2D shadowMap;
 uniform sampler2D reflectionTex;
+uniform bool lightMirror;
 uniform vec2 size;
 float shade(vec3 p){
  ivec2 uv=ivec2((p.xz-vec2(.54,.35)*p.y)*6.+768.);
@@ -130,9 +131,11 @@ void main(){
  }
  vec2 screen=gl_FragCoord.xy/size+offset;
  vec3 mirror=texture(reflectionTex,screen).rgb;
+ if(!lightMirror){
  mirror+=texture(reflectionTex,screen+vec2(.002,.003)).rgb;
  mirror+=texture(reflectionTex,screen-vec2(.002,.003)).rgb;
  mirror/=3.;
+ }
  lit=lit*(1.-shine*.81)+mirror*shine*(.84+.9*smoothstep(.41,.95,mirror.r));
  lit+=vec3(noise.x*.059+noise.y*.048);
  if(water&&strait.w>=0.){
@@ -269,7 +272,7 @@ export function gpuRenderer(memory,textures,shadow){
  if(g.getError()!==g.NO_ERROR)throw Error('Unable to upload geometry')
  check=true
  }
- function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false,mirrorY=0,aurora=0,minute=-1,glow=0){
+ function draw(ctx,W,H,f,eye,yaw,pitch,day,wet,t,objects,city,reflections,ghosts,capture=false,mirrorY=0,aurora=0,minute=-1,glow=0,lightMirror=false){
  if(!main||surface.width!=W||surface.height!=H){
  if(main)for(let a of [main,mirror]){g.deleteFramebuffer(a.fb);g.deleteTexture(a.color);g.deleteTexture(a.z)}
  surface.width=W;surface.height=H;main=target(W,H);mirror=target(W/4,H/4);check=true
@@ -291,6 +294,7 @@ export function gpuRenderer(memory,textures,shadow){
  g.uniform4f(u('strait'),.84*Math.cos(angle),Math.sin(angle),-.5426*Math.cos(angle),minute)
  g.uniform4f(u('env'),day,wet,(minute<0?.0031+.0039*wet:.00235+.00155*wet)/(1+eye.y*.008),t)
  if(p==sky.p){g.uniform2f(u('polarSky'),aurora,t);g.drawArrays(g.TRIANGLES,0,3);continue}
+ g.uniform1i(u('lightMirror'),lightMirror?1:0)
  g.enable(g.DEPTH_TEST);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA)
  g.uniform3f(u('shift'),0,0,0);g.uniform2f(u('spin'),0,1)
  for(let o of half?reflections:city)send(o)

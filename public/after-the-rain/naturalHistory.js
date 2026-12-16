@@ -54,7 +54,7 @@ export function panel(s,d,btn,pos,t,seen,book){
   (f.view?'<p>Season preview · Return to the calendar to keep a record of passing days.</p>':'')+
   btn('naturalist',seen.length?'Pip’s field journal · '+seen.length+' nearby':'Pip’s field journal','primary')+
   watchGuide(d,btn)+
-  '<p>On foot, tap <b>Crouch</b> (C) for a lower view. Near a find, tap <b>Inspect</b> (E). Watch for <b>Observe</b> when animals appear.</p>'+
+  '<p>On foot, open Explore and tap <b>Crouch</b> (C) for a lower view. Near a find, tap <b>Inspect</b> (E). Watch for <b>Observe</b> when animals appear.</p>'+
   '<details><summary>Where to watch animals together</summary><p>Alderton Quay · Watch the seals before the first fin appears.<br>Foxglove · Listen for a hawk at the feeder, then check who gets the food.<br>Bellhaven · Keep an eye on the fish and the birds above the pier.</p></details>'+
   here.map(section=>'<article>'+section+'</article>').join('')+
   btn('field','All field walks','action')+btn('weather','Season, hour & weather','action')+

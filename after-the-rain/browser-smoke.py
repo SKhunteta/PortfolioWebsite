@@ -15,6 +15,9 @@ class StaticFiles(SimpleHTTPRequestHandler):
 
 
 def act(page, name):
+    group = page.locator(f'#panel .tools details:not([open]):has([data-act="{name}"])')
+    if group.count():
+        group.first.locator('summary').click()
     page.locator(f'[data-act="{name}"]:visible').first.click()
 
 
@@ -122,7 +125,70 @@ def test_floor_editor(page):
     print('Floor gestures, touch undo, visible commission and revised quote passed')
 
 
+def test_phone(browser, url):
+    errors = []
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 375, 'height': 812}) as context:
+        context.add_init_script("if(location.protocol==='http:')localStorage.setItem('atr.tips', 'off')")
+        page = context.new_page()
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.wait_for_selector('#loading.gone', state='attached')
+        page.tap('#letter .dismiss')
+        page.wait_for_selector('#hud.phoneIdle', state='attached')
+        # Touching the hidden Views location should only wake the controls.
+        page.touchscreen.tap(338, 763)
+        page.wait_for_selector('#hud:not(.phoneIdle)', state='attached')
+        assert page.locator('#panel').inner_html() == ''
+        page.tap('#settings')
+        assert page.locator('#hud').get_attribute('data-sheet') == '50'
+        for size in ('90', '25', '50', '90'):
+            page.tap('#sheetGrip')
+            assert page.locator('#hud').get_attribute('data-sheet') == size
+        for key, value in [('stick', '1'), ('walkLook', '2'), ('aerialLook', '0'),
+                           ('performance', '0'), ('fade', '1')]:
+            page.select_option('#phone-' + key, value)
+        assert page.evaluate("JSON.parse(localStorage.getItem('rain.phone'))") == {
+            'stick': 'fixed', 'walkLook': 'fast', 'aerialLook': 'slow',
+            'performance': 'saver', 'fade': False}
+        page.check('#invertY')
+        assert page.evaluate("JSON.parse(localStorage.getItem('atr.cameraDrag')).y")
+        page.tap('#panel .dismiss')
+        page.wait_for_selector('#stick', state='visible')
+        act(page, 'views')
+        page.tap('[data-act=recenterCamera]')
+        assert page.locator('#panel').inner_html() == ''
+        act(page, 'views')
+        page.tap('[data-act=camera]')
+        page.tap('.gridToggle')
+        page.tap('.hideTools')
+        page.touchscreen.tap(193, 345)
+        assert page.locator('.thirds').is_visible()
+        page.set_viewport_size({'width': 812, 'height': 375})
+        with page.expect_download() as download:
+            page.tap('#phoneCamera .shutter')
+        assert download.value.path().read_bytes().startswith(b'\xff\xd8')
+        page.tap('#phoneCamera .done')
+        assert page.locator('nav [data-act=views]').is_visible()
+    with browser.new_context(viewport={'width': 1440, 'height': 900}) as context:
+        page = context.new_page()
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.wait_for_selector('#loading.gone', state='attached')
+        page.click('#settings')
+        assert page.locator('#quality').is_visible()
+        assert not page.locator('#phone-stick, #sheetGrip').count()
+        act(page, 'views')
+        page.click('[data-act=camera]')
+        assert page.locator('#hud').is_hidden()
+        assert not page.locator('#phoneCamera').count()
+        page.keyboard.press('p')
+        assert page.locator('#hud').is_visible()
+    assert not errors, errors
+    print('HUD wake, panel heights, saved controls, recentering, touch photos and desktop passed')
+
+
 def test_game(browser, url):
+    test_phone(browser, url)
     errors = []
 
     def load(context):
@@ -179,6 +245,135 @@ def test_game(browser, url):
         assert page.locator('#guide').is_hidden()
         print('Practice exit visible on phones, restored original city from design, sketch and Escape')
 
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 320, 'height': 568}) as context:
+        context.add_init_script("if(location.protocol==='http:')localStorage.setItem('rain.phone',JSON.stringify({stick:'fixed'}))")
+        page = load(context)
+        page.select_option('#startTown', value='8')
+        act(page, 'startPlace')
+        page.locator('#near [data-act=lantern]').wait_for()
+        for width, height in [(320, 568), (390, 844), (568, 320), (844, 390)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            page.wait_for_function("""() => [...document.querySelectorAll('#near button,nav button,#stick')].every(el=>{
+                const r=el.getBoundingClientRect()
+                return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+                    r.width>=44 && r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            })""")
+        act(page, 'north-guide')
+        act(page, 'walkPace')
+        assert page.locator('#panel [data-act=walkPace]').inner_text() == 'Pace 2×'
+        act(page, 'close')
+        act(page, 'north-site0')
+        assert page.locator('#panel [data-act=north-board]').count()
+        assert page.locator('#panel [data-act=mapsNorth]').count()
+        print('Longwater landing, walking pace, maps and departures accessible on mobile')
+
+    with browser.new_context(viewport={'width': 1280, 'height': 720}) as context:
+        page = load(context)
+        page.select_option('#startTown', value='5')
+        act(page, 'startPlace')
+        page.keyboard.press('/')
+        query = page.locator('#finder input')
+        query.fill('Practice')
+        query.press('Enter')
+        act(page, 'guidesite')
+        act(page, 'guidecedar')
+        page.locator('[data-act=guidebuild]').wait_for()
+        page.keyboard.press('Escape')
+        assert saved(page)['location'] == 5
+        page.wait_for_function("document.querySelector('#place').textContent.includes('Port Ellis')")
+        print('Practice from regional search returned to Port Ellis')
+
+    with browser.new_context(viewport={'width': 1280, 'height': 720}) as context:
+        page = load(context)
+        act(page, 'startPlace')
+        sign = page.locator('#signs [data-act=jump-walk-stacks]')
+        sign.wait_for()
+        act(page, 'signToggle')
+        sign.wait_for(state='hidden')
+        act(page, 'signToggle')
+        sign.click()
+        assert page.locator('#panel').is_hidden()
+        sign.wait_for(state='hidden')
+        page.wait_for_function("document.querySelector('#place').textContent.includes('The Stacks')")
+        act(page, 'explore')
+        page.locator('#panel .tile[data-act=jump-walk-market]').click()
+        page.wait_for_function("document.querySelector('#place').textContent.includes('Salt Market')")
+        page.keyboard.press('/')
+        query = page.locator('#finder input')
+        for word in ('floor','layers','skywalk','skyway','reclad','blueprint','freeform'):
+            query.fill(word)
+            assert page.locator('.findList b').first.inner_text() == 'Freeform architecture'
+        query.press('Enter')
+        page.locator('#architect [data-do=ideas]').wait_for()
+        page.locator('#architect [data-do=cancel]').click()
+        act(page, 'close')
+        page.keyboard.press('/')
+        query.fill('money')
+        assert page.locator('.findList b').first.inner_text() == 'Treasury'
+        query.press('Enter')
+        assert 'Treasury' in page.locator('#panel').inner_text()
+        act(page, 'close')
+        act(page, 'buildMenu')
+        page.locator('#toolFilter').fill('hydro')
+        act(page, 'findMore')
+        assert query.input_value() == 'hydro'
+        query.press('ArrowDown')
+        page.keyboard.press('Enter')
+        assert 'Stillwater Hydro' in page.locator('#panel').inner_text()
+        act(page, 'close')
+        page.keyboard.press('Control+k')
+        query.fill('zzzzzz')
+        assert page.locator('#finder [role=status]').inner_text().startswith('No matches')
+        query.press('Escape')
+        assert query.input_value() == ''
+        query.press('Escape')
+        assert page.locator('#finder').is_hidden()
+        for menu, term, target in [('explore', 'Whale', 'humpbacks'),
+                                   ('buildMenu', 'parking', 'parking'),
+                                   ('manage', 'hydropower', 'hydro')]:
+            act(page, menu)
+            search = page.locator('#toolFilter')
+            section = page.locator(f'.tools section:has([data-act="{target}"])')
+            assert section.locator(f'[data-act="{target}"]').is_visible()
+            search.fill('zzz')
+            assert page.locator('.tools [role=status]').is_visible()
+            search.fill(term)
+            assert section.locator(f'[data-act="{target}"]').is_visible()
+            search.press('Escape')
+            assert search.input_value() == '' and section.is_visible()
+            search.press('Escape')
+            assert page.locator('#panel').is_hidden()
+        act(page, 'views')
+        act(page, 'plan')
+        page.locator('#landTool').click()
+        page.locator('#landTool').wait_for(state='hidden')
+        print('Street signs, direct shortcuts, HUD search and city view round trip passed')
+
+    with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 320, 'height': 568}) as context:
+        page = load(context)
+        act(page, 'startPlace')
+        def find(text):
+            page.locator('#findGame').tap()
+            page.locator('#finder input').fill(text)
+            page.locator('.findList button').first.tap()
+        find('Maya Chen')
+        assert 'Maya Chen' in page.locator('#panel h2').first.inner_text()
+        act(page, 'close')
+        find('two black cats')
+        page.locator('#bookReader').wait_for()
+        assert 'Pip and the Two Black Cats' in page.locator('#bookReader').inner_text()
+        page.keyboard.press('Escape')
+        find('Spruce Books')
+        page.wait_for_function("document.querySelector('#place').textContent.includes('Spruce Books')")
+        find('Mercy Harbor')
+        page.wait_for_function("document.querySelector('#hud').classList.contains('north')")
+        find('The Stacks')
+        page.wait_for_function("document.querySelector('#place').textContent.includes('The Stacks')")
+        find('Park')
+        page.locator('#style').wait_for()
+        assert page.locator('#style').input_value() == '4'
+        print('Search opened a resident, book, remote landmarks and park preview on mobile')
+
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 360, 'height': 740}) as context:
         page = load(context)
         act(page, 'views')
@@ -197,7 +392,7 @@ def test_game(browser, url):
         page.wait_for_selector('#watchBar.quiet', state='attached')
         page.touchscreen.tap(120, 230)
         assert page.locator('#watchBar').is_hidden()
-        assert page.locator('#design').is_visible()
+        assert page.locator('nav [data-act=views]').is_visible()
         assert page.locator('#panel').inner_html() == ''
         print('Auto-walk pace, screensaver fade and tap to exit passed')
 
@@ -379,6 +574,8 @@ def test_game(browser, url):
         print('Recovery protects the original, allows downloading it and requires reset')
 
     with browser.new_context(is_mobile=True, has_touch=True, viewport={'width': 375, 'height': 667}) as context:
+        # Check the fixed stick's hit target. The floating stick is hidden until touched.
+        context.add_init_script("if(location.protocol==='http:')localStorage.setItem('rain.phone',JSON.stringify({stick:'fixed'}))")
         page = load(context)
         act(page, 'firstSite')
         page.select_option('#style', label='Cedar frame')
@@ -423,22 +620,21 @@ def test_game(browser, url):
         act(page, 'close')
         page.locator("#designExit [data-choice=discard]").click()
         page.keyboard.press('1')  # Exit the design camera before checking walking controls.
-        page.locator('#crouch').wait_for()
-        # Exercise the hint layout without waiting for the guide timer.
-        page.evaluate("""() => {
-            const el=document.querySelector('#tip')
-            el.innerHTML='<small>Pip · Nearby</small><button class="dismiss">×</button><p>Let’s start on foot. From the station we can see where the evening crowd goes.</p><div class="buttons"><button>Show me</button><button>Maybe later</button></div>'
-            el.hidden=false
-        }""")
+        page.locator('#stick').wait_for()
+        assert page.locator('#crouch:visible, #walkSpeed:visible, #landTool:visible').count() == 0
+        # A new suggestion marks Pip without opening a panel or blocking the stick.
+        page.locator('nav [data-act=pip]').evaluate("el=>el.classList.add('hasHint')")
         for width, height in [(667, 375), (568, 320)]:
             page.set_viewport_size({'width': width, 'height': height})
-            page.wait_for_function("""() => [...document.querySelectorAll('#tip button,#stick,#walkSpeed,#crouch')].every(el=>{
+            page.wait_for_function("""() => [...document.querySelectorAll('#stick,nav button')].every(el=>{
                 const r=el.getBoundingClientRect()
                 return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
             })""")
-        page.evaluate("document.querySelector('#tip').hidden=true")
         page.set_viewport_size({'width': 320, 'height': 568})
-        page.locator('#crouch').tap()
+        act(page, 'explore')
+        act(page, 'walkPace')
+        assert page.locator('#panel [data-act=walkPace]').inner_text() == 'Pace 2×'
+        act(page, 'crouch')
         page.locator('#observe').wait_for()
         assert page.locator('#observe').bounding_box()['x'] >= page.locator('#crouch').evaluate('el=>el.getBoundingClientRect().right')
         page.locator('#crouch').tap()
