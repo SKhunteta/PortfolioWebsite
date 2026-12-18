@@ -1,17 +1,30 @@
+import { approach, itinerary, lap, milesOut, spot, total } from "./route.js";
 import {
+  H,
   PI,
+  W,
   abs,
   at,
+  clamp,
   cos,
   ctx,
   disk,
+  fairy,
+  fir,
+  flakes,
+  ginger,
   glow,
+  icons,
+  knit,
+  label,
   line,
+  logo,
   max,
   min,
   poly,
   rect,
   round,
+  seed,
   sin,
   sparkle,
 } from "./art.js";
@@ -112,7 +125,7 @@ const runFrames = [
   [11, 7, 1, 14],
   [14, 5, 14, 18],
 ];
-function runner(x, y, t, air, fire, dir, hurt, stand = false) {
+function runner(x, y, t, air, fire, dir, hurt, stand = false, kick = -2) {
   let step = Math.floor(t * 15) % 8,
     bob = air
       ? 0
@@ -132,6 +145,14 @@ function runner(x, y, t, air, fire, dir, hurt, stand = false) {
             ? [14, 4, 10, 17]
             : [-6, 11, -17, 6]
           : runFrames[(step + (front ? 0 : 4)) % 8];
+      let u = kick - (front ? 0 : 0.58);
+      if (stand && u > -0.24 && u < 0.25) {
+        let v = sin(((u + 0.24) / 0.49) * PI);
+        kx += v * 11;
+        ky -= v * 4;
+        ax += v * 17;
+        ay -= v * 7;
+      }
       if (ay > 25) ay = min(ay, 28 - bob);
       let c = front ? "#292750" : "#191838";
       cord(0, 0, kx, ky, 6);
@@ -141,6 +162,11 @@ function runner(x, y, t, air, fire, dir, hurt, stand = false) {
       line(1, -2, kx + 2, ky - 1, front ? "#575385" : "#313466", 1.5);
       line(kx + 1, ky, ax + 1, ay - 2, front ? "#454176" : "#393765", 1.2);
       rect(ax - 2, ay - 1, 5, 3, "#fbab7d");
+      if (u >= 0) {
+        rect(ax - 3, ay - 1, 9, 5, "#fff4d4");
+        rect(ax - 2, ay, 5, 1, coral);
+        return;
+      }
       ctx.save();
       ctx.translate(ax, ay);
       if (ax < kx - 8) ctx.rotate(0.98);
@@ -334,6 +360,7 @@ function kitty(x, y, t, dir, n, shoot, stand = false) {
       }
     fillCord(-7, 0, 7, -1, 9, c);
     line(-8, -5, 6, -6, "#6096cc", 1.3);
+    knit(n);
     line(8, -7, 10, 0, tint, 3);
     rect(10, 0, 2, 2, "#ffcf43");
     ctx.drawImage(pawHead, 6, -13);
@@ -358,7 +385,7 @@ function demon(x, y, t, kind, hit = 0, dir = 1) {
     mid = kind === 4 || flame ? "#b52859" : tough ? "#761f87" : "#622bcd",
     shade = flame ? "#6c1543" : "#331465",
     eyes = hit > 0 ? "#ffffff" : "#ffbf59";
-  const s = big ? 2.15 : tough ? 1.24 : 1;
+  const s = big ? min(3, W / 105) : tough ? 1.24 : 1;
   glow(x, y, s * 30, edge + "80");
   at(x, y, -dir * s, s, () => {
     let pulse = sin(t * 9),
@@ -473,4 +500,575 @@ function demon(x, y, t, kind, hit = 0, dir = 1) {
   });
 }
 
-export { demon, ink, kitty, pale, runner };
+// All scenes use a common 480 by 270 stage, centered on the action.
+const introLength = 19.6,
+  endingLength = 8.7;
+function ease(v) {
+  v = clamp(v);
+  return v * v * (3 - 2 * v);
+}
+function grad(y, h, top, base) {
+  let g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, top);
+  g.addColorStop(1, base);
+  return g;
+}
+function stageScene(paint) {
+  rect(0, 0, W, H, "#030823");
+  const tall = W < H;
+  if (tall) {
+    flakes(1, W, H, 95);
+    let side = min(W * 0.6, (H - W * 0.77) * 0.96);
+    if (side > 80)
+      ctx.drawImage(
+        logo,
+        (W - side) / 2,
+        (H - W * 0.79) / 4 - side * 0.14,
+        side,
+        side * 0.34,
+      );
+  }
+  let z = min(W / (tall ? 345 : 420), H / 270);
+  at(W / 2, H / 2, z, z, () => {
+    ctx.translate(-240, -135);
+    ctx.beginPath();
+    ctx.rect(-200, 0, 880, 270);
+    ctx.clip();
+    paint();
+  });
+}
+function gift(x, y, w, c, b) {
+  rect(x, y - w * 0.76, w, w * 0.76, c);
+  rect(x, y - w * 0.76, w, 8, "#240f384d");
+  rect(x - 2, y - w * 0.87, w + 4, w * 0.2, c);
+  rect(x + w * 0.42, y - w * 0.87, w * 0.17, w * 0.87, b);
+  for (let s of [-1, 1])
+    at(x + w / 2, y - w * 0.87, s, 1, () =>
+      poly([0, 0, 6, -7, 12, -6, 12, -2, 2, 0], b),
+    );
+}
+function hearth(t, dawn = false) {
+  const r = seed(431);
+  rect(
+    -200,
+    0,
+    880,
+    208,
+    grad(0, 215, dawn ? "#3c264d" : "#181632", "#80404a"),
+  );
+  for (let i = -180; i < 680; i += 18) {
+    rect(i, 0, 2, 203, "#ffb27c11");
+    rect(i + 3, 0, 1, 203, "#120c2344");
+  }
+  rect(-200, 178, 880, 28, "#331d35");
+  rect(-200, 181, 880, 3, "#b35d49");
+  rect(-200, 199, 880, 4, "#120e26");
+  rect(-200, 203, 880, 69, grad(202, 65, "#a14b3c", "#351a34"));
+  for (let i = 0; i < 5; i++) {
+    let y = 204 + i * 9 + i * i * 1.6;
+    rect(-200, y, 880, 2, "#45192e");
+    for (let j = -3; j < 8; j++) rect(j * 85 + i * 19, y, 2, 14, "#552039");
+  }
+  for (let j = 0; j < 170; j++)
+    rect(r() * 530 - 25, 205 + r() * 60, 6 + r() * 58, 1, "#ffb77929");
+  glow(359, 147, 200, "#ef742764");
+  // Moonlit city and snow beyond a deeply recessed window.
+  at(123, 33, 1, 1, () => {
+    rect(-9, -8, 145, 125, "#301c35");
+    rect(-5, -5, 137, 119, "#b66954");
+    rect(
+      0,
+      0,
+      127,
+      107,
+      grad(0, 108, dawn ? "#3b5998" : "#081651", dawn ? "#ffb971" : "#2772b5"),
+    );
+    glow(86, 31, 34, dawn ? "#ffaf79c4" : "#99eeff90");
+    disk(86, 31, 13, dawn ? "#ffdfa0" : "#fffdde");
+    for (let i = 0; i < 46; i++) rect(r() * 125, r() * 80, 1, 1, "#e0fffe");
+    for (let i = 0; i < 14; i++) {
+      let x = i * 9,
+        y = 60 + r() * 31;
+      rect(x, y, 10, 107 - y, "#121939");
+      for (let j = 0; j < 5; j++)
+        if (r() > 0.4) rect(x + 1, y + 4 + j * 5, 4, 2, "#ffce68");
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, 127, 107);
+    ctx.clip();
+    flakes(t, 127, 107, 55);
+    ctx.restore();
+    for (let i of [40, 83]) {
+      rect(i, 0, 4, 109, "#22142b");
+      rect(i + 1, 0, 1, 108, "#945356");
+    }
+    rect(0, 50, 127, 4, "#3f2341");
+    rect(-10, 106, 149, 7, "#cf805a");
+    rect(-10, 110, 149, 7, "#461c30");
+    for (let i of [-1, 1])
+      at(i === 1 ? 0 : 127, 0, i, 1, () => {
+        poly([-12, -13, 30, -13, 13, 57, 20, 112, -16, 114], "#781934");
+        poly([0, -11, 22, -11, 8, 57, 12, 112, 2, 112], "#bc2e44");
+        rect(-10, 57, 25, 5, "#ffb956");
+      });
+  });
+  rect(50, 65, 48, 126, "#180f29");
+  rect(54, 69, 40, 122, "#613442");
+  rect(57, 73, 34, 117, "#3b2033");
+  rect(83, 131, 5, 6, "#ffba6d");
+  disk(75, 100, 13, "#006555");
+  disk(75, 100, 8, "#3b2033");
+  rect(68, 107, 13, 5, "#ff3845");
+  for (let a = 0; a < 2; a++) {
+    let x = 261 + a * 50;
+    rect(x, 52 + a * 12, 40, 49, "#331a36");
+    rect(x + 3, 55 + a * 12, 34, 43, "#e39559");
+    rect(x + 5, 57 + a * 12, 30, 39, "#23445f");
+    poly(
+      [x + 6, 88, x + 19, 68 + a * 8, x + 34, 91, x + 34, 95, x + 6, 95],
+      "#6bb5c6",
+    );
+    disk(x + 27, 66 + a * 12, 4, "#ffd879");
+  }
+  for (let i = -1; i < 5; i++) fairy(112 * i, 5, 112, 10, t, 17);
+  fir(370, 198, 163, t, true);
+  for (let i = 0; i < 4; i++)
+    gift(
+      324 + 26 * i,
+      210 - (i % 2) * 6,
+      27 + (i % 3) * 8,
+      ["#f2474c", "#007e7e", "#75366a", "#eb8b3d"][i],
+      "#ffe396",
+    );
+  rect(435, 68, 82, 138, "#31182e");
+  for (let j = 0; j < 4; j++) {
+    for (let i = 0; i < 9; i++) {
+      let h = 12 + r() * 16;
+      rect(
+        442 + i * 7,
+        100 + j * 32 - h,
+        6,
+        h,
+        ["#da8a5d", "#8c3348", "#397379"][i % 3],
+      );
+      rect(442 + i * 7, 100 + j * 32 - h + 3, 6, 2, "#eabe8c");
+    }
+    rect(440, 100 + j * 32, 70, 3, "#9d4c40");
+  }
+  poly([83, 213, 373, 213, 421, 268, 44, 268], "#4c1630");
+  poly([85, 211, 370, 211, 412, 263, 50, 263], "#a22841");
+  poly([89, 217, 365, 217, 395, 256, 66, 256], "#ffb96b");
+  poly([91, 221, 363, 221, 389, 253, 72, 253], "#761836");
+  for (let i = 0; i < 20; i++) {
+    let x = 96 + i * 14;
+    poly([x, 230, x + 5, 235, x, 240, x - 5, 235], "#bd3e45");
+  }
+}
+function sweater(n) {
+  const yarn = n ? "#fff0c8" : "#ec2543",
+    dark = n ? "#d89c6c" : "#a21539",
+    trim = "#c61538";
+  poly(
+    [
+      -30, -32, -17, -37, 19, -37, 32, -31, 41, -8, 29, -2, 26, 30, -26, 30,
+      -28, -3, -41, -8,
+    ],
+    ink,
+  );
+  poly(
+    [
+      -28, -31, -16, -35, 18, -35, 30, -30, 39, -9, 28, -5, 22, -18, 25, 27,
+      -24, 27, -22, -17, -29, -5, -39, -9,
+    ],
+    yarn,
+  );
+  for (let k = -21; k < 24; k += 4)
+    for (let j = -25; j < 25; j += 5) rect(k + (j % 2), j, 1, 3, "#73243d20");
+  for (let j of [-1, 1])
+    at(0, 0, j, 1, () => {
+      line(26, -21, 22, 25, dark, 3);
+      line(29, -7, 40, -12, trim, 5);
+    });
+  rect(-25, 24, 50, 7, trim);
+  rect(-19, -38, 38, 9, trim);
+  rect(-19, -38, 38, 2, "#ff6757");
+  for (let k = -23; k < 25; k += 4) {
+    rect(k, 24, 2, 6, "#f33642");
+    if (abs(k) < 18) rect(k, -36, 2, 6, "#f33642");
+  }
+  if (n) {
+    for (let j = 0; j < 3; j++)
+      for (let k = 0; k < 3; k++)
+        ginger(-15 + k * 15 + (j % 2) * 2, -20 + j * 17, 1.26);
+  } else {
+    ginger(2, -3, 2.55);
+    label("Oh", -10, -16, 10, "#fffdeb");
+    label("Snap", 5, 20, 10, "#fffdeb");
+  }
+}
+function bigCat(x, y, n, t, z = 1) {
+  at(x, y, z, z, () => {
+    const black = "#08091d",
+      rim = "#44355b";
+    for (let i = 0; i < 16; i++) {
+      let a = i / 15;
+      disk(18 + 42 * a, -12 - 25 * a + 15 * sin(5 * a + t * 4 + n), 5, black);
+    }
+    disk(0, -25, 34, black);
+    for (let i of [-1, 1]) {
+      disk(26 * i, -13, 14, black);
+      rect(23 * i - 10, -8, 20, 9, black);
+      rect(23 * i - 8, -3, 14, 2, rim);
+    }
+    at(0, -39, 0.86, 0.91, () => sweater(n));
+    rect(-25, -74, 50, 8, n ? "#a25eff" : "#ff7097");
+    disk(0, -65, 4, "#ffdc6a");
+    at(0, -92 + sin(t * 3 + n), 1, 1, () => {
+      ctx.rotate(0.09 * sin(t * 3 + n * 2));
+      for (let i of [-1, 1])
+        at(0, 0, i, 1, () => {
+          poly([6, -18, 29, -38, 31, -28, 31, 2], rim);
+          poly([6, -16, 28, -36, 29, 6], black);
+          poly([14, -17, 25, -28, 25, -9], "#963458");
+        });
+      disk(0, -3, 26, black);
+      disk(-9, 0, 23, black);
+      disk(9, 0, 23, black);
+      rect(-16, -26, 20, 2, rim);
+      for (let i of [-1, 1])
+        at(0, 0, i, 1, () => {
+          if (sin(t * 4 + n * 2) > 0.97) line(7, 1, 19, 0, "#fffba9", 2);
+          else {
+            disk(13, -2, 8, "#dc812b");
+            disk(13, -3, 7, n ? "#dffc65" : "#ffd445");
+            disk(13 - i * 2, -4, 5, black);
+            rect(14, -9, 3, 4, "#fff");
+          }
+          for (let k = 0; k < 3; k++)
+            line(18, 6 + k * 3, 39, 2 + k * 7, "#9e95ad", 0.8);
+          line(0, 10, 5, 12, "#957898", 1);
+        });
+      poly([-4, 6, 4, 6, 0, 10], "#ff8d9a");
+    });
+  });
+}
+function paw(x, y, rot, n) {
+  at(x, y, 1, 1, () => {
+    ctx.rotate(rot);
+    rect(-13, -10, 27, 102, ink);
+    disk(0, -7, 18, ink);
+    for (let k = -1; k <= 1; k++) {
+      disk(k * 11, -20 + abs(k) * 3, 7, ink);
+      disk(k * 11, -19 + abs(k) * 3, 3, "#c97085");
+    }
+    disk(0, -5, 7, "#c97085");
+    if (n < 0) return;
+    rect(-16, 22, 33, 65, n ? "#ffeec0" : "#eb2944");
+    rect(-17, 19, 35, 9, "#b61037");
+    ginger(0, 46, 2.2);
+  });
+}
+function sneaker(x, y, z, rot = 0) {
+  at(x, y, z, z, () => {
+    ctx.rotate(rot);
+    poly([-6, -7, -1, -7, 2, -4, 10, -3, 11, 1, -6, 1], ink);
+    poly([-5, -6, -2, -6, 1, -3, 8, -2, 9, -1, -5, -1], "#ff4a35");
+    rect(-5, -1, 15, 2, "#fff4c2");
+    line(-3, -4, 3, -3, "#ffdc61");
+    rect(-4, 1, 12, 1, "#54cbc4");
+  });
+}
+function caption(words, y = 247) {
+  let w = words.length * (W < H ? 7.4 : 6.3) + 32;
+  rect(240 - w / 2, y - 14, w, 22, "#050c26ef");
+  rect(240 - w / 2, y - 14, 2, 22, "#ffcc63");
+  label(words, 240, y + 1, W < H ? 13 : 11, "#fff3d9");
+}
+function pocketMap(t) {
+  const p = ease((t - 9.4) / 1.2),
+    q = ease((t - 11.75) / 1.6),
+    r = ease((t - 14.25) / 1.6);
+  const d = 0.6 * p + (milesOut - 0.6) * q + (total - milesOut) * r;
+  let progress =
+    d < 0.6
+      ? "Quick run"
+      : q < 0.01
+        ? "Quick run"
+        : r < 0.02
+          ? "Add a lake lap"
+          : "Via Maple Leaf";
+  // A phone in the foreground, with the same route points as the pause map.
+  at(240, 133, 1, 1, () => {
+    rect(-72, -121, 144, 242, ink);
+    rect(-75, -113, 150, 226, ink);
+    rect(-72, -111, 144, 220, "#9691ae");
+    rect(-71, -118, 142, 235, "#18182e");
+    rect(-67, -111, 134, 223, "#122049");
+    rect(-67, -111, 134, 25, "#23366c");
+    label(progress, 0, -94, 12);
+    at(-33, -88, 0.27, 0.27, () => {
+      for (let i = -100; i <= 350; i += 27) rect(i, 10, 3, 645, "#1d3057");
+      for (let i = 25; i < 645; i += 26) rect(-115, i, 474, 3, "#1d3057");
+      poly(
+        lap.flatMap(([, x, y]) => [x, y]),
+        "#1676ac",
+      );
+      line(136, 1, 136, 318, "#334e78", 10);
+      line(136, 318, 221, 510, "#334e78", 10);
+      label("N", -72, 84, 34, "#ffdc8c");
+      line(-72, 7, -72, 53, "#ffdc8c", 6);
+      poly([-85, 34, -72, 5, -59, 34], "#ffdc8c");
+      let prev = itinerary[0].slice(1);
+      for (let i = 1; i < itinerary.length; i++) {
+        let end = itinerary[i],
+          next = spot(min(d, end[0]));
+        let c =
+          end[0] > milesOut
+            ? "#ffd262"
+            : end[0] > approach
+              ? "#ff7191"
+              : "#6bffe5";
+        line(...prev, ...next, c, 13);
+        disk(...next, 6, c);
+        prev = next;
+        if (end[0] >= d) break;
+      }
+      disk(...itinerary[0].slice(1), 17, "#fff");
+      disk(...prev, 18, "#ff525e");
+      disk(...prev, 10, "#fff");
+    });
+    rect(-67, 86, 134, 26, "#061636");
+    label(d.toFixed(1) + " mi", 0, 104, 14, "#75ffe8");
+    rect(-15, 114, 30, 2, "#bbcfdf");
+  });
+  // One finger lays out the easy run. Two distinctly cuffed paws revise it.
+  function swipe(start, end, n, side) {
+    let a = ease((t - start + 0.42) / 0.42) - ease((t - end) / 0.55);
+    if (a <= 0) return;
+    const [x, y] = spot(d);
+    let xx = 207 + x * 0.27 + side * 180 * (1 - a),
+      yy = 45 + y * 0.27 + 12 + 100 * (1 - a);
+    if (n < 0)
+      at(xx, yy, 1, 1, () => {
+        ctx.rotate(-0.76);
+        rect(-7, -4, 16, 104, "#af4b38");
+        rect(-6, -4, 13, 100, "#ffb679");
+        disk(0, -4, 7, "#ffc28a");
+        rect(-3, -8, 7, 9, "#ffdfb3");
+        rect(-9, 63, 50, 58, "#ffac73");
+        rect(-11, 96, 52, 40, "#038e9d");
+      });
+    else paw(xx, yy, side > 0 ? -0.91 : 0.91, n);
+  }
+  swipe(9.4, 10.64, -1, 1);
+  swipe(11.75, 13.39, 0, -1);
+  swipe(14.25, 15.89, 1, 1);
+}
+function opening(t) {
+  stageScene(() => {
+    if (t < 5.2) {
+      // A slow push in on the two carefully wrapped knits.
+      const z = 1.04 + 0.071 * t;
+      at(240, 135, z, z, () => {
+        ctx.translate(-240 - 34 * ease(t / 4), -135 - 37 * ease(t / 4));
+        hearth(t);
+        rect(107, 157, 177, 8, "#352337");
+        rect(111, 164, 170, 36, "#482945");
+        rect(107, 172, 176, 3, "#a85349");
+        const a = ease((t - 2.37) / 0.46),
+          b = ease((t - 3.74) / 0.41);
+        for (let j = 0; j < 2; j++) {
+          let p = j ? b : a,
+            x = (j ? 293 : 207) + (j ? 270 : -270) * p,
+            v = t - (j ? 3.25 : 1.91),
+            k = ease(v / 0.45) - p;
+          if (k > 0)
+            paw(
+              x + (j ? 1 : -1) * (23 + 154 * (1 - k)),
+              211 + (1 - k) * 52,
+              j ? -1.55 : 1.55,
+              -1,
+            );
+          at(x, 210 - 20 * sin(PI * p), 0.76, 0.72, () => {
+            ctx.rotate((j ? 0.1 : -0.15) + (j ? 1 : -1) * p);
+            sweater(j);
+          });
+          if (p > 0 && p < 1)
+            for (let i = 0; i < 11; i++)
+              rect(
+                (j ? 298 : 206) + (j ? 1 : -1) * p * (i * 10),
+                194 + i * 4,
+                7,
+                1,
+                "#fff0b5",
+              );
+        }
+        if (b === 1)
+          for (let j = 0; j < 5; j++)
+            sparkle(198 + j * 24, 207 + sin(t * 4 + j) * 12, 2, "#ffe299");
+      });
+      if (t < 2.4) caption("Seattle  ·  Christmas Eve", 34);
+    } else if (t < 9) {
+      hearth(t);
+      rect(-190, 0, 860, 270, "#09082470");
+      for (let n = 0; n < 2; n++) {
+        const a = ease((t - 5.25 - n * 0.39) / 0.57);
+        let x = 240 + (n ? 1 : -1) * (72 + 210 * (1 - a));
+        bigCat(x, 212 - 46 * sin(PI * a), n, t, 1.19);
+        if (a === 1) {
+          const y = 40 + sin(4 * t + n) * 2;
+          label(n ? "ALELO" : "KALI", x, y + 2, 12, ink);
+          label(n ? "ALELO" : "KALI", x, y, 12, n ? "#e3caff" : "#ffabbf");
+        }
+      }
+      sneaker(218, 232, 2.9);
+      sneaker(250, 229, 2.9);
+      if (t > 6.58) caption("“Just a short run tonight.”", 254);
+    } else if (t < 16.8) {
+      hearth(t);
+      rect(-200, 0, 880, 270, "#060825b0");
+      // The runner watches the route change from over her shoulder.
+      at(W < H ? 116 : 95, 396, 4.7, 4.7, () =>
+        runner(0, 0, t, false, false, 1, 0, true),
+      );
+      bigCat(W < H ? 344 : 375, 224, 0, t, W < H ? 0.77 : 0.91);
+      bigCat(W < H ? 392 : 438, 251, 1, t, W < H ? 0.65 : 0.81);
+      pocketMap(t);
+      if (t > 11.1 && t < 13.95) caption("Kali adds a lap.", 255);
+      if (t >= 14.04) caption("Alelo adds the hill.", 255);
+    } else {
+      rect(-200, 0, 880, 270, grad(0, 270, "#030e36", "#266196"));
+      for (let i = 0; i < 15; i++)
+        fir(i * 64 - 82 - (t - 16.8) * 66, 208, 84 + (i % 3) * 21, t);
+      rect(-200, 202, 880, 70, grad(202, 70, "#aacfed", "#253c6a"));
+      rect(-200, 205, 880, 4, "#e7fbff");
+      let x = 2 + 97 * (t - 16.8);
+      kitty(x - 45, 218, t, 1, 0, 0);
+      kitty(x + 57, 217, t, 1, 1, 0);
+      runner(x, 215, t, false, false, 1, 0);
+      ctx.drawImage(logo, 105, 20, 270, 94);
+      flakes(t, 480, 270, 90);
+      label("C H R I S T M A S   E D I T I O N", 240, 252, 10, "#faffea");
+    }
+    const cover = max(
+      1 - ease(t / 0.46),
+      ease((t - introLength + 0.48) / 0.48),
+    );
+    if (cover > 0) {
+      ctx.globalAlpha = cover;
+      rect(-200, 0, 880, 270, "#040923");
+      ctx.globalAlpha = 1;
+    }
+  });
+}
+function homecoming(t) {
+  stageScene(() => {
+    at(240, 143, 1.2, 1.2, () => {
+      ctx.translate(-240, -143);
+      hearth(t, true);
+      // Two large seat cushions and a knitted throw.
+      rect(160, 145, 164, 69, ink);
+      rect(159, 140, 161, 60, "#173654");
+      rect(162, 143, 156, 43, "#26627a");
+      rect(163, 142, 154, 3, "#4c9b99");
+      for (let j of [163, 239]) {
+        rect(j, 177, 74, 20, "#2e8493");
+        rect(j, 178, 74, 4, "#62b8ab");
+      }
+      for (let j of [149, 309]) {
+        rect(j, 168, 20, 46, ink);
+        rect(j + 2, 170, 16, 38, "#194c69");
+        rect(j + 1, 169, 18, 8, "#448e96");
+      }
+      rect(279, 144, 28, 50, "#bd293e");
+      for (let i = 0; i < 6; i++) rect(280 + i * 5, 148, 2, 46, "#e75442");
+      at(181, 163, 1, 1, () => {
+        ctx.rotate(-0.29);
+        rect(-13, -16, 29, 29, "#cc6949");
+        rect(-11, -14, 25, 25, "#ffb558");
+      });
+      const entry = ease(t / 1.65),
+        fall = ease((t - 3.35) / 0.8),
+        settle = sin(PI * fall);
+      const open = ease(t / 0.36) - ease((t - 1.38) / 0.53);
+      rect(56, 70, 37 * open, 124, "#ffbe72");
+      glow(65, 153, 58, "#ffb86255");
+      const x = 69 + 99 * entry,
+        y = 214;
+      if (fall === 0)
+        runner(x, y, t * 0.78, false, false, 1, 0, entry === 1, t - 1.8);
+      if (fall > 0) {
+        const lean = (1 - fall) * 1.42;
+        at(168 + 62 * fall, 182 - 15 * (1 - fall) - 24 * settle, 1, 1, () => {
+          ctx.rotate(lean);
+          let b = sin(t * 3);
+          fillCord(0, -8, 31, -10, 9, "#312f55");
+          fillCord(31, -10, 53, -4, 6, "#241f47");
+          fillCord(0, -5, 26, -15, 9, "#242444");
+          fillCord(26, -15, 50, -6, 6, "#302953");
+          rect(49, -12, 6, 10, "#fff5df");
+          rect(54, -12, 5, 11, "#ffdbbe");
+          fillCord(-26, -9, 0, -6, 15, "#008792");
+          fillCord(-23, -13, 0, -11 + b, 9, "#0dc7c3");
+          fillCord(-28, -12, -48, -13, 11, "#e5422e");
+          line(-34, -16, -54, -9, "#ff9335", 4);
+          ctx.drawImage(face, -43, -25);
+          rect(-31, -17, 4, 2, ink);
+          fillCord(-23, -6, -9, -2, 5, "#009bb4");
+        });
+      }
+      for (let i = 0; i < 2; i++) {
+        let k = ease((t - 1.8 - i * 0.58) / 0.64);
+        if (k > 0)
+          sneaker(
+            x + 14 - k * (54 - i * 20),
+            y - 7 + 13 * k - sin(PI * k) * 33,
+            1.15,
+            k * 6.28,
+          );
+        let f = ease((t - 0.55 - i * 0.43) / 1.93),
+          p = ease((t - 4.25 - i * 0.48) / 0.75);
+        let a = 76 + f * (79 - i * 27) + p * (65 + i * 79),
+          b = 221 - p * (i ? 36 : 50) - sin(PI * p) * 38;
+        kitty(
+          a,
+          b,
+          t,
+          i && p === 1 ? -1 : 1,
+          i,
+          0,
+          p === 1 || (f === 1 && p === 0),
+        );
+        if (t > 5.65) {
+          let yy = 134 + sin(t * 3 + i) * 5;
+          at(a, yy, 0.55, 0.55, () => {
+            ctx.translate(-9, -9);
+            ctx.fillStyle = i ? "#d0b0ff" : "#ff6a92";
+            ctx.fill(new Path2D(icons.heart));
+          });
+        }
+      }
+    });
+    if (t > 6) caption("Merry Christmas!", 243);
+    if (t < 0.42 || t > endingLength - 0.4) {
+      ctx.globalAlpha = clamp(
+        max(1 - t / 0.42, (t - endingLength + 0.4) / 0.4),
+      );
+      rect(-200, 0, 880, 270, "#030723");
+      ctx.globalAlpha = 1;
+    }
+  });
+}
+
+export {
+  demon,
+  endingLength,
+  homecoming,
+  ink,
+  introLength,
+  kitty,
+  opening,
+  pale,
+  runner,
+};

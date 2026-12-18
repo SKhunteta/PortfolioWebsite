@@ -10,7 +10,7 @@
     <title>Green Lake Night Run</title>
     <meta
       name="description"
-      content="An arcade run from Northgate Station to Seattle’s Green Lake and back. Fight demons with two black cats on your side."
+      content="A Christmas Eve run around Green Lake and back through Roosevelt and Maple Leaf with two black cats in gingerbread sweaters."
     />
     <link
       rel="canonical"
@@ -19,7 +19,7 @@
     <meta property="og:title" content="Green Lake Night Run" />
     <meta
       property="og:description"
-      content="Race to Green Lake and back with Kali and Alelo in this two-button arcade game."
+      content="Christmas in Seattle. A lake demon, a rooftop showdown and two black cats in gingerbread sweaters."
     />
     <meta property="og:type" content="website" />
     <meta
@@ -32,7 +32,7 @@
     />
     <meta
       property="og:image:alt"
-      content="A redheaded runner and two black cats sprint beside Green Lake under a full moon."
+      content="A redheaded runner and two black cats in Christmas sweaters sprint beside Green Lake under a full moon."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link
@@ -48,7 +48,7 @@
     <main id="stage" aria-label="Green Lake Night Run">
       <canvas
         id="world"
-        aria-label="Action game. Hold Space to fire. Press the up arrow to jump."
+        aria-label="Action game. Automatic fire. Hold Space to boost. Press the up arrow to jump."
       ></canvas>
       <section id="intro">
         <div id="cover"></div>
@@ -56,7 +56,8 @@
         <div id="introStack">
           <div id="brand">
             <div class="town">
-              <i></i><span data-icon="pin"></span> SEATTLE, WA <i></i>
+              <i></i><span data-icon="pin"></span> SEATTLE · CHRISTMAS EVE
+              <i></i>
             </div>
             <h1 aria-label="Green Lake Night Run">
               <canvas id="logo"></canvas>
@@ -80,6 +81,7 @@
         <a class="back" href="/playground">Playground</a>
         <div id="best" hidden></div>
       </section>
+      <button id="skip" hidden>Skip ›</button>
       <div id="hud" hidden>
         <div class="life">
           <div id="hearts"></div>
@@ -108,7 +110,7 @@
           </button>
           <div id="status"></div>
           <button class="action attack" id="fire">
-            <span data-icon="bolt"></span><strong>Fire</strong><kbd>Space</kbd>
+            <span data-icon="bolt"></span><strong>Boost</strong><kbd>Space</kbd>
           </button>
         </div>
       </div>

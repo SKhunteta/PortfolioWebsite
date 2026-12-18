@@ -194,6 +194,132 @@ function at(x, y, scaleX, scaleY, f) {
   ctx.restore();
 }
 
+const bulbs = ["#ff5060", "#ffd864", "#42f5d0", "#ff9b4d", "#8bbfff"];
+function fairy(x, y, w, n, t = 0, drop = 5) {
+  for (let i = 0; i <= n; i++) {
+    const a = x + (w * i) / n,
+      b = y + sin((i * PI) / n) * drop,
+      c = bulbs[i % bulbs.length];
+    if (i)
+      line(a - w / n, y + sin(((i - 1) * PI) / n) * drop, a, b, "#09273a", 1.4);
+    glow(a, b + 2, 7 + sin(t * 3 + i * 2) * 2, c + "ae");
+    disk(a, b + 2, 1.7, c);
+    rect(a, b + 1, 1, 1, "#fffad0");
+  }
+}
+function fir(x, y, h, t, rich = false) {
+  at(x, y, h / 140, h / 140, () => {
+    rect(-7, -40, 14, 43, "#4d2135");
+    for (let j = 4; j >= 0; j--) {
+      const r = 16 + j * 7,
+        u = -94 + j * 19;
+      for (let k = 0; k < 3; k++) {
+        const b = u - k * 4,
+          w = r - 3 * k;
+        poly(
+          [
+            -w,
+            b,
+            -w * 0.78,
+            b - 14,
+            -w * 0.79,
+            b - 11,
+            0,
+            b - 45,
+            w * 0.82,
+            b - 13,
+            w * 0.71,
+            b - 12,
+            w,
+            b - 1,
+            w * 0.49,
+            b - 6,
+            w * 0.6,
+            b - 1,
+            0,
+            b - 7,
+            -w * 0.72,
+            b + 1,
+            -w * 0.57,
+            b - 5,
+          ],
+          ["#061d32", "#084a50", "#0c7060"][k],
+        );
+      }
+      if (!rich)
+        for (let m = -1; m <= 1; m++)
+          rect(m * r * 0.5 - 5, u - 10, 11, 2, "#97cbe4");
+      fairy(-r * 0.82, u - 12, r * 1.64, 4 + j * 2, t, 8);
+      for (let k = 0; k < j + 1; k++) {
+        let a = (k - j * 0.5) * 13,
+          b = u - 16 - (k % 2) * 5;
+        disk(a, b, 3, k % 2 ? "#fac553" : "#ed3153");
+        rect(a - 1, b - 2, 2, 1, "#fff9d9");
+      }
+    }
+    glow(0, -138, 25, "#ffc45abb");
+    const star = [];
+    for (let i = 0; i < 10; i++) {
+      let a = (i * PI) / 5,
+        r = i % 2 ? 5 : 11;
+      star.push(sin(a) * r, -138 - cos(a) * r);
+    }
+    poly(star, "#ffc537");
+    sparkle(0, -138, 5, "#fff9be");
+  });
+}
+function flakes(t, w, h, count) {
+  for (let i = 1; i <= count; i++) {
+    let x =
+        ((((i * 119.84 - t * 8 + sin(i + t * 1.3) * 7) % (w + 16)) + w + 16) %
+          (w + 16)) -
+        5,
+      y = (i * 57.3 + t * (11 + (i % 14))) % h;
+    if (i % 12 === 0) sparkle(x, y, 2, "#dcf7ffbd");
+    else
+      rect(
+        x,
+        y,
+        i % 4 ? 1 : 2,
+        i % 4 ? 1 : 2,
+        i % 3 ? "#e5f7ffad" : "#a3d7fc88",
+      );
+  }
+}
+function ginger(x, y, k) {
+  at(x, y, k, k, () => {
+    const c = "#bf682a";
+    disk(0, -3, 2.4, c);
+    line(-3, 0, 3, 0, c, 2.4);
+    rect(-2, -1, 4, 4, c);
+    line(-1, 2, -2, 4, c, 2);
+    line(1, 2, 2, 4, c, 2);
+    rect(-1, -4, 1, 1, inkCookie);
+    rect(1, -4, 1, 1, inkCookie);
+    rect(-2, -1, 4, 1, "#00c6ac");
+    rect(0, 1, 1, 1, "#ffe6b4");
+  });
+}
+const inkCookie = "#4d2026";
+function knit(n) {
+  const c = n ? "#ffebc4" : "#ec2341";
+  rect(-9, -6, 17, 10, c);
+  rect(-7, -7, 13, 1, n ? "#fff6da" : "#ff5671");
+  rect(-9, 3, 17, 2, n ? "#dfa47d" : "#970e37");
+  for (let a of [-10, 5]) {
+    rect(a, -6, 3, 11, "#bc1333");
+    rect(a, -6, 1, 10, "#ff5055");
+  }
+  if (n) {
+    ginger(-4, -2, 0.71);
+    ginger(2, 0, 0.72);
+  } else {
+    ginger(0, 0, 0.97);
+    rect(-6, -4, 2, 2, "#fff2cb");
+    rect(-5, 2, 3, 1, "#ffe6d8");
+  }
+}
+
 function resize() {
   const b = $("stage").getBoundingClientRect(),
     ratio = b.width / b.height;
@@ -203,6 +329,7 @@ function resize() {
   G = round(H * (ratio < 1 ? 0.699 : 0.756));
   PX = round(clamp(W * 0.23, 71, 153));
   scale = clamp(Math.round((b.width * min(devicePixelRatio, 1.5)) / W), 2, 3);
+  if (matchMedia("(pointer:coarse)").matches || b.width <= 950) scale = 2;
   $("world").width = W * scale;
   $("world").height = H * scale;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -218,16 +345,23 @@ export {
   W,
   abs,
   at,
+  bulbs,
   city,
   clamp,
   cos,
   ctx,
   disk,
+  fairy,
+  fir,
+  flakes,
+  ginger,
   glow,
   icon,
   icons,
+  knit,
   label,
   line,
+  logo,
   max,
   min,
   poly,
