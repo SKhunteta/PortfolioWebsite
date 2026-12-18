@@ -501,8 +501,8 @@ function demon(x, y, t, kind, hit = 0, dir = 1) {
 }
 
 // All scenes use a common 480 by 270 stage, centered on the action.
-const introLength = 19.6,
-  endingLength = 8.7;
+const introLength = 24.2,
+  endingLength = 16;
 function ease(v) {
   v = clamp(v);
   return v * v * (3 - 2 * v);
@@ -785,6 +785,259 @@ function caption(words, y = 247) {
   rect(240 - w / 2, y - 14, 2, 22, "#ffcc63");
   label(words, 240, y + 1, W < H ? 13 : 11, "#fff3d9");
 }
+// Santa returns to the same list after the run. All poses use local pixel units.
+function santa(x, y, size, t, look, tilt, desk = false) {
+  at(x, y, size, size, () => {
+    const red = "#c51b39",
+      deep = "#791435",
+      snow = "#fff6dc",
+      shade = "#e3ccd0";
+    // Boots, fur-lined coat, and belt.
+    for (let sign of [-1, 1])
+      at(0, 0, sign, 1, () => {
+        rect(3, 64, 22, 29, deep);
+        rect(2, 77, 26, 16, ink);
+        rect(0, 76, 28, 4, shade);
+        rect(4, 88, 29, 9, ink);
+        rect(21, 89, 9, 2, "#524061");
+      });
+    disk(0, 43, 40, deep);
+    disk(-2, 42, 38, red);
+    for (let a of [-1, 1])
+      at(0, 0, a, 1, () => {
+        if (desk || (a === -1 && t > 10.3 && t < 13.05)) return;
+        fillCord(25, 22, 38, 48, 17, deep);
+        fillCord(25, 20, 37, 45, 14, red);
+        rect(30, 44, 18, 7, snow);
+        disk(40, 55, 9, "#185249");
+        disk(33, 53, 4, "#45866c");
+      });
+    rect(-3, 33, 7, 43, snow);
+    rect(-40, 49, 80, 10, ink);
+    rect(-9, 46, 18, 15, "#ffb537");
+    rect(-6, 49, 12, 9, "#442238");
+    rect(-4, 51, 10, 4, "#fdc44c");
+    for (let i = -3; i <= 3; i++) disk(i * 10, 70 - abs(i) * 1.6, 7, shade);
+    rect(-34, 62, 68, 9, snow);
+    for (let i = -3; i <= 3; i++) disk(i * 10, 67 - abs(i) * 1.6, 6, snow);
+    at(0, round(sin(t * 2)), 1, 1, () => {
+      ctx.rotate(tilt);
+      for (let i = 0; i < 9; i++)
+        disk(cos((i * PI) / 4) * 28, sin((i * PI) / 4) * 20, 10, shade);
+      disk(0, -4, 29, "#e47c51");
+      disk(-2, -6, 27, "#ffba79");
+      for (let a of [-1, 1])
+        at(0, 0, a, 1, () => {
+          disk(27, -1, 5, "#f39868");
+          disk(17, 5, 6, "#f68464");
+          disk(25, 13, 10, shade);
+          disk(18, 23, 12, shade);
+          disk(9, 31, 10, shade);
+        });
+      disk(0, 37, 7, shade);
+      disk(0, 28, 13, snow);
+      disk(0, 19, 24, snow);
+      for (let i = 0; i < 5; i++)
+        disk(-21 + i * 10, 13 + (2 - abs(i - 2)) * 8, 9, snow);
+      disk(0, 14, 6, "#6e2338");
+      rect(-3, 16, 6, 2, "#e47867");
+      for (let a of [-1, 1])
+        at(0, 0, a, 1, () => {
+          poly([0, 6, 14, 4, 22, 9, 27, 6, 22, 15, 13, 17, 0, 11], "#dfb4af");
+          poly([0, 4, 14, 2, 21, 7, 27, 5, 21, 12, 13, 13, 0, 9], snow);
+          const b = sin(t * 4) > 0.96;
+          if (b) line(7, -4, 14, -4, ink, 2);
+          else {
+            disk(11 + look * a, -5, 3, ink);
+            rect(11 + look * a, -7, 1, 2, "white");
+          }
+          fillCord(6, -12, 15, -13 - tilt * 10 * a, 3, snow);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#804224";
+          ctx.beginPath();
+          ctx.arc(11, -1, 8, 0, 2 * PI);
+          ctx.stroke();
+          line(14, 4, 17, 1, "#fff5cd", 1);
+          line(19, -1, 28, -4, "#894623", 1);
+        });
+      disk(0, 4, 6, "#d24a38");
+      disk(-1, 2, 5, "#ff8460");
+      rect(-3, 0, 4, 2, "#ffe0ae");
+      poly(
+        [
+          -30, -17, -20, -38, 0, -53, 23, -51, 35, -43, 44, -15, 32, -19, 24,
+          -24, 28, -13,
+        ],
+        deep,
+      );
+      poly(
+        [
+          -29, -19, -17, -38, 2, -51, 24, -49, 33, -42, 40, -23, 27, -32, 18,
+          -36, 24, -20,
+        ],
+        red,
+      );
+      line(-22, -27, -10, -41, "#ff5042", 3);
+      rect(-32, -25, 62, 10, shade);
+      for (let i = -3; i <= 3; i++) disk(i * 9, -21 + i * i * 0.28, 6, snow);
+      disk(42, -15 + sin(t * 4) * 2, 9, shade);
+      disk(41, -17 + sin(t * 4) * 2, 8, snow);
+    });
+  });
+}
+function listScene(t, found) {
+  hearth(t, found);
+  rect(-200, 0, 880, 270, "#12092685");
+  const check = found ? ease((t - 1.16) / 0.61) : 0;
+  const scan = found
+    ? ease(t / 1.26)
+    : sin(PI * clamp(t / 1.35)) + sin(PI * clamp((t - 1.54) / 1.15));
+  const y = 109 + sin(t * 3) * 2 + scan * 3;
+  santa(
+    322,
+    y,
+    1.83,
+    t,
+    -2 + scan * 0.9,
+    found ? -0.19 + 0.26 * check : -0.05 - 0.2 * scan,
+    true,
+  );
+  at(159, 132 + sin(t * 3), 1, 1, () => {
+    const paper = "#ffecbc",
+      pen = "#5c2b2d";
+    rect(-75, -87, 158, 178, "#230e28a8");
+    rect(-79, -95, 158, 185, "#d39051");
+    rect(-74, -91, 149, 176, paper);
+    for (let b of [-96, 84]) {
+      rect(-84, b, 168, 13, "#9f572f");
+      rect(-85, b, 168, 9, "#fcc576");
+      rect(-83, b + 1, 165, 3, "#ffebb3");
+    }
+    label("SANTA’S LIST", 0, -58, 16, "#a41834");
+    rect(-60, -49, 120, 2, "#d1965a");
+    const items = ["Stockings", "Gingerbread", "2 cat sweaters"];
+    for (let j = 0; j < 3; j++) {
+      let u = -23 + j * 33;
+      if (j === 2 && t > 2.33 && !found) rect(-69, u - 16, 138, 25, "#ffc186");
+      rect(-63, u - 10, 12, 12, pen);
+      rect(-61, u - 8, 8, 8, paper);
+      if (j < 2 || check > 0.83) {
+        line(-62, u - 5, -57, u, "#08765b", 3);
+        line(-57, u, -48, u - 13, "#08765b", 3);
+      }
+      label(items[j], -43, u, 13, pen, "left");
+    }
+    if (found && check > 0) {
+      line(-45, 39, -45 + 105 * check, 36, "#b21c32", 2);
+      if (check === 1) {
+        label("DELIVERED", 0, 73, 13, "#04735a");
+        sparkle(52, 69, 4, "#dc711f");
+      }
+    }
+    if (!found && t > 2.46) label("MISSING", 0, 73, 13, "#b81939");
+  });
+  // A mitten turns the page toward the viewer. The pencil scans each row twice.
+  disk(84, 159, 13, "#103c3c");
+  disk(82, 157, 10, "#317a60");
+  disk(90, 150, 6, "#338469");
+  const px = found ? 114 + check * 105 : 230,
+    py = found
+      ? 171 - 3 * check - 26 * ease((t - 1.9) / 0.3)
+      : 101 + 79 * ease((t % 1.35) / 1.14);
+  if (found ? t < 2.4 : t < 2.7) {
+    fillCord(327, 186, px + 50, py + 42, 24, "#901438");
+    fillCord(327, 184, px + 50, py + 39, 19, "#d62a3f");
+    fillCord(px + 52, py + 30, px + 59, py + 45, 7, "#fff8d7");
+    line(px + 8, py + 2, px + 85, py + 42, "#602336", 8);
+    line(px + 7, py + 2, px + 81, py + 38, "#fec23d", 6);
+    line(px + 2, py, px + 9, py + 3, "#e96243", 4);
+    disk(px, py, 2, "#571e37");
+    disk(px + 51, py + 32, 15, "#104547");
+    disk(px + 48, py + 29, 13, "#26735a");
+    disk(px + 42, py + 20, 6, "#4c9070");
+  }
+  if (!found && t >= 2.7) {
+    const a = 1 + 0.08 * sin(t * 8);
+    at(260, 53, a, a, () => {
+      label("?", 0, 3, 32, ink);
+      label("?", 0, 0, 32, "#ffd564");
+    });
+  }
+  if (t > 0.28)
+    caption(
+      found
+        ? "“Ah. Right where they belong.”"
+        : t < 2.6
+          ? "Checking it twice…"
+          : "“Two missing cat sweaters?”",
+      251,
+    );
+  if (!found && (t < 0.35 || t > 4.34)) {
+    ctx.globalAlpha = clamp(max(1 - t / 0.35, (t - 4.34) / 0.26));
+    rect(-200, 0, 880, 270, ink);
+    ctx.globalAlpha = 1;
+  }
+}
+function tuckIn(t) {
+  const a = ease((t - 10.5) / 1.8),
+    v = sin(a * PI),
+    edge = 300 - a * 89,
+    top = 169 - v * 22;
+  const shoulder =
+    334 - 52 * (ease((t - 10.5) / 1.8) - ease((t - 12.35) / 1.02));
+  if (t > 6.05) {
+    // Knitted red throw with a rolling leading edge, white ribbing and snowflakes.
+    for (let x = round(edge); x <= 309; x++) {
+      const f = (x - edge) / (310 - edge),
+        wave = sin(x * 0.18) * 2;
+      const b = round(169 + wave - v * (1 - f) * 22 - 4 * sin(PI * f));
+      rect(x, b, 1, 193 - b, "#ab1539");
+      rect(x, b + 2, 1, 15, x % 3 ? "#df2540" : "#eb3841");
+      rect(x, b, 1, 3, "#fff4db");
+      rect(x, 187, 1, 2, "#ffc98a");
+      if (x % 4 === 0) rect(x, 191, 1, 4, "#ffac8b");
+      if (x % 17 === 0 && x > edge + 3) sparkle(x, b + 9, 3, "#fff2bf");
+    }
+    for (let [x, k] of [
+      [230, 0],
+      [267, 1],
+    ]) {
+      let b = 160 + sin(t * 2 + k) * 0.55;
+      if (a < 1)
+        at(x, 164, 1, 1, () => {
+          rect(-12, -4, 24, 14, ink);
+          knit(k);
+          rect(-8, 3, 16, 5, k ? "#ffe7c6" : "#cb243a");
+        });
+      at(x, b, 1, 1, () => {
+        poly([-10, 4, -10, -9, -4, -5, 4, -5, 10, -9, 10, 4, 6, 7, -7, 7], ink);
+        rect(-6, 1, 4, 1, "#ffd176");
+        rect(3, 1, 4, 1, "#ffd176");
+        rect(-1, 3, 2, 1, "#ff769e");
+        rect(-6, 7, 13, 2, k ? "#bc77ee" : "#ff6a88");
+      });
+    }
+  }
+  const arm = ease((t - 10.06) / 0.45) - ease((t - 12.31) / 0.84);
+  if (arm > 0) {
+    const x = 334 + (edge - 334) * arm,
+      y = 140 + (top - 140) * arm;
+    fillCord(shoulder + 2, 134, x + 16, y - 8, 15, "#9e1b39");
+    fillCord(shoulder + 1, 132, x + 16, y - 10, 10, "#d7253d");
+    fillCord(x + 10, y - 12, x + 17, y + 1, 5, "#fff6d7");
+    disk(x + 5, y - 4, 8, "#18594d");
+    disk(x + 2, y - 7, 5, "#27795f");
+  }
+  if (t > 12.98)
+    for (let j = 0; j < 3; j++) {
+      let u = (t - 12.98) * 0.5 - j * 0.2;
+      if (u > 0 && u < 1) {
+        ctx.globalAlpha = sin(PI * u);
+        label("z", 227 + u * 14, 147 - 24 * u, 9 + 6 * u, "#fff6db");
+        ctx.globalAlpha = 1;
+      }
+    }
+}
 function pocketMap(t) {
   const p = ease((t - 9.4) / 1.2),
     q = ease((t - 11.75) / 1.6),
@@ -867,6 +1120,11 @@ function pocketMap(t) {
 }
 function opening(t) {
   stageScene(() => {
+    if (t < 4.6) {
+      listScene(t, false);
+      return;
+    }
+    t -= 4.6;
     if (t < 5.2) {
       // A slow push in on the two carefully wrapped knits.
       const z = 1.04 + 0.071 * t;
@@ -951,10 +1209,7 @@ function opening(t) {
       flakes(t, 480, 270, 90);
       label("C H R I S T M A S   E D I T I O N", 240, 252, 10, "#faffea");
     }
-    const cover = max(
-      1 - ease(t / 0.46),
-      ease((t - introLength + 0.48) / 0.48),
-    );
+    const cover = max(1 - ease(t / 0.46), ease((t - 19.6 + 0.48) / 0.48));
     if (cover > 0) {
       ctx.globalAlpha = cover;
       rect(-200, 0, 880, 270, "#040923");
@@ -967,6 +1222,18 @@ function homecoming(t) {
     at(240, 143, 1.2, 1.2, () => {
       ctx.translate(-240, -143);
       hearth(t, true);
+      const visit = ease((t - 5.9) / 1.15) - ease((t - 13.45) / 1.45);
+      if (visit > 0)
+        santa(
+          472 -
+            150 * visit -
+            52 * (ease((t - 10.5) / 1.8) - ease((t - 12.35) / 1.02)),
+          104 + sin(t * 4) * 1.5,
+          0.94,
+          t,
+          -1,
+          -0.18 + 0.07 * sin(t * 3),
+        );
       // Two large seat cushions and a knitted throw.
       rect(160, 145, 164, 69, ink);
       rect(159, 140, 161, 60, "#173654");
@@ -1031,16 +1298,17 @@ function homecoming(t) {
           p = ease((t - 4.25 - i * 0.48) / 0.75);
         let a = 76 + f * (79 - i * 27) + p * (65 + i * 79),
           b = 221 - p * (i ? 36 : 50) - sin(PI * p) * 38;
-        kitty(
-          a,
-          b,
-          t,
-          i && p === 1 ? -1 : 1,
-          i,
-          0,
-          p === 1 || (f === 1 && p === 0),
-        );
-        if (t > 5.65) {
+        if (t <= 6.05)
+          kitty(
+            a,
+            b,
+            t,
+            i && p === 1 ? -1 : 1,
+            i,
+            0,
+            p === 1 || (f === 1 && p === 0),
+          );
+        if (t > 5.65 && t < 7.18) {
           let yy = 134 + sin(t * 3 + i) * 5;
           at(a, yy, 0.55, 0.55, () => {
             ctx.translate(-9, -9);
@@ -1049,8 +1317,10 @@ function homecoming(t) {
           });
         }
       }
+      if (t >= 6.05) tuckIn(t);
     });
-    if (t > 6) caption("Merry Christmas!", 243);
+    if (t >= 7.18 && t < 10.5) listScene(t - 7.18, true);
+    if (t > 13.22) caption("Merry Christmas!", 243);
     if (t < 0.42 || t > endingLength - 0.4) {
       ctx.globalAlpha = clamp(
         max(1 - t / 0.42, (t - endingLength + 0.4) / 0.4),

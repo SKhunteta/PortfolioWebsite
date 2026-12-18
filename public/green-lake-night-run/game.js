@@ -156,7 +156,46 @@ function scoreSheet() {
     key(18.99 + j * 0.048, [62, 69, 78][j], 0.58, 0.056);
   return notes.sort((a, b) => a[0] - b[0]);
 }
-const bells = scoreSheet();
+function listNotes() {
+  const notes = [];
+  for (let [i, n] of [
+    62, 69, 74, 78, 74, 69, 62, 69, 74, 78, 74, 69, 71, 0, 75, 0, 79, 0, 0, 0,
+  ].entries()) {
+    if (n)
+      notes.push([
+        0.14 + i * 0.22,
+        440 * 2 ** ((n - 69) / 12),
+        0.6,
+        i % 6 ? 0.052 : 0.075,
+        "triangle",
+        0,
+      ]);
+  }
+  for (let i = 0; i < 2; i++) {
+    notes.push(
+      [0.27 + i * 1.35, 760, 0.16, 0.034, "sine", 420],
+      [1 + i * 1.35, 590, 0.14, 0.028, "sine", 370],
+    );
+  }
+  notes.push(
+    [2.78, 626, 0.25, 0.04, "sine", 970],
+    [3.25, 940, 0.8, 0.04, "sine", 1254],
+  );
+  return notes.sort((a, b) => a[0] - b[0]);
+}
+const bells = [
+  ...listNotes(),
+  ...scoreSheet().map(([t, ...rest]) => [t + 4.6, ...rest]),
+];
+const lullaby = [
+  57, 64, 69, 73, 76, 0, 73, 69, 62, 66, 69, 73, 74, 0, 69, 66, 55, 62, 67, 71,
+  74, 0, 71, 67, 57, 64, 69, 73, 76, 0, 73, 69, 62, 66, 69, 74, 78, 76, 74, 69,
+  62, 0, 69, 0, 74, 0, 0, 0,
+].flatMap((n, i) =>
+  n
+    ? [[0.08 + i * 0.328, 440 * 2 ** ((n - 69) / 12), 1.04, 0.035, "sine", 0]]
+    : [],
+);
 function music(dt) {
   beatTime -= dt;
   if (beatTime > 0) return;
@@ -580,6 +619,12 @@ function filmTick(s, dt) {
     }
     if (s.phase >= introLength) skipFilm();
   } else {
+    for (let [at, pitch, len, gain, wave] of lullaby)
+      if (s.phase >= at && s.phase - dt < at) tone(pitch, len, gain, wave);
+    if (s.phase - dt < 8.32 && s.phase >= 8.32)
+      tone(405, 0.45, 0.018, "triangle", 132);
+    if (s.phase - dt < 8.99 && s.phase >= 8.99) chime(1.17);
+    if (s.phase - dt < 13.34 && s.phase >= 13.34) chime(0.74);
     if (s.phase === dt) chime(0.78);
     for (let k of [1.8, 2.38, 3.74, 4.45, 4.94, 6])
       if (s.phase >= k && s.phase - dt < k) {
