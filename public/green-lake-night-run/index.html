@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#050e3c" />
+    <title>Green Lake Night Run</title>
+    <meta
+      name="description"
+      content="An arcade run from Northgate Station to Seattle’s Green Lake and back. Fight demons with two black cats on your side."
+    />
+    <link
+      rel="canonical"
+      href="https://builtbyshrey.com/green-lake-night-run/"
+    />
+    <meta property="og:title" content="Green Lake Night Run" />
+    <meta
+      property="og:description"
+      content="Race to Green Lake and back with Kali and Alelo in this two-button arcade game."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://builtbyshrey.com/green-lake-night-run/"
+    />
+    <meta
+      property="og:image"
+      content="https://builtbyshrey.com/green-lake-night-run/night.webp"
+    />
+    <meta
+      property="og:image:alt"
+      content="A redheaded runner and two black cats sprint beside Green Lake under a full moon."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="preload"
+      href="night.webp"
+      media="(min-aspect-ratio: 1)"
+      as="image"
+    />
+    <link rel="preload" href="places.webp" as="image" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="stage" aria-label="Green Lake Night Run">
+      <canvas
+        id="world"
+        aria-label="Action game. Hold Space to fire. Press the up arrow to jump."
+      ></canvas>
+      <section id="intro">
+        <div id="cover"></div>
+        <div id="sparkles"></div>
+        <div id="introStack">
+          <div id="brand">
+            <div class="town">
+              <i></i><span data-icon="pin"></span> SEATTLE, WA <i></i>
+            </div>
+            <h1 aria-label="Green Lake Night Run">
+              <canvas id="logo"></canvas>
+            </h1>
+          </div>
+          <div class="menu">
+            <button class="start" id="start">
+              <span data-icon="play"></span
+              ><canvas data-type="START RUN"></canvas
+              ><span class="sr">Start run</span>
+            </button>
+            <div class="sub">
+              <button id="help"><span data-icon="pad"></span>How to play</button
+              ><b></b
+              ><button id="viewmap">
+                <span data-icon="map"></span>Route map
+              </button>
+            </div>
+          </div>
+        </div>
+        <a class="back" href="/playground">Playground</a>
+        <div id="best" hidden></div>
+      </section>
+      <div id="hud" hidden>
+        <div class="life">
+          <div id="hearts"></div>
+          <div class="points">
+            <span data-icon="star"></span><span id="points">000000</span
+            ><span id="combo"></span>
+          </div>
+        </div>
+        <button id="location" title="Route map (M)">
+          <span class="locTitle"
+            ><span data-icon="pin"></span><span id="street"></span
+          ></span>
+          <div class="track"><i id="progress"></i></div>
+          <div class="locDetails">
+            <span id="leg"></span><span id="miles"></span>
+          </div>
+        </button>
+        <div id="boss" hidden>
+          <div id="bossText"></div>
+          <div><i id="bossHP"></i></div>
+        </div>
+        <div id="cue"></div>
+        <div id="pad">
+          <button class="action" id="jump">
+            <span data-icon="jump"></span><strong>Jump</strong><kbd>↑</kbd>
+          </button>
+          <div id="status"></div>
+          <button class="action attack" id="fire">
+            <span data-icon="bolt"></span><strong>Fire</strong><kbd>Space</kbd>
+          </button>
+        </div>
+      </div>
+      <div id="tools">
+        <button
+          class="square"
+          id="audio"
+          aria-label="Mute sound"
+          title="Mute sound (S)"
+        ></button>
+        <button
+          class="square"
+          id="expand"
+          aria-label="Full screen"
+          title="Full screen"
+        >
+          <span data-icon="expand"></span>
+        </button>
+        <button
+          class="square"
+          id="pause"
+          aria-label="Pause"
+          title="Pause (P)"
+          hidden
+        >
+          <span data-icon="pause"></span>
+        </button>
+      </div>
+      <div id="veil" hidden>
+        <section
+          id="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modalName"
+        >
+          <button id="close" class="square" aria-label="Close">
+            <span data-icon="x"></span>
+          </button>
+          <h2 id="modalName"></h2>
+          <div id="content"></div>
+          <div id="actions"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

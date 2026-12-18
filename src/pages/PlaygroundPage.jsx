@@ -120,6 +120,25 @@ const STATIC_STANDALONE = [
     },
   },
   {
+    id: "green-lake-night-run",
+    title: "Green Lake Night Run",
+    kindLabel: "Arcade",
+    tagline: "Two black cats. One very eventful evening run.",
+    description:
+      "Race from Northgate Station to Green Lake and back with Kali and Alelo. Blast demons on the bridge, jump over flames, and face the Lake Wraith at East Beach.",
+    tags: ["pixel art", "Seattle", "two-button controls"],
+    cta: "Play Green Lake Night Run",
+    href: "/green-lake-night-run/",
+    urlLabel: "builtbyshrey.com/green-lake-night-run",
+    theme: {
+      bg: "#08133E",
+      text: "#F5FCFF",
+      muted: "#C0D4F8",
+      accent: "#5AF9DE",
+      ctaText: "#04133A",
+    },
+  },
+  {
     id: "ketu-9",
     title: "Ketu-9 — The Long Cold",
     kindLabel: "WebGL world",
@@ -328,9 +347,8 @@ const PlaygroundPage = () => {
               <span className="gradient-text">Interactive Experiments</span>
             </h1>
             <p className="text-gray-600 max-w-2xl mx-auto">
-              Games, maps, and small fictions — {DEMOS.length} interactive
-              experiments built with React, Leaflet, and Claude. Each one is a
-              real, finished thing: click in and play.
+              Explore {DEMOS.length + STATIC_STANDALONE.length + STATIC_ARTIFACTS.length}{" "}
+              interactive games, maps, and short works of fiction.
             </p>
           </div>
         </div>

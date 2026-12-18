@@ -55,6 +55,13 @@ describe("PlaygroundPage", () => {
     ).toHaveAttribute("href", "/after-the-rain/");
   });
 
+  it("launches Green Lake Night Run as a standalone game", () => {
+    renderPage();
+    expect(
+      screen.getByRole("link", { name: "Play Green Lake Night Run" })
+    ).toHaveAttribute("href", "/green-lake-night-run/");
+  });
+
   it("renders the Ketu-9 static experiment card in the standalone section", () => {
     renderPage();
     // The title also appears as a footer link, so use the *AllBy* variant.
