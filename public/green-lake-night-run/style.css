@@ -1099,3 +1099,488 @@ h2 {
     min-width: 200px;
   }
 }
+
+.town {
+  letter-spacing: 0.12em;
+  font-size: clamp(11px, 1.11vw, 20px);
+  color: #ffdf92;
+  white-space: nowrap;
+}
+.town i {
+  width: 1.65em;
+  background: #ffdf92;
+}
+#skip {
+  position: absolute;
+  bottom: 5%;
+  right: 4%;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid #a4cbea;
+  border-radius: 7px;
+  color: white;
+  background: #040e35dd;
+  font-size: 16px;
+}
+#skip:hover {
+  border-color: var(--ice);
+}
+#cue {
+  white-space: normal;
+  width: max-content;
+}
+#status {
+  letter-spacing: 0;
+}
+#street {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#dialog.wide {
+  width: min(715px, 100%);
+}
+.mapbox {
+  grid-template-columns: 43% 1fr;
+}
+.mapbox svg {
+  max-height: 60vh;
+}
+.mapbox li {
+  margin: 0.26em 0;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+  font-size: 0.85em;
+  margin-top: 14px;
+}
+.badges span {
+  color: #ffe693;
+  background: #2e2851;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+@media (max-width: 560px) {
+  .mapbox {
+    grid-template-columns: 1fr;
+  }
+  .mapbox svg {
+    max-height: 35vh;
+  }
+  .mapbox li {
+    font-size: 12px;
+  }
+  .town {
+    font-size: clamp(10px, 3.2vw, 14px);
+    letter-spacing: 0.08em;
+  }
+  .action {
+    min-width: 74px;
+    padding: 0.65em;
+  }
+  #status {
+    font-size: 12px;
+    max-width: 39%;
+  }
+  #dialog {
+    padding: 24px 16px 18px;
+  }
+  #content {
+    font-size: 15px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .town {
+    font-size: 10px;
+  }
+  .mapbox {
+    grid-template-columns: 34% 1fr;
+  }
+  .mapbox svg {
+    max-height: 70vh;
+  }
+  .mapbox li {
+    font-size: 12px;
+  }
+  #cue {
+    top: 26%;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spark:nth-child(3n) {
+    animation: drift 8s linear infinite;
+    animation-delay: var(--t);
+    width: 3px !important;
+    height: 3px !important;
+    background: #fffef8;
+    box-shadow: 0 0 4px #bcfcff;
+  }
+}
+@keyframes drift {
+  0% {
+    opacity: 0;
+    transform: translate(0, -82px);
+  }
+  30%,
+  68% {
+    opacity: 0.82;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-29px, 80px);
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  #tools {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+  }
+  .square {
+    width: 44px;
+    height: 44px;
+  }
+  #location {
+    top: max(64px, calc(env(safe-area-inset-top) + 55px));
+    width: min(87%, 380px);
+  }
+  #boss {
+    top: max(133px, calc(env(safe-area-inset-top) + 120px));
+  }
+  #cue {
+    top: max(184px, calc(env(safe-area-inset-top) + 165px));
+  }
+  .life {
+    top: max(11px, env(safe-area-inset-top));
+  }
+  #pad {
+    bottom: max(4.2vh, calc(env(safe-area-inset-bottom) + 8px));
+  }
+  #introStack {
+    padding-top: max(63px, calc(env(safe-area-inset-top) + 55px), 8vh);
+    padding-bottom: max(5vh, calc(env(safe-area-inset-bottom) + 14px));
+  }
+  .back {
+    top: max(10px, env(safe-area-inset-top));
+  }
+  #brand {
+    width: min(78vw, 46vh);
+  }
+  #best {
+    bottom: max(0.7vh, env(safe-area-inset-bottom));
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  #location {
+    top: 60px;
+  }
+  #boss {
+    top: 121px;
+  }
+  #cue {
+    top: 158px;
+    font-size: 13px;
+  }
+  .town {
+    margin-bottom: 0.45vh;
+  }
+  #brand {
+    width: min(75vw, 40vh);
+  }
+  #cover {
+    height: 50vh;
+    width: min(100%, 55vh);
+    top: 54%;
+  }
+  #dialog {
+    padding-top: 18px;
+  }
+  h2 {
+    margin-bottom: 10px;
+  }
+  .result {
+    padding: 6px 0;
+  }
+  #actions {
+    margin-top: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #pad {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .action {
+    min-height: 44px;
+  }
+  #tools .square {
+    min-width: 39px;
+    min-height: 39px;
+  }
+  #skip {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .back {
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    top: 8px;
+    min-height: 36px;
+  }
+  #introStack {
+    top: 53%;
+  }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .back {
+    left: auto;
+    right: 124px;
+  }
+  .mapbox svg {
+    height: 58vh;
+  }
+  #hud {
+    font-size: 13px;
+  }
+  #cue {
+    font-size: 12px;
+  }
+  #pad .action {
+    min-height: 42px;
+    padding: 0.5em 0.8em;
+  }
+}
+@media (pointer: coarse) {
+  .action {
+    min-width: 88px;
+  }
+  .square {
+    min-width: 42px;
+  }
+}
+@media (max-width: 360px) {
+  #pad .action {
+    min-width: 74px;
+  }
+  .life {
+    font-size: 13px;
+  }
+  .square {
+    width: 39px;
+    height: 40px;
+    min-width: 39px;
+  }
+}
+@media (min-width: 561px) and (max-width: 740px) and (orientation: portrait) {
+  .mapbox {
+    grid-template-columns: 44% 1fr;
+  }
+  .mapbox li {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .locDetails {
+    font-size: 11px;
+  }
+  #cue {
+    white-space: nowrap;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  #content:has(.result) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+  }
+  #content:has(.result) p,
+  .badges {
+    grid-column: 1/-1;
+  }
+  .badges {
+    margin-top: 7px;
+    font-size: 12px;
+  }
+  #actions .primary {
+    margin: 0;
+  }
+  .mapbox svg {
+    height: min(51vh, 220px);
+  }
+  .mapbox ol {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mapbox li {
+    font-size: 12px;
+  }
+  #content .mapbox p {
+    font-size: 13px;
+    margin: 0 0 4px;
+  }
+  .mapbox a {
+    margin-top: 2px;
+  }
+}
+@media (max-width: 540px) {
+  #actions {
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .result {
+    padding: 9px 0;
+    font-size: 14px;
+  }
+  .result strong {
+    font-size: 16px;
+  }
+  .badges {
+    font-size: 12px;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  #content:has(.result) {
+    display: block;
+  }
+  .result {
+    padding: 5px 0;
+  }
+  #content .mapbox p {
+    font-size: 12px;
+    margin: 0 0 4px;
+  }
+  #dialog.wide {
+    padding: 16px 12px;
+  }
+  .mapbox {
+    gap: 6px;
+  }
+  .mapbox svg {
+    height: 30vh;
+  }
+  .mapbox li {
+    margin: 0.16em 0;
+  }
+  .mapbox a {
+    margin-top: 1px;
+  }
+  #actions .primary {
+    height: 43px;
+    margin: 0;
+  }
+}
+@media (min-aspect-ratio: 21/10) {
+  #introStack {
+    left: max(4vw, calc(50vw - 93vh));
+    width: 65vh;
+  }
+  .menu {
+    min-width: 195px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) and (max-aspect-ratio: 21/10) {
+  #introStack {
+    left: 4.5vw;
+  }
+  .menu {
+    min-width: 192px;
+  }
+}
+@media (orientation: portrait) and (min-height: 701px) {
+  #introStack {
+    padding-top: max(75px, calc(env(safe-area-inset-top) + 62px), 9.1vh);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  #dialog.wide {
+    position: relative;
+    padding: 10px 14px;
+  }
+  #dialog.wide h2 {
+    width: 32%;
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    font-size: 18px;
+    margin: 0;
+  }
+  #dialog.wide .mapbox {
+    min-height: 235px;
+    grid-template-columns: 33% 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+  #dialog.wide .mapbox svg {
+    margin: 30px 0 49px;
+    height: min(53vh, 230px);
+  }
+  #dialog.wide .mapbox ol {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+  #dialog.wide .mapbox li {
+    line-height: 1.24;
+    letter-spacing: -0.02em;
+    padding: 0;
+  }
+  #dialog.wide #actions {
+    position: absolute;
+    bottom: 13px;
+    left: 14px;
+    width: 31%;
+    margin: 0;
+  }
+  #dialog.wide #actions .primary {
+    width: 100%;
+    font-size: 15px;
+  }
+  #dialog.wide #close {
+    right: 9px;
+    top: 8px;
+  }
+  #dialog.wide .mapbox p:first-child {
+    padding-right: 34px;
+  }
+  #dialog.wide .mapbox p {
+    line-height: 1.25;
+  }
+  #dialog.wide .mapbox a {
+    padding: 7px 0;
+  }
+}
+@media (max-height: 375px) and (orientation: landscape) {
+  #boss {
+    top: 17%;
+    width: 29%;
+    left: 48%;
+    font-size: 11px;
+  }
+  #location {
+    width: 35%;
+  }
+  .locTitle {
+    font-size: 12px;
+  }
+  .locDetails {
+    font-size: 10px;
+  }
+}
+@media (max-width: 570px) and (orientation: landscape) {
+  #dialog.wide .mapbox li {
+    font-size: 11px;
+  }
+  #dialog.wide .mapbox ol {
+    column-gap: 3px;
+  }
+  #dialog.wide .mapbox {
+    gap: 9px;
+  }
+  #dialog.wide .mapbox a {
+    font-size: 12px;
+  }
+}

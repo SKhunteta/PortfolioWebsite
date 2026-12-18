@@ -1,6 +1,23 @@
 import { U, paintWorld } from "./scenery.js";
-import { demon, ink, kitty, pale, runner } from "./characters.js";
-import { locate, mapView, milesOut, total } from "./route.js";
+import {
+  demon,
+  endingLength,
+  homecoming,
+  ink,
+  introLength,
+  kitty,
+  opening,
+  pale,
+  runner,
+} from "./characters.js";
+import {
+  approach,
+  legName,
+  locate,
+  mapView,
+  milesOut,
+  total,
+} from "./route.js";
 import {
   $,
   G,
@@ -13,11 +30,12 @@ import {
   clamp,
   cos,
   ctx,
+  disk,
+  flakes,
   glow,
   icon,
   icons,
   label,
-  line,
   max,
   min,
   poly,
@@ -31,7 +49,7 @@ import {
 
 const TAU = 2 * PI;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const touch = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
+const touch = () => matchMedia("(pointer:coarse)").matches || innerWidth < 700;
 const get = (k, f) => {
   try {
     return localStorage.getItem("glrun." + k) ?? f;
@@ -48,7 +66,7 @@ const set = (k, v) => {
 };
 let audio = null,
   sound = get("sound", "on") === "on",
-  best = +get("best", 0),
+  best = +get("winterBest", 0),
   beat = 0,
   beatTime = 0;
 function resumeSound() {
@@ -76,19 +94,95 @@ function tone(freq, len, volume, wave = "sine", end = 0, offset = 0) {
   o.start(time);
   o.stop(time + len + 0.01);
 }
+// The introduction and the standalone short share a score and timing sheet.
+function scoreSheet() {
+  const notes = [],
+    hz = (n) => 440 * 2 ** ((n - 69) / 12);
+  function key(time, n, d = 0.68, v = 0.05, wave = "sine", end = 0) {
+    notes.push([time, hz(n), d, v, wave, end ? hz(end) : 0]);
+  }
+  function bell(t, n, v = 0.065) {
+    key(t, n, 0.72, v);
+    key(t, n + 12, 0.37, v * 0.41);
+    key(t + 0.004, n + 19, 0.17, v * 0.23);
+  }
+  const chords = [
+    [50, 57, 66, 69],
+    [55, 59, 62, 71],
+    [52, 59, 67, 71],
+    [45, 52, 61, 69],
+    [50, 57, 66, 69],
+    [47, 54, 62, 66],
+    [55, 59, 62, 71],
+    [45, 52, 64, 69],
+    [50, 57, 62, 66],
+  ];
+  const melody = [
+    [78, 0, 78, 0, 78, 0, 76, 74],
+    [79, 78, 76, 0, 74, 0, 0, 0],
+    [76, 0, 79, 0, 83, 0, 81, 79],
+    [76, 0, 73, 0, 69, 0, 0, 0],
+    [78, 76, 74, 0, 81, 0, 78, 0],
+    [74, 0, 78, 81, 83, 0, 81, 0],
+    [79, 0, 83, 0, 86, 0, 83, 81],
+    [76, 78, 79, 76, 81, 0, 85, 0],
+    [86, 0, 81, 0, 78, 0, 74, 0],
+  ];
+  chords.forEach((ch, i) => {
+    let a = 0.14 + i * 2.1;
+    for (let j = 0; j < 8; j++) {
+      let t = a + j * 0.2625,
+        n = melody[i][j];
+      if (n) bell(t, n, 0.05 + (j % 4 ? 0 : 0.016));
+      key(t, ch[[0, 2, 1, 3, 1, 2, 3, 2][j]], 0.53, 0.035, "triangle");
+      if (j % 4 === 0) key(t, ch[j / 4] - 12, 0.92, 0.09, "triangle");
+      if (j % 2 === 1)
+        for (let k = 0; k < 4; k++)
+          key(t + k * 0.013, 101 + k * 3, 0.088, 0.005);
+    }
+  });
+  for (let t of [2.33, 3.71]) {
+    key(t, 56, 0.29, 0.071, "triangle", 88);
+    key(t + 0.24, 74, 0.19, 0.039, "sine", 43);
+  }
+  for (let t of [5.72, 6.12, 9.45, 11.72, 14.23]) {
+    key(t, 64, 0.11, 0.1, "sine", 39);
+    key(t + 0.032, 81, 0.15, 0.023, "sine", 71);
+  }
+  for (let t of [11.86, 14.34, 16.84])
+    for (let j = 0; j < 6; j++)
+      bell(t + j * 0.115, [74, 78, 81, 86, 90, 93][j], 0.032);
+  for (let j = 0; j < 3; j++)
+    key(18.99 + j * 0.048, [62, 69, 78][j], 0.58, 0.056);
+  return notes.sort((a, b) => a[0] - b[0]);
+}
+const bells = scoreSheet();
 function music(dt) {
   beatTime -= dt;
   if (beatTime > 0) return;
-  beatTime = state.mode === "fight" ? 0.105 : 0.131;
+  const pulse = state.mode === "fight" ? 0.155 : 0.225;
+  beatTime += pulse;
+  const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+  const root = [50, 55, 52, 45, 50, 47, 55, 45][Math.floor(beat / 8) % 8];
+  const m = [
+    78, 0, 78, 0, 78, 0, 0, 0, 78, 0, 78, 0, 78, 0, 0, 0, 78, 0, 81, 0, 74, 0,
+    76, 0, 78, 0, 0, 0, 0, 0, 0, 0, 79, 0, 79, 0, 79, 79, 79, 0, 79, 78, 78, 78,
+    78, 0, 0, 0, 78, 76, 76, 78, 76, 0, 81, 0, 74, 0, 0, 0, 0, 0, 0, 0,
+  ];
+  if (beat % 128 < 64 && m[beat % 64]) {
+    let n = hz(m[beat % 64]);
+    tone(n, 0.43, 0.027);
+    tone(n * 2, 0.18, 0.009);
+  }
+  if (beat % 4 === 0) tone(hz(root - 12), 0.5, 0.043, "triangle");
+  tone(
+    hz(root + [0, 7, 12, 19, 7, 12, 19, 12][beat % 8]),
+    0.27,
+    0.022,
+    "triangle",
+  );
+  if (beat % 2 === 1) tone(2470, 0.09, 0.006, "sine", 1800);
   beat++;
-  let root = [45, 41, 48, 43][Math.floor(beat / 16) % 4],
-    arp = [0, 7, 12, 15, 19, 15, 12, 7][beat % 8];
-  if (root !== 45 && arp === 15) arp++;
-  const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
-  if (beat % 2 === 0) tone(hz(root + arp + 12), 0.24, 0.022, "triangle");
-  if (beat % 4 === 0) tone(hz(root - 12), 0.45, 0.042, "triangle");
-  if (beat % 8 === 0 || beat % 8 === 5) tone(104, 0.15, 0.054, "sine", 39);
-  if (beat % 8 === 4) tone(187, 0.12, 0.013, "square", 75);
 }
 function chime(s = 1) {
   [392, 523, 659, 784].forEach((n, i) =>
@@ -118,6 +212,11 @@ let state = null,
   queueJump = 0;
 const fresh = () => ({
   mode: "run",
+  panther: 0,
+  perfect: 0,
+  longest: 0,
+  badges: [],
+  note: 0,
   distance: 0,
   time: 0,
   phase: 0,
@@ -129,7 +228,7 @@ const fresh = () => ({
   chain: 0,
   kills: 0,
   shield: false,
-  cats: [0.72, 1.45],
+  cats: [0.34, 1.85],
   flash: [0, 0],
   playerY: 0,
   velocity: 0,
@@ -153,8 +252,7 @@ const fresh = () => ({
   check: { distance: 0, score: 0, kills: 0, stars: 0, catKills: 0 },
   rng: seed(256),
 });
-const pos = (s) =>
-  s.leg === 1 ? min(s.distance, milesOut) : max(0, total - s.distance);
+const pos = (s) => s.distance;
 function resizeGame() {
   let gap = W - PX,
     gy = G,
@@ -189,23 +287,17 @@ function start(retry = false) {
   if (check) {
     Object.assign(s, check);
     s.check = check;
-    s.leg = s.distance >= milesOut ? -1 : 1;
-    s.walk = pos(s) * U * 1.47;
+    s.badges = (check.badges || []).slice();
+    s.walk = pos(s) * U * 1.45;
     s.hazard = 7;
     s.invul = 2;
-    s.wave = Math.floor(s.distance * 12);
     hint(s, "Back in the fight!", 1.6);
-  } else
-    hint(
-      s,
-      touch ? "Hold Fire to blast demons" : "Hold SPACE to blast demons",
-      3.5,
-    );
+  } else {
+    s.mode = "intro";
+  }
   $("intro").hidden = true;
-  $("hud").hidden = false;
   $("pause").hidden = false;
   $("start").blur();
-  chime(0.75);
   refresh(s);
   draw(s);
 }
@@ -214,10 +306,12 @@ function title() {
   state = null;
   $("intro").hidden = false;
   $("hud").hidden = true;
+  $("skip").hidden = true;
   $("pause").hidden = true;
   showBest();
 }
 function release() {
+  for (const reset of padResets) reset();
   padFire = false;
   keyFire = false;
   queueJump = 0;
@@ -246,12 +340,12 @@ function soundHit() {
   tone(150, 0.18, 0.045, "sawtooth", 45);
 }
 function wound(s) {
-  if (s.invul > 0 || s.mode === "lost") return;
+  if (s.panther > 0 || s.invul > 0 || s.mode === "lost") return;
   if (s.shield) {
     s.shield = false;
     burst(s, PX, G - 34 - s.playerY, pale, 32, 108);
     s.invul = 1.25;
-    hint(s, "Cat shield saved you!", 1.1);
+    hint(s, "Alelo blocked a hit!", 1.1);
     chime(1.2);
     return;
   }
@@ -273,10 +367,10 @@ function combo(s) {
 function award(s, value) {
   s.score += value * combo(s);
 }
-function strike(s, target, cat) {
+function strike(s, target, cat, power) {
   if (target.dead) return;
   target.hit = 0.085;
-  target.hp -= 1;
+  target.hp -= power;
   if (target.hp > 0) {
     burst(s, target.x, target.y, "#ffe785", 4, 44);
     tone(190, 0.04, 0.01, "triangle", 120);
@@ -286,6 +380,9 @@ function strike(s, target, cat) {
   s.kills++;
   if (cat) s.catKills++;
   s.chain++;
+  s.longest = max(s.chain, s.longest);
+  if (s.chain === 10 || s.chain === 25 || s.chain === 50)
+    badge(s, s.chain + " in a row", 250);
   let amount = target.kind >= 3 ? 1000 : target.kind === 2 ? 200 : 100;
   award(s, amount);
   burst(
@@ -314,6 +411,7 @@ function strike(s, target, cat) {
     chime();
     if (s.leg === 1) {
       s.mode = "turn";
+      s.panther = 0;
       s.hp = 5;
       s.playerY = 0;
       s.velocity = 0;
@@ -321,6 +419,7 @@ function strike(s, target, cat) {
       s.pickups = [];
     } else {
       s.mode = "finish";
+      s.panther = 0;
       s.pickups = [];
       s.velocity = 0;
       s.playerY = 0;
@@ -340,13 +439,15 @@ function shot(s, x, y, source) {
     )
       enemy = e;
   if (!enemy) return false;
+  const boosted = !source && (keyFire || padFire);
   s.shots.push({
     x,
     y,
     source,
     target: enemy,
+    power: boosted ? 2 : source ? (s.panther > 0 ? 4 : 2) : 1,
     life: 1.45,
-    color: [pale, "#ff7bb0", "#c68aff"][source],
+    color: boosted ? "#ffd862" : [pale, "#ff7bb0", "#c68aff"][source],
   });
   if (!source) {
     s.recoil = 0.14;
@@ -356,7 +457,7 @@ function shot(s, x, y, source) {
 }
 function spawn(s, kind, dx = 0) {
   const boss = kind >= 3,
-    hp = [2, 3, 5, 32, 42][kind];
+    hp = [3, 4, 6, 47, 55][kind];
   let e = {
     x: boss ? W - 55 : W + 26 + dx,
     y: G - (boss ? 73 : kind === 1 ? 22 : kind === 2 ? 48 : 51),
@@ -372,26 +473,158 @@ function spawn(s, kind, dx = 0) {
   s.enemies.push(e);
   return e;
 }
+function badge(s, name, bonus) {
+  if (s.badges.includes(name)) return;
+  s.badges.push(name);
+  s.score += bonus;
+  pop(s, PX + 24, G - 89, name + "  +" + bonus, "#ffed8d");
+  tone(988, 0.22, 0.035, "sine");
+}
 function checkpoint(s) {
-  let { distance, score, kills, stars, catKills } = s;
-  s.check = { distance, score, kills, stars, catKills };
+  let {
+    distance,
+    score,
+    kills,
+    stars,
+    catKills,
+    perfect,
+    longest,
+    chain,
+    leg,
+    wave,
+    group,
+  } = s;
+  s.check = {
+    distance,
+    score,
+    kills,
+    stars,
+    catKills,
+    perfect,
+    longest,
+    chain,
+    leg,
+    wave,
+    group,
+    badges: s.badges.slice(),
+  };
 }
 function bossStart(s) {
-  s.mode = "fight";
+  s.mode = "arrival";
   s.phase = 0;
   s.enemies = [];
   s.pickups = [];
   s.shots = [];
   s.boss = spawn(s, s.leg === 1 ? 3 : 4);
-  s.hazard = 1.75;
+  s.hazard = 1.28;
   s.invul = max(s.invul, 1);
-  s.hp = max(3, s.hp);
-  hint(s, "Hold fire  ·  Jump over flames", 1.9);
-  tone(183, 0.5, 0.059, "sawtooth", 66);
+  s.hp = max(4, s.hp);
+  s.shield = true;
+  s.cats[1] = 13;
+  s.playerY = s.velocity = 0;
+  hint(
+    s,
+    s.leg === 1 ? "Something stirs in the lake…" : "Look above the rooftops!",
+    1.72,
+  );
+  tone(183, 0.64, 0.051, "sawtooth", 51);
+}
+function encounter(s, dt) {
+  if (s.mode === "arrival") {
+    const water = s.leg === 1,
+      b = s.boss,
+      k = clamp((s.phase - 0.28) / 1.52),
+      u = k * k * (3 - 2 * k);
+    b.x = W - min(118, W * 0.29);
+    b.y = water ? G + 83 - u * 176 : -100 + u * (G + 8);
+    if (water && k > 0.32 && k < 0.93)
+      burst(s, b.x + sin(k * 52) * 48, G - 17, "#92ecff", 2, 143);
+    if (!water && k > 0.3 && k < 0.98)
+      burst(s, b.x + sin(k * 52) * 47, b.y - 34, "#ff6a78", 2, 122);
+    if (s.phase > 2.02) {
+      s.phase = 0;
+      s.mode = "fight";
+      s.shake = 0.14;
+      hint(s, "Jump over the red wave", 1.4);
+    }
+  } else if (s.mode === "run") {
+    let d = pos(s);
+    runTick(s, dt);
+    s.walk += (pos(s) - d) * U * 1.45;
+  } else if (s.mode === "turn") {
+    if (s.phase > 2.35) {
+      s.mode = "run";
+      s.leg = -1;
+      s.summon = 1.2;
+      s.loot = 3;
+      s.hazard = 7.8;
+      s.distance = milesOut;
+      s.phase = 0;
+      checkpoint(s);
+      hint(s, "Roosevelt → Maple Leaf", 2.25);
+    }
+  } else if (s.mode === "finish" && s.phase > 1.7) {
+    s.mode = "home";
+    s.phase = 0;
+    release();
+    chime(0.71);
+  }
+}
+function filmTick(s, dt) {
+  const intro = s.mode === "intro";
+  s.phase += dt;
+  if (intro) {
+    while (s.note < bells.length && bells[s.note][0] <= s.phase) {
+      const [, pitch, len, gain, wave, end] = bells[s.note++];
+      tone(pitch, len, gain, wave, end);
+    }
+    if (s.phase >= introLength) skipFilm();
+  } else {
+    if (s.phase === dt) chime(0.78);
+    for (let k of [1.8, 2.38, 3.74, 4.45, 4.94, 6])
+      if (s.phase >= k && s.phase - dt < k) {
+        if (k === 6) chime(0.85);
+        else
+          tone(k > 4 ? 680 : 285, 0.23, 0.052, "triangle", k > 4 ? 930 : 112);
+      }
+    if (s.phase >= endingLength) skipFilm();
+  }
+}
+function skipFilm() {
+  let s = state;
+  if (!s || modal) return;
+  if (s.mode === "intro") {
+    s.mode = "run";
+    s.phase = 0;
+    beat = 0;
+    beatTime = 0;
+    release();
+    chime(0.75);
+    hint(
+      s,
+      touch()
+        ? "Auto-fire on  ·  Hold Boost"
+        : "Auto-fire on  ·  Hold Space to boost",
+      3.3,
+    );
+  } else if (s.mode === "home") {
+    s.mode = "won";
+    s.phase = endingLength - 0.56;
+    if (!s.logged) {
+      s.newBest = s.score > best;
+      best = max(s.score, best);
+      set("winterBest", best);
+      s.logged = true;
+      if (s.newBest) s.badges.push("Personal best");
+      chime(1.25);
+    }
+    panel("won");
+  }
+  refresh(s);
 }
 function hazard(s) {
-  let speed = (W - PX) / (s.mode === "fight" ? 1.75 : 2.32);
   let x = s.mode === "fight" ? s.boss.x : W + 15;
+  let speed = (x - PX) / (s.mode === "fight" ? 1.68 : 2.32);
   s.pickups.push({
     x,
     y: G - 11,
@@ -415,37 +648,47 @@ function loot(s) {
 }
 function runTick(s, dt) {
   let prev = s.distance;
-  s.distance += dt * (s.leg === 1 ? 0.035 : 0.037);
+  s.distance += dt * 0.057;
+  if (Math.floor(s.distance) > Math.floor(prev)) {
+    const mile = Math.floor(s.distance);
+    badge(s, mile + " mi", 100);
+  }
   if (s.distance >= (s.leg === 1 ? milesOut : total)) {
     s.distance = s.leg === 1 ? milesOut : total;
     bossStart(s);
     return;
   }
-  const interval = milesOut / 4;
-  if (Math.floor(s.distance / interval) > Math.floor(prev / interval))
-    checkpoint(s);
+  if (Math.floor(s.distance / 0.72) > Math.floor(prev / 0.72)) checkpoint(s);
+  if (prev < approach && s.distance >= approach)
+    hint(s, "East Beach  ·  One full lap", 2.2);
+  if (prev < milesOut + 1.49 && s.distance >= milesOut + 1.49)
+    hint(s, "Maple Leaf  ·  Uphill!", 1.9);
   let near = (s.leg === 1 ? milesOut : total) - s.distance;
   s.summon -= dt;
   s.loot -= dt;
-  if (s.summon <= 0 && near > 0.117) {
+  if (s.summon <= 0 && near > 0.19) {
     s.wave++;
     let kind = s.wave % 5 === 0 ? 2 : s.wave % 3 === 0 ? 1 : 0;
     spawn(s, kind);
     if (s.wave > 5 && s.wave % 4 === 2) spawn(s, kind === 1 ? 0 : 1, 77);
     s.summon = (s.leg === 1 ? 2.08 : 1.64) + s.rng() * 0.68;
   }
-  if (s.loot <= 0 && near > 0.16) {
+  if (s.loot <= 0 && near > 0.2) {
     loot(s);
     s.loot = 6 + s.rng() * 2;
   }
-  if (s.time > 9.75 && s.time < 9.75 + dt)
+  if (s.time >= 9.75 && s.time - dt < 9.75)
     hint(
       s,
-      touch ? "Tap Jump for high stars" : "Press ↑ to jump for stars",
+      touch() ? "Tap Jump for high stars" : "Press ↑ to jump for stars",
       2.7,
     );
 }
 function tick(s, dt) {
+  if (s.mode === "intro" || s.mode === "home") {
+    filmTick(s, dt);
+    return;
+  }
   s.time += dt;
   s.phase += dt;
   s.noticeTime -= dt;
@@ -454,33 +697,8 @@ function tick(s, dt) {
   s.cool -= dt;
   s.recoil -= dt;
   music(dt);
-  if (s.mode === "run") {
-    let d = pos(s);
-    runTick(s, dt);
-    s.walk += (pos(s) - d) * U * 1.45;
-  } else if (s.mode === "turn") {
-    if (s.phase > 2.5) {
-      s.mode = "run";
-      s.leg = -1;
-      s.summon = 1.2;
-      s.loot = 3;
-      s.hazard = 7.8;
-      s.distance = milesOut;
-      s.phase = 0;
-      checkpoint(s);
-      hint(s, "Run back to Northgate Station", 2.25);
-    }
-  } else if (s.mode === "finish") {
-    if (s.phase > 2) {
-      s.mode = "won";
-      s.newBest = s.score > best;
-      best = max(s.score, best);
-      set("best", best);
-      chime(1.25);
-      panel("won");
-      return;
-    }
-  }
+  s.panther = max(0, s.panther - dt);
+  encounter(s, dt);
   const combat = s.mode === "run" || s.mode === "fight";
   if (combat) {
     s.hazard -= dt;
@@ -508,32 +726,37 @@ function tick(s, dt) {
     s.playerY = 0;
     s.velocity = 0;
   }
-  if (combat && (keyFire || padFire) && s.cool <= 0) {
-    if (shot(s, PX + 27, G - 48 - s.playerY, 0)) s.cool = 0.18;
+  if (combat && s.cool <= 0) {
+    if (shot(s, PX + 27, G - 48 - s.playerY, 0))
+      s.cool = keyFire || padFire ? 0.25 : 0.46;
     else {
-      s.cool = 0.043;
-      s.recoil = 0.115;
+      s.cool = 0.05;
     }
   }
   for (let j = 0; j < 2; j++) {
     s.cats[j] -= dt;
     s.flash[j] -= dt;
-    if (
-      combat &&
-      s.cats[j] <= 0 &&
-      s.enemies.length &&
-      shot(s, PX + (j ? 37 : -37), G - 14 - catY(s, j), j + 1)
-    ) {
-      s.cats[j] = 2.15;
-      s.flash[j] = 0.22;
+    if (!combat || s.cats[j] > 0) continue;
+    if (!j && s.enemies.length && shot(s, PX - 33, G - 14 - catY(s, 0), 1)) {
+      s.cats[0] = s.panther > 0 ? 0.29 : 1.41;
+      s.flash[0] = 0.22;
+    }
+    if (j && !s.shield) {
+      s.shield = true;
+      s.cats[1] = 14.8;
+      s.flash[1] = 0.41;
+      burst(s, PX + 42, G - 24, "#c99fff", 14, 46);
+      tone(890, 0.31, 0.031);
     }
   }
   for (let e of s.enemies) {
     e.age += dt;
     e.hit -= dt;
     if (e.kind > 2) {
-      e.x = W - 64 + 14 * cos(e.age * 2);
-      e.y = G - 76 + sin(e.age * 2.8) * 16;
+      if (s.mode === "fight") {
+        e.x = W - min(118, W * 0.29) + sin(s.phase * 2) * 11;
+        e.y = G - 92 + sin(s.phase * 2.5) * 11;
+      }
     } else {
       e.x -= e.vx * dt;
       e.y =
@@ -568,7 +791,7 @@ function tick(s, dt) {
       v = (W - PX) * 1.28 + 88;
     if (e && len < (e.kind > 2 ? 28 : 14) + v * dt) {
       b.life = -1;
-      strike(s, e, b.source);
+      strike(s, e, b.source, b.power);
       continue;
     }
     b.x += (v * dt * dx) / len;
@@ -581,10 +804,19 @@ function tick(s, dt) {
     p.age += dt;
     if (p.type === "flame") {
       let eta = (p.x - PX) / p.vx;
-      if (!p.alerted && eta < 0.67) {
+      if (!p.alerted && eta < 0.65) {
         p.alerted = true;
-        hint(s, "Jump!", 0.7);
+        hint(s, "Jump!", 0.68);
       }
+      if (!p.cleared && eta <= 0 && s.playerY >= 47) {
+        p.cleared = true;
+        s.perfect++;
+        award(s, 75);
+        if ([1, 5, 10].includes(s.perfect))
+          badge(s, s.perfect + " perfect", 175);
+        else pop(s, PX, G - 99, "Perfect!", "#fff196");
+      }
+
       if (abs(p.x - PX) < 13 && s.playerY < 21) {
         p.dead = true;
         wound(s);
@@ -598,11 +830,12 @@ function tick(s, dt) {
         s.stars++;
         award(s, 40);
         tone(785 + (s.stars % 5) * 90, 0.22, 0.05, "sine");
-        if (s.stars % 5 === 0) {
-          if (s.shield) award(s, 100);
+        if (s.stars % 6 === 0) {
+          s.panther = 7;
           s.shield = true;
-          hint(s, "Cat shield ready!", 1.2);
+          hint(s, "Panther power!", 1.48);
           chime(1.5);
+          burst(s, PX, G - 18, "#ffacfc", 25, 108);
         }
       }
       burst(s, p.x, p.y, "#fff097", 10, 52);
@@ -627,11 +860,44 @@ function catY(s, i) {
     max(0, s.playerY * (i ? 0.51 : 0.36) - 4)
   );
 }
+function shadowCat(x, y, t, i, k, flash, still) {
+  const c = i ? "#b584ff" : "#ff537e",
+    z = 1.07 + k * 1.57;
+  if (k > 0) {
+    glow(x, y - 24, 58, c + "9f");
+    for (let j = 0; j < 3; j++) {
+      const b = y - 20 + sin(t * 9 + j) * 9;
+      poly(
+        [x, b - 8, x - 72 - j * 12, b + cos(j + t) * 15, x, b + 6],
+        c + "74",
+      );
+    }
+  }
+  at(x, y, z, z, () => {
+    kitty(0, 0, t, 1, i, flash, still);
+    if (k > 0.55) {
+      // A luminous mane, fangs and an elongated silhouette mark the panther form.
+      poly([8, -11, 0, -15, 3, -11, -3, -10, 5, -8, 0, -6, 8, -5], c);
+      rect(13, -5, 2, 3, "#fff0ca");
+      rect(17, -5, 1, 2, "#fff0ca");
+      rect(11, -9, 4, 2, c);
+      glow(13, -8, 8, c + "97");
+    }
+  });
+}
 function draw(s) {
+  if (s.mode === "intro") {
+    opening(s.phase);
+    return;
+  }
+  if (s.mode === "home" || s.mode === "won") {
+    homecoming(s.phase);
+    return;
+  }
   let t = s.time,
-    dir = s.leg,
-    fx = (a) => (dir === 1 ? a : W - a),
-    px = fx(PX),
+    dir = 1,
+    fx = (a) => a,
+    px = PX,
     py = G - s.playerY;
   ctx.save();
   if (s.shake > 0 && !reduced)
@@ -640,6 +906,53 @@ function draw(s) {
       round(cos(t * 145) * s.shake * 10),
     );
   paintWorld(pos(s), t, s.walk, px);
+  if (s.boss) {
+    const a = s.boss.x,
+      b = s.boss.y;
+    if (s.mode === "arrival") {
+      rect(0, 0, W, H, "#0d092658");
+      if (s.leg === 1) {
+        for (let n = 0; n < 4; n++) {
+          let u = (s.phase * 0.9 + n / 4) % 1;
+          ctx.strokeStyle = "#98fbff";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(a, G - 21, 4 + u * 84, u * 10, 0, 0, TAU);
+          ctx.stroke();
+        }
+      } else
+        for (let i = 0; i < 3; i++) {
+          let xx = a + i * 39 - 39;
+          poly(
+            [
+              xx,
+              -4,
+              xx + 8,
+              32,
+              xx,
+              36,
+              xx + 12,
+              b,
+              xx - 7,
+              33,
+              xx - 2,
+              29,
+              xx - 6,
+              -4,
+            ],
+            "#ffd993",
+          );
+        }
+    }
+    if (s.mode === "fight" && s.hazard < 0.88) {
+      const r = clamp(1 - s.hazard / 0.88);
+      glow(a - 24, b + 17, 19 + 32 * r, "#ff493cba");
+      disk(a - 24, b + 17, 4 + 10 * r, "#ff5945");
+      disk(a - 24, b + 17, 3 + 6 * r, "#fffcb8");
+      for (let j = 0; j < 9; j++)
+        rect(PX + ((a - PX) * j) / 9, G - 1, (a - PX) / 16, 2, "#ff876d");
+    }
+  }
   for (let p of s.pickups) {
     let x = fx(p.x),
       y = p.y;
@@ -684,7 +997,14 @@ function draw(s) {
   for (let e of s.enemies) {
     let x = fx(e.x);
     if (e.dead) continue;
+    ctx.save();
+    if (e.kind === 3 && s.mode === "arrival") {
+      ctx.beginPath();
+      ctx.rect(0, 0, W, G - 16);
+      ctx.clip();
+    }
     demon(x, e.y, t + e.offset, e.kind, e.hit, dir);
+    ctx.restore();
     if (e.kind === 2 && e.hp < e.maxhp) {
       rect(x - 13, e.y - 31, 26, 3, ink);
       rect(x - 12, e.y - 30, (24 * e.hp) / e.maxhp, 1, "#ff7a9c");
@@ -703,12 +1023,17 @@ function draw(s) {
     ctx.stroke();
     sparkle(px + cos(t * 3) * 41, py - 32 + sin(t * 3) * 41, 2, "#d9ffff");
   }
-  const still = ["turn", "finish", "won"].includes(s.mode);
+  const still = ["arrival", "turn", "finish", "won"].includes(s.mode);
   for (let i = 0; i < 2; i++) {
-    let xx = fx(PX + (i ? 40 : -39) + 3 * sin(t * 3 + i)),
+    let k = clamp(min(s.panther, 7 - s.panther) * 3);
+    let xx = fx(
+        PX +
+          (i ? 43 + k * 31 : -40 - k * min(17, PX - 62)) +
+          3 * sin(t * 3 + i),
+      ),
       yy = G + 5 + i * 3 - catY(s, i);
     rect(xx - 13, G + 7 + i * 3, 28, 2, "#0406218a");
-    kitty(xx, yy, t, dir, i, s.flash[i], still);
+    shadowCat(xx, yy, t, i, k, s.flash[i], still);
   }
   runner(px, py + 3, t, s.playerY > 0, s.recoil > 0.02, dir, s.invul, still);
   for (let b of s.shots) {
@@ -717,6 +1042,7 @@ function draw(s) {
     glow(x, y, 14, b.color + "9f");
     at(x, y, dir, 1, () => {
       ctx.rotate(b.angle || 0);
+      if (b.power > 1) ctx.scale(1.45, 1.45);
       rect(-16, -1, 17, 3, b.color + "90");
       rect(-8, -3, 11, 7, b.color);
       rect(-5, -1, 9, 3, "#ffffe9");
@@ -732,15 +1058,9 @@ function draw(s) {
     } else rect(x, p.y, p.r, p.r, p.color);
   }
   ctx.globalAlpha = 1;
-  if (!reduced) {
-    for (let i = 1; i <= 72; i++) {
-      let x = ((((i * 119.84 - t * 34) % (W + 16)) + W + 16) % (W + 16)) - 5,
-        y = (i * 57.3 + t * 146) % H;
-      line(x, y, x - 1.3, y + 5, "#a7e5ff36", 0.66);
-    }
-  }
-  if (s.invul > 1.33 && s.hp < 5) rect(0, 0, W, H, "#fe174b25");
   ctx.restore();
+  if (!reduced) flakes(t, W, H, min(114, round((W * H) / 1350)));
+  if (s.invul > 1.33 && s.hp < 5) rect(0, 0, W, H, "#fe174b25");
 }
 const itemArt = {
   star: new Path2D(icons.star),
@@ -750,6 +1070,11 @@ function txt(id, v) {
   if ($(id).textContent !== v) $(id).textContent = v;
 }
 function refresh(s) {
+  const film = s.mode === "intro" || s.mode === "home";
+  if ($("skip").hidden === film) $("skip").hidden = !film;
+  const hideHud = film || s.mode === "won";
+  if ($("hud").hidden !== hideHud) $("hud").hidden = hideHud;
+  if (film) return;
   if (s.shownHP !== s.hp) {
     $("hearts").innerHTML = Array.from(
       { length: 5 },
@@ -765,21 +1090,21 @@ function refresh(s) {
   }
   txt("points", String(s.score).padStart(6, "0"));
   txt("combo", combo(s) > 1 ? "×" + combo(s) : "");
-  txt("leg", s.leg === 1 ? "To Green Lake" : "To Northgate");
+  txt("leg", s.boss && s.leg === 1 ? "Lake loop" : legName(s.distance));
   txt("street", locate(pos(s)));
-  txt("miles", s.distance.toFixed(2) + " / " + total.toFixed(2) + " mi");
+  txt("miles", s.distance.toFixed(2) + " / " + total.toFixed(1) + " mi");
   $("progress").style.width = (s.distance / total) * 100 + "%";
-  $("boss").hidden = !s.boss;
+  if ($("boss").hidden === !!s.boss) $("boss").hidden = !s.boss;
   if (s.boss) {
-    txt("bossText", s.leg === 1 ? "LAKE WRAITH" : "NIGHT KING");
+    txt("bossText", s.leg === 1 ? "LAKE WRAITH" : "ROOFTOP FIEND");
     $("bossHP").style.width = (100 * s.boss.hp) / s.boss.maxhp + "%";
   }
   txt("cue", s.noticeTime > 0 ? s.notice : "");
   txt(
     "status",
-    s.shield
-      ? "✦  Cat shield active"
-      : (s.stars % 5) + " / 5 stars  ·  Cat shield",
+    s.panther > 0
+      ? "Panthers · " + Math.ceil(s.panther) + "s"
+      : (s.shield ? "Shield · " : "") + (s.stars % 6) + " / 6 ★",
   );
 }
 let last = performance.now();
@@ -826,15 +1151,15 @@ function panel(type) {
     markup = "";
   if (type === "help") {
     titleText = "How to play";
-    markup = `<p>Run from Northgate Station to East Beach, beat the Lake Wraith and make it back. You run and turn automatically.</p>
- <div class="ctrl">${icon("bolt")}<div><strong>Hold Fire or Space</strong> to shoot. Your bolts aim at the closest demon.</div></div>
- <div class="ctrl">${icon("jump")}<div><strong>Tap Jump or press ↑</strong> to clear red flames and collect stars and hearts.</div></div>
- <div class="catdesc">${icon("cat")}<div><strong>Kali and Alelo</strong> fire on their own. Every five stars, they give you a shield that blocks one hit.</div></div>
- <p>Build a streak for up to 4× points. Pause with P or open the route with M.</p>`;
+    markup = `<p>Your runner runs and fires automatically. Circle Green Lake, beat two bosses and get back to Northgate Station.</p>
+ <div class="ctrl">${icon("jump")}<div><strong>Jump or ↑</strong> clears red flames and grabs high stars. Time it well for a perfect jump.</div></div>
+ <div class="ctrl">${icon("bolt")}<div><strong>Hold Boost or Space</strong> for stronger, faster magic. Aiming is automatic.</div></div>
+ <div class="catdesc">${icon("cat")}<div><strong>Kali</strong> attacks. <strong>Alelo</strong> renews your shield. Every six stars, both become panthers for seven seconds. You’re invincible!</div></div>
+ <p>Pause with P or open the route with M. Your best score stays on this device.</p>`;
     act(s ? "Resume run" : "Start run", s ? closePanel : () => start(), true);
   } else if (type === "map") {
     titleText = "Route map";
-    markup = mapView(s ? pos(s) : 0, !!s, s?.leg < 0);
+    markup = mapView(s ? pos(s) : 0, !!s);
     act(s ? "Resume run" : "Start run", s ? closePanel : () => start(), true);
   } else if (type === "pause") {
     titleText = "Run paused";
@@ -852,24 +1177,42 @@ function panel(type) {
     act("Main menu", title);
   } else {
     let win = type === "won";
-    titleText = win ? "Run complete!" : "Out of hearts";
+    titleText = win ? "Home safe!" : "Out of hearts";
     markup = win
-      ? `<p>You, Kali and Alelo cleared the lake and made it back to Northgate Station.</p>`
-      : `<p>Pick up from <strong>${locate(s.check.distance >= milesOut ? total - s.check.distance : s.check.distance)}</strong> with five hearts.</p>`;
+      ? `<p>One Christmas run. Two bosses. Three on the couch.</p>`
+      : `<p>Pick up from <strong>${locate(s.check.distance)}</strong> with five hearts.</p>`;
     markup += [
       ["Distance", s.distance.toFixed(2) + " mi"],
       ["Demons defeated", s.kills],
-      ["Cat finishing blows", s.catKills],
+      ["Best streak", s.longest],
+      ["Perfect jumps", s.perfect],
       ["Stars collected", s.stars],
-      [win && s.newBest ? "New best" : "Score", s.score],
+      [win && s.newBest ? "New personal best" : "Score", s.score],
     ]
       .map(
         ([a, b]) =>
           '<div class="result">' + a + "<strong>" + b + "</strong></div>",
       )
       .join("");
+    const highlights = [
+      ...[" mi", " perfect", " in a row", "Personal best"].map((suffix) =>
+        s.badges.filter((b) => b.endsWith(suffix)).at(-1),
+      ),
+    ].filter(Boolean);
+    if (highlights.length)
+      markup +=
+        '<div class="badges">' +
+        highlights.map((b) => "<span>★ " + b + "</span>").join("") +
+        "</div>";
     act(win ? "Run again" : "Retry checkpoint", () => start(!win), true);
     act("Main menu", title);
+    if (win)
+      act("Replay ending", () => {
+        closePanel();
+        s.mode = "home";
+        s.phase = 0;
+        refresh(s);
+      });
   }
   txt("modalName", titleText);
   $("content").innerHTML = markup;
@@ -877,6 +1220,7 @@ function panel(type) {
   $("close").onclick = type === "pause" ? closePanel : back;
   $("actions").firstChild.focus({ preventScroll: true });
 }
+$("skip").onclick = skipFilm;
 $("start").onclick = () => start();
 $("help").onclick = () => panel("help");
 $("viewmap").onclick = $("location").onclick = () => panel("map");
@@ -900,9 +1244,13 @@ document.addEventListener("fullscreenchange", () => {
     : "Full screen";
   $("expand").setAttribute("aria-label", $("expand").title);
 });
+const padResets = [];
 function bindPad(id, down, up) {
   const e = $(id);
   let active = null;
+  padResets.push(() => {
+    active = null;
+  });
   e.onpointerdown = (ev) => {
     if (modal || !state || active !== null) return;
     ev.preventDefault();
@@ -971,6 +1319,15 @@ document.addEventListener("keydown", (e) => {
       e.preventDefault();
       if (!["won", "lost"].includes(modal)) closePanel();
     }
+    return;
+  }
+  if (
+    state &&
+    (state.mode === "intro" || state.mode === "home") &&
+    ["Space", "Enter", "ArrowUp", "Escape"].includes(c)
+  ) {
+    if (!e.repeat) skipFilm();
+    e.preventDefault();
     return;
   }
   if (c === "KeyM" && !e.repeat) {

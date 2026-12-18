@@ -123,9 +123,9 @@ const STATIC_STANDALONE = [
     id: "green-lake-night-run",
     title: "Green Lake Night Run",
     kindLabel: "Arcade",
-    tagline: "Two black cats. One very eventful evening run.",
+    tagline: "A Christmas Eve run with two cats in gingerbread sweaters.",
     description:
-      "Race from Northgate Station to Green Lake and back with Kali and Alelo. Blast demons on the bridge, jump over flames, and face the Lake Wraith at East Beach.",
+      "Circle Green Lake and climb back to Northgate through Roosevelt and Maple Leaf. Kali blasts demons, Alelo shields you, and six stars turn them both into panthers.",
     tags: ["pixel art", "Seattle", "two-button controls"],
     cta: "Play Green Lake Night Run",
     href: "/green-lake-night-run/",
